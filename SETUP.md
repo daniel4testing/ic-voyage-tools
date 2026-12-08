@@ -1,0 +1,107 @@
+# Setup guide
+
+No command line needed: everything happens in GitHub, the Cloudflare dashboard and the Discord developer portal. Button names in the dashboards can change slightly over time.
+
+## 0. Collect your Discord IDs and keys
+
+Turn on Developer Mode in Discord: User Settings → Advanced → Developer Mode.
+
+Write these down in a private note. The last two are secret, so never post them anywhere.
+
+| What | Where to find it |
+|---|---|
+| Application ID | Developer portal → your app → General Information |
+| Public Key | Same page |
+| Server ID | Discord: right-click your server icon → Copy Server ID |
+| Blocklist channel ID | Discord: right-click the blocklist channel → Copy Channel ID |
+| Client Secret (secret) | Developer portal → OAuth2 → Reset Secret |
+| Bot token (secret) | Developer portal → Bot → Reset Token |
+
+## 1. Put the code on GitHub
+
+1. Unzip `ic-voyage-tools.zip`.
+2. On github.com, click **New repository**, name it `ic-voyage-tools`, choose Public or Private, and click **Create repository**. Don't add a README.
+3. On the empty repository page, click **uploading an existing file**.
+4. Open the unzipped `ic-voyage-tools` folder and drag everything inside it (`README.md`, `SETUP.md`, `.gitignore` and the `worker` folder) into the browser. Click **Commit changes**.
+5. Check: the repository's front page shows `worker` and `README.md` directly, not another `ic-voyage-tools` folder.
+
+## 2. Create the database
+
+1. In the Cloudflare dashboard, go to **Storage & Databases → D1 SQL Database → Create**.
+2. Name it `ic-voyage-tools` and create it.
+3. Copy the **Database ID** shown on the database page.
+
+## 3. Create the tables
+
+1. On the database page, open the **Console** tab.
+2. In GitHub, open `worker/migrations/0001_blocklist.sql`, copy all of it, paste it into the console and click **Execute**.
+3. Do the same with `worker/migrations/0002_audit_detail.sql`.
+4. Check: the database now lists the tables `blocklist_entries` and `blocklist_audit`.
+
+## 4. Fill in your IDs
+
+1. In GitHub, open `worker/wrangler.toml` and click the pencil icon.
+2. Replace the four `REPLACE_WITH_...` values with your Application ID, Server ID, Blocklist channel ID and Database ID. Keep the quotes.
+3. Click **Commit changes**. These IDs aren't secret, so they're fine in the file.
+
+## 5. Create the Worker
+
+1. In Cloudflare, go to **Workers & Pages → Create → Import a repository** and pick `ic-voyage-tools`.
+2. Settings:
+   - **Project name:** `ic-voyage-tools` (must match the name in `wrangler.toml`)
+   - **Build command:** leave empty
+   - **Deploy command:** `npx wrangler deploy`
+   - **Root directory / Path** (under advanced settings): `worker`
+3. Click **Deploy** and wait for it to finish.
+4. Copy the Worker's address. It looks like `https://ic-voyage-tools.<your-name>.workers.dev`. This guide calls it `WORKER_URL`.
+
+From now on, every change committed to GitHub redeploys the Worker automatically.
+
+## 6. Add the secrets
+
+In the Worker: **Settings → Variables and Secrets → Add**. Choose type **Secret** for each:
+
+| Name | Value |
+|---|---|
+| `DISCORD_PUBLIC_KEY` | Public Key from step 0 |
+| `DISCORD_CLIENT_SECRET` | Client Secret from step 0 |
+| `DISCORD_BOT_TOKEN` | Bot token from step 0 |
+| `SESSION_SECRET` | A long random string (40+ letters and numbers, e.g. from a password generator) |
+| `APP_API_KEY` | Another long random string. Keep a copy; step 8 uses it. |
+
+## 7. Connect Discord
+
+In the developer portal:
+
+1. **General Information → Interactions Endpoint URL:** enter `WORKER_URL/discord/interactions` and save. Discord tests the address when you save; if it refuses, the `DISCORD_PUBLIC_KEY` secret is wrong or missing.
+2. **OAuth2 → Redirects:** add `WORKER_URL/auth/callback` and save.
+3. **Installation → Guild Install:** make sure the scopes include `applications.commands` and `bot`. Open the install link and add the app to your server again (this just updates it).
+
+In Discord:
+
+4. Open the blocklist channel's settings → **Permissions** → add the app's role → allow **View Channel**. The web page needs the bot to see the channel to check who else can.
+
+## 8. Register the /block command
+
+Open this in your browser, with your `APP_API_KEY` at the end:
+
+```
+WORKER_URL/admin/register-commands?key=YOUR_APP_API_KEY
+```
+
+It should say "Done". Do this again whenever the `/block` options change.
+
+## 9. Test it
+
+1. In the blocklist channel, run `/block add` with a test pirate, then `/block list`.
+2. Open `WORKER_URL` in your browser, click **Sign in with Discord**, and check the pirate shows up.
+3. Remove the test entry with `/block remove`.
+
+## If something goes wrong
+
+- **Build fails with a name error:** the Cloudflare project name must be exactly `ic-voyage-tools`.
+- **Build fails mentioning the database:** check the Database ID in `wrangler.toml` (step 4).
+- **Discord won't save the Interactions Endpoint URL:** check the `DISCORD_PUBLIC_KEY` secret (step 6) and that the address ends with `/discord/interactions`.
+- **"This interaction failed" in Discord:** the tables are probably missing (step 3).
+- **Sign-in says the account can't see the blocklist:** check step 7.4 and that you can see the channel yourself.
+- **Sign-in fails right away:** check the redirect (step 7.2) and the Client Secret.
