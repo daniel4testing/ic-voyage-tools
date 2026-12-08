@@ -1,0 +1,273 @@
+import Database from "better-sqlite3";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canViewChannel } from "../src/access";
+import { addEntry, listActive, removeEntry, restoreEntry, updateReason, type Db, type DbStatement } from "../src/blocklist";
+import { SESSION_COOKIE, readSession, signSession } from "../src/session";
+import { handleBlockCommand } from "../src/commands";
+import { verifyDiscordRequest, type Interaction } from "../src/discord";
+import worker from "../src/index";
+import { normalizePirateName } from "../src/names";
+
+/** Wraps better-sqlite3 in the same shape as Cloudflare D1. */
+function fakeD1(): Db {
+  const sqlite = new Database(":memory:");
+  for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  }
+  const statement = (sql: string, params: unknown[] = []): DbStatement => ({
+    bind: (...values) => statement(sql, values),
+    first: async () => (sqlite.prepare(sql).get(...params) as never) ?? null,
+    all: async () => ({ results: sqlite.prepare(sql).all(...params) as never[] }),
+    run: async () => {
+      const r = sqlite.prepare(sql).run(...params);
+      return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
+    },
+  });
+  return { prepare: (sql) => statement(sql) };
+}
+
+const alice = { id: "111", name: "Alice" };
+const bob = { id: "222", name: "Bob" };
+const T0 = 1_765_000_000;
+const DAY = 86400;
+
+describe("pirate names", () => {
+  it("normalises capitalisation and suffixes", () => {
+    expect(normalizePirateName("tbarry")).toBe("Tbarry");
+    expect(normalizePirateName("  YASSENN-west ")).toBe("Yassenn-West");
+  });
+  it("rejects things that can't be pirate names", () => {
+    for (const bad of ["Snotty Lynn", "Tbarry2", "Foo-North", "", "@everyone"]) {
+      expect(normalizePirateName(bad)).toBeNull();
+    }
+  });
+});
+
+describe("blocklist rules", () => {
+  let db: Db;
+  beforeEach(() => (db = fakeD1()));
+
+  it("adds, refuses duplicates and is case-insensitive", async () => {
+    expect((await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, T0)).ok).toBe(true);
+    const dup = await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "again", expiresAt: null }, bob, T0);
+    expect(dup.ok).toBe(false);
+    // Same name on another ocean is a different pirate.
+    expect((await addEntry(db, { pirate: "Tbarry", ocean: "Meridian", reason: "x", expiresAt: null }, bob, T0)).ok).toBe(true);
+    expect(await listActive(db, "Emerald", T0)).toHaveLength(1);
+  });
+
+  it("removes and restores the same entry", async () => {
+    await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, T0);
+    expect((await removeEntry(db, "Tbarry", "Emerald", bob, T0 + 10)).ok).toBe(true);
+    expect(await listActive(db, null, T0 + 10)).toHaveLength(0);
+    const restored = await restoreEntry(db, "Tbarry", "Emerald", alice, T0 + 20);
+    expect(restored.ok && restored.entry.reason).toBe("stole");
+    expect(await listActive(db, null, T0 + 20)).toHaveLength(1);
+  });
+
+  it("handles expiry: hidden when due, re-addable, not restorable", async () => {
+    await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "temp", expiresAt: T0 + DAY }, alice, T0);
+    expect(await listActive(db, null, T0 + DAY - 1)).toHaveLength(1);
+    expect(await listActive(db, null, T0 + DAY)).toHaveLength(0);
+    expect((await removeEntry(db, "Tbarry", "Emerald", bob, T0 + 2 * DAY)).ok).toBe(false);
+    expect((await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "again", expiresAt: null }, bob, T0 + 2 * DAY)).ok).toBe(true);
+  });
+
+  it("won't restore a removal whose time has run out", async () => {
+    await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "temp", expiresAt: T0 + DAY }, alice, T0);
+    await removeEntry(db, "Tbarry", "Emerald", bob, T0 + 10);
+    const r = await restoreEntry(db, "Tbarry", "Emerald", alice, T0 + 2 * DAY);
+    expect(!r.ok && r.error).toBe("expired");
+  });
+});
+
+describe("/block command", () => {
+  const config = { guildId: "G", blocklistChannelId: "C" };
+  const cmd = (sub: string, options: Record<string, string | number>, channel = "C"): Interaction => ({
+    type: 2,
+    guild_id: "G",
+    channel_id: channel,
+    member: { user: { id: "111", username: "alice", global_name: "Alice" } },
+    data: {
+      name: "block",
+      options: [{ name: sub, type: 1, options: Object.entries(options).map(([name, value]) => ({ name, type: 3, value })) }],
+    },
+  });
+
+  it("only works in the blocklist channel", async () => {
+    const r = await handleBlockCommand(cmd("list", {}, "other"), fakeD1(), config, T0);
+    expect(r.data?.flags).toBe(64);
+    expect(r.data?.content).toContain("<#C>");
+  });
+
+  it("posts adds publicly with no pings, and keeps lists private", async () => {
+    const db = fakeD1();
+    const added = await handleBlockCommand(cmd("add", { pirate: "tbarry", ocean: "Emerald", reason: "@everyone *stole* booty" }), db, config, T0);
+    expect(added.data?.flags).toBeUndefined();
+    expect(added.data?.allowed_mentions.parse).toEqual([]);
+    expect(added.data?.content).toContain("**Tbarry** (Emerald)");
+    expect(added.data?.content).not.toContain("@everyone");
+
+    const list = await handleBlockCommand(cmd("list", {}), db, config, T0);
+    expect(list.data?.flags).toBe(64);
+    expect(list.data?.content).toContain("Blocklist** (1)");
+  });
+
+  it("validates names and days", async () => {
+    const db = fakeD1();
+    expect((await handleBlockCommand(cmd("add", { pirate: "Snotty Lynn", ocean: "Emerald", reason: "x" }), db, config, T0)).data?.content)
+      .toContain("doesn't look like a pirate name");
+    expect((await handleBlockCommand(cmd("add", { pirate: "Tbarry", ocean: "Emerald", reason: "x", days: 0 }), db, config, T0)).data?.content)
+      .toContain("Days must be");
+  });
+});
+
+describe("Discord signature check", () => {
+  it("accepts Discord's signature and rejects tampering", async () => {
+    const keys = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const pub = Buffer.from(await crypto.subtle.exportKey("raw", keys.publicKey)).toString("hex");
+    const body = JSON.stringify({ type: 1 });
+    const sig = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, new TextEncoder().encode("123" + body))).toString("hex");
+    expect(await verifyDiscordRequest(body, sig, "123", pub)).toBe(true);
+    expect(await verifyDiscordRequest(body + " ", sig, "123", pub)).toBe(false);
+    expect(await verifyDiscordRequest(body, null, "123", pub)).toBe(false);
+  });
+});
+
+describe("app endpoint", () => {
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "secret",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
+  });
+
+  it("needs the key and supports If-None-Match", async () => {
+    const e = env();
+    await addEntry(e.DB, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, Math.floor(Date.now() / 1000));
+    expect((await worker.fetch(new Request("https://x/api/blocklist"), e)).status).toBe(401);
+
+    const first = await worker.fetch(new Request("https://x/api/blocklist", { headers: { Authorization: "Bearer secret" } }), e);
+    expect(first.status).toBe(200);
+    expect((await first.json()).entries[0]).toMatchObject({ pirate: "Tbarry", ocean: "Emerald" });
+
+    const again = await worker.fetch(
+      new Request("https://x/api/blocklist", { headers: { Authorization: "Bearer secret", "If-None-Match": first.headers.get("ETag")! } }),
+      e,
+    );
+    expect(again.status).toBe(304);
+  });
+});
+
+describe("reason edits", () => {
+  it("changes the reason and keeps the old one in the audit log", async () => {
+    const db = fakeD1();
+    await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "old", expiresAt: null }, alice, T0);
+    const r = await updateReason(db, "tbarry", "Emerald", "new reason", bob, T0 + 5);
+    expect(r.ok && r.previous).toBe("old");
+    expect((await listActive(db, null, T0 + 5))[0].reason).toBe("new reason");
+    const audit = await db.prepare("SELECT action, detail FROM blocklist_audit ORDER BY id").all<{ action: string; detail: string | null }>();
+    expect(audit.results.at(-1)).toEqual({ action: "edit_reason", detail: "old" });
+    expect((await updateReason(db, "Nobody", "Emerald", "x", bob, T0)).ok).toBe(false);
+  });
+});
+
+describe("channel access", () => {
+  const VIEW = String(1 << 10);
+  const base = { guildId: "G", ownerId: "owner", userId: "u", memberRoleIds: [] as string[], rolePermissions: { G: VIEW }, overwrites: [] as never[] };
+
+  it("follows Discord's order: @everyone, then roles, then the member", () => {
+    const hidden = { ...base, overwrites: [{ id: "G", type: 0, allow: "0", deny: VIEW }] };
+    expect(canViewChannel(base)).toBe(true);
+    expect(canViewChannel(hidden as never)).toBe(false);
+    const officers = { ...hidden, memberRoleIds: ["off"], overwrites: [...hidden.overwrites, { id: "off", type: 0, allow: VIEW, deny: "0" }] };
+    expect(canViewChannel(officers as never)).toBe(true);
+    const banned = { ...officers, overwrites: [...officers.overwrites, { id: "u", type: 1, allow: "0", deny: VIEW }] };
+    expect(canViewChannel(banned as never)).toBe(false);
+  });
+
+  it("lets owners and administrators through", () => {
+    const hidden = { ...base, overwrites: [{ id: "G", type: 0, allow: "0", deny: VIEW }] };
+    expect(canViewChannel({ ...hidden, userId: "owner" } as never)).toBe(true);
+    expect(canViewChannel({ ...hidden, memberRoleIds: ["adm"], rolePermissions: { G: "0", adm: String(1 << 3) } } as never)).toBe(true);
+  });
+});
+
+describe("sessions", () => {
+  it("rejects tampered or expired cookies", async () => {
+    const token = await signSession({ uid: "1", name: "A", exp: T0 + 100, checked: T0 }, "s");
+    expect(await readSession(token, "s", T0)).toMatchObject({ uid: "1" });
+    expect(await readSession(token, "other", T0)).toBeNull();
+    expect(await readSession(token, "s", T0 + 100)).toBeNull();
+    const [payload, sig] = token.split(".");
+    const forged = btoa(JSON.stringify({ uid: "2", name: "B", exp: T0 + 100, checked: T0 })).replace(/=+$/, "");
+    expect(await readSession(`${forged}.${sig}`, "s", T0)).toBeNull();
+    expect(payload).toBeTruthy();
+  });
+});
+
+describe("web page API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
+  });
+  const now = () => Math.floor(Date.now() / 1000);
+  const withSession = async (checked: number) =>
+    new Request("https://x/api/web/blocklist", {
+      headers: { Cookie: `${SESSION_COOKIE}=${await signSession({ uid: "u", name: "Alice", exp: now() + 3600, checked }, "session-secret")}` },
+    });
+
+  it("asks people to sign in", async () => {
+    expect((await worker.fetch(new Request("https://x/api/web/blocklist"), env())).status).toBe(401);
+  });
+
+  it("shows the list to a recently checked session without calling Discord", async () => {
+    const e = env();
+    await addEntry(e.DB, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, now());
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const res = await worker.fetch(await withSession(now()), e);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ viewer: "Alice", entries: [{ pirate: "Tbarry", reason: "stole" }] });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("re-checks old sessions and locks out people who lost channel access", async () => {
+    const VIEW = String(1 << 10);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = url.includes("/members/") ? { roles: [] }
+        : url.includes("/channels/") ? { permission_overwrites: [{ id: "G", type: 0, allow: "0", deny: VIEW }] }
+        : { owner_id: "owner", roles: [{ id: "G", permissions: VIEW }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    const res = await worker.fetch(await withSession(now() - 3600), env());
+    expect(res.status).toBe(403);
+    expect(res.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  });
+
+  it("serves the page with a strict content policy", async () => {
+    const res = await worker.fetch(new Request("https://x/"), env());
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("Content-Security-Policy")).toContain("script-src 'self'");
+  });
+});
+
+describe("command registration link", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "s",
+  });
+
+  it("needs the key and sends the /block definition to Discord", async () => {
+    const spy = vi.fn(async () => new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", spy);
+    expect((await worker.fetch(new Request("https://x/admin/register-commands?key=bad"), env())).status).toBe(401);
+    const res = await worker.fetch(new Request("https://x/admin/register-commands?key=k"), env());
+    expect(res.status).toBe(200);
+    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://discord.com/api/v10/applications/A/guilds/G/commands");
+    const body = JSON.parse(String(init.body));
+    expect(body[0].options.map((o: { name: string }) => o.name)).toEqual(["add", "remove", "restore", "reason", "info", "list"]);
+  });
+});
