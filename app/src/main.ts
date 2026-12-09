@@ -650,7 +650,11 @@ function battleEnded(battle: Battle) {
   }
 }
 
+/** Set when a win or loss is counted, so the log position is saved right after. */
+let countedSinceSave = false;
+
 function countResult(result: string) {
+  countedSinceSave = result === "won" || result === "lost" || result === "sunk" || countedSinceSave;
   if (result === "won") score.wins++;
   else if (result === "lost" || result === "sunk") score.losses++;
   else return;
@@ -695,7 +699,7 @@ async function detectClient() {
 
 /** Switches to following another pirate: their own log, pillage and damage counter. */
 async function followClient(next: { pirate: string; ocean: string }) {
-  rememberOffset();
+  rememberOffset(true);
   savePillage();
   save(keyed("ivt_damage"), damage);
   client = next;
@@ -793,7 +797,6 @@ async function readLog() {
       return;
     }
     logOffset = chunk.offset;
-    rememberOffset();
     if (logError) { logError = null; renderStatus(); }
     if (!chunk.text) return;
     if (lastLineReadAt === null) { lastLineReadAt = Date.now(); renderStatus(); } else lastLineReadAt = Date.now();
@@ -838,6 +841,10 @@ async function readLog() {
       setAboard(nextAboard(aboard, event, damage.enemyName));
     }
     if (chunk.offset >= chunk.size) catchingUp = false; // caught up
+    // Save where we got to. Straight away if a battle, greedy or result was recorded, so a restart
+    // (e.g. to install an update) can never read those lines again and count them twice.
+    rememberOffset(pillageChanged || countedSinceSave);
+    countedSinceSave = false;
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
