@@ -97,6 +97,17 @@ It should say "Done". Do this again whenever the `/block` options change.
 2. Open `WORKER_URL` in your browser, click **Sign in with Discord**, and check the pirate shows up.
 3. Remove the test entry with `/block remove`.
 
+## 10. Build the desktop app
+
+1. In GitHub, open `app/src/config.ts`, click the pencil icon, and replace the address with your Worker URL (no slash at the end). Commit.
+2. Go to the repository's **Actions** tab. If GitHub asks, click to enable workflows.
+3. Pick **Build app** on the left, click **Run workflow**, then the green **Run workflow** button.
+4. Wait about 10–15 minutes for the first build (later builds are faster). A green check means it worked.
+5. Open the repository's **Releases** (right side of the front page). Download the file ending in `-setup.exe` and run it.
+6. Windows will warn that the app is from an unknown publisher, because it isn't code-signed. Click **More info → Run anyway**.
+
+To release a new version later, change `"version"` in `app/src-tauri/tauri.conf.json` (e.g. `0.1.0` → `0.1.1`), commit, and run the workflow again.
+
 ## If something goes wrong
 
 - **Build fails with a name error:** the Cloudflare project name must be exactly `ic-voyage-tools`.
@@ -105,3 +116,5 @@ It should say "Done". Do this again whenever the `/block` options change.
 - **"This interaction failed" in Discord:** the tables are probably missing (step 3).
 - **Sign-in says the account can't see the blocklist:** check step 7.4 and that you can see the channel yourself.
 - **Sign-in fails right away:** check the redirect (step 7.2) and the Client Secret.
+- **The app build fails at "Check the Worker address":** do step 10.1.
+- **The app says "Can't reach the server":** check the address in `app/src/config.ts`, then rebuild.

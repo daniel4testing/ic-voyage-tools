@@ -3,7 +3,8 @@
 Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
 
 - `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
-- `app/` — the desktop helper (coming next).
+- `app/` — the desktop app officers run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
+- `.github/workflows/build-app.yml` — builds the Windows installer and publishes it as a GitHub release.
 
 ## Blocklist commands
 
@@ -28,9 +29,24 @@ The Worker's main address shows the blocklist as a read-only page. People sign i
 
 Everything is done in the browser: GitHub, the Cloudflare dashboard and the Discord developer portal. See `SETUP.md` for the step-by-step guide.
 
+## Desktop app
+
+Officers download the installer from the repository's **Releases** page. On first run:
+
+1. Click **Sign in with Discord**. The browser opens; after signing in, come back to the app.
+2. Click **Choose** next to Chat log and pick your Puzzle Pirates chat log file.
+3. Keep Puzzle Pirates open. The app reads your pirate and ocean from the client window title.
+
+The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.
+
 ## Development
 
 ```bash
+cd app
+npm install
+npm test          # log parsing and warning rules
+npm run tauri dev # run the app locally (needs Rust and Windows)
+
 cd worker
 npm test          # runs against a real SQLite database with the same schema as D1
 npm run typecheck
@@ -43,4 +59,6 @@ Push changes to GitHub and Cloudflare redeploys automatically. If a change adds 
 
 ## App API
 
-`GET /api/blocklist` with `Authorization: Bearer <APP_API_KEY>` returns every active entry. It supports `If-None-Match`, so the app can check every minute cheaply. The shared key is temporary until Discord login is added to the app.
+The app signs in through `/auth/app`, which uses the same Discord sign-in and channel check as the web page and hands the app a 30-day token. `GET /api/blocklist` with `Authorization: Bearer <token>` returns every active entry and supports `If-None-Match`. Access is re-checked every 15 minutes; a refreshed token comes back in `X-Refreshed-Token`.
+
+`APP_API_KEY` is now only used for the command registration link.
