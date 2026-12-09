@@ -56,7 +56,9 @@ You never pay yourself. **Pay greedies** shows the total, asks once, then types 
 
 ### Damage counter
 
-Buttons for hits, rams and rocks on our ship and the enemy, with undo; it resets when the log shows a new battle. Posting to vessel chat can be off, on **Post now**, or automatic after changes (at most every 30 seconds, only while the game is in front and you're at the keyboard). Damage never appears in the chat log, so the counts are entered by hand.
+Pick **our ship** and the **enemy** from the ship lists. The enemy's type is filled in from the log when a battle starts ("You intercepted the Xebec …"), and our ship is remembered per vessel name once you've picked it while aboard. Buttons add a shot taken or a rock hit to either ship, and **Ram** damages both ships (each takes the other's ram damage). Each ship shows a meter (the line marks the swordfight max), damage so far against its max and full damage, shots left to max and to full from the other ship's cannons, and its details: cannon size, shots per side, moves per turn, crew, and max in small, medium and large balls. Wins and losses for the current pillage come from the log.
+
+All figures come from YPPedia's ship damage tables, in small-shot units (medium = 1.5, large = 2). Changing a ship after clicking recalculates everything; undo removes the last click. The counts reset when the next battle starts. Posting to vessel chat works as before, with a message like `Damage - us: 23% of max (16 shots to max), them: 81% of max (2 shots to max)`.
 
 ### Auto-plank
 
