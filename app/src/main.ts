@@ -460,7 +460,18 @@ const cardThem = createCard($("card-them"), "them", cardHandlers);
 const compact = createCompact($("compact"), cardHandlers);
 
 /** The enemy window docks on the opposite side of the game from this one. */
-const enemySide = () => (settings.dock === "right" ? "left" : "right");
+/** In Split, Reverse cards swaps which side of the game each window docks on. */
+const splitSwapped = () => damageMode() === "split" && settings.cardsReversed;
+const opposite = (side: "left" | "right") => (side === "left" ? "right" : "left");
+/** Where this window docks: the Dock setting, swapped in Split when the cards are reversed. */
+const mainDockSide = (): "off" | "left" | "right" =>
+  settings.dock === "off" ? "off" : splitSwapped() ? opposite(settings.dock) : settings.dock;
+/** The enemy window docks on the other side of the game from this one. */
+const enemySide = (): "left" | "right" => {
+  const main = mainDockSide();
+  if (main !== "off") return opposite(main);
+  return settings.cardsReversed && damageMode() === "split" ? "left" : "right";
+};
 
 function broadcast() {
   if (enemyOpen) void emit("damage-state", { damage, currentVessel, statsHidden, enemySide: enemySide() });
@@ -636,9 +647,10 @@ async function detectClient() {
 
 let docking = false;
 async function dock() {
-  if (settings.dock === "off" || docking) return;
+  const side = mainDockSide();
+  if (side === "off" || docking) return;
   docking = true;
-  try { await invoke("dock_to_client", { side: settings.dock }); } catch { /* try again next time */ } finally { docking = false; }
+  try { await invoke("dock_to_client", { side }); } catch { /* try again next time */ } finally { docking = false; }
 }
 
 // ---------- Chat log ----------
@@ -840,7 +852,22 @@ $("new-pillage-btn").addEventListener("click", async () => {
 // Damage
 const applyCardOrder = () => $("cards2").classList.toggle("reversed", settings.cardsReversed);
 applyCardOrder();
-$("reverse-btn").addEventListener("click", () => { settings.cardsReversed = !settings.cardsReversed; applyCardOrder(); });
+$("reverse-btn").addEventListener("click", () => {
+  settings.cardsReversed = !settings.cardsReversed;
+  applyCardOrder();
+  broadcast(); // in Split, tells the enemy window its new side
+  void dock();
+});
+
+// Wins and losses: counted from the log, and corrected by hand with − and +.
+for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-score]")) {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.score as "wins" | "losses";
+    score[key] = Math.max(0, score[key] + Number(btn.dataset.delta));
+    save("ivt_score", score);
+    renderDamage();
+  });
+}
 window.addEventListener("resize", () => { if (settings.layout === "auto") renderDamage(); });
 
 // The enemy window (Split layout) talks to this window through app events.
@@ -893,7 +920,7 @@ $("diag-btn").addEventListener("click", async () => {
   const lines = [
     `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
-    `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
+    `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game window: ${client ? `found (${client.ocean})` : "not found"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,

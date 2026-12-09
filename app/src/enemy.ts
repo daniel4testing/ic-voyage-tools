@@ -22,6 +22,7 @@ const card = createCard($("card-them"), "them", {
 });
 
 void listen<SharedState>("damage-state", (e) => {
+  if (state && state.enemySide !== e.payload.enemySide) reportedNoRoom = false; // moved sides: check room again
   state = e.payload;
   card.render({ ...state, shortStats: true });
   $("enemy-title").textContent = state.damage.enemyName ?? "No battle in progress";
