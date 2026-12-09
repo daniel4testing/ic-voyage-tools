@@ -2,6 +2,8 @@ use serde::Serialize;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -164,22 +166,50 @@ fn is_safe_message(text: &str) -> bool {
 ///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
 ///   types into another program.
 #[tauri::command(async)]
-fn game_command(command: GameCommand, bring_to_front: bool) -> Result<(), String> {
-    win::type_into_client(&command.to_chat()?, bring_to_front)
+fn game_command(command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    win::type_into_client(&command.to_chat()?, bring_to_front, pirate.as_deref())
 }
 
 /// Moves this window to sit against the game window's left or right edge, matching its height.
 /// Returns "docked", "flipped" (no room on that side, so the other side was used), "overlap"
 /// (no room on either side, so it overlaps the game's edge) or "none" (game not open or minimised).
 #[tauri::command]
-fn dock_to_client(window: tauri::WebviewWindow, side: String) -> Result<String, String> {
+fn dock_to_client(window: tauri::WebviewWindow, side: String, pirate: Option<String>) -> Result<String, String> {
     let own = window.hwnd().map_err(|e| e.to_string())?;
-    win::dock(own.0 as isize, side == "left").map(|s| s.to_string())
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    win::dock(own.0 as isize, side == "left", pirate.as_deref()).map(|s| s.to_string())
 }
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
-/// Opens (or shows) the enemy damage window used by the Split layout.
+/// The latest damage-counter state from the main window, kept here so the enemy window can ask for
+/// it when it loads (rather than relying on both windows being ready to exchange messages).
+#[derive(Default)]
+struct SharedDamage(Mutex<Option<String>>);
+/// Set while the enemy window is being created, so a second one can never be started meanwhile.
+static ENEMY_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// The main window stores the damage state and passes it to the enemy window.
+#[tauri::command]
+fn set_damage_state(app: AppHandle, state: tauri::State<SharedDamage>, json: String) {
+    *state.0.lock().unwrap() = Some(json.clone());
+    let _ = app.emit_to("enemy", "damage-state", json);
+}
+
+/// The enemy window asks for the current state when it loads.
+#[tauri::command]
+fn get_damage_state(state: tauri::State<SharedDamage>) -> Option<String> {
+    state.0.lock().unwrap().clone()
+}
+
+/// A click in the enemy window, passed to the main window to apply.
+#[tauri::command]
+fn enemy_action(app: AppHandle, json: String) {
+    let _ = app.emit_to("main", "damage-action-json", json);
+}
+
+/// Opens (or shows) the enemy damage window used by the Split layout. Never more than one.
 /// Must be async: on Windows, creating a window from a synchronous command deadlocks
 /// (see the WebView2 note on `WebviewWindowBuilder::new`), which froze the app in 0.9.1.
 #[tauri::command]
@@ -188,7 +218,16 @@ async fn open_enemy_window(app: AppHandle) -> Result<(), String> {
         let _ = w.show();
         return Ok(());
     }
-    tauri::WebviewWindowBuilder::new(&app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
+    if ENEMY_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    let result = build_enemy_window(&app);
+    ENEMY_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+fn build_enemy_window(app: &AppHandle) -> Result<(), String> {
+    tauri::WebviewWindowBuilder::new(app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
         .title("IC's Voyage Tools - Enemy")
         .inner_size(340.0, 640.0)
         .min_inner_size(280.0, 380.0)
@@ -264,6 +303,19 @@ mod win {
         found
     }
 
+    /// The game window for this pirate ("Puzzle Pirates - Pengybr on the …"), or the first game
+    /// window when no pirate is given. With a pirate given, never falls back to another pirate's window.
+    fn client_for(pirate: Option<&str>) -> Option<HWND> {
+        let windows = client_windows();
+        match pirate {
+            Some(p) => {
+                let want = format!("{PREFIX}{p} on the ");
+                windows.into_iter().find(|(_, t)| t.starts_with(&want)).map(|(h, _)| h)
+            }
+            None => windows.into_iter().next().map(|(h, _)| h),
+        }
+    }
+
     pub fn client_in_front() -> bool {
         unsafe {
             let front = GetForegroundWindow();
@@ -315,9 +367,9 @@ mod win {
         Some(r)
     }
 
-    pub fn dock(own_raw: isize, left: bool) -> Result<&'static str, String> {
+    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<&'static str, String> {
         let own = HWND(own_raw as *mut _);
-        let Some((client, _)) = client_windows().into_iter().next() else { return Ok("none") };
+        let Some(client) = client_for(pirate) else { return Ok("none") };
         unsafe {
             if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
                 return Ok("none");
@@ -354,8 +406,11 @@ mod win {
         }
     }
 
-    pub fn type_into_client(text: &str, bring_to_front: bool) -> Result<(), String> {
-        let hwnd = client_windows().first().map(|(h, _)| *h).ok_or("Puzzle Pirates isn't open.")?;
+    pub fn type_into_client(text: &str, bring_to_front: bool, pirate: Option<&str>) -> Result<(), String> {
+        let hwnd = client_for(pirate).ok_or_else(|| match pirate {
+            Some(p) => format!("{p}'s game window isn't open."),
+            None => "Puzzle Pirates isn't open.".to_string(),
+        })?;
         unsafe {
             let front = GetForegroundWindow();
             if front != hwnd {
@@ -407,19 +462,32 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn dock(_own: isize, _left: bool) -> Result<&'static str, String> {
+    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<&'static str, String> {
         Ok("none")
     }
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
     }
+    /// The game window for this pirate ("Puzzle Pirates - Pengybr on the …"), or the first game
+    /// window when no pirate is given. With a pirate given, never falls back to another pirate's window.
+    fn client_for(pirate: Option<&str>) -> Option<HWND> {
+        let windows = client_windows();
+        match pirate {
+            Some(p) => {
+                let want = format!("{PREFIX}{p} on the ");
+                windows.into_iter().find(|(_, t)| t.starts_with(&want)).map(|(h, _)| h)
+            }
+            None => windows.into_iter().next().map(|(h, _)| h),
+        }
+    }
+
     pub fn client_in_front() -> bool {
         false
     }
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool) -> Result<(), String> {
+    pub fn type_into_client(_text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }
@@ -479,6 +547,16 @@ fn start_login_listener(app: AppHandle) -> Result<u16, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Only one copy of the app: starting it again just brings the running one to the front.
+        // (Must be the first plugin.)
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .manage(SharedDamage::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -506,7 +584,10 @@ pub fn run() {
             close_enemy_window,
             fetch_blocklist,
             find_chat_log,
-            read_log_tail
+            read_log_tail,
+            set_damage_state,
+            get_damage_state,
+            enemy_action
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

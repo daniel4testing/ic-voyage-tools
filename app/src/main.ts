@@ -7,9 +7,9 @@ import { applyAction, damageMessage, newDamage, type DamageAction, type DamageSt
 import { createCard, createCompact } from "./card";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
-import { emit, listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
-import { enemyFromLines, parseClientTitle, parseLine, vesselFromLines, type LogEvent } from "./logparse";
+import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
@@ -83,24 +83,46 @@ const alerts: Alert[] = [];
 let unseenAlerts = 0;
 let activeTab = "warnings";
 
-const tracker = new PillageTracker(load<Pillage | null>("ivt_pillage", null) ?? undefined);
-let paid: Record<string, number> = load("ivt_paid", {});
+// Each pirate has its own pillage, greedy pay and damage counter, saved under "<key>:<pirate>@<ocean>".
+const profileKey = () => clientKey() ?? "default";
+const keyed = (base: string) => `${base}:${profileKey()}`;
+const tracker = new PillageTracker();
+let paid: Record<string, number> = {};
 let rules: PayRules = load("ivt_rules", DEFAULT_RULES);
-let damage: DamageState = load("ivt_damage", newDamage());
-if (!Array.isArray(damage.events) || damage.events.some((e) => typeof e !== "object")) damage = newDamage(damage); // older format
+let damage: DamageState = newDamage();
+
+/** Loads the followed pirate's saved state. Data saved before 0.9.5 (one shared copy) goes to the first pirate followed. */
+function loadProfile() {
+  const legacy = localStorage.getItem("ivt_legacy_moved") !== "1" && profileKey() !== "default";
+  const pick = <T,>(base: string, fallback: T): T => {
+    const own = load<T | null>(keyed(base), null);
+    if (own !== null) return own;
+    return legacy ? load<T>(base, fallback) : fallback;
+  };
+  tracker.loadPillage(pick<Pillage | null>("ivt_pillage", null));
+  paid = pick("ivt_paid", {});
+  damage = pick("ivt_damage", newDamage());
+  if (!Array.isArray(damage.events) || damage.events.some((e) => typeof e !== "object")) damage = newDamage(damage);
+  if (legacy) localStorage.setItem("ivt_legacy_moved", "1");
+}
+loadProfile();
 let score = load("ivt_score", { wins: 0, losses: 0 });
 const statsHidden: Record<Side, boolean> = load("ivt_stats_hidden", { us: false, them: false });
 /** Which ship type each of your vessels is, remembered when you pick "Our ship". */
 const vesselTypes: Record<string, string> = load("ivt_vessels", {});
-/** The vessel you're aboard, or null. Worked out from the log, since the game doesn't log you leaving. */
+/** Where you are, worked out from the log (the game doesn't log you leaving a ship). */
+let aboard: Aboard = NOT_ABOARD;
 let currentVessel: string | null = null;
+let currentCrew: string | null = null;
 
 const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
-const savePillage = () => { save("ivt_pillage", tracker.pillage); save("ivt_paid", paid); };
+const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
 type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string };
-const gameCommand = (command: GameCommand, bringToFront: boolean) => invoke("game_command", { command, bringToFront });
+/** Typed only into the followed pirate's game window, never another pirate's. */
+const gameCommand = (command: GameCommand, bringToFront: boolean) =>
+  invoke("game_command", { command, bringToFront, pirate: client?.pirate ?? null });
 
 // ---------- Tabs ----------
 
@@ -111,6 +133,7 @@ function showTab(name: string) {
   }
   for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
   if (name === "warnings") { unseenAlerts = 0; renderBadge(); }
+  if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
 
@@ -135,8 +158,10 @@ function renderStatus() {
   $("who").textContent = client?.pirate ?? viewerName ?? "";
 
   const clientEl = $("client");
-  clientEl.textContent = client ? `${client.pirate} on ${client.ocean}` : "Not found. Open Puzzle Pirates.";
-  clientEl.classList.toggle("warn", !client);
+  clientEl.textContent = client
+    ? `${client.pirate} on ${client.ocean}${clientOpen ? "" : " (game closed)"}`
+    : "Not found. Open Puzzle Pirates.";
+  clientEl.classList.toggle("warn", !client || !clientOpen);
   $("ocean-row").hidden = !!client;
   $<HTMLSelectElement>("ocean-select").value = settings.manualOcean;
 
@@ -225,7 +250,19 @@ function renderAlerts() {
   $("no-alerts").hidden = alerts.length > 0;
 }
 
+/** True while reading lines written while this pirate wasn't followed (or the app was closed). */
+let catchingUp = false;
+
 function raise(alert: Alert) {
+  if (catchingUp) {
+    // An old line: list it, but no sound, flashing or auto-plank.
+    alert.plank = { state: "skipped", note: "Seen while catching up on the log, so not planked automatically.", at: Date.now() };
+    alerts.unshift(alert);
+    alerts.splice(30);
+    if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
+    renderAlerts();
+    return;
+  }
   alerts.unshift(alert);
   alerts.splice(30);
   if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
@@ -473,8 +510,11 @@ const enemySide = (): "left" | "right" => {
   return settings.cardsReversed && damageMode() === "split" ? "left" : "right";
 };
 
+/** Hands the damage state to the native side, which keeps it for the enemy window and passes it on. */
 function broadcast() {
-  if (enemyOpen) void emit("damage-state", { damage, currentVessel, statsHidden, enemySide: enemySide() });
+  if (settings.layout !== "split") return;
+  const json = JSON.stringify({ damage, currentVessel, currentCrew, statsHidden, enemySide: enemySide(), pirate: client?.pirate ?? null });
+  void invoke("set_damage_state", { json }).catch(() => {});
 }
 
 const battleInProgress = () => {
@@ -491,13 +531,14 @@ async function updateEnemyWindow() {
     enemyOpen = true;
     // If the enemy window doesn't report in, don't leave a blank window: close it and use compact.
     if (enemyHelloTimer) clearTimeout(enemyHelloTimer);
+    // 20 seconds: while you drag or resize a window, Windows pauses the app until you let go.
     enemyHelloTimer = setTimeout(() => {
-      noteError("enemy window", "didn't start within 8 seconds");
+      noteError("enemy window", "didn't start within 20 seconds");
       splitFailed = true;
       void invoke("close_enemy_window").catch(() => {});
       enemyOpen = false;
       renderDamage();
-    }, 8000);
+    }, 20_000);
     try { await invoke("open_enemy_window"); }
     catch (e) {
       noteError("enemy window", String(e));
@@ -520,7 +561,7 @@ function renderDamage() {
   tab.classList.toggle("mode-split", mode === "split");
   $<HTMLDetailsElement>("more-tools").open = mode === "wide" ? true : $<HTMLDetailsElement>("more-tools").open;
 
-  const ctx = { damage, currentVessel, statsHidden, shortStats: mode === "split" };
+  const ctx = { damage, currentVessel, currentCrew, statsHidden, shortStats: mode === "split" };
   if (mode === "compact") compact.render(ctx);
   else { cardUs.render(ctx); if (mode === "wide") cardThem.render(ctx); }
 
@@ -530,14 +571,14 @@ function renderDamage() {
   const note = $("layout-note");
   note.hidden = !(settings.layout === "split" && (splitNoRoom || splitFailed));
   note.textContent = splitFailed
-    ? "The enemy window didn't start, so the compact layout is used. Choose Split again to retry, and please send Copy diagnostics if it keeps happening."
+    ? "The enemy window didn't start in time, so the compact layout is used for now. It tries again when you open the Damage tab or a battle starts. If it keeps happening, please send Copy diagnostics."
     : "There isn't room on the other side of the game for the enemy window, so the compact layout is used for now. It tries again at the next battle.";
   broadcast();
   void updateEnemyWindow();
 }
 
 function damageChanged(post = true) {
-  save("ivt_damage", damage);
+  save(keyed("ivt_damage"), damage);
   renderDamage();
   if (!post || settings.postMode !== "auto" || damage.events.length === 0) return;
   // Wait for a pause in clicking, and post at most every 30 seconds.
@@ -584,19 +625,17 @@ function startBattleDamage(shipType: string, enemy: string) {
   damage = newDamage({ ourShip: damage.ourShip, enemyShip: shipFromLogType(shipType)?.id ?? damage.enemyShip, enemyName: enemy });
   enemyClosedByUser = false; // a new battle brings the enemy window back
   splitNoRoom = false; // and tries Split again
+  splitFailed = false;
   damageChanged(false);
 }
 
-function setVessel(vessel: string | null) {
-  if (vessel === currentVessel) return;
-  if (vessel) onGoingAboard(vessel);
-  else { currentVessel = null; renderDamage(); }
-}
-
-function onGoingAboard(vessel: string) {
-  currentVessel = vessel;
-  const known = vesselTypes[vessel];
-  if (known) { damage.ourShip = known; damageChanged(false); }
+function setAboard(next: Aboard) {
+  if (next.vessel === aboard.vessel && next.crew === aboard.crew) return;
+  aboard = next;
+  currentVessel = next.vessel;
+  currentCrew = next.crew;
+  const known = currentVessel ? vesselTypes[currentVessel] : undefined;
+  if (known && known !== damage.ourShip) { damage.ourShip = known; damageChanged(false); }
   else renderDamage();
 }
 
@@ -606,7 +645,7 @@ function battleEnded(battle: Battle) {
   void updateEnemyWindow();
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
   const fought = battle.melee || Object.keys(battle.greedies).length > 0;
-  if (settings.greedyPost && fought && (battle.result === "won" || battle.result === "lost")) {
+  if (settings.greedyPost && !catchingUp && fought && (battle.result === "won" || battle.result === "lost")) {
     setTimeout(() => void postGreedyCount(battle, false), 3000); // after the booty lines settle
   }
 }
@@ -621,28 +660,74 @@ function countResult(result: string) {
 
 // ---------- Client window and docking ----------
 
+/** Game windows open right now. */
+let openClients: { pirate: string; ocean: string }[] = [];
+/** The log isn't read until the game windows have been checked once, so lines go to the right pirate. */
+let clientChecked = false;
+/** Whether the followed pirate's game window is open. */
+let clientOpen = false;
+const sameClient = (a: { pirate: string; ocean: string } | null, b: { pirate: string; ocean: string } | null) =>
+  !!a && !!b && a.pirate === b.pirate && a.ocean === b.ocean;
+const keyOf = (c: { pirate: string; ocean: string }) => `${c.pirate}@${c.ocean}`.toLowerCase();
+
+/**
+ * Keeps following the same pirate even when another game window is brought to the front. Only
+ * switches when that pirate's window is gone and another is open, or when you pick one in Settings.
+ */
 async function detectClient() {
   try {
     const titles = await invoke<string[]>("find_client_windows");
-    const found = titles.map(parseClientTitle).find((c) => c !== null) ?? null;
-    if (found?.pirate !== client?.pirate || found?.ocean !== client?.ocean) {
-      const before = settings.logPath;
-      client = found;
-      if (client && !settings.logPath) {
-        // A pirate we haven't seen: look for their log beside the last one used.
-        const near = localStorage.getItem("ivt_log_path");
-        const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: client.pirate, ocean: client.ocean }).catch(() => null) : null;
-        if (guess) settings.logPath = guess;
-      }
-      if (settings.logPath !== before) logError = null;
-      logOffset = null; // re-check the log's end for which vessel this pirate is aboard
-      setVessel(null);
-      renderStatus();
-      renderPillage();
+    openClients = titles.map(parseClientTitle).filter((c): c is { pirate: string; ocean: string } => c !== null);
+    let next = client;
+    if (!client || !openClients.some((c) => sameClient(c, client))) {
+      const wanted = localStorage.getItem("ivt_follow");
+      next = openClients.find((c) => keyOf(c) === wanted) ?? openClients[0] ?? client; // keep the last pirate if no game is open
     }
+    clientOpen = !!next && openClients.some((c) => sameClient(c, next));
+    if (!sameClient(next, client) && next) await followClient(next);
+    clientChecked = true;
+    renderFollowing();
+    renderStatus();
   } catch {
     // Not fatal: the ocean can be picked by hand.
   }
+}
+
+/** Switches to following another pirate: their own log, pillage and damage counter. */
+async function followClient(next: { pirate: string; ocean: string }) {
+  rememberOffset();
+  savePillage();
+  save(keyed("ivt_damage"), damage);
+  client = next;
+  localStorage.setItem("ivt_follow", keyOf(next));
+  loadProfile();
+  for (const k of Object.keys(payStatus)) delete payStatus[k];
+  if (!settings.logPath) {
+    // A pirate we haven't seen: look for their log beside the last one used.
+    const near = localStorage.getItem("ivt_log_path");
+    const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: next.pirate, ocean: next.ocean }).catch(() => null) : null;
+    if (guess) settings.logPath = guess;
+  }
+  logError = null;
+  restartLog(); // carry on from where this pirate's log was last read
+  aboard = NOT_ABOARD; currentVessel = null; currentCrew = null;
+  renderStatus();
+  renderPillage();
+  renderDamage();
+}
+
+function renderFollowing() {
+  const row = $("follow-row");
+  row.hidden = openClients.length < 2 && sameClient(openClients[0] ?? null, client);
+  const select = $<HTMLSelectElement>("follow");
+  const options = [...openClients];
+  if (client && !options.some((c) => sameClient(c, client))) options.unshift(client);
+  const want = options.map((c) => `${keyOf(c)}|${c.pirate} on ${c.ocean}${sameClient(c, client) && !clientOpen ? " (game closed)" : ""}`).join(",");
+  if (select.dataset.options !== want) {
+    select.dataset.options = want;
+    select.replaceChildren(...options.map((c) => new Option(`${c.pirate} on ${c.ocean}${sameClient(c, client) && !clientOpen ? " (game closed)" : ""}`, keyOf(c))));
+  }
+  if (client) select.value = keyOf(client);
 }
 
 let docking = false;
@@ -650,27 +735,65 @@ async function dock() {
   const side = mainDockSide();
   if (side === "off" || docking) return;
   docking = true;
-  try { await invoke("dock_to_client", { side }); } catch { /* try again next time */ } finally { docking = false; }
+  try { await invoke("dock_to_client", { side, pirate: client?.pirate ?? null }); } catch { /* try again next time */ } finally { docking = false; }
 }
 
 // ---------- Chat log ----------
 
+/** Where each log file was last read up to, so the app can catch up instead of skipping lines. */
+const logOffsets: Record<string, number> = load("ivt_log_offsets", {});
+/** Catch up at most this much missed log; beyond that, start from the end (it would be very old). */
+const MAX_CATCH_UP = 2 * 1024 * 1024;
+let needsResume = true;
+let lastOffsetSave = 0;
+
+function rememberOffset(force = false) {
+  const path = settings.logPath;
+  if (!path || logOffset === null) return;
+  logOffsets[path] = logOffset;
+  if (force || Date.now() - lastOffsetSave > 10_000) { save("ivt_log_offsets", logOffsets); lastOffsetSave = Date.now(); }
+}
+window.addEventListener("beforeunload", () => rememberOffset(true));
+
+/**
+ * Changes whenever the log being read changes (another pirate, or another file chosen). A read that
+ * started before the change is thrown away, so one log's position is never used on another log
+ * (that replayed old lines as new ones in 0.9.4).
+ */
+let logGeneration = 0;
+const restartLog = () => { logGeneration++; logOffset = null; needsResume = true; };
+
 let reading = false;
 async function readLog() {
   const path = settings.logPath;
-  if (!path || reading) return;
+  if (!path || reading || !clientChecked) return;
   reading = true;
+  const gen = logGeneration;
+  const stale = () => gen !== logGeneration || settings.logPath !== path;
   try {
-    if (logOffset === null) {
-      // New log (app start, or another pirate): check its end for which vessel you're aboard.
+    if (needsResume) {
+      needsResume = false;
+      // Where are we now? Check the log's end for the vessel and any battle still going.
       const tail = splitLines(await invoke<string>("read_log_tail", { path, maxBytes: 512 * 1024 }).catch(() => ""));
-      setVessel(vesselFromLines(tail));
-      // An enemy name saved from an old battle only stays if that battle is still going.
+      if (stale()) return;
+      setAboard(aboardFromLines(tail));
       const enemy = enemyFromLines(tail);
-      if (damage.enemyName && damage.enemyName !== enemy) { damage.enemyName = enemy; damageChanged(false); }
+      if (damage.enemyName !== enemy) { damage.enemyName = enemy; damageChanged(false); }
+      // Then carry on from where this log was last read, if that isn't too far back.
+      const saved = logOffsets[path];
+      logOffset = saved ?? null;
+      catchingUp = saved !== undefined;
     }
+    const startedAt = logOffset;
     const chunk = await invoke<{ text: string; offset: number; size: number }>("read_log", { path, offset: logOffset });
+    if (stale()) return; // switched logs while reading: this chunk belongs to the old one
+    if (catchingUp && startedAt !== null && chunk.size - startedAt > MAX_CATCH_UP) {
+      logOffset = null; // too far behind: skip to the end
+      catchingUp = false;
+      return;
+    }
     logOffset = chunk.offset;
+    rememberOffset();
     if (logError) { logError = null; renderStatus(); }
     if (!chunk.text) return;
     if (lastLineReadAt === null) { lastLineReadAt = Date.now(); renderStatus(); } else lastLineReadAt = Date.now();
@@ -698,13 +821,9 @@ async function readLog() {
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
           break;
-        case "goingAboard":
-          onGoingAboard(event.vessel);
-          break;
         case "session":
         case "ferry":
-          // Logged in again, or took a ferry: not aboard any more, and no battle in progress.
-          setVessel(null);
+          // Logged in again, or took a ferry: no battle in progress.
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           break;
         case "bootyDivided":
@@ -715,7 +834,10 @@ async function readLog() {
           onPaymentEvent(event);
           break;
       }
+      // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
+      setAboard(nextAboard(aboard, event, damage.enemyName));
     }
+    if (chunk.offset >= chunk.size) catchingUp = false; // caught up
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
@@ -728,8 +850,9 @@ async function readLog() {
 async function chooseLog() {
   const picked = await open({ multiple: false, directory: false, title: "Choose your Puzzle Pirates chat log" });
   if (typeof picked !== "string") return;
+  rememberOffset(true);
   settings.logPath = picked;
-  logOffset = null;
+  restartLog();
   logError = null;
   renderStatus();
 }
@@ -870,14 +993,17 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-score]")) 
 }
 window.addEventListener("resize", () => { if (settings.layout === "auto") renderDamage(); });
 
-// The enemy window (Split layout) talks to this window through app events.
-void listen<DamageAction>("damage-action", (e) => dispatch(e.payload));
-void listen<Side>("toggle-stats", (e) => toggleStats(e.payload));
-void listen("enemy-hello", () => {
-  if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
-  broadcast();
+// Clicks from the enemy window (Split layout), passed on by the native side.
+void listen<string>("damage-action-json", (e) => {
+  let msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom" };
+  try { msg = JSON.parse(e.payload); } catch { return; }
+  if (msg.type === "noRoom") { splitNoRoom = true; renderDamage(); return; }
+  if (msg.type === "hello") {
+    if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
+    broadcast();
+  } else if (msg.type === "toggleStats") toggleStats(msg.side);
+  else dispatch(msg);
 });
-void listen("split-no-room", () => { splitNoRoom = true; renderDamage(); });
 void listen("enemy-closed", () => {
   if (enemyOpen) enemyClosedByUser = true; // closed with its ✕, not by the app
   enemyOpen = false;
@@ -915,13 +1041,20 @@ $("summary-post").addEventListener("click", async () => {
 });
 $("checklist-hide").addEventListener("click", () => { localStorage.setItem("ivt_checklist_hidden", "1"); renderStatus(); });
 
+$<HTMLSelectElement>("follow").addEventListener("change", (e) => {
+  const key = (e.target as HTMLSelectElement).value;
+  const next = openClients.find((c) => keyOf(c) === key);
+  if (next && !sameClient(next, client)) void followClient(next).then(() => { clientOpen = true; renderFollowing(); renderStatus(); });
+});
+
 $("diag-btn").addEventListener("click", async () => {
   const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
   const lines = [
     `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
-    `Game window: ${client ? `found (${client.ocean})` : "not found"}`,
+    `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,
+    `Aboard: ${currentVessel ? "named vessel" : currentCrew ? "jobbing, name not known yet" : "no"}; catching up: ${catchingUp ? "yes" : "no"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,

@@ -7,6 +7,7 @@ import { el } from "./util";
 export interface CardContext {
   damage: DamageState;
   currentVessel: string | null;
+  currentCrew?: string | null; // jobbing for this crew; the ship's name comes later
   statsHidden: Record<Side, boolean>;
   shortStats: boolean; // the five most useful rows only (Split layout)
 }
@@ -160,9 +161,11 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
       }
       const name = side === "us" ? c.currentVessel : c.damage.enemyName;
       vessel.classList.toggle("placeholder", !name);
-      const title = name ?? (side === "us" ? "Not aboard a vessel" : "No battle in progress");
+      const jobbing = side === "us" && !name && c.currentCrew ? c.currentCrew : null;
+      const title = name ?? (jobbing ? `Jobbing for ${jobbing}` : side === "us" ? "Not aboard a vessel" : "No battle in progress");
       const sub = name
         ? (v.ship ? v.ship.name : "Choose the ship type above")
+        : jobbing ? "The ship's name appears at the first swordfight"
         : side === "us" ? "Its name shows here once you board" : "Fills in when a battle starts";
       vessel.replaceChildren(title, el("small", { textContent: sub }));
 
@@ -234,7 +237,7 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
         const v = sideView(c.damage, col.side);
         col.refresh();
         const nm = col.side === "us" ? c.currentVessel : c.damage.enemyName;
-        col.name.textContent = nm ?? (col.side === "us" ? "Not aboard" : "No battle");
+        col.name.textContent = nm ?? (col.side === "us" ? (c.currentCrew ? `Jobbing: ${c.currentCrew}` : "Not aboard") : "No battle");
         col.name.classList.toggle("placeholder", !nm);
         col.fill.style.width = `${Math.min(100, v.percent)}%`;
         col.fill.className = `fill${v.maxed ? " maxed" : v.percent >= 66 ? " warm" : ""}`;

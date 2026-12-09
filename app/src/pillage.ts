@@ -42,6 +42,12 @@ export class PillageTracker {
     this.pillage = emptyPillage();
   }
 
+  /** Switches to another pirate's saved pillage (or a fresh one). */
+  loadPillage(saved?: Pillage | null) {
+    this.pillage = saved ?? emptyPillage();
+    this.nextId = Math.max(0, ...this.pillage.battles.map((b) => b.id)) + 1;
+  }
+
   private get current(): Battle | undefined {
     const last = this.pillage.battles.at(-1);
     return last && (last.result === "ongoing" || last.result === "checking") ? last : undefined;

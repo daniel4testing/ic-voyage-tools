@@ -80,7 +80,7 @@ describe("warnings", () => {
   });
 });
 
-import { enemyFromLines, vesselFromLines } from "../src/logparse";
+import { aboardFromLines, enemyFromLines, vesselFromLines } from "../src/logparse";
 
 describe("which vessel you're aboard", () => {
   it("follows boarding, ferries and new log-ins", () => {
@@ -99,5 +99,22 @@ describe("which battle is still going", () => {
     expect(enemyFromLines([start, "[19:40:00] The booty has been divided!"])).toBeNull();
     expect(enemyFromLines([start, "====== 2026/12/9 ======"])).toBeNull();
     expect(enemyFromLines(["[10:00:00] Ye hop on the ferry and are whisked away to Wensleydale..."])).toBeNull();
+  });
+});
+
+describe("jobbing", () => {
+  it("knows you're jobbing, then learns the ship's name at the first grapple", () => {
+    const job = "[22:30:00] Ye accepted the offer to job with 'Midnight Aurora'.";
+    expect(aboardFromLines([job])).toEqual({ vessel: null, crew: "Midnight Aurora" });
+    const battle = [job,
+      "[22:35:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!",
+      "[22:38:23] Tall Mullet has grappled Felonious Bream. A melee breaks out between the crews!"];
+    expect(aboardFromLines(battle)).toEqual({ vessel: "Felonious Bream", crew: "Midnight Aurora" });
+    // Either ship can be the grappler.
+    const other = [job, "[22:35:00] You intercepted the Xebec 'Greedy Shiner'!",
+      "[22:52:14] Felonious Bream has grappled Greedy Shiner. A melee breaks out between the crews!"];
+    expect(aboardFromLines(other).vessel).toBe("Felonious Bream");
+    // A ferry ends it.
+    expect(aboardFromLines([...battle, "[23:00:00] Ye hop on the ferry and are whisked away to Wensleydale..."])).toEqual({ vessel: null, crew: null });
   });
 });

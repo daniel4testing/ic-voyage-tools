@@ -8,7 +8,7 @@ export type LogEvent =
   | { kind: "planked"; pirate: string; by: string; time: string }
   | { kind: "pillageStart"; time: string }
   | { kind: "battleStart"; enemy: string; shipType: string; time: string }
-  | { kind: "melee"; enemy: string; time: string }
+  | { kind: "melee"; enemy: string; grappler: string; time: string }
   | { kind: "greedy"; pirate: string; target: string; time: string }
   | { kind: "plundered"; amount: number; time: string }
   | { kind: "initialCut"; time: string }
@@ -20,6 +20,7 @@ export type LogEvent =
   | { kind: "payFailed"; reason: string; time: string }
   | { kind: "goingAboard"; vessel: string; time: string }
   | { kind: "ferry"; time: string }
+  | { kind: "jobAccepted"; crew: string; time: string }
   | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
@@ -45,7 +46,7 @@ const rules: Rule[] = [
 
   [/^This vessel is now Pillaging\b/, (_m, time) => ({ kind: "pillageStart", time })],
   [/^You (?:have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[1], enemy: m[2], time })],
-  [/^.+ has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", enemy: m[1], time })],
+  [/^(.+) has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", grappler: m[1], enemy: m[2], time })],
   [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],
   [/^Ye received [\d,]+ pieces of eight as your initial cut of the booty!$/, (_m, time) => ({ kind: "initialCut", time })],
   [/^The victors reclaim .+ that had been stolen during the fight\.$/, (_m, time) => ({ kind: "reclaimed", time })],
@@ -57,6 +58,7 @@ const rules: Rule[] = [
   [/^Unable to pay: (.+)$/, (m, time) => ({ kind: "payFailed", reason: m[1], time })],
   [/^Going aboard the (.+)\.\.\.$/, (m, time) => ({ kind: "goingAboard", vessel: m[1], time })],
   [/^Ye hop on the ferry and are whisked away to /, (_m, time) => ({ kind: "ferry", time })],
+  [/^Ye accepted the offer to job with '(.+)'\.$/, (m, time) => ({ kind: "jobAccepted", crew: m[1], time })],
 ];
 
 export function parseLine(line: string): LogEvent | null {
@@ -79,19 +81,55 @@ export function parseClientTitle(title: string): { pirate: string; ocean: string
   return m ? { pirate: m[1], ocean: m[2] } : null;
 }
 
+export interface Aboard {
+  vessel: string | null; // the ship's name, once known
+  crew: string | null; // set when jobbing ("Ye accepted the offer to job with 'Crew'"), before the name is known
+}
+
+export const NOT_ABOARD: Aboard = { vessel: null, crew: null };
+
 /**
- * Which vessel you're aboard, judging from the log: "Going aboard the X..." puts you aboard X;
- * a new log-in section or a ferry means you're not aboard (the game doesn't log you leaving a ship).
+ * Updates where you are from one log event. "Going aboard the X..." puts you aboard X. Taking a job
+ * puts you aboard a ship whose name isn't logged; it's learned at the first grapple, where the
+ * ship that isn't the enemy is ours. A new log-in or a ferry means you're not aboard (the game
+ * doesn't log you leaving a ship).
  */
-export function vesselFromLines(lines: string[], start: string | null = null): string | null {
-  let vessel = start;
+export function nextAboard(state: Aboard, e: LogEvent, enemy: string | null): Aboard {
+  switch (e.kind) {
+    case "goingAboard":
+      return { vessel: e.vessel, crew: null };
+    case "jobAccepted":
+      return { vessel: null, crew: e.crew };
+    case "session":
+    case "ferry":
+      return NOT_ABOARD;
+    case "melee": {
+      if (state.vessel || !enemy) return state;
+      const ours = e.enemy.toLowerCase() === enemy.toLowerCase() ? e.grappler
+        : e.grappler.toLowerCase() === enemy.toLowerCase() ? e.enemy : null;
+      return ours ? { ...state, vessel: ours } : state;
+    }
+    default:
+      return state;
+  }
+}
+
+/** Where you are, judging from a stretch of log lines (used on start-up and when switching pirates). */
+export function aboardFromLines(lines: string[], start: Aboard = NOT_ABOARD): Aboard {
+  let state = start;
+  let enemy: string | null = null;
   for (const line of lines) {
     const e = parseLine(line);
     if (!e) continue;
-    if (e.kind === "goingAboard") vessel = e.vessel;
-    else if (e.kind === "session" || e.kind === "ferry") vessel = null;
+    if (e.kind === "battleStart") enemy = e.enemy;
+    state = nextAboard(state, e, enemy);
   }
-  return vessel;
+  return state;
+}
+
+/** Which vessel you're aboard (name only); see aboardFromLines. */
+export function vesselFromLines(lines: string[], start: string | null = null): string | null {
+  return aboardFromLines(lines, { vessel: start, crew: null }).vessel;
 }
 
 /**
