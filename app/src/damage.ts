@@ -1,11 +1,18 @@
-// The damage counter. Every click is kept as an event, so totals follow the chosen ships
-// (changing a ship afterwards recalculates) and undo is exact.
-import { GUN_DAMAGE, inShots, shipById, type ShipType } from "./ships";
+// The damage counter, Plunderly-style: everything a ship takes is counted in the OTHER ship's
+// cannonballs, because that's what you see in battle ("3 more large balls and we're maxed").
+import { GUN_DAMAGE, shipById, type ShipType } from "./ships";
 
-export type DamageEvent = "shotUs" | "shotThem" | "ram" | "rockUs" | "rockThem";
+export type Side = "us" | "them";
+export type HitKind = "shot" | "rock" | "ram";
+
+export interface DamageEvent {
+  side: Side; // the ship that took it
+  kind: HitKind;
+  count: number; // 1 or 2 for shots, 1 otherwise
+}
 
 export interface DamageState {
-  ourShip: string | null; // ship id
+  ourShip: string | null;
   enemyShip: string | null;
   enemyName: string | null;
   events: DamageEvent[];
@@ -18,50 +25,79 @@ export const newDamage = (prev?: Partial<DamageState>): DamageState => ({
   events: [],
 });
 
-export interface SideTotals {
-  damage: number; // small-shot units
-  shots: number;
-  rams: number;
-  rocks: number;
+export const other = (side: Side): Side => (side === "us" ? "them" : "us");
+export const shipOf = (d: DamageState, side: Side) => shipById(side === "us" ? d.ourShip : d.enemyShip);
+
+/** Damage taken in small-shot units: shots from the attacker's cannons, rams by the attacker, rocks by size. */
+export function damageTaken(d: DamageState, side: Side): number {
+  const self = shipOf(d, side);
+  const attacker = shipOf(d, other(side));
+  let total = 0;
+  for (const e of d.events) {
+    if (e.side !== side) continue;
+    if (e.kind === "shot") total += e.count * (attacker ? GUN_DAMAGE[attacker.gun] : 1);
+    else if (e.kind === "ram") total += e.count * (attacker?.ram ?? 0);
+    else total += e.count * (self?.rock ?? 0);
+  }
+  return total;
 }
 
-/** Damage each ship has taken. A ram hurts both ships: each takes the other's ram damage. */
-export function totals(d: DamageState): { us: SideTotals; them: SideTotals } {
-  const us = shipById(d.ourShip);
-  const them = shipById(d.enemyShip);
-  const count = (e: DamageEvent) => d.events.filter((x) => x === e).length;
-  const shotUs = count("shotUs"), shotThem = count("shotThem"), rams = count("ram"), rockUs = count("rockUs"), rockThem = count("rockThem");
+export interface SideView {
+  ship: ShipType | null;
+  attacker: ShipType | null;
+  /** Pillage max in the attacker's cannonballs (null until both ships are chosen). */
+  maxAt: number | null;
+  /** Damage taken, in the attacker's cannonballs. */
+  shotsTaken: number;
+  percent: number; // of the swordfight max
+  maxed: boolean;
+}
+
+const tidy = (n: number) => Math.round(n * 100) / 100;
+
+export function sideView(d: DamageState, side: Side): SideView {
+  const ship = shipOf(d, side);
+  const attacker = shipOf(d, other(side));
+  const unit = attacker ? GUN_DAMAGE[attacker.gun] : 1;
+  const taken = damageTaken(d, side);
+  const maxAt = ship && attacker ? tidy(ship.maxSf / unit) : null;
+  const shotsTaken = tidy(taken / unit);
+  const percent = ship ? Math.round((taken / ship.maxSf) * 100) : 0;
+  return { ship, attacker, maxAt, shotsTaken, percent, maxed: !!ship && taken >= ship.maxSf - 1e-9 };
+}
+
+export function addHit(d: DamageState, side: Side, kind: HitKind, count = 1) {
+  d.events.push({ side, kind, count });
+}
+
+/** Undo the last click of this exact button (e.g. the last "Two Shots" on our ship). */
+export function undoHit(d: DamageState, side: Side, kind: HitKind, count = 1): boolean {
+  for (let i = d.events.length - 1; i >= 0; i--) {
+    const e = d.events[i];
+    if (e.side === side && e.kind === kind && e.count === count) {
+      d.events.splice(i, 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Swap the two cards: ships and the damage each has taken. */
+export function reverse(d: DamageState): DamageState {
   return {
-    us: {
-      damage: shotUs * (them ? GUN_DAMAGE[them.gun] : 1) + rams * (them?.ram ?? 0) + rockUs * (us?.rock ?? 0),
-      shots: shotUs, rams, rocks: rockUs,
-    },
-    them: {
-      damage: shotThem * (us ? GUN_DAMAGE[us.gun] : 1) + rams * (us?.ram ?? 0) + rockThem * (them?.rock ?? 0),
-      shots: shotThem, rams, rocks: rockThem,
-    },
+    ourShip: d.enemyShip,
+    enemyShip: d.ourShip,
+    enemyName: d.enemyName,
+    events: d.events.map((e) => ({ ...e, side: other(e.side) })),
   };
 }
 
-/** Shots from `attacker` still needed for `target` to reach a damage level (rounded up, never below 0). */
-export function shotsLeft(target: ShipType, attacker: ShipType, taken: number, level: "maxSf" | "full"): number {
-  return Math.max(0, Math.ceil(inShots(target[level] - taken, attacker.gun) - 1e-9));
+function describeSide(label: string, v: SideView): string {
+  if (v.maxAt === null) return `${label}: ${v.shotsTaken} shots`;
+  return v.maxed ? `${label}: MAXED (${v.shotsTaken}/${v.maxAt})` : `${label}: ${v.shotsTaken}/${v.maxAt} (${v.percent}%)`;
 }
 
-const pct = (n: number, of: number) => Math.min(999, Math.round((n / of) * 100));
-
-/** The vessel chat line, using only characters the app is allowed to type. */
+/** The score line for vessel chat or the clipboard, using only characters the app may type. */
 export function damageMessage(d: DamageState): string {
-  const us = shipById(d.ourShip);
-  const them = shipById(d.enemyShip);
-  const t = totals(d);
-  const side = (label: string, ship: ShipType | null, attacker: ShipType | null, taken: number) => {
-    if (!ship) return `${label}: ${round(taken)} dmg`;
-    const left = attacker ? shotsLeft(ship, attacker, taken, "maxSf") : null;
-    const tail = taken >= ship.maxSf ? "MAXED" : left !== null ? `${left} ${left === 1 ? "shot" : "shots"} to max` : "";
-    return `${label}: ${pct(taken, ship.maxSf)}% of max${tail ? ` (${tail})` : ""}`;
-  };
-  return `Damage - ${side("us", us, them, t.us.damage)}, ${side("them", them, us, t.them.damage)}`;
+  return `Damage - ${describeSide("us", sideView(d, "us"))}, ${describeSide("them", sideView(d, "them"))}`;
 }
-
-export const round = (n: number) => Math.round(n * 100) / 100;

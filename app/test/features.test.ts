@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { damageMessage, newDamage, shotsLeft, totals } from "../src/damage";
-import { shipById, shipFromLogType } from "../src/ships";
+import { addHit, damageMessage, newDamage, reverse, sideView, undoHit } from "../src/damage";
+import { shipFromLogType } from "../src/ships";
 import { parseLine } from "../src/logparse";
 import { DEFAULT_RULES, PillageTracker, computePayouts, type Pillage } from "../src/pillage";
 
@@ -111,39 +111,53 @@ describe("greedy pay", () => {
 });
 
 describe("damage counter", () => {
-  it("uses each ship's cannon size, ram and rock damage", () => {
-    const d = { ...newDamage(), ourShip: "war-frigate", enemyShip: "xebec" };
-    d.events.push("shotUs", "shotUs", "shotThem", "ram", "rockThem");
-    const t = totals(d);
-    // We take two medium balls (1.5 each) plus the xebec's ram (2.5).
-    expect(t.us.damage).toBe(5.5);
-    // They take one large ball (2) plus our ram (3) plus their own rock damage (1.75).
-    expect(t.them.damage).toBe(6.75);
+  const battle = (us: string, them: string) => ({ ...newDamage(), ourShip: us, enemyShip: them });
+
+  it("counts max in the other ship's cannonballs", () => {
+    const wfVsWf = battle("war-frigate", "war-frigate");
+    expect(sideView(wfVsWf, "us").maxAt).toBe(15);
+    const sloopVsSloop = battle("sloop", "sloop");
+    expect(sideView(sloopVsSloop, "them").maxAt).toBe(6);
+    // A war frigate under a xebec's medium guns: 30 / 1.5 = 20 to max.
+    expect(sideView(battle("war-frigate", "xebec"), "us").maxAt).toBe(20);
   });
 
-  it("counts shots left to max and to sink", () => {
-    const xebec = shipById("xebec")!;
-    const wf = shipById("war-frigate")!;
-    expect(shotsLeft(xebec, wf, 0, "maxSf")).toBe(11); // 21 / 2, rounded up
-    expect(shotsLeft(xebec, wf, 20, "maxSf")).toBe(1);
-    expect(shotsLeft(xebec, wf, 22, "maxSf")).toBe(0);
-    expect(shotsLeft(wf, xebec, 0, "full")).toBe(34); // 50 / 1.5, rounded up
+  it("adds shots, two-shot clicks, rocks and rams", () => {
+    const d = battle("war-frigate", "war-frigate");
+    addHit(d, "them", "shot", 2);
+    addHit(d, "them", "shot", 1);
+    expect(sideView(d, "them")).toMatchObject({ shotsTaken: 3, percent: 20, maxed: false });
+    addHit(d, "them", "ram");   // our ram: 3 small = 1.5 large balls
+    addHit(d, "them", "rock");  // war frigate on rocks: 2.5 small = 1.25 large balls
+    expect(sideView(d, "them").shotsTaken).toBe(5.75);
   });
 
-  it("recalculates when a ship is changed after the fact, and undoes exactly", () => {
-    const d = { ...newDamage(), ourShip: "sloop", enemyShip: "sloop" };
-    d.events.push("shotUs", "shotUs");
-    expect(totals(d).us.damage).toBe(2);
-    d.enemyShip = "war-frigate";
-    expect(totals(d).us.damage).toBe(4);
-    d.events.pop();
-    expect(totals(d).us.damage).toBe(2);
+  it("marks maxed at the line", () => {
+    const d = battle("sloop", "sloop");
+    for (let i = 0; i < 3; i++) addHit(d, "us", "shot", 2);
+    expect(sideView(d, "us")).toMatchObject({ shotsTaken: 6, maxAt: 6, percent: 100, maxed: true });
   });
 
-  it("writes a plain vessel chat message", () => {
-    const d = { ...newDamage(), ourShip: "war-frigate", enemyShip: "xebec" };
-    d.events.push("shotThem", "shotThem", "shotThem", "shotUs");
-    expect(damageMessage(d)).toBe("Damage - us: 5% of max (19 shots to max), them: 29% of max (8 shots to max)");
+  it("undoes the last click of that button only", () => {
+    const d = battle("sloop", "sloop");
+    addHit(d, "us", "shot", 2); addHit(d, "us", "shot", 1); addHit(d, "us", "rock");
+    expect(undoHit(d, "us", "shot", 2)).toBe(true);
+    expect(d.events).toEqual([{ side: "us", kind: "shot", count: 1 }, { side: "us", kind: "rock", count: 1 }]);
+    expect(undoHit(d, "them", "shot", 1)).toBe(false);
+  });
+
+  it("reverses the cards with their damage", () => {
+    const d = battle("sloop", "war-frigate");
+    addHit(d, "us", "shot", 1);
+    const r = reverse(d);
+    expect(r).toMatchObject({ ourShip: "war-frigate", enemyShip: "sloop" });
+    expect(sideView(r, "them").shotsTaken).toBe(1);
+  });
+
+  it("writes a plain score line", () => {
+    const d = battle("war-frigate", "xebec");
+    addHit(d, "them", "shot", 2); addHit(d, "us", "shot", 1);
+    expect(damageMessage(d)).toBe("Damage - us: 1/20 (5%), them: 2/10.5 (19%)");
     expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(damageMessage(d))).toBe(true);
   });
 

@@ -78,61 +78,33 @@
 
     <!-- Damage -->
     <section id="tab-damage" class="tab" hidden>
-      <div class="record">
-        <span id="record-wl"></span>
+      <div class="cards2">
+        <section class="ship-card us" id="card-us"></section>
+        <section class="ship-card them" id="card-them"></section>
       </div>
 
-      <section class="ship-card" data-side="us">
-        <div class="card-head">
-          <h2>Our ship</h2>
-          <span id="our-vessel" class="quiet"></span>
+      <section class="score-panel">
+        <div class="wl">
+          <div class="counter win"><span class="lbl">Wins</span><button data-score="wins" data-delta="-1" aria-label="One fewer win">−</button><b id="wins">0</b><button data-score="wins" data-delta="1" aria-label="One more win">+</button></div>
+          <div class="counter loss"><span class="lbl">Losses</span><button data-score="losses" data-delta="-1" aria-label="One fewer loss">−</button><b id="losses">0</b><button data-score="losses" data-delta="1" aria-label="One more loss">+</button></div>
         </div>
-        <div class="picker" id="pick-us"></div>
-        <div class="meter"><div class="fill" id="fill-us"></div><div class="mark" id="mark-us"></div></div>
-        <p class="readout" id="read-us"></p>
-        <p class="info" id="info-us"></p>
-        <div class="btns">
-          <button class="hit" data-event="shotUs">+ Shot taken</button>
-          <button class="hit" data-event="rockUs">+ Rock</button>
+        <div class="tools">
+          <button id="copy-btn" class="tool">Copy score</button>
+          <button id="post-btn" class="tool">Post to vessel</button>
+          <button id="reverse-btn" class="tool">Reverse cards</button>
+          <button id="reset-btn" class="tool danger">Reset damage</button>
+          <button id="reset-score-btn" class="tool danger">Reset score</button>
         </div>
-      </section>
-
-      <button class="hit ram" data-event="ram">+ Ram (damages both ships)</button>
-
-      <section class="ship-card" data-side="them">
-        <div class="card-head">
-          <h2>Enemy</h2>
-          <span id="enemy-name" class="quiet"></span>
-        </div>
-        <div class="picker" id="pick-them"></div>
-        <div class="meter"><div class="fill" id="fill-them"></div><div class="mark" id="mark-them"></div></div>
-        <p class="readout" id="read-them"></p>
-        <p class="info" id="info-them"></p>
-        <div class="btns">
-          <button class="hit" data-event="shotThem">+ Shot taken</button>
-          <button class="hit" data-event="rockThem">+ Rock</button>
-        </div>
-      </section>
-
-      <div class="actions">
-        <button id="undo-btn" class="secondary">Undo</button>
-        <button id="reset-btn" class="link">Reset damage</button>
-      </div>
-      <div class="form">
-        <label>Post to vessel chat
+        <label class="post-mode">Post to vessel chat
           <select id="post-mode">
-            <option value="off">Never</option>
             <option value="button">When I press Post</option>
             <option value="auto">Automatically after changes</option>
+            <option value="off">Never</option>
           </select>
         </label>
-      </div>
-      <div class="actions">
-        <button id="post-btn" class="primary">Post now</button>
-        <span id="post-preview" class="quiet small"></span>
-      </div>
-      <p id="post-status" class="summary"></p>
-      <p class="hint">Ship figures from YPPedia's ship damage tables. The meter's line marks the swordfight max; the full bar is full damage.</p>
+        <p id="post-status" class="quiet small"></p>
+      </section>
+      <p class="hint">Max and sink are counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures from YPPedia.</p>
     </section>
 
     <!-- Settings -->

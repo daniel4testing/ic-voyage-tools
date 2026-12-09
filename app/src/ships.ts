@@ -11,6 +11,9 @@ export interface ShipType {
   shotsPerSide: number;
   movesPerTurn: number;
   maxCrew: number;
+  maxSwabbies: number;
+  mass: number;
+  volume: number;
   sizeClass: SizeClass;
   maxSf: number; // damage at which the swordfight/rumble penalty is largest ("maxed")
   full: number; // full damage (sinks where sinking applies)
@@ -21,20 +24,20 @@ export interface ShipType {
 export const GUN_DAMAGE: Record<Gun, number> = { small: 1, medium: 1.5, large: 2 };
 
 export const SHIPS: ShipType[] = [
-  { id: "sloop", name: "Sloop", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 7, sizeClass: "small", maxSf: 6, full: 10, ram: 0.5, rock: 0.5 },
-  { id: "cutter", name: "Cutter", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
-  { id: "dhow", name: "Dhow", gun: "medium", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
-  { id: "fanchuan", name: "Fanchuan", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 12, sizeClass: "small", maxSf: 7.875, full: 13.125, ram: 0.5, rock: 0.65625 },
-  { id: "longship", name: "Longship", gun: "small", shotsPerSide: 2, movesPerTurn: 4, maxCrew: 15, sizeClass: "medium", maxSf: 9, full: 15, ram: 0.5, rock: 0.75 },
-  { id: "baghlah", name: "Baghlah", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 18, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
-  { id: "merchant-brig", name: "Merchant brig", gun: "medium", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 20, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
-  { id: "junk", name: "Junk", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 18, sizeClass: "medium", maxSf: 15, full: 25, ram: 1.5, rock: 1.25 },
-  { id: "war-brig", name: "War brig", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 30, sizeClass: "medium", maxSf: 15, full: 25, ram: 2, rock: 1.25 },
-  { id: "merchant-galleon", name: "Merchant galleon", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 30, sizeClass: "large", maxSf: 18, full: 30, ram: 2.5, rock: 1.5 },
-  { id: "xebec", name: "Xebec", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 45, sizeClass: "large", maxSf: 21, full: 35, ram: 2.5, rock: 1.75 },
-  { id: "war-galleon", name: "War galleon", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 40, sizeClass: "large", maxSf: 15, full: 25, ram: 2.5, rock: 1.25 },
-  { id: "war-frigate", name: "War frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 75, sizeClass: "large", maxSf: 30, full: 50, ram: 3, rock: 2.5 },
-  { id: "grand-frigate", name: "Grand frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 159, sizeClass: "grand", maxSf: 36, full: 60, ram: 4, rock: 3 },
+  { id: "sloop", name: "Sloop", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 7, maxSwabbies: 5, mass: 13500, volume: 20250, sizeClass: "small", maxSf: 6, full: 10, ram: 0.5, rock: 0.5 },
+  { id: "cutter", name: "Cutter", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, maxSwabbies: 10, mass: 40500, volume: 60750, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
+  { id: "dhow", name: "Dhow", gun: "medium", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, maxSwabbies: 10, mass: 13500, volume: 20250, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
+  { id: "fanchuan", name: "Fanchuan", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 12, maxSwabbies: 10, mass: 13500, volume: 20250, sizeClass: "small", maxSf: 7.875, full: 13.125, ram: 0.5, rock: 0.65625 },
+  { id: "longship", name: "Longship", gun: "small", shotsPerSide: 2, movesPerTurn: 4, maxCrew: 15, maxSwabbies: 13, mass: 13500, volume: 20250, sizeClass: "medium", maxSf: 9, full: 15, ram: 0.5, rock: 0.75 },
+  { id: "baghlah", name: "Baghlah", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 18, maxSwabbies: 16, mass: 18000, volume: 27000, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
+  { id: "merchant-brig", name: "Merchant brig", gun: "medium", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 20, maxSwabbies: 18, mass: 90000, volume: 135000, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
+  { id: "junk", name: "Junk", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 18, maxSwabbies: 16, mass: 18000, volume: 27000, sizeClass: "medium", maxSf: 15, full: 25, ram: 1.5, rock: 1.25 },
+  { id: "war-brig", name: "War brig", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 30, maxSwabbies: 22, mass: 54000, volume: 81000, sizeClass: "medium", maxSf: 15, full: 25, ram: 2, rock: 1.25 },
+  { id: "merchant-galleon", name: "Merchant galleon", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 30, maxSwabbies: 28, mass: 270000, volume: 405000, sizeClass: "large", maxSf: 18, full: 30, ram: 2.5, rock: 1.5 },
+  { id: "xebec", name: "Xebec", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 45, maxSwabbies: 36, mass: 121500, volume: 182250, sizeClass: "large", maxSf: 21, full: 35, ram: 2.5, rock: 1.75 },
+  { id: "war-galleon", name: "War galleon", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 40, maxSwabbies: 32, mass: 90000, volume: 135000, sizeClass: "large", maxSf: 15, full: 25, ram: 2.5, rock: 1.25 },
+  { id: "war-frigate", name: "War frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 75, maxSwabbies: 54, mass: 216000, volume: 324000, sizeClass: "large", maxSf: 30, full: 50, ram: 3, rock: 2.5 },
+  { id: "grand-frigate", name: "Grand frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 159, maxSwabbies: 75, mass: 540000, volume: 810000, sizeClass: "grand", maxSf: 36, full: 60, ram: 4, rock: 3 },
 ];
 
 const byId = new Map(SHIPS.map((s) => [s.id, s]));
