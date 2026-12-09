@@ -1,6 +1,8 @@
-# Builds the Windows installer and publishes it as a GitHub release.
+# Builds the Windows installer and publishes it as a GitHub release, signed for in-app updates.
 # Run it from the Actions tab: "Build app" → "Run workflow".
 # The release is named after the version in app/src-tauri/tauri.conf.json.
+# Needs two repository secrets (see SETUP.md step 11): TAURI_SIGNING_PRIVATE_KEY and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 name: Build app
 
 on:
@@ -21,6 +23,21 @@ jobs:
           if (Select-String -Path app/src/config.ts -Pattern "REPLACE_ME" -Quiet) {
             throw "Put your Worker address in app/src/config.ts before building."
           }
+
+      - name: Check the update signing key is set
+        shell: pwsh
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:KEY) {
+            throw "Add the TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets first (SETUP.md step 11)."
+          }
+
+      - name: Point in-app updates at this repository
+        shell: pwsh
+        run: |
+          $conf = "app/src-tauri/tauri.conf.json"
+          (Get-Content $conf -Raw).Replace("GITHUB_REPOSITORY", "${{ github.repository }}") | Set-Content $conf -NoNewline
 
       - uses: actions/setup-node@v4
         with:
@@ -44,10 +61,14 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: app
           tagName: app-v__VERSION__
           releaseName: "IC's Voyage Tools v__VERSION__"
-          releaseBody: "Download the file ending in -setup.exe below and run it."
+          releaseBody: "New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself."
           releaseDraft: false
           prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
