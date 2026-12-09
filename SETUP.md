@@ -35,7 +35,7 @@ Write these down in a private note. The last two are secret, so never post them 
 
 1. On the database page, open the **Console** tab.
 2. In GitHub, open `worker/migrations/0001_blocklist.sql`, copy all of it, paste it into the console and click **Execute**.
-3. Do the same with `worker/migrations/0002_audit_detail.sql`.
+3. Do the same with `worker/migrations/0002_audit_detail.sql`, then `worker/migrations/0003_list_version.sql`.
 4. Check: the database now lists the tables `blocklist_entries` and `blocklist_audit`.
 
 ## 4. Fill in your IDs
@@ -101,7 +101,7 @@ It should say "Done". Do this again whenever the `/block` options change.
 
 1. In GitHub, open `app/src/config.ts`, click the pencil icon, and replace the address with your Worker URL (no slash at the end). Commit.
 2. Go to the repository's **Actions** tab. If GitHub asks, click to enable workflows.
-3. Pick **Build app** on the left, click **Run workflow**, then the green **Run workflow** button.
+3. Pick **Build app** on the left, click **Run workflow**, type a short "What's new" note if you like (officers see it in the update banner), then click the green **Run workflow** button.
 4. Wait about 10–15 minutes for the first build (later builds are faster). A green check means it worked.
 5. Open the repository's **Releases** (right side of the front page). Download the file ending in `-setup.exe` and run it.
 6. Windows will warn that the app is from an unknown publisher, because it isn't code-signed. Click **More info → Run anyway**.
@@ -120,6 +120,10 @@ The app updates itself from your GitHub releases, but only installs updates sign
 4. Run **Build app**. The release now includes `latest.json`, which installed apps check.
 
 Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arrive through the app.
+
+## Database updates
+
+When a new zip adds a file in `worker/migrations/`, paste it into the D1 console as in step 3. Run each one only once, in order. (For 0.9.0: run `0003_list_version.sql`; that one is harmless if run twice.)
 
 ## Installing updates from a new zip
 

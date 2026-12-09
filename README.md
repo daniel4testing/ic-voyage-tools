@@ -40,6 +40,8 @@ Officers download the installer from the repository's **Releases** page. On firs
 
 The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.
 
+On first run the Warnings tab shows a **Getting started** list (chat logging, sign-in, chat log, game, dock) that ticks itself off. Each pirate has its own chat log: when you switch pirates, the app uses that pirate's log, finding it next to your other logs if you haven't chosen it before. **Settings → Copy diagnostics** copies details for bug reports.
+
 The window has four tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter) and **Settings**. In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
 
 ### Pillage and greedy pay
@@ -55,6 +57,8 @@ Greedy hits are counted per pirate per battle. **Pay rules** (saved per computer
 
 When a battle ends (swordfight or rumble), the app can post the greedy count to vessel chat (this battle, then the pillage total), or you can post it with **Post greedy count now**. Long lists are split over several lines.
 
+When the booty is divided, a **Pillage summary** shows battles won and lost, plunder from wins, greedies (and the top greedier), the pillage's length and greedy pay sent, with **Copy** and **Post to vessel**.
+
 You never pay yourself. **Pay greedies** shows the total, asks once, then types `/pay Name amount` for each pirate in turn, waiting for the game's "Success" line (up to a minute, in case the game asks you to confirm) before the next. Payments that fail are listed with the game's reason, and anyone already paid is skipped if you run it again. The pillage is saved, so closing the app doesn't lose the counts.
 
 ### Damage counter
@@ -67,7 +71,7 @@ The enemy's type is filled in from the log when a battle starts, and our ship is
 
 ### Updates
 
-From 0.8.0 the app checks this repository's GitHub releases when it starts and every six hours. When there's a newer version it shows **Install and restart**; Settings can switch to installing automatically at startup, and has **Check for updates**. Only updates signed with the maintainer's key are installed (see `docs/SECURITY.md`).
+From 0.8.0 the app checks this repository's GitHub releases when it starts and every six hours. When there's a newer version it shows **Install and restart** and, under **What's new**, the notes typed into the **Build app** run; Settings can switch to installing automatically at startup, and has **Check for updates**. Only updates signed with the maintainer's key are installed (see `docs/SECURITY.md`).
 
 ### Damage layouts and shortcuts
 
