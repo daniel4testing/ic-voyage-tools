@@ -108,6 +108,10 @@ It should say "Done". Do this again whenever the `/block` options change.
 
 To release a new version later, change `"version"` in `app/src-tauri/tauri.conf.json` (e.g. `0.1.0` → `0.1.1`), commit, and run the workflow again.
 
+## Installing updates from a new zip
+
+Update zips leave out `worker/wrangler.toml` and `app/src/config.ts`, so uploading everything can't overwrite your IDs and Worker address. Upload the rest as before; files with the same name are replaced.
+
 ## If something goes wrong
 
 - **Build fails with a name error:** the Cloudflare project name must be exactly `ic-voyage-tools`.

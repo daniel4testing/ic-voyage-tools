@@ -39,6 +39,15 @@ Officers download the installer from the repository's **Releases** page. On firs
 
 The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.
 
+### Auto-plank
+
+Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
+
+- the Puzzle Pirates window is the one in front (it never types into another window), and
+- someone has used the keyboard or mouse in the last 5 minutes (the game's rules forbid unattended use).
+
+Otherwise the warning shows **Plank now**, which brings the game to the front and planks. The app watches for the game's "forced X to walk the plank" line to confirm, and says so if no confirmation arrives within 15 seconds (for example, no plank rights on that ship, or text already in the chat box). Applications never trigger a plank, since the pirate isn't aboard.
+
 ## Development
 
 ```bash
