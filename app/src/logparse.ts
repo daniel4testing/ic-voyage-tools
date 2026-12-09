@@ -10,7 +10,7 @@ export type LogEvent =
   | { kind: "battleStart"; enemy: string; shipType: string; time: string }
   | { kind: "melee"; enemy: string; time: string }
   | { kind: "greedy"; pirate: string; target: string; time: string }
-  | { kind: "plundered"; time: string }
+  | { kind: "plundered"; amount: number; time: string }
   | { kind: "initialCut"; time: string }
   | { kind: "reclaimed"; time: string }
   | { kind: "disengaged"; time: string }
@@ -44,7 +44,7 @@ const rules: Rule[] = [
   [/^This vessel is now Pillaging\b/, (_m, time) => ({ kind: "pillageStart", time })],
   [/^You (?:have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[1], enemy: m[2], time })],
   [/^.+ has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", enemy: m[1], time })],
-  [/^The victors plundered .+ from the defeated vessel\.$/, (_m, time) => ({ kind: "plundered", time })],
+  [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],
   [/^Ye received [\d,]+ pieces of eight as your initial cut of the booty!$/, (_m, time) => ({ kind: "initialCut", time })],
   [/^The victors reclaim .+ that had been stolen during the fight\.$/, (_m, time) => ({ kind: "reclaimed", time })],
   [/^.+ disengaged from the battle\.$/, (_m, time) => ({ kind: "disengaged", time })],

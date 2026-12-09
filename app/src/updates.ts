@@ -13,10 +13,16 @@ const autoInstall = {
 };
 
 let pending: Update | null = null;
+/** For Settings → Copy diagnostics. */
+export let lastUpdateError: string | null = null;
 let installing = false;
 
-function banner(text: string, showButtons: boolean) {
+function banner(text: string, showButtons: boolean, notes?: string) {
   $("update-banner").hidden = false;
+  // The release text has the notes first, then "---" and install help that isn't needed here.
+  const clean = (notes ?? "").replace(/\r/g, "").split(/\n-{3,}\s*\n/)[0].trim();
+  $("update-notes-wrap").hidden = !clean;
+  $("update-notes").textContent = clean.slice(0, 1500);
   $("update-text").textContent = text;
   $("update-install").hidden = !showButtons;
   $("update-later").hidden = !showButtons;
@@ -56,9 +62,10 @@ export async function checkForUpdate(opts: { startup?: boolean; manual?: boolean
     pending = update;
     status.textContent = `Version ${update.version} is available.`;
     if (opts.startup && autoInstall.on) await install(update);
-    else banner(`Version ${update.version} is available.`, true);
+    else banner(`Version ${update.version} is available.`, true, update.body);
   } catch (e) {
     if (opts.manual) status.textContent = `Couldn't check for updates: ${String(e)}`;
+    lastUpdateError = String(e);
   }
 }
 

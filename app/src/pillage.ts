@@ -9,11 +9,13 @@ export interface Battle {
   result: BattleResult;
   melee: boolean;
   greedies: Record<string, number>; // pirate → greedy hits in this battle
+  plunder?: number; // PoE the victors took (ours when won, theirs when lost)
 }
 
 export interface Pillage {
   startedAt: string | null;
   ended: boolean; // the booty has been divided
+  endedAt?: string;
   battles: Battle[];
   /** Who was planked or left during the pillage (last status wins). */
   crew: Record<string, "aboard" | "left" | "planked">;
@@ -91,6 +93,7 @@ export class PillageTracker {
       }
       case "plundered":
         if (this.current) {
+          this.current.plunder = event.amount;
           this.current.result = "checking";
           this.linesSincePlunder = 0;
           return true;
@@ -121,6 +124,7 @@ export class PillageTracker {
         this.settleCheck();
         if (this.pillage.battles.length === 0 && this.pillage.startedAt === null) return false;
         this.pillage.ended = true;
+        this.pillage.endedAt = event.time;
         return true;
       case "boarded":
         this.pillage.crew[event.pirate] = "aboard";
@@ -238,4 +242,57 @@ export function greedyCountLines(p: Pillage, battle: Battle | null, battles: Pay
   const total = listCounts(countGreedies(p, battles));
   if (total.length) lines.push(...chunk("Greedy total", total, max));
   return lines;
+}
+
+// ---------- End-of-pillage summary ----------
+
+export interface PillageSummary {
+  battles: number;
+  won: number;
+  lost: number;
+  plunder: number; // from won battles
+  greedies: number;
+  top: { pirate: string; greedies: number } | null;
+  minutes: number | null;
+  paid: number;
+}
+
+const toSeconds = (t: string) => {
+  const [h, m, s] = t.split(":").map(Number);
+  return h * 3600 + m * 60 + s;
+};
+
+export function summarize(p: Pillage, paid: Record<string, number>): PillageSummary {
+  const won = p.battles.filter((b) => b.result === "won");
+  const counts = countGreedies(p, "all");
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  const start = p.startedAt ?? p.battles[0]?.startedAt ?? null;
+  let minutes: number | null = null;
+  if (start && p.endedAt) {
+    let secs = toSeconds(p.endedAt) - toSeconds(start);
+    if (secs < 0) secs += 86400; // went past midnight
+    minutes = Math.round(secs / 60);
+  }
+  return {
+    battles: p.battles.length,
+    won: won.length,
+    lost: p.battles.filter((b) => b.result === "lost" || b.result === "sunk").length,
+    plunder: won.reduce((s, b) => s + (b.plunder ?? 0), 0),
+    greedies: Object.values(counts).reduce((s, n) => s + n, 0),
+    top: top ? { pirate: top[0], greedies: top[1] } : null,
+    minutes,
+    paid: Object.values(paid).reduce((s, n) => s + n, 0),
+  };
+}
+
+const fmtPoe = (n: number) => n.toLocaleString("en-US");
+const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+
+/** The summary as chat lines, each short enough to type. */
+export function summaryLines(s: PillageSummary): string[] {
+  const first = [`Pillage summary: ${s.battles} ${s.battles === 1 ? "battle" : "battles"}, ${s.won} won, ${s.lost} lost`];
+  if (s.minutes !== null) first.push(`in ${fmtTime(s.minutes)}`);
+  const second = [`Plunder ${fmtPoe(s.plunder)} PoE`, `${s.greedies} ${s.greedies === 1 ? "greedy" : "greedies"}`];
+  if (s.top) second.push(`top greedy: ${s.top.pirate} (${s.top.greedies})`);
+  return [`${first.join(" ")}.`, `${second.join(", ")}.`];
 }

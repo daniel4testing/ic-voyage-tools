@@ -255,3 +255,22 @@ body.enemy-window .hint { margin-top: 0.6rem; }
   padding: 0.5rem 0.9rem; background: #2a3f2f; border-bottom: 1px solid var(--good); font-size: 0.88rem; }
 .update-actions { display: inline-flex; gap: 0.7rem; align-items: center; }
 .small-btn { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+
+/* Getting started checklist */
+.checklist ol { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.35rem; }
+.checklist li { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.9rem; }
+.checklist li .tick { width: 1.1rem; flex: 0 0 auto; font-weight: 700; color: var(--salt); }
+.checklist li.done { color: var(--salt); }
+.checklist li.done .tick { color: var(--good); }
+.checklist li .how { color: var(--salt); font-size: 0.8rem; display: block; }
+
+/* Pillage summary */
+.summary-card .summary-list { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0.3rem 0 0.7rem; font-size: 0.9rem; }
+.summary-card dt { color: var(--salt); }
+.summary-card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary-card .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+
+/* Update notes */
+.update-notes { flex-basis: 100%; font-size: 0.85rem; }
+.update-notes summary { cursor: pointer; color: var(--good); }
+.update-notes p { margin: 0.3rem 0 0; white-space: pre-wrap; color: var(--parchment); }

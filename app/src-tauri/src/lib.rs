@@ -45,6 +45,57 @@ fn read_log(path: String, offset: Option<u64>) -> Result<LogChunk, String> {
     Ok(LogChunk { text: String::from_utf8_lossy(&buf).into_owned(), offset, size })
 }
 
+#[derive(Serialize)]
+struct BlocklistResponse {
+    status: u16,
+    etag: Option<String>,
+    refreshed_token: Option<String>,
+    body: Option<String>,
+}
+
+/// Downloads the blocklist from the Worker. Done here rather than in the app window so the window
+/// itself needs no internet access (see the content policy in tauri.conf.json). Only an https
+/// address ending in /api/blocklist is accepted.
+#[tauri::command]
+async fn fetch_blocklist(url: String, token: String, etag: Option<String>) -> Result<BlocklistResponse, String> {
+    if !url.starts_with("https://") || !url.ends_with("/api/blocklist") || url.contains('?') {
+        return Err("That isn't a blocklist address.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut req = client.get(&url).bearer_auth(token);
+    if let Some(tag) = etag {
+        req = req.header("If-None-Match", tag);
+    }
+    let res = req.send().await.map_err(|e| e.to_string())?;
+    let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let status = res.status().as_u16();
+    let etag = header("etag");
+    let refreshed_token = header("x-refreshed-token");
+    let body = if status == 200 { Some(res.text().await.map_err(|e| e.to_string())?) } else { None };
+    Ok(BlocklistResponse { status, etag, refreshed_token, body })
+}
+
+/// Finds another pirate's chat log in the same folder as the log you chose before.
+/// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
+#[tauri::command]
+fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> {
+    if !is_pirate_name(&pirate) || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let folder = std::path::Path::new(&near).parent()?;
+    let prefix = format!("{}_{}", pirate.to_lowercase(), ocean.to_lowercase());
+    std::fs::read_dir(folder)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&prefix))
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
+        .map(|e| e.path().to_string_lossy().into_owned())
+}
+
 /// Titles of open Puzzle Pirates windows, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean".
 #[tauri::command]
 fn find_client_windows() -> Vec<String> {
@@ -435,7 +486,9 @@ pub fn run() {
             game_command,
             dock_to_client,
             open_enemy_window,
-            close_enemy_window
+            close_enemy_window,
+            fetch_blocklist,
+            find_chat_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

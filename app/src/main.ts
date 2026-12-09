@@ -11,11 +11,12 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
-import { setupUpdates } from "./updates";
+import { lastUpdateError, setupUpdates } from "./updates";
+import { getVersion } from "@tauri-apps/api/app";
 const poe = (n: number) => n.toLocaleString("en-US");
 
 // ---------- Saved settings and state ----------
@@ -23,8 +24,17 @@ const poe = (n: number) => n.toLocaleString("en-US");
 
 
 const settings = {
-  get logPath() { return localStorage.getItem("ivt_log_path"); },
-  set logPath(v: string | null) { v ? localStorage.setItem("ivt_log_path", v) : localStorage.removeItem("ivt_log_path"); },
+  /** The chat log for the pirate on screen; each pirate has its own log file. */
+  get logPath(): string | null {
+    const pirate = clientKey();
+    if (pirate) return logPaths[pirate] ?? null;
+    return localStorage.getItem("ivt_log_path"); // game not open: the last log used
+  },
+  set logPath(v: string | null) {
+    const pirate = clientKey();
+    if (pirate) { if (v) logPaths[pirate] = v; else delete logPaths[pirate]; save("ivt_log_paths", logPaths); }
+    v ? localStorage.setItem("ivt_log_path", v) : localStorage.removeItem("ivt_log_path");
+  },
   get manualOcean() { return localStorage.getItem("ivt_ocean") ?? ""; },
   set manualOcean(v: string) { localStorage.setItem("ivt_ocean", v); },
   get sound() { return localStorage.getItem("ivt_sound") !== "off"; },
@@ -45,12 +55,22 @@ const settings = {
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
 };
 
+/** The last few problems, for Settings → Copy diagnostics (no log contents, no tokens). */
+const recentErrors: string[] = [];
+export function noteError(where: string, message: string) {
+  recentErrors.unshift(`${new Date().toTimeString().slice(0, 8)} ${where}: ${message}`.slice(0, 200));
+  recentErrors.splice(15);
+}
+let lastLineReadAt: number | null = null;
+
 /** Auto actions pause when nobody has touched the keyboard or mouse for this long (no unattended use). */
 const AWAY_AFTER_SECONDS = 5 * 60;
 const PLANK_CONFIRM_MS = 15_000;
 const PAY_CONFIRM_MS = 60_000;
 
 let client: { pirate: string; ocean: string } | null = null;
+const clientKey = () => (client ? `${client.pirate}@${client.ocean}`.toLowerCase() : null);
+const logPaths: Record<string, string> = load("ivt_log_paths", {});
 let viewerName: string | null = null;
 let blocklist = new Blocklist();
 let listEtag: string | null = null;
@@ -106,6 +126,7 @@ function fileName(path: string) {
 }
 
 function renderStatus() {
+  renderChecklist();
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
@@ -137,8 +158,35 @@ function renderStatus() {
 
   const hint = $("setup-hint");
   const missing = [!settings.logPath && "choose your chat log", !ocean && "open Puzzle Pirates or pick your ocean"].filter(Boolean);
-  hint.hidden = missing.length === 0;
+  hint.hidden = missing.length === 0 || !$("checklist").hidden;
   hint.textContent = missing.length ? `To get warnings, ${missing.join(" and ")} in Settings.` : "";
+}
+
+// ---------- Getting started checklist ----------
+
+function renderChecklist() {
+  const items = [
+    { done: lastLineReadAt !== null, text: "Turn on chat logging in the game",
+      how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
+    { done: !!getToken(), text: "Sign in with Discord", how: "Use the Sign in button below." },
+    { done: !!settings.logPath, text: client ? `Choose ${client.pirate}'s chat log` : "Choose your chat log", how: "", action: "Choose", run: () => void chooseLog() },
+    { done: !!client, text: "Open Puzzle Pirates", how: "The app finds the game window by itself." },
+    { done: settings.dock !== "off", text: "Dock the app beside the game (optional)", how: "", action: "Settings", run: () => showTab("settings") },
+  ];
+  const hidden = localStorage.getItem("ivt_checklist_hidden") === "1";
+  $("checklist").hidden = hidden || items.every((i) => i.done);
+  $("checklist-items").replaceChildren(...items.map((i) => {
+    const li = el("li", { className: i.done ? "done" : "" }, el("span", { className: "tick", textContent: i.done ? "✓" : "○" }));
+    const body = el("span", {}, i.text);
+    if (!i.done && i.how) body.append(el("span", { className: "how", textContent: i.how }));
+    li.append(body);
+    if (!i.done && i.action) {
+      const b = el("button", { className: "link small", textContent: i.action });
+      b.addEventListener("click", i.run!);
+      li.append(b);
+    }
+    return li;
+  }));
 }
 
 const PLANK_TEXT: Record<PlankState, string> = {
@@ -203,7 +251,7 @@ async function plank(a: Alert, manual: boolean) {
   } catch (e) {
     const message = String(e);
     if (message === "not_in_front") setPlank(a, "skipped", "Not planked: another program was in front of the game.");
-    else setPlank(a, "failed", `Couldn't plank: ${message}`);
+    else { setPlank(a, "failed", `Couldn't plank: ${message}`); noteError("plank", message); }
   }
 }
 
@@ -250,6 +298,21 @@ function renderPillage() {
     summary = `Pillage since ${p.startedAt ?? battles[0].startedAt}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
   }
   $("pillage-summary").textContent = summary;
+
+  const card = $("summary-card");
+  card.hidden = !p.ended || battles.length === 0;
+  if (!card.hidden) {
+    const sum = summarize(p, paid);
+    const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+    const rows: [string, string][] = [
+      ["Battles", `${sum.battles} (${sum.won} won, ${sum.lost} lost)`],
+      ["Plunder", `${poe(sum.plunder)} PoE`],
+      ["Greedies", sum.top ? `${sum.greedies} (top: ${sum.top.pirate}, ${sum.top.greedies})` : String(sum.greedies)],
+      ...(sum.minutes !== null ? [["Time", fmtMin(sum.minutes)] as [string, string]] : []),
+      ["Greedy pay sent", `${poe(sum.paid)} PoE`],
+    ];
+    $("summary-list").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+  }
 
   $("battles").replaceChildren(...battles.map((b) => {
     const unfinished = b === battles.at(-1) ? false : b.result === "ongoing" || b.result === "checking";
@@ -309,6 +372,7 @@ async function payAll() {
       await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.pay }, true);
     } catch (e) {
       payStatus[r.pirate] = { state: "failed", note: `Couldn't type: ${String(e)}` };
+      noteError("pay", String(e));
       renderPillage();
       break; // typing failed, so later ones would too
     }
@@ -468,6 +532,7 @@ async function postLines(lines: string[], manual: boolean): Promise<string> {
     }
     return `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
   } catch (e) {
+    if (String(e) !== "not_in_front") noteError("vessel post", String(e));
     return String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
   }
 }
@@ -520,7 +585,15 @@ async function detectClient() {
     const titles = await invoke<string[]>("find_client_windows");
     const found = titles.map(parseClientTitle).find((c) => c !== null) ?? null;
     if (found?.pirate !== client?.pirate || found?.ocean !== client?.ocean) {
+      const before = settings.logPath;
       client = found;
+      if (client && !settings.logPath) {
+        // A pirate we haven't seen: look for their log beside the last one used.
+        const near = localStorage.getItem("ivt_log_path");
+        const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: client.pirate, ocean: client.ocean }).catch(() => null) : null;
+        if (guess) settings.logPath = guess;
+      }
+      if (settings.logPath !== before) { logOffset = null; logError = null; }
       renderStatus();
       renderPillage();
     }
@@ -548,6 +621,7 @@ async function readLog() {
     logOffset = chunk.offset;
     if (logError) { logError = null; renderStatus(); }
     if (!chunk.text) return;
+    if (lastLineReadAt === null) { lastLineReadAt = Date.now(); renderStatus(); } else lastLineReadAt = Date.now();
     let pillageChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
@@ -584,7 +658,7 @@ async function readLog() {
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
-    if (logError !== message) { logError = message; renderStatus(); }
+    if (logError !== message) { logError = message; noteError("chat log", message); renderStatus(); }
   } finally {
     reading = false;
   }
@@ -605,11 +679,10 @@ async function syncBlocklist() {
   const token = getToken();
   if (!token) return;
   try {
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-    if (listEtag) headers["If-None-Match"] = listEtag;
-    const res = await fetch(`${WORKER_URL}/api/blocklist`, { headers });
-    const refreshed = res.headers.get("X-Refreshed-Token");
-    if (refreshed) setToken(refreshed);
+    const res = await invoke<{ status: number; etag: string | null; refreshed_token: string | null; body: string | null }>(
+      "fetch_blocklist", { url: `${WORKER_URL}/api/blocklist`, token, etag: listEtag },
+    );
+    if (res.refreshed_token) setToken(res.refreshed_token);
 
     if (res.status === 401 || res.status === 403) {
       clearToken();
@@ -620,14 +693,15 @@ async function syncBlocklist() {
       return;
     }
     if (res.status === 304) { listLoadedAt = Date.now(); listError = null; return; }
-    if (!res.ok) throw new Error(String(res.status));
-    const data = (await res.json()) as { viewer: string; entries: BlockEntry[] };
+    if (res.status !== 200 || !res.body) throw new Error(`server answered ${res.status}`);
+    const data = JSON.parse(res.body) as { viewer: string; entries: BlockEntry[] };
     blocklist = new Blocklist(data.entries);
     viewerName = data.viewer;
-    listEtag = res.headers.get("ETag");
+    listEtag = res.etag;
     listLoadedAt = Date.now();
     listError = null;
-  } catch {
+  } catch (e) {
+    noteError("blocklist", String(e));
     listError = listLoadedAt ? "Offline, using the last copy of the blocklist." : "Can't reach the server.";
   } finally {
     renderStatus();
@@ -750,6 +824,36 @@ postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
 $("post-btn").addEventListener("click", () => void postDamage(true));
 
+// Pillage summary, checklist, diagnostics
+$("summary-copy").addEventListener("click", async () => {
+  const text = summaryLines(summarize(tracker.pillage, paid)).join(" ");
+  try { await navigator.clipboard.writeText(text); $("summary-status").textContent = "Copied."; }
+  catch { $("summary-status").textContent = text; }
+});
+$("summary-post").addEventListener("click", async () => {
+  $("summary-status").textContent = await postLines(summaryLines(summarize(tracker.pillage, paid)), true);
+});
+$("checklist-hide").addEventListener("click", () => { localStorage.setItem("ivt_checklist_hidden", "1"); renderStatus(); });
+
+$("diag-btn").addEventListener("click", async () => {
+  const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
+  const lines = [
+    `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
+    `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
+    `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}`,
+    `Game window: ${client ? `found (${client.ocean})` : "not found"}`,
+    `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
+    `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
+    `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
+    `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
+    ...(lastUpdateError ? [`Last update check error: ${lastUpdateError}`] : []),
+    `Recent errors:${recentErrors.length ? "" : " none"}`,
+    ...recentErrors.map((e) => `  ${e}`),
+  ];
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("diag-status").textContent = "Copied. Paste it into your bug report."; }
+  catch { $("diag-status").textContent = lines.join(" | "); }
+});
+
 // ---------- Keyboard shortcuts ----------
 
 let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutMap());
@@ -787,8 +891,7 @@ function renderShortcuts() {
       textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
     btn.addEventListener("click", () => startRecording(def.id));
     const clear = el("button", { className: "link small", textContent: "Clear" });
-    clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts();
-void setupUpdates(); });
+    clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
     return el("div", { className: "sc-row" },
       el("span", { className: "sc-label", textContent: def.label }),
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
@@ -839,3 +942,4 @@ setInterval(() => void syncBlocklist(), 60_000);
 setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
 void registerShortcuts();
+void setupUpdates();

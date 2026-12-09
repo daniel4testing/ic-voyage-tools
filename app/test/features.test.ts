@@ -244,3 +244,32 @@ describe("shortcuts", () => {
     expect([...duplicates({ a: "Ctrl+Alt+Digit1", b: "Alt+Ctrl+Digit1", c: "F5" })].sort()).toEqual(["a", "b"]);
   });
 });
+
+import { summarize, summaryLines } from "../src/pillage";
+
+describe("pillage summary", () => {
+  it("adds up battles, plunder from wins, greedies and time", () => {
+    const t = new PillageTracker();
+    feed(t, [
+      "[23:30:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.",
+      "[23:40:00] You intercepted the Xebec 'Foo Bar'!",
+      "[23:45:00] Marrowind swings a devious blow against Wild Dagger, jarring some treasure loose!",
+      "[23:45:10] Marrowind swings a devious blow against Wild Dagger, jarring some treasure loose!",
+      "[23:46:00] Seaspray swings a devious blow against Wild Dagger, jarring some treasure loose!",
+      "[23:50:00] The victors plundered 86,727 pieces of eight and 28 units of goods from the defeated vessel.",
+      "[23:50:00] Ye received 2065 pieces of eight as your initial cut of the booty!",
+      "[00:10:00] You have been intercepted by the Grand Frigate 'Bright Halibut'!",
+      "[00:20:00] The victors plundered 20,849 pieces of eight and 252 units of goods from the defeated vessel.",
+      "[00:20:00] The victors reclaim 27 Lavish Lockers that had been stolen during the fight.",
+      "[01:12:00] The booty has been divided!",
+    ]);
+    const s = summarize(t.pillage, { Marrowind: 10000 });
+    expect(s).toMatchObject({ battles: 2, won: 1, lost: 1, plunder: 86727, greedies: 3, top: { pirate: "Marrowind", greedies: 2 }, minutes: 102, paid: 10000 });
+    const lines = summaryLines(s);
+    expect(lines).toEqual([
+      "Pillage summary: 2 battles, 1 won, 1 lost in 1h 42m.",
+      "Plunder 86,727 PoE, 3 greedies, top greedy: Marrowind (2).",
+    ]);
+    for (const l of lines) expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(l) && l.length <= 120).toBe(true);
+  });
+});
