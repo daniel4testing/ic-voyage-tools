@@ -328,3 +328,40 @@ describe("command registration link", () => {
     expect(body[0].options.map((o: { name: string }) => o.name)).toEqual(["add", "remove", "restore", "reason", "info", "list"]);
   });
 });
+
+describe("robustness", () => {
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
+  });
+
+  it("treats a weak If-None-Match as a match", async () => {
+    const e = env();
+    const now = Math.floor(Date.now() / 1000);
+    const token = await signSession({ uid: "u", name: "A", exp: now + 3600, checked: now, kind: "app" }, "session-secret");
+    const first = await worker.fetch(new Request("https://x/api/blocklist", { headers: { Authorization: `Bearer ${token}` } }), e);
+    const weak = `W/${first.headers.get("ETag")}`;
+    const again = await worker.fetch(new Request("https://x/api/blocklist", { headers: { Authorization: `Bearer ${token}`, "If-None-Match": weak } }), e);
+    expect(again.status).toBe(304);
+  });
+
+  it("answers a failing /block command instead of timing out", async () => {
+    const broken = { prepare: () => { throw new Error("no such table: blocklist_audit"); } } as unknown as Db;
+    const interaction = {
+      type: 2, guild_id: "G", channel_id: "C",
+      member: { user: { id: "1", username: "a" } },
+      data: { name: "block", options: [{ name: "list", type: 1, options: [] }] },
+    };
+    const keys = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const pub = Buffer.from(await crypto.subtle.exportKey("raw", keys.publicKey)).toString("hex");
+    const body = JSON.stringify(interaction);
+    const sig = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, new TextEncoder().encode("1" + body))).toString("hex");
+    const res = await worker.fetch(
+      new Request("https://x/discord/interactions", { method: "POST", body, headers: { "X-Signature-Ed25519": sig, "X-Signature-Timestamp": "1" } }),
+      { ...env(), DB: broken, DISCORD_PUBLIC_KEY: pub },
+    );
+    const data = (await res.json()) as { data: { content: string; flags: number } };
+    expect(data.data.content).toContain("no such table");
+    expect(data.data.flags).toBe(64);
+  });
+});

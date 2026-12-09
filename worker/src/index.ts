@@ -57,19 +57,28 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
     request.headers.get("X-Signature-Timestamp"),
     env.DISCORD_PUBLIC_KEY,
   );
-  if (!valid) return new Response("Bad request signature", { status: 401 });
+  if (!valid) {
+    console.warn("Rejected a Discord request: the signature didn't match DISCORD_PUBLIC_KEY.");
+    return new Response("Bad request signature", { status: 401 });
+  }
 
   const interaction = JSON.parse(body) as Interaction;
   if (interaction.type === InteractionType.PING) return json({ type: ResponseType.PONG });
 
   if (interaction.type === InteractionType.APPLICATION_COMMAND && interaction.data?.name === "block") {
-    const response = await handleBlockCommand(
-      interaction,
-      env.DB,
-      { guildId: env.GUILD_ID, blocklistChannelId: env.BLOCKLIST_CHANNEL_ID },
-      nowSeconds(),
-    );
-    return json(response);
+    try {
+      const response = await handleBlockCommand(
+        interaction,
+        env.DB,
+        { guildId: env.GUILD_ID, blocklistChannelId: env.BLOCKLIST_CHANNEL_ID },
+        nowSeconds(),
+      );
+      return json(response);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("The /block command failed:", message);
+      return json(reply(`Something went wrong, so nothing was changed. Details for the admin: ${message.slice(0, 300)}`, { ephemeral: true }));
+    }
   }
   return json(reply("Unknown command.", { ephemeral: true }));
 }
@@ -110,7 +119,9 @@ async function handleBlocklistApi(request: Request, env: Env): Promise<Response>
   // Entries can expire without a write, so the version also changes once a minute.
   const etag = `"${await listVersion(env.DB)}-${Math.floor(now / 60)}"`;
   headers.ETag = etag;
-  if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers });
+  // Cloudflare may turn the tag into a "weak" one (W/"…") when it compresses the response.
+  const sent = (request.headers.get("If-None-Match") ?? "").replace(/^W\//, "");
+  if (sent === etag) return new Response(null, { status: 304, headers });
 
   const entries = (await listActive(env.DB, null, now)).map(toPublic);
   return json({ generatedAt: now, viewer: viewer.session.name, entries }, { headers });
@@ -159,23 +170,32 @@ async function registerCommands(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
-    if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
-    if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
-    if (request.method === "GET" && pathname === "/health") return json({ ok: true });
-    if (request.method === "GET" && pathname === "/") {
-      return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });
+    try {
+      return await route(request, env);
+    } catch (err) {
+      console.error(`${request.method} ${new URL(request.url).pathname} failed:`, err instanceof Error ? err.stack ?? err.message : err);
+      return json({ error: "server_error" }, { status: 500 });
     }
-    if (request.method === "GET" && pathname === "/app.js") {
-      return new Response(APP_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
-    }
-    if (request.method === "GET" && pathname === "/api/web/blocklist") return handleWebBlocklist(request, env);
-    if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
-    if (request.method === "GET" && pathname === "/auth/app") return startAppLogin(request, env);
-    if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
-    if (request.method === "GET" && pathname === "/auth/logout") return logout();
-    if (request.method === "GET" && pathname === "/admin/register-commands") return registerCommands(request, env);
-    return new Response("Not found", { status: 404 });
   },
 };
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
+  if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
+  if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
+  if (request.method === "GET" && pathname === "/health") return json({ ok: true });
+  if (request.method === "GET" && pathname === "/") {
+    return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });
+  }
+  if (request.method === "GET" && pathname === "/app.js") {
+    return new Response(APP_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
+  }
+  if (request.method === "GET" && pathname === "/api/web/blocklist") return handleWebBlocklist(request, env);
+  if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/app") return startAppLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/logout") return logout();
+  if (request.method === "GET" && pathname === "/admin/register-commands") return registerCommands(request, env);
+  return new Response("Not found", { status: 404 });
+}
