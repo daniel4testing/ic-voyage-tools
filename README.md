@@ -53,6 +53,8 @@ Greedy hits are counted per pirate per battle. **Pay rules** (saved per computer
 - greedies from won battles only, or all battles
 - skip pirates who were planked, or who left the ship
 
+When a battle ends (swordfight or rumble), the app can post the greedy count to vessel chat (this battle, then the pillage total), or you can post it with **Post greedy count now**. Long lists are split over several lines.
+
 You never pay yourself. **Pay greedies** shows the total, asks once, then types `/pay Name amount` for each pirate in turn, waiting for the game's "Success" line (up to a minute, in case the game asks you to confirm) before the next. Payments that fail are listed with the game's reason, and anyone already paid is skipped if you run it again. The pillage is saved, so closing the app doesn't lose the counts.
 
 ### Damage counter
@@ -61,7 +63,7 @@ Laid out like Plunderly's: an **Our ship** card and an **Enemy** card, each with
 
 Everything a ship takes is counted in the other ship's cannonballs, so the numbers match what you see in battle: in war frigate vs war frigate, max is at 15 cb's; a war frigate under a xebec's medium guns maxes at 20. Rams and rocks are converted into those cannonballs (a war frigate's ram is 1.5 large balls). Choosing or changing a ship recalculates everything.
 
-The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps the two ships, **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia.
+The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps which side each card is on (enemy first or ours first), **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia, and each ship's picture is loaded from YPPedia when shown (the simple drawing is used if it can't load).
 
 ### Auto-plank
 
