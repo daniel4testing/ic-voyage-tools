@@ -4,9 +4,9 @@ compatibility_date = "2024-12-01"
 
 [vars]
 # Right-click the server and the #blocklist channel in Discord (Developer Mode on) → Copy ID.
-DISCORD_APP_ID = "REPLACE_WITH_APPLICATION_ID"
-GUILD_ID = "REPLACE_WITH_SERVER_ID"
-BLOCKLIST_CHANNEL_ID = "REPLACE_WITH_CHANNEL_ID"
+DISCORD_APP_ID = "1579934512652230688"
+GUILD_ID = "630846973439639553"
+BLOCKLIST_CHANNEL_ID = "1579934351414661150"
 
 # Secrets (never stored here), set each with: npx wrangler secret put NAME
 #   DISCORD_PUBLIC_KEY, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, SESSION_SECRET, APP_API_KEY
@@ -14,5 +14,5 @@ BLOCKLIST_CHANNEL_ID = "REPLACE_WITH_CHANNEL_ID"
 [[d1_databases]]
 binding = "DB"
 database_name = "ic-voyage-tools"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+database_id = "f5c3bc05-6e1f-4588-8c3b-948ca241dbad"
 migrations_dir = "migrations"
