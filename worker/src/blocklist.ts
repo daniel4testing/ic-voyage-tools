@@ -37,7 +37,17 @@ const SYSTEM: Actor = { id: "system", name: "expiry" };
 export const isActive = (e: Entry, now: number) =>
   e.removed_at === null && (e.expires_at === null || e.expires_at > now);
 
+/** Marks the list as changed (one-row version counter; see migration 0003). */
+async function bumpVersion(db: Db) {
+  try {
+    await db.prepare("UPDATE meta SET value = value + 1 WHERE key = 'blocklist_version'").run();
+  } catch {
+    // Migration 0003 not applied yet: listVersion falls back to the slower check.
+  }
+}
+
 async function audit(db: Db, entryId: number, action: string, actor: Actor, now: number, detail: string | null = null) {
+  await bumpVersion(db); // every change is audited, so this marks every change
   await db
     .prepare("INSERT INTO blocklist_audit (entry_id, action, actor_id, actor_name, at, detail) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(entryId, action, actor.id, actor.name, now, detail)
@@ -164,8 +174,14 @@ export async function listActive(db: Db, ocean: Ocean | null, now: number): Prom
   return (await stmt.all<Entry>()).results;
 }
 
-/** Changes the app can use to tell whether its copy is stale. */
+/** Changes whenever the list does, so the app can tell whether its copy is stale. Reads one row. */
 export async function listVersion(db: Db): Promise<string> {
+  try {
+    const row = await db.prepare("SELECT value FROM meta WHERE key = 'blocklist_version'").first<{ value: number }>();
+    if (row) return `v${row.value}`;
+  } catch {
+    // Migration 0003 not applied yet.
+  }
   const row = await db
     .prepare("SELECT COALESCE(MAX(updated_at), 0) AS v, COUNT(*) AS n FROM blocklist_entries")
     .first<{ v: number; n: number }>();

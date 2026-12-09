@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canViewChannel } from "../src/access";
-import { addEntry, listActive, removeEntry, restoreEntry, updateReason, type Db, type DbStatement } from "../src/blocklist";
+import { addEntry, listActive, listVersion, removeEntry, restoreEntry, updateReason, type Db, type DbStatement } from "../src/blocklist";
 import { SESSION_COOKIE, readSession, signSession } from "../src/session";
 import { handleBlockCommand } from "../src/commands";
 import { verifyDiscordRequest, type Interaction } from "../src/discord";
@@ -12,7 +12,7 @@ import { normalizePirateName } from "../src/names";
 /** Wraps better-sqlite3 in the same shape as Cloudflare D1. */
 function fakeD1(): Db {
   const sqlite = new Database(":memory:");
-  for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql"]) {
+  for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   }
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
@@ -363,5 +363,38 @@ describe("robustness", () => {
     const data = (await res.json()) as { data: { content: string; flags: number } };
     expect(data.data.content).toContain("no such table");
     expect(data.data.flags).toBe(64);
+  });
+});
+
+describe("list version", () => {
+  it("changes on every kind of change and reads a single row", async () => {
+    const db = fakeD1();
+    const versions = [await listVersion(db)];
+    await addEntry(db, { pirate: "Tbarry", ocean: "Emerald", reason: "a", expiresAt: null }, alice, T0);
+    versions.push(await listVersion(db));
+    await updateReason(db, "Tbarry", "Emerald", "b", bob, T0 + 1);
+    versions.push(await listVersion(db));
+    await removeEntry(db, "Tbarry", "Emerald", bob, T0 + 2);
+    versions.push(await listVersion(db));
+    await restoreEntry(db, "Tbarry", "Emerald", bob, T0 + 3);
+    versions.push(await listVersion(db));
+    expect(new Set(versions).size).toBe(5);
+    expect(versions[0]).toMatch(/^v/);
+  });
+
+  it("still works before migration 0003 is applied", async () => {
+    const sqlite = new Database(":memory:");
+    for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql"]) {
+      sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+    const stmt = (sql: string, params: unknown[] = []): DbStatement => ({
+      bind: (...v) => stmt(sql, v),
+      first: async () => (sqlite.prepare(sql).get(...params) as never) ?? null,
+      all: async () => ({ results: sqlite.prepare(sql).all(...params) as never[] }),
+      run: async () => { const r = sqlite.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
+    });
+    const old: Db = { prepare: (sql) => stmt(sql) };
+    await addEntry(old, { pirate: "Tbarry", ocean: "Emerald", reason: "a", expiresAt: null }, alice, T0);
+    expect(await listVersion(old)).toBe(`${T0}-1`);
   });
 });
