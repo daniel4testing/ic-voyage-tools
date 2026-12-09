@@ -65,6 +65,16 @@ Everything a ship takes is counted in the other ship's cannonballs, so the numbe
 
 The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps which side each card is on (enemy first or ours first), **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia, and each ship's picture is loaded from YPPedia when shown (the simple drawing is used if it can't load).
 
+### Damage layouts and shortcuts
+
+**Settings → Damage layout** has three choices:
+
+- **Automatic** (default): both ship cards side by side when the window is about 620 px wide or more, and the compact scoreboard when it's narrower.
+- **Split**: our ship stays in the main window; the enemy opens in a second window docked on the other side of the game when a battle starts (and while the Damage tab is open). It closes when the battle ends, or with its ✕ until the next battle. If there's no room beside the game, the compact layout is used instead and Split is tried again at the next battle.
+- **Compact**: always the compact scoreboard: both ships in two columns, one row of buttons per hit type, an Undo per ship, and ship details folded away.
+
+**Settings → Shortcuts** turns on keyboard shortcuts for the damage counter, so it can be updated without leaving the game. Defaults: Ctrl + Alt + 1–4 for the enemy (one shot, two shots, rock, ram), Ctrl + Alt + Shift + 1–4 for our ship, and Ctrl + Alt + Z to undo the last click. Click a shortcut to change it, then press the new keys. Shortcuts need Ctrl or Alt (or an F key / number pad key), clashes are flagged, and a quiet tick confirms each one when sound is on. They only change the counter; they never type into the game.
+
 ### Auto-plank
 
 Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
