@@ -9,6 +9,12 @@ describe("log lines", () => {
     expect(parseLine("[09:01:00] Yassenn-West has come aboard.")?.pirate).toBe("Yassenn-West");
   });
 
+  it("reads plank confirmations", () => {
+    expect(parseLine("[12:00:01] Breezybree forced Achinaboys to walk the plank.")).toEqual({
+      kind: "planked", by: "Breezybree", pirate: "Achinaboys", time: "12:00:01",
+    });
+  });
+
   it("ignores swabbies, brigands, chat and other events", () => {
     for (const l of [
       "[15:17:04] A swabbie has come aboard.",

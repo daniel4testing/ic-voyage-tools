@@ -48,40 +48,186 @@ fn read_log(path: String, offset: Option<u64>) -> Result<LogChunk, String> {
 /// Titles of open Puzzle Pirates windows, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean".
 #[tauri::command]
 fn find_client_windows() -> Vec<String> {
-    client_window_titles()
+    win::client_windows().into_iter().map(|(_, title)| title).collect()
+}
+
+/// Seconds since the last keyboard or mouse input on this computer.
+#[tauri::command]
+fn idle_seconds() -> u64 {
+    win::idle_seconds()
+}
+
+/// Whether the Puzzle Pirates window is the one in front right now.
+#[tauri::command]
+fn client_in_front() -> bool {
+    win::client_in_front()
+}
+
+/// Types "/plank Name" and Enter into the Puzzle Pirates client.
+/// Only this one command is allowed. With bring_to_front false, it refuses unless the game is
+/// already the window in front, so it never types into anything else.
+#[tauri::command(async)]
+fn plank_pirate(pirate: String, bring_to_front: bool) -> Result<(), String> {
+    if !is_pirate_name(&pirate) {
+        return Err("That isn't a pirate name.".into());
+    }
+    win::type_into_client(&format!("/plank {pirate}"), bring_to_front)
+}
+
+/// One word of letters, optionally ending in -East or -West.
+fn is_pirate_name(name: &str) -> bool {
+    let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
+    !base.is_empty() && base.len() <= 30 && base.chars().all(|c| c.is_ascii_alphabetic())
 }
 
 #[cfg(windows)]
-fn client_window_titles() -> Vec<String> {
+mod win {
+    use std::thread::sleep;
+    use std::time::Duration;
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
-    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible};
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
+        KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, LASTINPUTINFO, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
+        VK_RETURN, VK_SHIFT,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
 
-    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        let titles = &mut *(lparam.0 as *mut Vec<String>);
-        if IsWindowVisible(hwnd).as_bool() {
-            let len = GetWindowTextLengthW(hwnd);
-            if len > 0 {
-                let mut buf = vec![0u16; len as usize + 1];
-                let n = GetWindowTextW(hwnd, &mut buf);
-                let title = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-                if title.starts_with("Puzzle Pirates") {
-                    titles.push(title);
+    const PREFIX: &str = "Puzzle Pirates - ";
+
+    unsafe fn title_of(hwnd: HWND) -> Option<String> {
+        let len = GetWindowTextLengthW(hwnd);
+        if len <= 0 {
+            return None;
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let n = GetWindowTextW(hwnd, &mut buf);
+        Some(String::from_utf16_lossy(&buf[..n.max(0) as usize]))
+    }
+
+    pub fn client_windows() -> Vec<(HWND, String)> {
+        unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let found = &mut *(lparam.0 as *mut Vec<(HWND, String)>);
+            if IsWindowVisible(hwnd).as_bool() {
+                if let Some(title) = title_of(hwnd) {
+                    if title.starts_with(PREFIX) {
+                        found.push((hwnd, title));
+                    }
                 }
             }
+            BOOL(1)
         }
-        BOOL(1) // keep going
+        let mut found: Vec<(HWND, String)> = Vec::new();
+        unsafe {
+            let _ = EnumWindows(Some(visit), LPARAM(&mut found as *mut Vec<(HWND, String)> as isize));
+        }
+        found
     }
 
-    let mut titles: Vec<String> = Vec::new();
-    unsafe {
-        let _ = EnumWindows(Some(visit), LPARAM(&mut titles as *mut Vec<String> as isize));
+    pub fn client_in_front() -> bool {
+        unsafe {
+            let front = GetForegroundWindow();
+            title_of(front).is_some_and(|t| t.starts_with(PREFIX))
+        }
     }
-    titles
+
+    pub fn idle_seconds() -> u64 {
+        unsafe {
+            let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+            if !GetLastInputInfo(&mut info).as_bool() {
+                return 0;
+            }
+            (GetTickCount().wrapping_sub(info.dwTime) / 1000) as u64
+        }
+    }
+
+    fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    wScan: 0,
+                    dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        }
+    }
+
+    fn send(inputs: &[INPUT]) -> Result<(), String> {
+        let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
+        if sent as usize == inputs.len() {
+            Ok(())
+        } else {
+            Err("Windows blocked the keystrokes.".into())
+        }
+    }
+
+    pub fn type_into_client(text: &str, bring_to_front: bool) -> Result<(), String> {
+        let hwnd = client_windows().first().map(|(h, _)| *h).ok_or("Puzzle Pirates isn't open.")?;
+        unsafe {
+            if GetForegroundWindow() != hwnd {
+                if !bring_to_front {
+                    return Err("not_in_front".into());
+                }
+                if IsIconic(hwnd).as_bool() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                }
+                let _ = SetForegroundWindow(hwnd);
+                sleep(Duration::from_millis(200));
+                if GetForegroundWindow() != hwnd {
+                    return Err("Windows didn't let the app bring Puzzle Pirates to the front.".into());
+                }
+            }
+
+            // Use the game window's keyboard layout, so "/" is found on any layout (e.g. Brazilian ABNT2).
+            let thread = GetWindowThreadProcessId(hwnd, None);
+            let layout = GetKeyboardLayout(thread);
+
+            for ch in text.encode_utf16() {
+                let scan = VkKeyScanExW(ch, layout);
+                if scan == -1 {
+                    return Err(format!("Can't type '{}' on this keyboard layout.", char::from_u32(ch as u32).unwrap_or('?')));
+                }
+                let vk = VIRTUAL_KEY((scan & 0xff) as u16);
+                let mods = (scan >> 8) & 0xff;
+                let mut down = Vec::new();
+                if mods & 1 != 0 { down.push(VK_SHIFT); }
+                if mods & 2 != 0 { down.push(VK_CONTROL); }
+                if mods & 4 != 0 { down.push(VK_MENU); }
+
+                let mut inputs: Vec<INPUT> = down.iter().map(|m| key(*m, false)).collect();
+                inputs.push(key(vk, false));
+                inputs.push(key(vk, true));
+                inputs.extend(down.iter().rev().map(|m| key(*m, true)));
+                send(&inputs)?;
+                sleep(Duration::from_millis(12));
+            }
+            send(&[key(VK_RETURN, false), key(VK_RETURN, true)])?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(not(windows))]
-fn client_window_titles() -> Vec<String> {
-    Vec::new()
+mod win {
+    pub fn client_windows() -> Vec<((), String)> {
+        Vec::new()
+    }
+    pub fn client_in_front() -> bool {
+        false
+    }
+    pub fn idle_seconds() -> u64 {
+        0
+    }
+    pub fn type_into_client(_text: &str, _bring_to_front: bool) -> Result<(), String> {
+        Err("Only works on Windows.".into())
+    }
 }
 
 /// Starts a one-time local web address for the Discord sign-in to return to. Returns its port;
@@ -141,7 +287,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_log, find_client_windows, start_login_listener])
+        .invoke_handler(tauri::generate_handler![
+            read_log,
+            find_client_windows,
+            start_login_listener,
+            idle_seconds,
+            client_in_front,
+            plank_pirate
+        ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");
 }

@@ -1,4 +1,4 @@
-import type { LogEvent } from "./logparse";
+import type { WarningEvent } from "./logparse";
 
 export interface BlockEntry {
   pirate: string;
@@ -9,15 +9,18 @@ export interface BlockEntry {
   expiresAt: number | null;
 }
 
+export type PlankState = "sending" | "sent" | "done" | "skipped" | "failed";
+
 export interface Alert {
   id: number;
-  kind: LogEvent["kind"];
+  kind: WarningEvent["kind"];
   pirate: string;
   ocean: string;
   reason: string;
   addedBy: string;
   time: string; // game time from the log line
   at: number; // when the app saw it (ms)
+  plank?: { state: PlankState; note: string; at: number };
 }
 
 const key = (ocean: string, pirate: string) => `${ocean.toLowerCase()}:${pirate.toLowerCase()}`;
@@ -56,7 +59,7 @@ export class AlertMaker {
   private nextId = 1;
   constructor(private repeatAfterMs = 2 * 60_000) {}
 
-  check(event: LogEvent, list: Blocklist, ocean: string | null, self: string | null, now = Date.now()): Alert | null {
+  check(event: WarningEvent, list: Blocklist, ocean: string | null, self: string | null, now = Date.now()): Alert | null {
     if (!ocean) return null;
     if (self && event.pirate.toLowerCase() === self.toLowerCase()) return null;
     const entry = list.find(ocean, event.pirate, now / 1000);

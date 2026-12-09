@@ -64,3 +64,13 @@ select { font: inherit; color: var(--parchment); background: var(--deck); border
 
 footer.bar { font-size: 0.88rem; }
 .toggle { display: flex; align-items: center; gap: 0.35rem; color: var(--salt); }
+
+.hint { margin: 0.25rem 0 0; color: var(--salt); font-size: 0.8rem; line-height: 1.35; }
+.status .toggle { color: var(--parchment); }
+#alerts .plank { margin-top: 0.4rem; font-size: 0.85rem; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+#alerts .plank.done { color: #8fc79a; }
+#alerts .plank.failed, #alerts .plank.skipped { color: var(--alarm); }
+#alerts .plank.sent, #alerts .plank.sending { color: var(--salt); }
+#alerts .plank-btn { background: var(--alarm); color: var(--harbor); border: 0; border-radius: 4px;
+  font-weight: 700; padding: 0.2rem 0.6rem; }
+#alerts .plank-btn:disabled { opacity: 0.6; cursor: default; }
