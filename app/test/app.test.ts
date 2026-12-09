@@ -6,7 +6,11 @@ describe("log lines", () => {
   it("finds boardings and job applications", () => {
     expect(parseLine("[15:17:04] Sicksf has come aboard.")).toEqual({ kind: "boarded", pirate: "Sicksf", time: "15:17:04" });
     expect(parseLine("[09:01:00] Tbarry has applied for the posted job.\r")).toEqual({ kind: "applied", pirate: "Tbarry", time: "09:01:00" });
-    expect(parseLine("[09:01:00] Yassenn-West has come aboard.")?.pirate).toBe("Yassenn-West");
+    expect(parseLine("[09:01:00] Yassenn-West has come aboard.")).toMatchObject({ pirate: "Yassenn-West" });
+  });
+
+  it("reads pirates leaving the ship", () => {
+    expect(parseLine("[15:17:04] Sicksf has left the vessel.")).toEqual({ kind: "left", pirate: "Sicksf", time: "15:17:04" });
   });
 
   it("reads plank confirmations", () => {
@@ -22,7 +26,6 @@ describe("log lines", () => {
       "[15:17:04] Grant Haymaker has come aboard.",
       '[15:17:04] Tbarry says, "Sicksf has come aboard."',
       "[15:17:04] Sicksf has taken a job with '- Virtute et Armis -'.",
-      "[15:17:04] Sicksf has left the vessel.",
       "====== 2026/12/08 ======",
     ]) {
       expect(parseLine(l)).toBeNull();

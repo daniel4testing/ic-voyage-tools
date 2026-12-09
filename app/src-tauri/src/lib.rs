@@ -63,15 +63,48 @@ fn client_in_front() -> bool {
     win::client_in_front()
 }
 
-/// Types "/plank Name" and Enter into the Puzzle Pirates client.
-/// Only this one command is allowed. With bring_to_front false, it refuses unless the game is
-/// already the window in front, so it never types into anything else.
-#[tauri::command(async)]
-fn plank_pirate(pirate: String, bring_to_front: bool) -> Result<(), String> {
-    if !is_pirate_name(&pirate) {
-        return Err("That isn't a pirate name.".into());
+/// A chat command the app may type into the game. Only these, and only in this shape.
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum GameCommand {
+    Plank { pirate: String },
+    Pay { pirate: String, amount: u64 },
+    Vessel { text: String },
+}
+
+impl GameCommand {
+    fn to_chat(&self) -> Result<String, String> {
+        match self {
+            GameCommand::Plank { pirate } if is_pirate_name(pirate) => Ok(format!("/plank {pirate}")),
+            GameCommand::Pay { pirate, amount } if is_pirate_name(pirate) && (1..=50_000_000).contains(amount) => {
+                Ok(format!("/pay {pirate} {amount}"))
+            }
+            GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
+            _ => Err("That command isn't allowed.".into()),
+        }
     }
-    win::type_into_client(&format!("/plank {pirate}"), bring_to_front)
+}
+
+/// Short messages of plain characters only (used for the damage report).
+fn is_safe_message(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 120
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/".contains(c))
+}
+
+/// Types a chat command and Enter into the Puzzle Pirates client. With bring_to_front false, it
+/// refuses unless the game is already the window in front, so it never types into anything else.
+#[tauri::command(async)]
+fn game_command(command: GameCommand, bring_to_front: bool) -> Result<(), String> {
+    win::type_into_client(&command.to_chat()?, bring_to_front)
+}
+
+/// Moves this window to sit against the game window's left or right edge, matching its height.
+/// Returns false when the game isn't open or is minimised.
+#[tauri::command]
+fn dock_to_client(window: tauri::WebviewWindow, side: String) -> Result<bool, String> {
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    win::dock(own.0 as isize, side == "left")
 }
 
 /// One word of letters, optionally ending in -East or -West.
@@ -84,7 +117,9 @@ fn is_pirate_name(name: &str) -> bool {
 mod win {
     use std::thread::sleep;
     use std::time::Duration;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
@@ -92,8 +127,9 @@ mod win {
         VK_RETURN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-        IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
+        SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
     };
 
     const PREFIX: &str = "Puzzle Pirates - ";
@@ -168,6 +204,53 @@ mod win {
         }
     }
 
+    /// The visible edges of a window (without the invisible resize border Windows adds).
+    fn visible_rect(hwnd: HWND) -> Option<RECT> {
+        let mut r = RECT::default();
+        unsafe {
+            DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32)
+                .ok()?;
+        }
+        Some(r)
+    }
+
+    pub fn dock(own_raw: isize, left: bool) -> Result<bool, String> {
+        let own = HWND(own_raw as *mut _);
+        let Some((client, _)) = client_windows().into_iter().next() else { return Ok(false) };
+        unsafe {
+            if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
+                return Ok(false);
+            }
+            let c = visible_rect(client).ok_or("Can't read the game window's position.")?;
+            let mut full = RECT::default();
+            GetWindowRect(own, &mut full).map_err(|e| e.to_string())?;
+            let vis = visible_rect(own).unwrap_or(full);
+
+            // Invisible borders around our own window, so the visible edges line up exactly.
+            let (bl, bt, br, bb) = (vis.left - full.left, vis.top - full.top, full.right - vis.right, full.bottom - vis.bottom);
+            let width = vis.right - vis.left;
+
+            // Stay on the game's screen: use the other side, or overlap the game's edge, if there's no room.
+            let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let _ = GetMonitorInfoW(MonitorFromWindow(client, MONITOR_DEFAULTTONEAREST), &mut info);
+            let work = info.rcWork;
+            let fits_right = c.right + width <= work.right;
+            let fits_left = c.left - width >= work.left;
+            let x = match (left, fits_left, fits_right) {
+                (true, true, _) | (false, true, false) => c.left - width,
+                (false, _, true) | (true, false, true) => c.right,
+                (true, false, false) => c.left,
+                (false, false, false) => c.right - width,
+            };
+
+            let (nx, ny, nw, nh) = (x - bl, c.top - bt, width + bl + br, (c.bottom - c.top) + bt + bb);
+            if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
+                SetWindowPos(own, HWND::default(), nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(true)
+    }
+
     pub fn type_into_client(text: &str, bring_to_front: bool) -> Result<(), String> {
         let hwnd = client_windows().first().map(|(h, _)| *h).ok_or("Puzzle Pirates isn't open.")?;
         unsafe {
@@ -216,6 +299,9 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
+    pub fn dock(_own: isize, _left: bool) -> Result<bool, String> {
+        Ok(false)
+    }
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
     }
@@ -293,7 +379,8 @@ pub fn run() {
             start_login_listener,
             idle_seconds,
             client_in_front,
-            plank_pirate
+            game_command,
+            dock_to_client
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

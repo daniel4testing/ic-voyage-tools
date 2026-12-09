@@ -1,13 +1,33 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
-import { open } from "@tauri-apps/plugin-dialog";
+import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { parseClientTitle, parseLine } from "./logparse";
+import { add, damageMessage, newDamage, undo, type DamageState, type Hit, type Side } from "./damage";
+import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
+import { DEFAULT_RULES, PillageTracker, computePayouts, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playWarning } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const poe = (n: number) => n.toLocaleString("en-US");
+
+// ---------- Saved settings and state ----------
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 
 const settings = {
   get logPath() { return localStorage.getItem("ivt_log_path"); },
@@ -18,14 +38,19 @@ const settings = {
   set sound(v: boolean) { localStorage.setItem("ivt_sound", v ? "on" : "off"); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
+  get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
+  set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
+  get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
+  set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
 };
 
-/** Auto-plank pauses when nobody has touched the keyboard or mouse for this long (no unattended use). */
+/** Auto actions pause when nobody has touched the keyboard or mouse for this long (no unattended use). */
 const AWAY_AFTER_SECONDS = 5 * 60;
-/** How long to wait for the game's "forced X to walk the plank" line before giving up. */
-const CONFIRM_WITHIN_MS = 15_000;
+const PLANK_CONFIRM_MS = 15_000;
+const PAY_CONFIRM_MS = 60_000;
 
 let client: { pirate: string; ocean: string } | null = null;
+let viewerName: string | null = null;
 let blocklist = new Blocklist();
 let listEtag: string | null = null;
 let listLoadedAt: number | null = null;
@@ -34,10 +59,39 @@ let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
 const alertMaker = new AlertMaker();
 const alerts: Alert[] = [];
+let unseenAlerts = 0;
+let activeTab = "warnings";
+
+const tracker = new PillageTracker(load<Pillage | null>("ivt_pillage", null) ?? undefined);
+let paid: Record<string, number> = load("ivt_paid", {});
+let rules: PayRules = load("ivt_rules", DEFAULT_RULES);
+let damage: DamageState = load("ivt_damage", newDamage());
 
 const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
+const savePillage = () => { save("ivt_pillage", tracker.pillage); save("ivt_paid", paid); };
+const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-// ---------- Rendering ----------
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string };
+const gameCommand = (command: GameCommand, bringToFront: boolean) => invoke("game_command", { command, bringToFront });
+
+// ---------- Tabs ----------
+
+function showTab(name: string) {
+  activeTab = name;
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
+  }
+  for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
+  if (name === "warnings") { unseenAlerts = 0; renderBadge(); }
+}
+
+function renderBadge() {
+  const badge = $("badge");
+  badge.hidden = unseenAlerts === 0;
+  badge.textContent = String(unseenAlerts);
+}
+
+// ---------- Warnings and settings rendering ----------
 
 function fileName(path: string) {
   return path.split(/[\\/]/).pop() ?? path;
@@ -47,6 +101,8 @@ function renderStatus() {
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
+  $("account").textContent = signedIn ? `Signed in${viewerName ? ` as ${viewerName}` : ""}` : "Not signed in";
+  $("who").textContent = client?.pirate ?? viewerName ?? "";
 
   const clientEl = $("client");
   clientEl.textContent = client ? `${client.pirate} on ${client.ocean}` : "Not found. Open Puzzle Pirates.";
@@ -60,43 +116,21 @@ function renderStatus() {
   $("log-btn").textContent = settings.logPath ? "Change" : "Choose";
 
   const listEl = $("list");
-  if (!signedIn) {
-    listEl.textContent = "Sign in to load it";
-  } else if (listError) {
-    listEl.textContent = listError;
-  } else if (listLoadedAt === null) {
-    listEl.textContent = "Loading…";
-  } else {
-    const ocean = currentOcean();
+  const ocean = currentOcean();
+  if (!signedIn) listEl.textContent = "Sign in to load the blocklist.";
+  else if (listError) listEl.textContent = listError;
+  else if (listLoadedAt === null) listEl.textContent = "Loading the blocklist…";
+  else {
     const n = blocklist.countForOcean(ocean);
     const mins = Math.round((Date.now() - listLoadedAt) / 60_000);
-    const when = mins < 1 ? "just now" : `${mins} min ago`;
-    listEl.textContent = `${n} ${n === 1 ? "pirate" : "pirates"}${ocean ? ` on ${ocean}` : ""}, updated ${when}`;
+    listEl.textContent = `${n} ${n === 1 ? "pirate" : "pirates"} listed${ocean ? ` on ${ocean}` : ""}, updated ${mins < 1 ? "just now" : `${mins} min ago`}.`;
   }
-  listEl.classList.toggle("warn", !!listError || (signedIn && !currentOcean()));
-  if (signedIn && !currentOcean() && listLoadedAt !== null) listEl.textContent = "Choose your ocean to match names";
-}
+  listEl.classList.toggle("warn", !!listError);
 
-function renderAlerts() {
-  const list = $("alerts");
-  list.replaceChildren(...alerts.map((a, i) => {
-    const li = document.createElement("li");
-    if (i === 0 && Date.now() - a.at < 10_000) li.className = "fresh";
-    const name = Object.assign(document.createElement("div"), { className: "pirate", textContent: a.pirate });
-    const what = Object.assign(document.createElement("div"), {
-      className: `what ${a.kind}`,
-      textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job",
-    });
-    const reason = Object.assign(document.createElement("div"), { className: "reason", textContent: a.reason });
-    const meta = Object.assign(document.createElement("div"), {
-      className: "meta",
-      textContent: `${a.time} in game. Listed by ${a.addedBy}.`,
-    });
-    li.append(name, what, reason, meta);
-    if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
-    return li;
-  }));
-  $("no-alerts").hidden = alerts.length > 0;
+  const hint = $("setup-hint");
+  const missing = [!settings.logPath && "choose your chat log", !ocean && "open Puzzle Pirates or pick your ocean"].filter(Boolean);
+  hint.hidden = missing.length === 0;
+  hint.textContent = missing.length ? `To get warnings, ${missing.join(" and ")} in Settings.` : "";
 }
 
 const PLANK_TEXT: Record<PlankState, string> = {
@@ -108,18 +142,43 @@ const PLANK_TEXT: Record<PlankState, string> = {
 };
 
 function plankLine(a: Alert): HTMLElement {
-  const row = document.createElement("div");
   const state = a.plank?.state;
-  row.className = `plank ${state ?? ""}`;
-  const text = state ? (a.plank!.note || PLANK_TEXT[state]) : "";
-  if (text) row.append(Object.assign(document.createElement("span"), { textContent: text }));
+  const row = el("div", { className: `plank ${state ?? ""}` });
+  const text = state ? a.plank!.note || PLANK_TEXT[state] : "";
+  if (text) row.append(el("span", { textContent: text }));
   if (state !== "sending" && state !== "sent" && state !== "done") {
-    const btn = Object.assign(document.createElement("button"), { className: "plank-btn", textContent: "Plank now" });
+    const btn = el("button", { className: "plank-btn", textContent: "Plank now" });
     btn.addEventListener("click", () => void plank(a, true));
     row.append(btn);
   }
   return row;
 }
+
+function renderAlerts() {
+  $("alerts").replaceChildren(...alerts.map((a, i) => {
+    const li = el("li", { className: i === 0 && Date.now() - a.at < 10_000 ? "fresh" : "" },
+      el("div", { className: "pirate", textContent: a.pirate }),
+      el("div", { className: `what ${a.kind}`, textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job" }),
+      el("div", { className: "reason", textContent: a.reason }),
+      el("div", { className: "meta", textContent: `${a.time} in game. Listed by ${a.addedBy}.` }),
+    );
+    if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
+    return li;
+  }));
+  $("no-alerts").hidden = alerts.length > 0;
+}
+
+function raise(alert: Alert) {
+  alerts.unshift(alert);
+  alerts.splice(30);
+  if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
+  renderAlerts();
+  if (settings.sound) playWarning();
+  void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
+  if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) void plank(alert, false);
+}
+
+// ---------- Planking ----------
 
 function setPlank(a: Alert, state: PlankState, note = "") {
   if (a.plank?.state === "done" && state !== "done") return; // the game already confirmed it
@@ -127,20 +186,11 @@ function setPlank(a: Alert, state: PlankState, note = "") {
   renderAlerts();
 }
 
-/**
- * Types "/plank Name" into the game. Automatic planks only happen while the game window is in
- * front and someone has used the computer recently; the "Plank now" button brings the game forward.
- */
 async function plank(a: Alert, manual: boolean) {
-  if (!manual) {
-    const idle = await invoke<number>("idle_seconds").catch(() => 0);
-    if (idle > AWAY_AFTER_SECONDS) {
-      return setPlank(a, "skipped", "Not planked: you've been away from the keyboard.");
-    }
-  }
+  if (!manual && (await isIdle())) return setPlank(a, "skipped", "Not planked: you've been away from the keyboard.");
   setPlank(a, "sending");
   try {
-    await invoke("plank_pirate", { pirate: a.pirate, bringToFront: manual });
+    await gameCommand({ kind: "plank", pirate: a.pirate }, manual);
     setPlank(a, "sent");
   } catch (e) {
     const message = String(e);
@@ -149,31 +199,195 @@ async function plank(a: Alert, manual: boolean) {
   }
 }
 
-/** The game confirmed a plank: mark the matching warning. */
 function confirmPlank(pirate: string, by: string) {
   const a = alerts.find((x) => x.kind === "boarded" && x.pirate.toLowerCase() === pirate.toLowerCase() && Date.now() - x.at < 30 * 60_000);
   if (a) setPlank(a, "done", `Walked the plank (by ${by})`);
 }
 
-/** Planks sent without a confirmation from the game after a while. */
 function checkUnconfirmedPlanks() {
   for (const a of alerts) {
-    if (a.plank?.state === "sent" && Date.now() - a.plank.at > CONFIRM_WITHIN_MS) {
+    if (a.plank?.state === "sent" && Date.now() - a.plank.at > PLANK_CONFIRM_MS) {
       setPlank(a, "failed", "The game didn't confirm the plank. Check you can plank on this ship, and that the chat box was empty.");
     }
   }
 }
 
-function raise(alert: Alert) {
-  alerts.unshift(alert);
-  alerts.splice(30); // keep the latest 30
-  renderAlerts();
-  if (settings.sound) playWarning();
-  void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
-  if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) void plank(alert, false);
+// ---------- Pillage and greedy pay ----------
+
+const RESULT_TEXT: Record<Battle["result"], string> = {
+  ongoing: "In progress", checking: "Ending…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
+};
+
+type PayStatus = { state: "sending" | "waiting" | "failed"; note?: string };
+const payStatus: Record<string, PayStatus> = {};
+let paying = false;
+let stopPaying = false;
+let awaitingPay: { pirate: string; amount: number; resolve: (ok: boolean, note?: string) => void } | null = null;
+
+function battleTotals(b: Battle) {
+  return Object.values(b.greedies).reduce((s, n) => s + n, 0);
 }
 
-// ---------- Client window ----------
+function renderPillage() {
+  const p = tracker.pillage;
+  const battles = p.battles;
+  const counts = (r: Battle["result"]) => battles.filter((b) => b.result === r).length;
+  let summary: string;
+  if (!p.startedAt && battles.length === 0) {
+    summary = "No pillage yet. Tracking starts when the vessel is set to Pillaging or meets a brigand.";
+  } else {
+    const parts = [`${battles.length} ${battles.length === 1 ? "battle" : "battles"}`];
+    if (counts("won")) parts.push(`${counts("won")} won`);
+    if (counts("lost")) parts.push(`${counts("lost")} lost`);
+    summary = `Pillage since ${p.startedAt ?? battles[0].startedAt}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
+  }
+  $("pillage-summary").textContent = summary;
+
+  $("battles").replaceChildren(...battles.map((b) => {
+    const unfinished = b === battles.at(-1) ? false : b.result === "ongoing" || b.result === "checking";
+    const cls = unfinished ? "unfinished" : b.result;
+    const label = unfinished ? "Unfinished" : RESULT_TEXT[b.result];
+    const g = battleTotals(b);
+    return el("li", {}, el("span", { textContent: `${b.enemy}${g ? ` · ${g} ${g === 1 ? "greedy" : "greedies"}` : ""}` }), el("span", { className: `res ${cls}`, textContent: label }));
+  }));
+
+  const rows = computePayouts(p, rules, client?.pirate ?? null);
+  $("greedy-rows").replaceChildren(...rows.map((r) => {
+    const st = paid[r.pirate] !== undefined ? { cls: "paid", text: "Paid" } : payStatus[r.pirate]
+      ? { cls: payStatus[r.pirate].state, text: payStatus[r.pirate].state === "failed" ? payStatus[r.pirate].note ?? "Failed" : payStatus[r.pirate].state === "sending" ? "Sending…" : "Waiting for game" }
+      : { cls: "", text: "" };
+    return el("tr", {},
+      el("td", {}, r.pirate, ...(r.note ? [el("div", { className: "note", textContent: r.note })] : [])),
+      el("td", { className: "num", textContent: String(r.greedies) }),
+      el("td", { className: "num", textContent: r.pay ? poe(r.pay) : "–" }),
+      el("td", { className: `st ${st.cls}`, textContent: st.text }),
+    );
+  }));
+  $("no-greedies").hidden = rows.length > 0;
+
+  const toPay = rows.filter((r) => r.pay > 0 && paid[r.pirate] === undefined);
+  const total = toPay.reduce((s, r) => s + r.pay, 0);
+  const payBtn = $<HTMLButtonElement>("pay-btn");
+  payBtn.textContent = toPay.length ? `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE)` : "Nobody left to pay";
+  payBtn.disabled = paying || toPay.length === 0;
+  payBtn.hidden = paying;
+  $("stop-btn").hidden = !paying;
+  $("r-rate-row").hidden = rules.mode !== "perGreedy";
+  $("r-pot-row").hidden = rules.mode !== "pot";
+}
+
+function waitForPayment(pirate: string, amount: number): Promise<{ ok: boolean; note?: string }> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { awaitingPay = null; resolve({ ok: false, note: "No answer from the game" }); }, PAY_CONFIRM_MS);
+    awaitingPay = {
+      pirate, amount,
+      resolve: (ok, note) => { clearTimeout(timer); awaitingPay = null; resolve({ ok, note }); },
+    };
+  });
+}
+
+async function payAll() {
+  const rows = computePayouts(tracker.pillage, rules, client?.pirate ?? null).filter((r) => r.pay > 0 && paid[r.pirate] === undefined);
+  paying = true;
+  stopPaying = false;
+  $("pay-status").textContent = "";
+  renderPillage();
+  let done = 0;
+  for (const r of rows) {
+    if (stopPaying) break;
+    payStatus[r.pirate] = { state: "sending" };
+    renderPillage();
+    try {
+      await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.pay }, true);
+    } catch (e) {
+      payStatus[r.pirate] = { state: "failed", note: `Couldn't type: ${String(e)}` };
+      renderPillage();
+      break; // typing failed, so later ones would too
+    }
+    payStatus[r.pirate] = { state: "waiting" };
+    renderPillage();
+    const result = await waitForPayment(r.pirate, r.pay);
+    if (result.ok) { delete payStatus[r.pirate]; done++; }
+    else payStatus[r.pirate] = { state: "failed", note: result.note };
+    renderPillage();
+  }
+  paying = false;
+  const failed = Object.values(payStatus).filter((s) => s.state === "failed").length;
+  $("pay-status").textContent = `${done} paid${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
+  renderPillage();
+}
+
+function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" }>) {
+  if (e.kind === "paid") {
+    paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount;
+    savePillage();
+    if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
+  } else if (awaitingPay) {
+    awaitingPay.resolve(false, e.reason);
+  }
+  renderPillage();
+}
+
+function bindRules() {
+  const num = (id: string, key: keyof PayRules) => {
+    const input = $<HTMLInputElement>(id);
+    input.value = String(rules[key]);
+    input.addEventListener("change", () => { (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0)); input.value = String(rules[key]); save("ivt_rules", rules); renderPillage(); });
+  };
+  const sel = (id: string, key: keyof PayRules) => {
+    const s = $<HTMLSelectElement>(id);
+    s.value = String(rules[key]);
+    s.addEventListener("change", () => { (rules as any)[key] = s.value; save("ivt_rules", rules); renderPillage(); });
+  };
+  const box = (id: string, key: keyof PayRules) => {
+    const c = $<HTMLInputElement>(id);
+    c.checked = Boolean(rules[key]);
+    c.addEventListener("change", () => { (rules as any)[key] = c.checked; save("ivt_rules", rules); renderPillage(); });
+  };
+  sel("r-mode", "mode"); num("r-rate", "rate"); num("r-pot", "pot"); num("r-min", "minGreedies"); num("r-cap", "cap");
+  sel("r-battles", "battles"); box("r-planked", "excludePlanked"); box("r-left", "excludeLeft");
+}
+
+// ---------- Damage counter ----------
+
+let lastPostAt = 0;
+let postTimer: ReturnType<typeof setTimeout> | null = null;
+
+function renderDamage() {
+  $("damage-enemy").textContent = damage.enemy ? `Battle against ${damage.enemy}. Resets when the next battle starts.` : "Counts reset when a battle starts.";
+  const total = (t: Record<Hit, number>) => {
+    const extra = [t.ram && `${t.ram} ${t.ram === 1 ? "ram" : "rams"}`, t.rock && `${t.rock} ${t.rock === 1 ? "rock" : "rocks"}`].filter(Boolean).join(", ");
+    return [el("strong", { textContent: String(t.hit) }), `${t.hit === 1 ? "hit" : "hits"}${extra ? `, ${extra}` : ""}`];
+  };
+  $("us-total").replaceChildren(...total(damage.us));
+  $("them-total").replaceChildren(...total(damage.them));
+  $<HTMLButtonElement>("undo-btn").disabled = damage.history.length === 0;
+  $("post-btn").hidden = settings.postMode === "off";
+}
+
+function damageChanged() {
+  save("ivt_damage", damage);
+  renderDamage();
+  if (settings.postMode !== "auto") return;
+  // Wait for a pause in clicking, and post at most every 30 seconds.
+  if (postTimer) clearTimeout(postTimer);
+  const wait = Math.max(5000, lastPostAt + 30_000 - Date.now());
+  postTimer = setTimeout(() => void postDamage(false), wait);
+}
+
+async function postDamage(manual: boolean) {
+  const status = $("post-status");
+  if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
+  try {
+    await gameCommand({ kind: "vessel", text: damageMessage(damage) }, manual);
+    lastPostAt = Date.now();
+    status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+  } catch (e) {
+    status.textContent = String(e) === "not_in_front" ? "Not posted: the game wasn't the window in front." : `Not posted: ${String(e)}`;
+  }
+}
+
+// ---------- Client window and docking ----------
 
 async function detectClient() {
   try {
@@ -181,12 +395,19 @@ async function detectClient() {
     const found = titles.map(parseClientTitle).find((c) => c !== null) ?? null;
     if (found?.pirate !== client?.pirate || found?.ocean !== client?.ocean) {
       client = found;
-      $("who").textContent = client ? client.pirate : "";
       renderStatus();
+      renderPillage();
     }
   } catch {
     // Not fatal: the ocean can be picked by hand.
   }
+}
+
+let docking = false;
+async function dock() {
+  if (settings.dock === "off" || docking) return;
+  docking = true;
+  try { await invoke("dock_to_client", { side: settings.dock }); } catch { /* try again next time */ } finally { docking = false; }
 }
 
 // ---------- Chat log ----------
@@ -201,16 +422,36 @@ async function readLog() {
     logOffset = chunk.offset;
     if (logError) { logError = null; renderStatus(); }
     if (!chunk.text) return;
+    let pillageChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
+      const before = tracker.pillage;
+      if (tracker.line(event)) pillageChanged = true;
+      if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
-      if (event.kind === "planked") {
-        confirmPlank(event.pirate, event.by);
-        continue;
+      switch (event.kind) {
+        case "applied":
+        case "boarded": {
+          const alert = alertMaker.check(event, blocklist, currentOcean(), client?.pirate ?? null);
+          if (alert) raise(alert);
+          break;
+        }
+        case "planked":
+          confirmPlank(event.pirate, event.by);
+          pillageChanged = true;
+          break;
+        case "battleStart":
+          damage = newDamage(event.enemy);
+          save("ivt_damage", damage);
+          renderDamage();
+          break;
+        case "paid":
+        case "payFailed":
+          onPaymentEvent(event);
+          break;
       }
-      const alert = alertMaker.check(event, blocklist, currentOcean(), client?.pirate ?? null);
-      if (alert) raise(alert);
     }
+    if (pillageChanged) { savePillage(); renderPillage(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
     if (logError !== message) { logError = message; renderStatus(); }
@@ -223,7 +464,7 @@ async function chooseLog() {
   const picked = await open({ multiple: false, directory: false, title: "Choose your Puzzle Pirates chat log" });
   if (typeof picked !== "string") return;
   settings.logPath = picked;
-  logOffset = null; // start from the end of the new file
+  logOffset = null;
   logError = null;
   renderStatus();
 }
@@ -237,36 +478,27 @@ async function syncBlocklist() {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (listEtag) headers["If-None-Match"] = listEtag;
     const res = await fetch(`${WORKER_URL}/api/blocklist`, { headers });
-
     const refreshed = res.headers.get("X-Refreshed-Token");
     if (refreshed) setToken(refreshed);
 
     if (res.status === 401 || res.status === 403) {
       clearToken();
-      listEtag = null;
-      blocklist = new Blocklist();
-      listLoadedAt = null;
-      listError = null;
+      listEtag = null; blocklist = new Blocklist(); listLoadedAt = null; listError = null; viewerName = null;
       $("signin-text").textContent = res.status === 403
         ? "This Discord account can no longer see the blocklist channel. Ask an officer, or sign in with another account."
         : "Your sign-in expired. Sign in again to keep the blocklist up to date.";
       return;
     }
-    if (res.status === 304) {
-      listLoadedAt = Date.now();
-      listError = null;
-      return;
-    }
+    if (res.status === 304) { listLoadedAt = Date.now(); listError = null; return; }
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as { viewer: string; entries: BlockEntry[] };
     blocklist = new Blocklist(data.entries);
+    viewerName = data.viewer;
     listEtag = res.headers.get("ETag");
     listLoadedAt = Date.now();
     listError = null;
-    $("who").textContent = client?.pirate ?? data.viewer;
   } catch {
-    // Keep using the last list we had.
-    listError = listLoadedAt ? "Offline, using the last copy" : "Can't reach the server";
+    listError = listLoadedAt ? "Offline, using the last copy of the blocklist." : "Can't reach the server.";
   } finally {
     renderStatus();
   }
@@ -274,16 +506,18 @@ async function syncBlocklist() {
 
 // ---------- Wiring ----------
 
+for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab!));
+}
+
 $("signin-btn").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("signin-btn");
   btn.disabled = true;
   btn.textContent = "Waiting for Discord…";
   try {
     const result = await signIn();
-    if (result.ok) {
-      listEtag = null;
-      await syncBlocklist();
-    } else {
+    if (result.ok) { listEtag = null; await syncBlocklist(); }
+    else {
       $("signin-text").textContent = {
         no_access: "That Discord account can't see the blocklist channel. Ask an officer for access, or use another account.",
         login_failed: "Sign-in didn't finish. Try again.",
@@ -301,19 +535,18 @@ $("signin-btn").addEventListener("click", async () => {
 
 $("signout-btn").addEventListener("click", () => {
   clearToken();
-  blocklist = new Blocklist();
-  listEtag = null;
-  listLoadedAt = null;
+  blocklist = new Blocklist(); listEtag = null; listLoadedAt = null; viewerName = null;
   $("signin-text").textContent = "Sign in with the Discord account that can see the blocklist channel.";
   renderStatus();
+  showTab("warnings");
 });
 
 $("log-btn").addEventListener("click", () => void chooseLog());
+$<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => { settings.manualOcean = (e.target as HTMLSelectElement).value; renderStatus(); });
 
-$<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => {
-  settings.manualOcean = (e.target as HTMLSelectElement).value;
-  renderStatus();
-});
+const dockSelect = $<HTMLSelectElement>("dock");
+dockSelect.value = settings.dock;
+dockSelect.addEventListener("change", () => { settings.dock = dockSelect.value as typeof settings.dock; void dock(); });
 
 const plankBox = $<HTMLInputElement>("autoplank");
 const renderPlankToggle = () => { $("autoplank-label").textContent = plankBox.checked ? "On" : "Off"; };
@@ -326,18 +559,44 @@ soundBox.checked = settings.sound;
 soundBox.addEventListener("change", () => { settings.sound = soundBox.checked; });
 
 $("test-btn").addEventListener("click", () => {
-  raise({
-    id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald",
-    reason: "This is a test warning.", addedBy: "nobody", time: new Date().toTimeString().slice(0, 8), at: Date.now(),
-  });
+  raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",
+    addedBy: "nobody", time: new Date().toTimeString().slice(0, 8), at: Date.now() });
 });
+
+// Pillage
+bindRules();
+$("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
+$("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
+$("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
+$("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
+$("new-pillage-btn").addEventListener("click", async () => {
+  const unpaid = computePayouts(tracker.pillage, rules, client?.pirate ?? null).some((r) => r.pay > 0 && paid[r.pirate] === undefined);
+  if (unpaid && !(await confirm("Some greedies haven't been paid yet. Start a new pillage anyway?", { title: "Start a new pillage", kind: "warning" }))) return;
+  tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
+  savePillage(); renderPillage();
+  $("pay-status").textContent = "";
+});
+
+// Damage
+for (const btn of document.querySelectorAll<HTMLButtonElement>(".hit")) {
+  btn.addEventListener("click", () => { add(damage, btn.dataset.side as Side, btn.dataset.hit as Hit); damageChanged(); });
+}
+$("undo-btn").addEventListener("click", () => { if (undo(damage)) damageChanged(); });
+$("reset-btn").addEventListener("click", () => { damage = newDamage(damage.enemy); damageChanged(); });
+const postSelect = $<HTMLSelectElement>("post-mode");
+postSelect.value = settings.postMode;
+postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
+$("post-btn").addEventListener("click", () => void postDamage(true));
 
 renderStatus();
 renderAlerts();
+renderPillage();
+renderDamage();
 void detectClient();
 void syncBlocklist();
 setInterval(() => void readLog(), 1000);
 setInterval(() => void detectClient(), 3000);
+setInterval(() => void dock(), 400);
 setInterval(() => void syncBlocklist(), 60_000);
-setInterval(renderStatus, 30_000); // keeps "updated N min ago" current
+setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);

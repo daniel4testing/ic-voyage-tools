@@ -12,56 +12,151 @@
     <span id="who" class="who"></span>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="warnings" aria-selected="true">Warnings<span id="badge" class="badge" hidden></span></button>
+    <button role="tab" data-tab="pillage">Pillage</button>
+    <button role="tab" data-tab="damage">Damage</button>
+    <button role="tab" data-tab="settings">Settings</button>
+  </nav>
+
   <main>
-    <section id="signin" class="panel" hidden>
-      <h1>Sign in</h1>
-      <p id="signin-text">Sign in with the Discord account that can see the blocklist channel.</p>
-      <button id="signin-btn" class="primary">Sign in with Discord</button>
-    </section>
-
-    <dl class="status">
-      <div>
-        <dt>Client</dt>
-        <dd id="client">Looking for Puzzle Pirates…</dd>
-      </div>
-      <div id="ocean-row" hidden>
-        <dt><label for="ocean-select">Ocean</label></dt>
-        <dd>
-          <select id="ocean-select">
-            <option value="">Choose…</option>
-            <option>Cerulean</option><option>Emerald</option><option>Meridian</option><option>Obsidian</option>
-          </select>
-        </dd>
-      </div>
-      <div>
-        <dt>Chat log</dt>
-        <dd><span id="log">Not chosen</span> <button id="log-btn" class="link">Choose</button></dd>
-      </div>
-      <div>
-        <dt>Blocklist</dt>
-        <dd id="list">Not loaded</dd>
-      </div>
-      <div>
-        <dt>Auto-plank</dt>
-        <dd>
-          <label class="toggle"><input id="autoplank" type="checkbox"> <span id="autoplank-label">Off</span></label>
-          <p class="hint">When on, listed pirates who come aboard are planked right away, but only while the game window is in front and you're at the keyboard.</p>
-        </dd>
-      </div>
-    </dl>
-
-    <section class="alerts">
-      <h2>Warnings</h2>
-      <ol id="alerts"></ol>
+    <!-- Warnings -->
+    <section id="tab-warnings" class="tab">
+      <section id="signin" class="panel" hidden>
+        <h1>Sign in</h1>
+        <p id="signin-text">Sign in with the Discord account that can see the blocklist channel.</p>
+        <button id="signin-btn" class="primary">Sign in with Discord</button>
+      </section>
+      <p id="list" class="summary">Not loaded</p>
+      <p id="setup-hint" class="summary warn" hidden></p>
+      <ol id="alerts" class="cards"></ol>
       <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
     </section>
-  </main>
 
-  <footer class="bar">
-    <label class="toggle"><input id="sound" type="checkbox" checked> Sound</label>
-    <button id="test-btn" class="link">Test warning</button>
-    <button id="signout-btn" class="link" hidden>Sign out</button>
-  </footer>
+    <!-- Pillage -->
+    <section id="tab-pillage" class="tab" hidden>
+      <p id="pillage-summary" class="summary"></p>
+      <ol id="battles" class="battles"></ol>
+
+      <h2>Greedies</h2>
+      <table class="grid">
+        <thead><tr><th>Pirate</th><th class="num">Greedies</th><th class="num">Pay</th><th></th></tr></thead>
+        <tbody id="greedy-rows"></tbody>
+      </table>
+      <p id="no-greedies" class="quiet">No greedy hits yet.</p>
+
+      <details id="rules" class="rules">
+        <summary>Pay rules</summary>
+        <div class="form">
+          <label>How to pay
+            <select id="r-mode"><option value="perGreedy">A set amount per greedy</option><option value="pot">Share a total by greedies</option></select>
+          </label>
+          <label id="r-rate-row">PoE per greedy <input id="r-rate" type="number" min="0" step="500"></label>
+          <label id="r-pot-row">Total to share <input id="r-pot" type="number" min="0" step="1000"></label>
+          <label>Minimum greedies <input id="r-min" type="number" min="0" step="1"></label>
+          <label>Most per pirate (0 = no limit) <input id="r-cap" type="number" min="0" step="1000"></label>
+          <label>Count greedies from
+            <select id="r-battles"><option value="won">Won battles only</option><option value="all">All battles</option></select>
+          </label>
+          <label class="check"><input id="r-planked" type="checkbox"> Skip pirates who were planked</label>
+          <label class="check"><input id="r-left" type="checkbox"> Skip pirates who left the ship</label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="pay-btn" class="primary">Pay greedies</button>
+        <button id="stop-btn" class="secondary" hidden>Stop paying</button>
+        <button id="new-pillage-btn" class="link">Start a new pillage</button>
+      </div>
+      <p id="pay-confirm" class="panel small" hidden>
+        This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
+        a payment, confirm it there; the app waits for the game's "Success" line before the next one.
+        <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
+      </p>
+      <p id="pay-status" class="summary"></p>
+    </section>
+
+    <!-- Damage -->
+    <section id="tab-damage" class="tab" hidden>
+      <p id="damage-enemy" class="summary"></p>
+      <div class="sides">
+        <div class="side">
+          <h2>Our ship</h2>
+          <div id="us-total" class="total"></div>
+          <button class="hit" data-side="us" data-hit="hit">+ Hit</button>
+          <button class="hit" data-side="us" data-hit="ram">+ Ram</button>
+          <button class="hit" data-side="us" data-hit="rock">+ Rock</button>
+        </div>
+        <div class="side">
+          <h2>Enemy</h2>
+          <div id="them-total" class="total"></div>
+          <button class="hit" data-side="them" data-hit="hit">+ Hit</button>
+          <button class="hit" data-side="them" data-hit="ram">+ Ram</button>
+          <button class="hit" data-side="them" data-hit="rock">+ Rock</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="undo-btn" class="secondary">Undo</button>
+        <button id="reset-btn" class="link">Reset</button>
+      </div>
+      <div class="form">
+        <label>Post to vessel chat
+          <select id="post-mode">
+            <option value="off">Never</option>
+            <option value="button">When I press Post</option>
+            <option value="auto">Automatically after changes</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button id="post-btn" class="primary">Post now</button>
+      </div>
+      <p id="post-status" class="summary"></p>
+    </section>
+
+    <!-- Settings -->
+    <section id="tab-settings" class="tab" hidden>
+      <dl class="status">
+        <div><dt>Client</dt><dd id="client">Looking for Puzzle Pirates…</dd></div>
+        <div id="ocean-row" hidden>
+          <dt><label for="ocean-select">Ocean</label></dt>
+          <dd>
+            <select id="ocean-select">
+              <option value="">Choose…</option>
+              <option>Cerulean</option><option>Emerald</option><option>Meridian</option><option>Obsidian</option>
+            </select>
+          </dd>
+        </div>
+        <div><dt>Chat log</dt><dd><span id="log">Not chosen</span> <button id="log-btn" class="link">Choose</button></dd></div>
+        <div>
+          <dt><label for="dock">Dock</label></dt>
+          <dd>
+            <select id="dock">
+              <option value="off">Don't dock</option>
+              <option value="right">Right of the game</option>
+              <option value="left">Left of the game</option>
+            </select>
+            <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Auto-plank</dt>
+          <dd>
+            <label class="check"><input id="autoplank" type="checkbox"> <span id="autoplank-label">Off</span></label>
+            <p class="hint">When on, listed pirates who come aboard are planked right away, but only while the game window is in front and you're at the keyboard.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Sound</dt>
+          <dd>
+            <label class="check"><input id="sound" type="checkbox" checked> Play a sound on warnings</label>
+            <button id="test-btn" class="link">Test warning</button>
+          </dd>
+        </div>
+        <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="link" hidden>Sign out</button></dd></div>
+      </dl>
+    </section>
+  </main>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
