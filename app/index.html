@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IC's Voyage Tools</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">IC's Voyage Tools</span>
+    <span id="who" class="who"></span>
+  </header>
+
+  <main>
+    <section id="signin" class="panel" hidden>
+      <h1>Sign in</h1>
+      <p id="signin-text">Sign in with the Discord account that can see the blocklist channel.</p>
+      <button id="signin-btn" class="primary">Sign in with Discord</button>
+    </section>
+
+    <dl class="status">
+      <div>
+        <dt>Client</dt>
+        <dd id="client">Looking for Puzzle Pirates…</dd>
+      </div>
+      <div id="ocean-row" hidden>
+        <dt><label for="ocean-select">Ocean</label></dt>
+        <dd>
+          <select id="ocean-select">
+            <option value="">Choose…</option>
+            <option>Cerulean</option><option>Emerald</option><option>Meridian</option><option>Obsidian</option>
+          </select>
+        </dd>
+      </div>
+      <div>
+        <dt>Chat log</dt>
+        <dd><span id="log">Not chosen</span> <button id="log-btn" class="link">Choose</button></dd>
+      </div>
+      <div>
+        <dt>Blocklist</dt>
+        <dd id="list">Not loaded</dd>
+      </div>
+    </dl>
+
+    <section class="alerts">
+      <h2>Warnings</h2>
+      <ol id="alerts"></ol>
+      <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
+    </section>
+  </main>
+
+  <footer class="bar">
+    <label class="toggle"><input id="sound" type="checkbox" checked> Sound</label>
+    <button id="test-btn" class="link">Test warning</button>
+    <button id="signout-btn" class="link" hidden>Sign out</button>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
