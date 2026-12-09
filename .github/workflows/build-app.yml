@@ -7,6 +7,11 @@ name: Build app
 
 on:
   workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new in this version (shown in the app's update banner)"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -67,7 +72,11 @@ jobs:
           projectPath: app
           tagName: app-v__VERSION__
           releaseName: "IC's Voyage Tools v__VERSION__"
-          releaseBody: "New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself."
+          releaseBody: |
+            ${{ inputs.notes || 'Fixes and improvements.' }}
+
+            ---
+            New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself.
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
