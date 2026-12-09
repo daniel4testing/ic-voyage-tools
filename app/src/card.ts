@@ -19,12 +19,18 @@ export interface CardHandlers {
 const num = (n: number) => n.toLocaleString("en-US");
 const cb = (n: number | null) => (n === null ? "–" : `${n} cb's`);
 
-/** The ship's YPPedia picture, falling back to the simple drawing if it can't load. */
-export function shipPicture(ship: ShipType | null, width: number, fallbackSize: number): HTMLElement {
-  const wrap = el("span", { className: "ship-pic" });
+/**
+ * The ship's YPPedia picture, falling back to the simple drawing if it can't load.
+ * Pictures keep their own size (a sloop's is smaller than a grand frigate's) and are only
+ * shrunk to fit the space, never stretched; see the .ship-pic rules in styles.css.
+ */
+export function shipPicture(ship: ShipType | null, maxWidth: number, fallbackSize: number): HTMLElement {
+  // The size class sets how big the big card picture may be, so a sloop always looks smaller than a frigate.
+  const wrap = el("span", { className: `ship-pic${ship ? ` size-${ship.sizeClass}` : ""}` });
   const drawing = () => { wrap.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, fallbackSize)}</span>`; };
   if (!ship) { drawing(); return wrap; }
-  const img = el("img", { src: shipImageUrl(ship, width * 2), alt: "", width, loading: "lazy" });
+  // Ask YPPedia for at most twice the space (for sharp high-DPI screens); it never enlarges a picture.
+  const img = el("img", { src: shipImageUrl(ship, maxWidth * 2), alt: "", loading: "lazy" });
   img.addEventListener("error", drawing, { once: true });
   wrap.append(img);
   return wrap;
