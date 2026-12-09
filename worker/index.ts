@@ -1,0 +1,201 @@
+import { finishLogin, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
+import { listActive, listVersion, type Db } from "./blocklist";
+import { COMMANDS } from "./command-definitions";
+import { handleBlockCommand } from "./commands";
+import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
+import { APP_JS, PAGE_HTML } from "./page";
+
+export interface Env {
+  DB: Db;
+  DISCORD_PUBLIC_KEY: string;
+  GUILD_ID: string;
+  BLOCKLIST_CHANNEL_ID: string;
+  /** Admin key for the command registration link. */
+  APP_API_KEY: string;
+  DISCORD_APP_ID: string;
+  DISCORD_CLIENT_SECRET: string;
+  DISCORD_BOT_TOKEN: string;
+  SESSION_SECRET: string;
+}
+
+const PAGE_HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+};
+
+const json = (data: unknown, init: ResponseInit = {}) =>
+  new Response(JSON.stringify(data), {
+    ...init,
+    headers: { "content-type": "application/json", ...(init.headers ?? {}) },
+  });
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+async function handleInteraction(request: Request, env: Env): Promise<Response> {
+  const body = await request.text();
+  const valid = await verifyDiscordRequest(
+    body,
+    request.headers.get("X-Signature-Ed25519"),
+    request.headers.get("X-Signature-Timestamp"),
+    env.DISCORD_PUBLIC_KEY,
+  );
+  if (!valid) {
+    console.warn("Rejected a Discord request: the signature didn't match DISCORD_PUBLIC_KEY.");
+    return new Response("Bad request signature", { status: 401 });
+  }
+
+  const interaction = JSON.parse(body) as Interaction;
+  if (interaction.type === InteractionType.PING) return json({ type: ResponseType.PONG });
+
+  if (interaction.type === InteractionType.APPLICATION_COMMAND && interaction.data?.name === "block") {
+    try {
+      const response = await handleBlockCommand(
+        interaction,
+        env.DB,
+        { guildId: env.GUILD_ID, blocklistChannelId: env.BLOCKLIST_CHANNEL_ID },
+        nowSeconds(),
+      );
+      return json(response);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("The /block command failed:", message);
+      return json(reply(`Something went wrong, so nothing was changed. Details for the admin: ${message.slice(0, 300)}`, { ephemeral: true }));
+    }
+  }
+  return json(reply("Unknown command.", { ephemeral: true }));
+}
+
+// The desktop app's window loads from these origins, so the API must allow them (CORS).
+const APP_ORIGINS = ["http://tauri.localhost", "tauri://localhost", "http://localhost:1420"];
+
+function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get("Origin") ?? "";
+  if (!APP_ORIGINS.includes(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, If-None-Match",
+    "Access-Control-Expose-Headers": "ETag, X-Refreshed-Token",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+/**
+ * What the desktop app downloads: every active entry, with an ETag so unchanged lists cost
+ * almost nothing. Signed in with Discord; a refreshed token comes back in X-Refreshed-Token.
+ */
+async function handleBlocklistApi(request: Request, env: Env): Promise<Response> {
+  const cors = corsHeaders(request);
+  let viewer;
+  try {
+    viewer = await getAppViewer(request, env);
+  } catch {
+    return json({ error: "discord_unavailable" }, { status: 502, headers: cors });
+  }
+  if (!viewer.ok) return json({ error: viewer.status === 401 ? "signed_out" : "no_access" }, { status: viewer.status, headers: cors });
+
+  const headers: Record<string, string> = { ...cors, "Cache-Control": "no-store" };
+  if (viewer.refreshedToken) headers["X-Refreshed-Token"] = viewer.refreshedToken;
+  const now = nowSeconds();
+  // Entries can expire without a write, so the version also changes once a minute.
+  const etag = `"${await listVersion(env.DB)}-${Math.floor(now / 60)}"`;
+  headers.ETag = etag;
+  // Cloudflare may turn the tag into a "weak" one (W/"…") when it compresses the response.
+  const sent = (request.headers.get("If-None-Match") ?? "").replace(/^W\//, "");
+  if (sent === etag) return new Response(null, { status: 304, headers });
+
+  const entries = (await listActive(env.DB, null, now)).map(toPublic);
+  return json({ generatedAt: now, viewer: viewer.session.name, entries }, { headers });
+}
+
+const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
+  pirate: e.pirate,
+  ocean: e.ocean,
+  reason: e.reason,
+  addedBy: e.added_by_name,
+  addedAt: e.created_at,
+  expiresAt: e.expires_at,
+});
+
+/** The list for the web page, for people signed in with Discord who can see the blocklist channel. */
+async function handleWebBlocklist(request: Request, env: Env): Promise<Response> {
+  let viewer;
+  try {
+    viewer = await getViewer(request, env);
+  } catch {
+    return json({ error: "discord_unavailable" }, { status: 502 });
+  }
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  const setCookie = viewerCookie(viewer);
+  if (setCookie) headers["Set-Cookie"] = setCookie;
+  if (!viewer.ok) return json({ error: viewer.status === 401 ? "signed_out" : "no_access" }, { status: viewer.status, headers });
+  const entries = (await listActive(env.DB, null, nowSeconds())).map(toPublic);
+  return json({ viewer: viewer.session.name, entries }, { headers });
+}
+
+/**
+ * Registers (or updates) the /block command in the server. Open in a browser:
+ *   https://<worker-url>/admin/register-commands?key=<APP_API_KEY>
+ */
+async function registerCommands(request: Request, env: Env): Promise<Response> {
+  const key = new URL(request.url).searchParams.get("key") ?? "";
+  if (!env.APP_API_KEY || !timingSafeEqual(key, env.APP_API_KEY)) return new Response("Wrong or missing key.", { status: 401 });
+  const res = await fetch(`https://discord.com/api/v10/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, {
+    method: "PUT",
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(COMMANDS),
+  });
+  const text = res.ok ? "Done. The /block command is registered in your server." : `Discord said ${res.status}: ${await res.text()}`;
+  return new Response(text, { status: res.ok ? 200 : 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await route(request, env);
+    } catch (err) {
+      console.error(`${request.method} ${new URL(request.url).pathname} failed:`, err instanceof Error ? err.stack ?? err.message : err);
+      return json({ error: "server_error" }, { status: 500 });
+    }
+  },
+};
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
+  if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
+  if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
+  if (request.method === "GET" && pathname === "/health") return json({ ok: true });
+  if (request.method === "GET" && pathname === "/") {
+    return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });
+  }
+  if (request.method === "GET" && pathname === "/app.js") {
+    return new Response(APP_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
+  }
+  if (request.method === "GET" && pathname === "/api/web/blocklist") return handleWebBlocklist(request, env);
+  if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/app") return startAppLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
+  if (request.method === "GET" && pathname === "/auth/logout") return logout();
+  if (request.method === "GET" && pathname === "/admin/register-commands") return registerCommands(request, env);
+  return new Response("Not found", { status: 404 });
+}
