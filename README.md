@@ -39,6 +39,25 @@ Officers download the installer from the repository's **Releases** page. On firs
 
 The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.
 
+The window has four tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter) and **Settings**. In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
+
+### Pillage and greedy pay
+
+The app follows the pillage from the chat log: it starts when the vessel is set to Pillaging (or meets its first brigand) and ends when the booty is divided. Each battle shows Won, Lost, Disengaged or Sunk; a battle is won when the plunder line is followed by "Ye received … initial cut". Battles cut off by logging out show as Unfinished.
+
+Greedy hits are counted per pirate per battle. **Pay rules** (saved per computer):
+
+- a set amount per greedy, or a total shared by greedies
+- a minimum number of greedies, and a most-per-pirate cap
+- greedies from won battles only, or all battles
+- skip pirates who were planked, or who left the ship
+
+You never pay yourself. **Pay greedies** shows the total, asks once, then types `/pay Name amount` for each pirate in turn, waiting for the game's "Success" line (up to a minute, in case the game asks you to confirm) before the next. Payments that fail are listed with the game's reason, and anyone already paid is skipped if you run it again. The pillage is saved, so closing the app doesn't lose the counts.
+
+### Damage counter
+
+Buttons for hits, rams and rocks on our ship and the enemy, with undo; it resets when the log shows a new battle. Posting to vessel chat can be off, on **Post now**, or automatic after changes (at most every 30 seconds, only while the game is in front and you're at the keyboard). Damage never appears in the chat log, so the counts are entered by hand.
+
 ### Auto-plank
 
 Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
