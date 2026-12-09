@@ -249,3 +249,9 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 /* Enemy window */
 body.enemy-window main { padding: 0.6rem 0.7rem; }
 body.enemy-window .hint { margin-top: 0.6rem; }
+
+/* Update banner */
+.update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem;
+  padding: 0.5rem 0.9rem; background: #2a3f2f; border-bottom: 1px solid var(--good); font-size: 0.88rem; }
+.update-actions { display: inline-flex; gap: 0.7rem; align-items: center; }
+.small-btn { padding: 0.25rem 0.6rem; font-size: 0.85rem; }

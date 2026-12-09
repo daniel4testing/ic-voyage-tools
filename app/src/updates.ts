@@ -1,0 +1,76 @@
+// App updates through Tauri's updater. The app asks GitHub for the newest release's latest.json,
+// and only installs an update whose signature matches the public key built into the app.
+import { getVersion } from "@tauri-apps/api/app";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { $ } from "./util";
+
+const CHECK_EVERY_MS = 6 * 60 * 60_000;
+
+const autoInstall = {
+  get on() { return localStorage.getItem("ivt_auto_update") === "1"; },
+  set on(v: boolean) { localStorage.setItem("ivt_auto_update", v ? "1" : "0"); },
+};
+
+let pending: Update | null = null;
+let installing = false;
+
+function banner(text: string, showButtons: boolean) {
+  $("update-banner").hidden = false;
+  $("update-text").textContent = text;
+  $("update-install").hidden = !showButtons;
+  $("update-later").hidden = !showButtons;
+}
+
+async function install(update: Update) {
+  if (installing) return;
+  installing = true;
+  let total = 0;
+  let done = 0;
+  banner(`Downloading version ${update.version}…`, false);
+  try {
+    await update.downloadAndInstall((e) => {
+      if (e.event === "Started") total = e.data.contentLength ?? 0;
+      else if (e.event === "Progress") {
+        done += e.data.chunkLength;
+        if (total) banner(`Downloading version ${update.version}… ${Math.round((done / total) * 100)}%`, false);
+      } else if (e.event === "Finished") banner(`Installing version ${update.version}. The app will reopen by itself.`, false);
+    });
+    await relaunch();
+  } catch (e) {
+    installing = false;
+    banner(`The update couldn't be installed: ${String(e)}. You can try again from Settings.`, false);
+  }
+}
+
+/** Checks GitHub for a newer version. At startup with automatic installs on, installs it right away. */
+export async function checkForUpdate(opts: { startup?: boolean; manual?: boolean } = {}) {
+  const status = $("update-status");
+  if (opts.manual) status.textContent = "Checking…";
+  try {
+    const update = await check();
+    if (!update) {
+      if (opts.manual) status.textContent = `You're on the newest version (${await getVersion()}).`;
+      return;
+    }
+    pending = update;
+    status.textContent = `Version ${update.version} is available.`;
+    if (opts.startup && autoInstall.on) await install(update);
+    else banner(`Version ${update.version} is available.`, true);
+  } catch (e) {
+    if (opts.manual) status.textContent = `Couldn't check for updates: ${String(e)}`;
+  }
+}
+
+export async function setupUpdates() {
+  $("app-version").textContent = await getVersion().catch(() => "");
+  const box = $<HTMLInputElement>("auto-update");
+  box.checked = autoInstall.on;
+  box.addEventListener("change", () => { autoInstall.on = box.checked; });
+  $("update-check").addEventListener("click", () => void checkForUpdate({ manual: true }));
+  $("update-install").addEventListener("click", () => { if (pending) void install(pending); });
+  $("update-later").addEventListener("click", () => { $("update-banner").hidden = true; });
+
+  setTimeout(() => void checkForUpdate({ startup: true }), 5000);
+  setInterval(() => { if (!installing) void checkForUpdate(); }, CHECK_EVERY_MS);
+}

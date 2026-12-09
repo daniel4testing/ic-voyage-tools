@@ -15,6 +15,7 @@ import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type B
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
+import { setupUpdates } from "./updates";
 const poe = (n: number) => n.toLocaleString("en-US");
 
 // ---------- Saved settings and state ----------
@@ -786,7 +787,8 @@ function renderShortcuts() {
       textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
     btn.addEventListener("click", () => startRecording(def.id));
     const clear = el("button", { className: "link small", textContent: "Clear" });
-    clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
+    clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts();
+void setupUpdates(); });
     return el("div", { className: "sc-row" },
       el("span", { className: "sc-label", textContent: def.label }),
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
