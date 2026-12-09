@@ -43,6 +43,15 @@ export const SHIPS: ShipType[] = [
 const byId = new Map(SHIPS.map((s) => [s.id, s]));
 export const shipById = (id: string | null | undefined) => (id ? byId.get(id) ?? null : null);
 
+/**
+ * The ship's picture on YPPedia ("Sloop_dock.png" etc.), loaded from YPPedia when shown rather
+ * than stored in this app. Special:FilePath finds the file by name and can scale it.
+ */
+export function shipImageUrl(ship: ShipType, width: number): string {
+  const file = `${ship.name.replace(/ /g, "_")}_dock.png`;
+  return `https://yppedia.puzzlepirates.com/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
+}
+
 /** Matches the type in "You intercepted the Grand Frigate 'Relaxed Roach'!" */
 export function shipFromLogType(type: string): ShipType | null {
   const t = type.trim().toLowerCase();

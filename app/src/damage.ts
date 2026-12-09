@@ -82,16 +82,6 @@ export function undoHit(d: DamageState, side: Side, kind: HitKind, count = 1): b
   return false;
 }
 
-/** Swap the two cards: ships and the damage each has taken. */
-export function reverse(d: DamageState): DamageState {
-  return {
-    ourShip: d.enemyShip,
-    enemyShip: d.ourShip,
-    enemyName: d.enemyName,
-    events: d.events.map((e) => ({ ...e, side: other(e.side) })),
-  };
-}
-
 function describeSide(label: string, v: SideView): string {
   if (v.maxAt === null) return `${label}: ${v.shotsTaken} shots`;
   return v.maxed ? `${label}: MAXED (${v.shotsTaken}/${v.maxAt})` : `${label}: ${v.shotsTaken}/${v.maxAt} (${v.percent}%)`;

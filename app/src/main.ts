@@ -3,11 +3,11 @@ import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { addHit, damageMessage, newDamage, reverse, sideView, undoHit, type DamageState, type HitKind, type Side } from "./damage";
-import { SHIPS, shipById, shipFromLogType, shipIconSvg } from "./ships";
+import { addHit, damageMessage, newDamage, sideView, undoHit, type DamageState, type HitKind, type Side } from "./damage";
+import { SHIPS, shipById, shipFromLogType, shipIconSvg, shipImageUrl, type ShipType } from "./ships";
 import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, computePayouts, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playWarning } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,6 +41,10 @@ const settings = {
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
+  get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
+  set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
+  get cardsReversed() { return localStorage.getItem("ivt_cards_reversed") === "1"; },
+  set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
 };
@@ -374,8 +378,7 @@ function shipPicker(host: HTMLElement, getValue: () => string | null, onPick: (i
   const items = SHIPS.map((ship, i) => {
     const li = el("li");
     li.setAttribute("role", "option");
-    li.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, 24)}</span>`;
-    li.append(el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${ship.gun} guns` }));
+    li.append(shipPicture(ship, 44, 24), el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${ship.gun} guns` }));
     li.addEventListener("click", () => { onPick(ship.id); close(); });
     li.addEventListener("mousemove", () => setActive(i));
     return li;
@@ -403,10 +406,20 @@ function shipPicker(host: HTMLElement, getValue: () => string | null, onPick: (i
 
   return () => {
     const ship = shipById(getValue());
-    btn.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, 26)}</span>`;
-    btn.append(el("span", { className: "name", textContent: ship?.name ?? "Choose a ship" }), el("span", { className: "caret", textContent: "▾" }));
+    btn.replaceChildren(shipPicture(ship, 36, 26), el("span", { className: "name", textContent: ship?.name ?? "Choose a ship" }), el("span", { className: "caret", textContent: "▾" }));
     items.forEach((li, i) => li.setAttribute("aria-selected", String(SHIPS[i].id === ship?.id)));
   };
+}
+
+/** The ship's YPPedia picture, falling back to the simple drawing if it can't load. */
+function shipPicture(ship: ShipType | null, width: number, fallbackSize: number): HTMLElement {
+  const wrap = el("span", { className: "ship-pic" });
+  const drawing = () => { wrap.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, fallbackSize)}</span>`; };
+  if (!ship) { drawing(); return wrap; }
+  const img = el("img", { src: shipImageUrl(ship, width * 2), alt: "", width, loading: "lazy" });
+  img.addEventListener("error", drawing, { once: true });
+  wrap.append(img);
+  return wrap;
 }
 
 const HIT_BUTTONS: { kind: HitKind; count: number; label: string }[] = [
@@ -446,7 +459,7 @@ function buildCard(side: Side) {
     el("span", { className: "role", textContent: side === "us" ? "Our ship" : "Enemy" }),
     el("div", { className: "pick-row" }, pickHost, toggle));
 
-  const icon = el("span", { className: "ship-icon" });
+  const icon = el("span", { className: "hero-pic" });
   const vessel = el("div", { className: "vessel" });
   const hero = el("div", { className: "hero" }, icon, vessel);
   const stats = el("table", { className: "stats" });
@@ -479,7 +492,10 @@ function renderCard(side: Side) {
   const c = cards[side];
   const v = sideView(damage, side);
   c.refreshPicker();
-  c.icon.innerHTML = shipIconSvg(v.ship, 64);
+  if (c.icon.dataset.ship !== (v.ship?.id ?? "")) {
+    c.icon.dataset.ship = v.ship?.id ?? "";
+    c.icon.replaceChildren(shipPicture(v.ship, 120, 64));
+  }
   const name = side === "us" ? currentVessel : damage.enemyName;
   c.vessel.replaceChildren(name ?? (side === "us" ? "Our vessel" : "Enemy vessel"),
     el("small", { textContent: v.ship ? v.ship.name : "Choose the ship type above" }));
@@ -544,6 +560,26 @@ async function postDamage(manual: boolean) {
   }
 }
 
+/** Types several vessel chat lines one after another, a moment apart. */
+async function postLines(lines: string[], manual: boolean): Promise<string> {
+  if (!manual && (await isIdle())) return "Not posted: you've been away from the keyboard.";
+  try {
+    for (const [i, line] of lines.entries()) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 1500));
+      await gameCommand({ kind: "vessel", text: line }, manual && i === 0);
+    }
+    return `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+  } catch (e) {
+    return String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+  }
+}
+
+async function postGreedyCount(battle: Battle | null, manual: boolean) {
+  const lines = greedyCountLines(tracker.pillage, battle, rules.battles);
+  if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
+  $("greedy-post-status").textContent = await postLines(lines, manual);
+}
+
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
 function startBattleDamage(shipType: string, enemy: string) {
   damage = newDamage({ ourShip: damage.ourShip, enemyShip: shipFromLogType(shipType)?.id ?? damage.enemyShip, enemyName: enemy });
@@ -558,7 +594,16 @@ function onGoingAboard(vessel: string) {
   else renderDamage();
 }
 
-/** Counts a battle's result once, when the log settles it. */
+/** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
+function battleEnded(battle: Battle) {
+  countResult(battle.result);
+  // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
+  const fought = battle.melee || Object.keys(battle.greedies).length > 0;
+  if (settings.greedyPost && fought && (battle.result === "won" || battle.result === "lost")) {
+    setTimeout(() => void postGreedyCount(battle, false), 3000); // after the booty lines settle
+  }
+}
+
 function countResult(result: string) {
   if (result === "won") score.wins++;
   else if (result === "lost" || result === "sunk") score.losses++;
@@ -609,7 +654,7 @@ async function readLog() {
       const last = before.battles.at(-1);
       const lastResult = last?.result;
       if (tracker.line(event)) pillageChanged = true;
-      if (last && last.result !== lastResult) countResult(last.result);
+      if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
       switch (event.kind) {
@@ -749,6 +794,13 @@ $("test-btn").addEventListener("click", () => {
 
 // Pillage
 bindRules();
+const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
+greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
+greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
+$("greedy-post-btn").addEventListener("click", () => {
+  const last = [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
+  void postGreedyCount(last, true);
+});
 $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
@@ -772,7 +824,9 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-score]")) 
     renderDamage();
   });
 }
-$("reverse-btn").addEventListener("click", () => { damage = reverse(damage); damageChanged(false); });
+const applyCardOrder = () => $("cards2").classList.toggle("reversed", settings.cardsReversed);
+applyCardOrder();
+$("reverse-btn").addEventListener("click", () => { settings.cardsReversed = !settings.cardsReversed; applyCardOrder(); });
 $("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
 $("reset-score-btn").addEventListener("click", () => { score = { wins: 0, losses: 0 }; save("ivt_score", score); renderDamage(); });
 $("copy-btn").addEventListener("click", async () => {

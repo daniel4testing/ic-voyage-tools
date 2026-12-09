@@ -201,3 +201,41 @@ export function computePayouts(p: Pillage, rules: PayRules, self: string | null)
   }
   return rows;
 }
+
+// ---------- Greedy count for vessel chat ----------
+
+const listCounts = (counts: Record<string, number>) =>
+  Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([pirate, n]) => `${pirate} ${n}`);
+
+/** Splits "label: a, b, c" into lines short enough to type into chat. */
+function chunk(label: string, items: string[], max: number): string[] {
+  const lines: string[] = [];
+  let line = `${label}:`;
+  for (const item of items) {
+    const next = line.endsWith(":") ? `${line} ${item}` : `${line}, ${item}`;
+    if (next.length > max && !line.endsWith(":")) {
+      lines.push(line);
+      line = `${label} (cont.): ${item}`;
+    } else line = next;
+  }
+  if (!line.endsWith(":")) lines.push(line);
+  return lines;
+}
+
+/**
+ * The post-battle greedy count: this battle's greedies, then the running total for the pillage
+ * (counting the battles the pay rules count). Each line fits the chat limit.
+ */
+export function greedyCountLines(p: Pillage, battle: Battle | null, battles: PayRules["battles"], max = 120): string[] {
+  const lines: string[] = [];
+  if (battle) {
+    const items = listCounts(battle.greedies);
+    lines.push(...(items.length ? chunk("Greedies this battle", items, max) : ["Greedies this battle: none"]));
+  }
+  const total = listCounts(countGreedies(p, battles));
+  if (total.length) lines.push(...chunk("Greedy total", total, max));
+  return lines;
+}

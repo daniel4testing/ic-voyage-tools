@@ -92,6 +92,7 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 .grid .note { color: var(--salt); font-size: 0.8rem; }
 .grid .st { font-size: 0.8rem; white-space: nowrap; }
 .st.paid { color: var(--good); } .st.failed { color: var(--alarm); } .st.waiting, .st.sending { color: var(--brass); }
+.greedy-post { margin-top: 0.9rem; }
 .rules { margin-top: 0.9rem; background: var(--deck); padding: 0.5rem 0.7rem; }
 .rules summary { cursor: pointer; color: var(--brass); }
 .rules .form { margin-bottom: 0.4rem; }
@@ -99,6 +100,7 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 /* Damage */
 .cards2 { display: grid; gap: 0.6rem; }
 @media (min-width: 620px) { .cards2 { grid-template-columns: 1fr 1fr; } }
+.cards2.reversed #card-them { order: -1; }
 .ship-card { background: var(--deck); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
 .ship-card .top { padding: 0.55rem 0.6rem 0.5rem; border-bottom: 1px solid var(--rule); }
 .ship-card .role { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 0.25rem 0.2rem; }
@@ -109,6 +111,11 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 .icon-btn:hover { color: var(--parchment); border-color: var(--brass); }
 .hero { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--rule); }
 .hero .ship-icon { color: var(--parchment); }
+.hero-pic { flex: 0 0 auto; width: 120px; display: flex; justify-content: center; }
+.ship-pic { display: inline-flex; align-items: center; justify-content: center; }
+.ship-pic img { height: auto; image-rendering: auto; }
+.pick-btn .ship-pic { width: 36px; }
+.pick-list .ship-pic { width: 44px; }
 .hero .vessel { font: 1.05rem Georgia, serif; }
 .hero .vessel small { display: block; font: 0.78rem "Segoe UI", system-ui, sans-serif; color: var(--salt); }
 .stats { width: calc(100% - 1.2rem); margin: 0.55rem 0.6rem; border-collapse: separate; border-spacing: 0; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; font-size: 0.85rem; }

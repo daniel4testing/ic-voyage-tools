@@ -45,6 +45,19 @@
       </table>
       <p id="no-greedies" class="quiet">No greedy hits yet.</p>
 
+      <div class="form greedy-post">
+        <label>When a battle ends
+          <select id="greedy-post">
+            <option value="off">Don't post the greedy count</option>
+            <option value="auto">Post the greedy count to vessel chat</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button id="greedy-post-btn" class="secondary">Post greedy count now</button>
+        <span id="greedy-post-status" class="quiet small"></span>
+      </div>
+
       <details id="rules" class="rules">
         <summary>Pay rules</summary>
         <div class="form">
@@ -78,7 +91,7 @@
 
     <!-- Damage -->
     <section id="tab-damage" class="tab" hidden>
-      <div class="cards2">
+      <div class="cards2" id="cards2">
         <section class="ship-card us" id="card-us"></section>
         <section class="ship-card them" id="card-them"></section>
       </div>
@@ -104,7 +117,7 @@
         </label>
         <p id="post-status" class="quiet small"></p>
       </section>
-      <p class="hint">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures from YPPedia.</p>
+      <p class="hint">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
     </section>
 
     <!-- Settings -->

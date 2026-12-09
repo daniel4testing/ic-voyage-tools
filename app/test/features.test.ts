@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { addHit, damageMessage, newDamage, reverse, sideView, undoHit } from "../src/damage";
-import { shipFromLogType } from "../src/ships";
+import { addHit, damageMessage, newDamage, sideView, undoHit } from "../src/damage";
+import { shipById, shipFromLogType, shipImageUrl } from "../src/ships";
 import { parseLine } from "../src/logparse";
-import { DEFAULT_RULES, PillageTracker, computePayouts, type Pillage } from "../src/pillage";
+import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Pillage } from "../src/pillage";
 
 const feed = (t: PillageTracker, lines: string[]) => lines.forEach((l) => t.line(parseLine(l)));
 
@@ -110,6 +110,41 @@ describe("greedy pay", () => {
   });
 });
 
+describe("greedy count posts", () => {
+  const p: Pillage = {
+    startedAt: "10:00:00", ended: false, crew: {},
+    battles: [
+      { id: 1, enemy: "A", startedAt: "", result: "won", melee: true, greedies: { Marrowind: 2, Seaspray: 1 } },
+      { id: 2, enemy: "B", startedAt: "", result: "won", melee: true, greedies: { Seaspray: 1, Brinehart: 1 } },
+    ],
+  };
+
+  it("lists this battle, then the pillage total", () => {
+    expect(greedyCountLines(p, p.battles[1], "won")).toEqual([
+      "Greedies this battle: Brinehart 1, Seaspray 1",
+      "Greedy total: Marrowind 2, Seaspray 2, Brinehart 1",
+    ]);
+  });
+
+  it("splits long lists so every line fits in chat", () => {
+    const many: Pillage = { ...p, battles: [{ id: 1, enemy: "A", startedAt: "", result: "won", melee: true,
+      greedies: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`Pirate${"abcdefghijklmnopqrst"[i]}name`, i + 1])) }] };
+    const lines = greedyCountLines(many, many.battles[0], "won");
+    expect(lines.length).toBeGreaterThan(2);
+    for (const l of lines) {
+      expect(l.length).toBeLessThanOrEqual(120);
+      expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(l)).toBe(true);
+    }
+    expect(lines.join(" ")).toContain("Pirateaname 1");
+  });
+});
+
+describe("ship pictures", () => {
+  it("points at the ship's dock image on YPPedia", () => {
+    expect(shipImageUrl(shipById("war-frigate")!, 160)).toBe("https://yppedia.puzzlepirates.com/Special:FilePath/War_frigate_dock.png?width=160");
+  });
+});
+
 describe("damage counter", () => {
   const battle = (us: string, them: string) => ({ ...newDamage(), ourShip: us, enemyShip: them });
 
@@ -144,14 +179,6 @@ describe("damage counter", () => {
     expect(undoHit(d, "us", "shot", 2)).toBe(true);
     expect(d.events).toEqual([{ side: "us", kind: "shot", count: 1 }, { side: "us", kind: "rock", count: 1 }]);
     expect(undoHit(d, "them", "shot", 1)).toBe(false);
-  });
-
-  it("reverses the cards with their damage", () => {
-    const d = battle("sloop", "war-frigate");
-    addHit(d, "us", "shot", 1);
-    const r = reverse(d);
-    expect(r).toMatchObject({ ourShip: "war-frigate", enemyShip: "sloop" });
-    expect(sideView(r, "them").shotsTaken).toBe(1);
   });
 
   it("writes a plain score line", () => {
