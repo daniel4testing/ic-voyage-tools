@@ -40,7 +40,7 @@ Officers download the installer from the repository's **Releases** page. On firs
 
 The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.
 
-On first run the Warnings tab shows a **Getting started** list (chat logging, sign-in, chat log, game, dock) that ticks itself off. Each pirate has its own chat log: when you switch pirates, the app uses that pirate's log, finding it next to your other logs if you haven't chosen it before. **Settings → Copy diagnostics** copies details for bug reports.
+On first run the Warnings tab shows a **Getting started** list (chat logging, sign-in, chat log, game, dock) that ticks itself off. Each pirate has its own chat log, pillage, greedy pay and damage counter. With more than one game open, the app keeps following the same pirate even when you bring another game window to the front; switch with **Settings → Following**. Commands are only typed into the followed pirate's window. When you come back to a pirate (or reopen the app), it catches up on the log lines it missed, so battles and greedies still count; those older lines don't trigger auto-plank, sounds or automatic posts. **Settings → Copy diagnostics** copies details for bug reports. Only one copy of the app runs at a time: opening it again (for example from a pinned taskbar icon) brings the running one to the front.
 
 The window has four tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter) and **Settings**. In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
 
