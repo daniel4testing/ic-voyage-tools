@@ -180,8 +180,10 @@ fn dock_to_client(window: tauri::WebviewWindow, side: String) -> Result<String, 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 /// Opens (or shows) the enemy damage window used by the Split layout.
+/// Must be async: on Windows, creating a window from a synchronous command deadlocks
+/// (see the WebView2 note on `WebviewWindowBuilder::new`), which froze the app in 0.9.1.
 #[tauri::command]
-fn open_enemy_window(app: AppHandle) -> Result<(), String> {
+async fn open_enemy_window(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("enemy") {
         let _ = w.show();
         return Ok(());
@@ -200,7 +202,7 @@ fn open_enemy_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn close_enemy_window(app: AppHandle) {
+async fn close_enemy_window(app: AppHandle) {
     if let Some(w) = app.get_webview_window("enemy") {
         let _ = w.close();
     }

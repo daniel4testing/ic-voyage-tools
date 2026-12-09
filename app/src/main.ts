@@ -430,12 +430,14 @@ type Layout = "auto" | "split" | "compact";
 type Mode = "wide" | "compact" | "split";
 /** Split was chosen but there's no room on the other side of the game: use compact instead. */
 let splitNoRoom = false;
+/** The enemy window couldn't start; use compact until the layout setting is changed or the app restarts. */
+let splitFailed = false;
 let enemyOpen = false;
 let enemyClosedByUser = false;
 
 function damageMode(): Mode {
   if (settings.layout === "compact") return "compact";
-  if (settings.layout === "split") return splitNoRoom ? "compact" : "split";
+  if (settings.layout === "split") return splitNoRoom || splitFailed ? "compact" : "split";
   return window.innerWidth >= 620 ? "wide" : "compact";
 }
 
@@ -470,11 +472,29 @@ const battleInProgress = () => {
 };
 
 /** Opens or closes the enemy window to match the layout, the open tab and the battle. */
+let enemyHelloTimer: ReturnType<typeof setTimeout> | null = null;
+
 async function updateEnemyWindow() {
   const want = damageMode() === "split" && !enemyClosedByUser && (activeTab === "damage" || battleInProgress());
   if (want && !enemyOpen) {
     enemyOpen = true;
-    try { await invoke("open_enemy_window"); } catch { enemyOpen = false; }
+    // If the enemy window doesn't report in, don't leave a blank window: close it and use compact.
+    if (enemyHelloTimer) clearTimeout(enemyHelloTimer);
+    enemyHelloTimer = setTimeout(() => {
+      noteError("enemy window", "didn't start within 8 seconds");
+      splitFailed = true;
+      void invoke("close_enemy_window").catch(() => {});
+      enemyOpen = false;
+      renderDamage();
+    }, 8000);
+    try { await invoke("open_enemy_window"); }
+    catch (e) {
+      noteError("enemy window", String(e));
+      if (enemyHelloTimer) clearTimeout(enemyHelloTimer);
+      enemyOpen = false;
+      splitFailed = true;
+      renderDamage();
+    }
   } else if (!want && enemyOpen) {
     enemyOpen = false;
     await invoke("close_enemy_window").catch(() => {});
@@ -496,7 +516,11 @@ function renderDamage() {
   $("wins").textContent = String(score.wins);
   $("losses").textContent = String(score.losses);
   $("post-btn").hidden = settings.postMode === "off";
-  $("layout-note").hidden = !(settings.layout === "split" && splitNoRoom);
+  const note = $("layout-note");
+  note.hidden = !(settings.layout === "split" && (splitNoRoom || splitFailed));
+  note.textContent = splitFailed
+    ? "The enemy window didn't start, so the compact layout is used. Choose Split again to retry, and please send Copy diagnostics if it keeps happening."
+    : "There isn't room on the other side of the game for the enemy window, so the compact layout is used for now. It tries again at the next battle.";
   broadcast();
   void updateEnemyWindow();
 }
@@ -822,7 +846,10 @@ window.addEventListener("resize", () => { if (settings.layout === "auto") render
 // The enemy window (Split layout) talks to this window through app events.
 void listen<DamageAction>("damage-action", (e) => dispatch(e.payload));
 void listen<Side>("toggle-stats", (e) => toggleStats(e.payload));
-void listen("enemy-hello", () => broadcast());
+void listen("enemy-hello", () => {
+  if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
+  broadcast();
+});
 void listen("split-no-room", () => { splitNoRoom = true; renderDamage(); });
 void listen("enemy-closed", () => {
   if (enemyOpen) enemyClosedByUser = true; // closed with its ✕, not by the app
@@ -834,6 +861,7 @@ layoutSelect.value = settings.layout;
 layoutSelect.addEventListener("change", () => {
   settings.layout = layoutSelect.value as Layout;
   splitNoRoom = false;
+  splitFailed = false;
   enemyClosedByUser = false;
   renderDamage();
 });
@@ -865,7 +893,7 @@ $("diag-btn").addEventListener("click", async () => {
   const lines = [
     `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
-    `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}`,
+    `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game window: ${client ? `found (${client.ocean})` : "not found"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
