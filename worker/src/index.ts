@@ -1,4 +1,4 @@
-import { finishLogin, getViewer, logout, startLogin } from "./auth";
+import { finishLogin, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
 import { listActive, listVersion, type Db } from "./blocklist";
 import { COMMANDS } from "./command-definitions";
 import { handleBlockCommand } from "./commands";
@@ -10,7 +10,7 @@ export interface Env {
   DISCORD_PUBLIC_KEY: string;
   GUILD_ID: string;
   BLOCKLIST_CHANNEL_ID: string;
-  /** Temporary shared key for the desktop app until Discord login is added. */
+  /** Admin key for the command registration link. */
   APP_API_KEY: string;
   DISCORD_APP_ID: string;
   DISCORD_CLIENT_SECRET: string;
@@ -74,19 +74,46 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
   return json(reply("Unknown command.", { ephemeral: true }));
 }
 
-/** What the desktop app downloads: every active entry, with an ETag so unchanged lists cost almost nothing. */
+// The desktop app's window loads from these origins, so the API must allow them (CORS).
+const APP_ORIGINS = ["http://tauri.localhost", "tauri://localhost", "http://localhost:1420"];
+
+function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get("Origin") ?? "";
+  if (!APP_ORIGINS.includes(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, If-None-Match",
+    "Access-Control-Expose-Headers": "ETag, X-Refreshed-Token",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+/**
+ * What the desktop app downloads: every active entry, with an ETag so unchanged lists cost
+ * almost nothing. Signed in with Discord; a refreshed token comes back in X-Refreshed-Token.
+ */
 async function handleBlocklistApi(request: Request, env: Env): Promise<Response> {
-  const auth = request.headers.get("Authorization") ?? "";
-  if (!env.APP_API_KEY || !timingSafeEqual(auth, `Bearer ${env.APP_API_KEY}`)) {
-    return json({ error: "unauthorized" }, { status: 401 });
+  const cors = corsHeaders(request);
+  let viewer;
+  try {
+    viewer = await getAppViewer(request, env);
+  } catch {
+    return json({ error: "discord_unavailable" }, { status: 502, headers: cors });
   }
+  if (!viewer.ok) return json({ error: viewer.status === 401 ? "signed_out" : "no_access" }, { status: viewer.status, headers: cors });
+
+  const headers: Record<string, string> = { ...cors, "Cache-Control": "no-store" };
+  if (viewer.refreshedToken) headers["X-Refreshed-Token"] = viewer.refreshedToken;
   const now = nowSeconds();
   // Entries can expire without a write, so the version also changes once a minute.
   const etag = `"${await listVersion(env.DB)}-${Math.floor(now / 60)}"`;
-  if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
+  headers.ETag = etag;
+  if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers });
 
   const entries = (await listActive(env.DB, null, now)).map(toPublic);
-  return json({ generatedAt: now, entries }, { headers: { ETag: etag, "Cache-Control": "no-store" } });
+  return json({ generatedAt: now, viewer: viewer.session.name, entries }, { headers });
 }
 
 const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
@@ -107,7 +134,8 @@ async function handleWebBlocklist(request: Request, env: Env): Promise<Response>
     return json({ error: "discord_unavailable" }, { status: 502 });
   }
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
-  if (viewer.setCookie) headers["Set-Cookie"] = viewer.setCookie;
+  const setCookie = viewerCookie(viewer);
+  if (setCookie) headers["Set-Cookie"] = setCookie;
   if (!viewer.ok) return json({ error: viewer.status === 401 ? "signed_out" : "no_access" }, { status: viewer.status, headers });
   const entries = (await listActive(env.DB, null, nowSeconds())).map(toPublic);
   return json({ viewer: viewer.session.name, entries }, { headers });
@@ -134,6 +162,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
     if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
+    if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
     if (request.method === "GET" && pathname === "/health") return json({ ok: true });
     if (request.method === "GET" && pathname === "/") {
       return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });
@@ -143,6 +172,7 @@ export default {
     }
     if (request.method === "GET" && pathname === "/api/web/blocklist") return handleWebBlocklist(request, env);
     if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
+    if (request.method === "GET" && pathname === "/auth/app") return startAppLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/logout") return logout();
     if (request.method === "GET" && pathname === "/admin/register-commands") return registerCommands(request, env);

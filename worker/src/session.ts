@@ -5,10 +5,13 @@ export interface Session {
   name: string;
   exp: number; // Unix seconds
   checked: number; // when channel access was last confirmed
+  kind?: "web" | "app"; // browser cookie or desktop app token
 }
 
 export const SESSION_COOKIE = "ivt_session";
 export const SESSION_TTL = 12 * 3600;
+/** Desktop app sign-ins last longer; access is still re-checked every 15 minutes. */
+export const APP_TOKEN_TTL = 30 * 86400;
 /** How often to re-confirm with Discord that the person can still see the channel. */
 export const RECHECK_AFTER = 15 * 60;
 

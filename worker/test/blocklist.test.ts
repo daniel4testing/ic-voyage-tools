@@ -136,25 +136,82 @@ describe("Discord signature check", () => {
 });
 
 describe("app endpoint", () => {
+  afterEach(() => vi.unstubAllGlobals());
   const env = () => ({
     DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "secret",
     DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
   });
+  const now = () => Math.floor(Date.now() / 1000);
+  const appToken = (kind: "app" | "web", checked = now()) =>
+    signSession({ uid: "u", name: "Alice", exp: now() + 3600, checked, kind }, "session-secret");
+  const get = (headers: Record<string, string>) => new Request("https://x/api/blocklist", { headers: { Origin: "http://tauri.localhost", ...headers } });
 
-  it("needs the key and supports If-None-Match", async () => {
+  it("needs an app sign-in token, not a web cookie or the admin key", async () => {
     const e = env();
-    await addEntry(e.DB, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, Math.floor(Date.now() / 1000));
-    expect((await worker.fetch(new Request("https://x/api/blocklist"), e)).status).toBe(401);
+    expect((await worker.fetch(get({}), e)).status).toBe(401);
+    expect((await worker.fetch(get({ Authorization: "Bearer secret" }), e)).status).toBe(401);
+    expect((await worker.fetch(get({ Authorization: `Bearer ${await appToken("web")}` }), e)).status).toBe(401);
+  });
 
-    const first = await worker.fetch(new Request("https://x/api/blocklist", { headers: { Authorization: "Bearer secret" } }), e);
+  it("returns the list with CORS for the app and supports If-None-Match", async () => {
+    const e = env();
+    await addEntry(e.DB, { pirate: "Tbarry", ocean: "Emerald", reason: "stole", expiresAt: null }, alice, now());
+    const auth = { Authorization: `Bearer ${await appToken("app")}` };
+    const first = await worker.fetch(get(auth), e);
     expect(first.status).toBe(200);
-    expect((await first.json()).entries[0]).toMatchObject({ pirate: "Tbarry", ocean: "Emerald" });
-
-    const again = await worker.fetch(
-      new Request("https://x/api/blocklist", { headers: { Authorization: "Bearer secret", "If-None-Match": first.headers.get("ETag")! } }),
-      e,
-    );
+    expect(first.headers.get("Access-Control-Allow-Origin")).toBe("http://tauri.localhost");
+    expect(await first.json()).toMatchObject({ viewer: "Alice", entries: [{ pirate: "Tbarry", ocean: "Emerald" }] });
+    const again = await worker.fetch(get({ ...auth, "If-None-Match": first.headers.get("ETag")! }), e);
     expect(again.status).toBe(304);
+  });
+
+  it("answers the browser's CORS preflight", async () => {
+    const res = await worker.fetch(new Request("https://x/api/blocklist", { method: "OPTIONS", headers: { Origin: "http://tauri.localhost" } }), env());
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Access-Control-Allow-Headers")).toContain("Authorization");
+  });
+
+  it("re-checks old app tokens and hands back a fresh one", async () => {
+    const VIEW = String(1 << 10);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = url.includes("/members/") ? { roles: [] }
+        : url.includes("/channels/") ? { permission_overwrites: [] }
+        : { owner_id: "owner", roles: [{ id: "G", permissions: VIEW }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    const res = await worker.fetch(get({ Authorization: `Bearer ${await appToken("app", now() - 3600)}` }), env());
+    expect(res.status).toBe(200);
+    const fresh = await readSession(res.headers.get("X-Refreshed-Token")!, "session-secret", now());
+    expect(fresh?.kind).toBe("app");
+    expect(now() - fresh!.checked).toBeLessThan(5);
+  });
+});
+
+describe("app sign-in", () => {
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "s",
+  });
+
+  it("sends the app to Discord and remembers where to return", async () => {
+    const res = await worker.fetch(new Request("https://x/auth/app?port=51234&state=abcdef123456"), env());
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toContain("discord.com/oauth2/authorize");
+    expect(res.headers.get("Set-Cookie")).toContain("ivt_app_return=51234%3Aabcdef123456");
+  });
+
+  it("rejects broken ports and states", async () => {
+    for (const q of ["port=80&state=abcdef123456", "port=51234&state=short", "port=x&state=abcdef123456"]) {
+      expect((await worker.fetch(new Request(`https://x/auth/app?${q}`), env())).status).toBe(400);
+    }
+  });
+
+  it("returns failures to the app's local address", async () => {
+    const res = await worker.fetch(
+      new Request("https://x/auth/callback?code=c&state=wrong", { headers: { Cookie: "ivt_oauth_state=right; ivt_app_return=51234%3Aabcdef123456" } }),
+      env(),
+    );
+    expect(res.headers.get("Location")).toBe("http://127.0.0.1:51234/callback?error=login_failed&state=abcdef123456");
   });
 });
 
