@@ -56,9 +56,11 @@ You never pay yourself. **Pay greedies** shows the total, asks once, then types 
 
 ### Damage counter
 
-Pick **our ship** and the **enemy** from the ship lists. The enemy's type is filled in from the log when a battle starts ("You intercepted the Xebec …"), and our ship is remembered per vessel name once you've picked it while aboard. Buttons add a shot taken or a rock hit to either ship, and **Ram** damages both ships (each takes the other's ram damage). Each ship shows a meter (the line marks the swordfight max), damage so far against its max and full damage, shots left to max and to full from the other ship's cannons, and its details: cannon size, shots per side, moves per turn, crew, and max in small, medium and large balls. Wins and losses for the current pillage come from the log.
+Laid out like Plunderly's: an **Our ship** card and an **Enemy** card, each with a ship dropdown, the ship's details (moves per turn, shots per side, cannon size, pilly max, max pirates and swabbies, mass, volume; ☰ hides them), buttons for **One shot**, **Two shots**, **Rock / edge hit** and **Ram** (each with its own undo), and a bar with **Shots taken** and **Maxed at**.
 
-All figures come from YPPedia's ship damage tables, in small-shot units (medium = 1.5, large = 2). Changing a ship after clicking recalculates everything; undo removes the last click. The counts reset when the next battle starts. Posting to vessel chat works as before, with a message like `Damage - us: 23% of max (16 shots to max), them: 81% of max (2 shots to max)`.
+Everything a ship takes is counted in the other ship's cannonballs, so the numbers match what you see in battle: in war frigate vs war frigate, max is at 15 cb's; a war frigate under a xebec's medium guns maxes at 20. Rams and rocks are converted into those cannonballs (a war frigate's ram is 1.5 large balls). Choosing or changing a ship recalculates everything.
+
+The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps the two ships, **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia.
 
 ### Auto-plank
 
