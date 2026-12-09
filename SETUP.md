@@ -108,6 +108,19 @@ It should say "Done". Do this again whenever the `/block` options change.
 
 To release a new version later, change `"version"` in `app/src-tauri/tauri.conf.json` (e.g. `0.1.0` → `0.1.1`), commit, and run the workflow again.
 
+## 11. Turn on in-app updates (once)
+
+The app updates itself from your GitHub releases, but only installs updates signed with your private key.
+
+1. Open the file `updater-signing-key-PRIVATE.txt` you were given.
+2. In GitHub, go to the repository's **Settings → Secrets and variables → Actions → New repository secret** and add two secrets, copying each value exactly:
+   - Name `TAURI_SIGNING_PRIVATE_KEY`, value: the long key from the file
+   - Name `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, value: the password from the file
+3. Keep a copy of that file somewhere private and offline (a password manager is ideal), then delete any other copies. Without the key you can't publish updates; anyone else with it could sign one.
+4. Run **Build app**. The release now includes `latest.json`, which installed apps check.
+
+Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arrive through the app.
+
 ## Installing updates from a new zip
 
 Update zips leave out `worker/wrangler.toml` and `app/src/config.ts`, so uploading everything can't overwrite your IDs and Worker address. Upload the rest as before; files with the same name are replaced.
@@ -122,3 +135,6 @@ Update zips leave out `worker/wrangler.toml` and `app/src/config.ts`, so uploadi
 - **Sign-in fails right away:** check the redirect (step 7.2) and the Client Secret.
 - **The app build fails at "Check the Worker address":** do step 10.1.
 - **The app says "Can't reach the server":** check the address in `app/src/config.ts`, then rebuild.
+- **The build fails at "Check the update signing key is set":** do step 11.
+- **The build fails while signing:** the password secret doesn't match the key. Copy both again from the file.
+- **Settings says it couldn't check for updates:** the repository must be public, and the newest release must be a normal release (not a draft or pre-release).

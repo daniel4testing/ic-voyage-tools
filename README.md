@@ -65,6 +65,10 @@ Everything a ship takes is counted in the other ship's cannonballs, so the numbe
 
 The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps which side each card is on (enemy first or ours first), **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia, and each ship's picture is loaded from YPPedia when shown (the simple drawing is used if it can't load).
 
+### Updates
+
+From 0.8.0 the app checks this repository's GitHub releases when it starts and every six hours. When there's a newer version it shows **Install and restart**; Settings can switch to installing automatically at startup, and has **Check for updates**. Only updates signed with the maintainer's key are installed (see `docs/SECURITY.md`).
+
 ### Damage layouts and shortcuts
 
 **Settings → Damage layout** has three choices:
