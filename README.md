@@ -67,7 +67,7 @@ Laid out like Plunderly's: an **Our ship** card and an **Enemy** card, each with
 
 Everything a ship takes is counted in the other ship's cannonballs, so the numbers match what you see in battle: in war frigate vs war frigate, max is at 15 cb's; a war frigate under a xebec's medium guns maxes at 20. Rams and rocks are converted into those cannonballs (a war frigate's ram is 1.5 large balls). Choosing or changing a ship recalculates everything.
 
-The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps which side each card is on (enemy first or ours first), **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia, and each ship's picture is loaded from YPPedia when shown (the simple drawing is used if it can't load).
+The enemy's type is filled in from the log when a battle starts, and our ship is remembered per vessel once picked. Damage clears when the next battle starts. **Wins** and **Losses** count up from the log, with − and + to correct them. **Copy score** copies the score line, **Post to vessel** types it in vessel chat (or automatically after changes), **Reverse cards** swaps which side each card is on (enemy first or ours first; in the Split layout it swaps which side of the game each window docks on), **Reset damage** and **Reset score** clear them. Ship figures come from YPPedia, and each ship's picture is loaded from YPPedia when shown (the simple drawing is used if it can't load).
 
 ### Updates
 
