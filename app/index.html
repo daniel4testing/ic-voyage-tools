@@ -95,6 +95,7 @@
         <section class="ship-card us" id="card-us"></section>
         <section class="ship-card them" id="card-them"></section>
       </div>
+      <section class="compact" id="compact"></section>
 
       <section class="score-panel">
         <div class="wl">
@@ -102,11 +103,16 @@
           <div class="counter loss"><span class="lbl">Losses</span><button data-score="losses" data-delta="-1" aria-label="One fewer loss">−</button><b id="losses">0</b><button data-score="losses" data-delta="1" aria-label="One more loss">+</button></div>
         </div>
         <div class="tools">
-          <button id="copy-btn" class="tool">Copy score</button>
           <button id="post-btn" class="tool">Post to vessel</button>
-          <button id="reverse-btn" class="tool">Reverse cards</button>
-          <button id="reset-btn" class="tool danger">Reset damage</button>
-          <button id="reset-score-btn" class="tool danger">Reset score</button>
+          <button id="copy-btn" class="tool">Copy score</button>
+          <details id="more-tools" class="more">
+            <summary class="tool" aria-label="More">⋯</summary>
+            <div class="more-items">
+              <button id="reverse-btn" class="tool">Reverse cards</button>
+              <button id="reset-btn" class="tool danger">Reset damage</button>
+              <button id="reset-score-btn" class="tool danger">Reset score</button>
+            </div>
+          </details>
         </div>
         <label class="post-mode">Post to vessel chat
           <select id="post-mode">
@@ -117,7 +123,7 @@
         </label>
         <p id="post-status" class="quiet small"></p>
       </section>
-      <p class="hint">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
+      <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
     </section>
 
     <!-- Settings -->
@@ -143,6 +149,31 @@
               <option value="left">Left of the game</option>
             </select>
             <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
+          </dd>
+        </div>
+        <div>
+          <dt><label for="layout">Damage layout</label></dt>
+          <dd>
+            <select id="layout">
+              <option value="auto">Automatic</option>
+              <option value="split">Split: enemy in its own window</option>
+              <option value="compact">Compact</option>
+            </select>
+            <p class="hint"><b>Automatic</b> shows both ship cards when this window is wide, and the compact scoreboard when it's narrow. <b>Split</b> keeps our ship here and opens the enemy in a second window on the other side of the game when a battle starts.</p>
+            <p id="layout-note" class="hint warn" hidden>There isn't room on the other side of the game for the enemy window, so the compact layout is used for now. It tries again at the next battle.</p>
+          </dd>
+        </div>
+        <div class="full">
+          <dt>Shortcuts</dt>
+          <dd>
+            <label class="check"><input id="shortcuts-on" type="checkbox"> Keyboard shortcuts for the damage counter</label>
+            <p class="hint">They work everywhere while the app is open, including while you're in the game. They only change the counter; they never type into the game.</p>
+            <div id="shortcut-list" hidden>
+              <div class="shortcuts" id="shortcut-rows"></div>
+              <p id="shortcut-msg" class="hint warn"></p>
+              <p class="hint">Click a shortcut, then press the new keys. Use Ctrl or Alt (or an F key / number pad key) so normal typing isn't blocked. On some keyboards Ctrl + Alt works as AltGr, so a shortcut can stop that key's AltGr character from typing.</p>
+              <button id="shortcuts-reset" class="link">Restore the default shortcuts</button>
+            </div>
           </dd>
         </div>
         <div>

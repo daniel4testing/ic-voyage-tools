@@ -3,32 +3,23 @@ import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { addHit, damageMessage, newDamage, sideView, undoHit, type DamageState, type HitKind, type Side } from "./damage";
-import { SHIPS, shipById, shipFromLogType, shipIconSvg, shipImageUrl, type ShipType } from "./ships";
+import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type Side } from "./damage";
+import { createCard, createCompact } from "./card";
+import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
+import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
+import { emit, listen } from "@tauri-apps/api/event";
+import { shipFromLogType } from "./ships";
 import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Battle, type PayRules, type Pillage } from "./pillage";
-import { playWarning } from "./sound";
+import { playTick, playWarning } from "./sound";
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
+import { $, el, load, save } from "./util";
 const poe = (n: number) => n.toLocaleString("en-US");
 
 // ---------- Saved settings and state ----------
 
-function load<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
-  } catch {
-    return fallback;
-  }
-}
-const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+
 
 const settings = {
   get logPath() { return localStorage.getItem("ivt_log_path"); },
@@ -43,6 +34,10 @@ const settings = {
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
   get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
   set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
+  get layout() { return (localStorage.getItem("ivt_layout") ?? "auto") as Layout; },
+  set layout(v: Layout) { localStorage.setItem("ivt_layout", v); },
+  get shortcutsOn() { return localStorage.getItem("ivt_shortcuts_on") === "1"; },
+  set shortcutsOn(v: boolean) { localStorage.setItem("ivt_shortcuts_on", v ? "1" : "0"); },
   get cardsReversed() { return localStorage.getItem("ivt_cards_reversed") === "1"; },
   set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
@@ -94,6 +89,7 @@ function showTab(name: string) {
   }
   for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
   if (name === "warnings") { unseenAlerts = 0; renderBadge(); }
+  void updateEnemyWindow();
 }
 
 function renderBadge() {
@@ -363,179 +359,80 @@ function bindRules() {
 
 let lastPostAt = 0;
 let postTimer: ReturnType<typeof setTimeout> | null = null;
-const num = (n: number) => n.toLocaleString("en-US");
-const cb = (n: number | null) => (n === null ? "–" : `${n} cb's`);
 
-/** A dropdown of ships with their icons. Returns a function that refreshes the button. */
-function shipPicker(host: HTMLElement, getValue: () => string | null, onPick: (id: string) => void) {
-  const btn = el("button", { className: "pick-btn", type: "button" });
-  btn.setAttribute("aria-haspopup", "listbox");
-  const list = el("ul", { className: "pick-list", hidden: true });
-  list.setAttribute("role", "listbox");
-  host.replaceChildren(btn, list);
-  let active = 0;
+type Layout = "auto" | "split" | "compact";
+type Mode = "wide" | "compact" | "split";
+/** Split was chosen but there's no room on the other side of the game: use compact instead. */
+let splitNoRoom = false;
+let enemyOpen = false;
+let enemyClosedByUser = false;
 
-  const items = SHIPS.map((ship, i) => {
-    const li = el("li");
-    li.setAttribute("role", "option");
-    li.append(shipPicture(ship, 44, 24), el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${ship.gun} guns` }));
-    li.addEventListener("click", () => { onPick(ship.id); close(); });
-    li.addEventListener("mousemove", () => setActive(i));
-    return li;
-  });
-  list.append(...items);
-
-  const setActive = (i: number) => {
-    active = (i + items.length) % items.length;
-    items.forEach((li, j) => li.classList.toggle("active", j === active));
-    items[active].scrollIntoView({ block: "nearest" });
-  };
-  const open = () => { list.hidden = false; btn.setAttribute("aria-expanded", "true"); setActive(Math.max(0, SHIPS.findIndex((s) => s.id === getValue()))); };
-  const close = () => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-
-  btn.addEventListener("click", () => (list.hidden ? open() : close()));
-  btn.addEventListener("keydown", (e) => {
-    if (list.hidden && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); return; }
-    if (list.hidden) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(SHIPS[active].id); close(); }
-    else if (e.key === "Escape") { e.preventDefault(); close(); }
-  });
-  document.addEventListener("click", (e) => { if (!host.contains(e.target as Node)) close(); });
-
-  return () => {
-    const ship = shipById(getValue());
-    btn.replaceChildren(shipPicture(ship, 36, 26), el("span", { className: "name", textContent: ship?.name ?? "Choose a ship" }), el("span", { className: "caret", textContent: "▾" }));
-    items.forEach((li, i) => li.setAttribute("aria-selected", String(SHIPS[i].id === ship?.id)));
-  };
+function damageMode(): Mode {
+  if (settings.layout === "compact") return "compact";
+  if (settings.layout === "split") return splitNoRoom ? "compact" : "split";
+  return window.innerWidth >= 620 ? "wide" : "compact";
 }
 
-/** The ship's YPPedia picture, falling back to the simple drawing if it can't load. */
-function shipPicture(ship: ShipType | null, width: number, fallbackSize: number): HTMLElement {
-  const wrap = el("span", { className: "ship-pic" });
-  const drawing = () => { wrap.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, fallbackSize)}</span>`; };
-  if (!ship) { drawing(); return wrap; }
-  const img = el("img", { src: shipImageUrl(ship, width * 2), alt: "", width, loading: "lazy" });
-  img.addEventListener("error", drawing, { once: true });
-  wrap.append(img);
-  return wrap;
+/** Everything that changes the damage counter goes through here (buttons, enemy window, shortcuts). */
+function dispatch(a: DamageAction) {
+  if (!applyAction(damage, a)) return;
+  if (a.type === "pick" && a.side === "us" && currentVessel) { vesselTypes[currentVessel] = a.ship; save("ivt_vessels", vesselTypes); }
+  damageChanged(a.type !== "pick");
 }
 
-const HIT_BUTTONS: { kind: HitKind; count: number; label: string }[] = [
-  { kind: "shot", count: 1, label: "One shot" },
-  { kind: "shot", count: 2, label: "Two shots" },
-  { kind: "rock", count: 1, label: "Rock / edge hit" },
-];
-
-interface CardParts {
-  refreshPicker: () => void;
-  vessel: HTMLElement;
-  icon: HTMLElement;
-  stats: HTMLTableElement;
-  undos: HTMLButtonElement[];
-  fill: HTMLElement;
-  pct: HTMLElement;
-  taken: HTMLElement;
-  maxAt: HTMLElement;
-}
-const cards = {} as Record<Side, CardParts>;
-
-function hitButton(side: Side, kind: HitKind, count: number, label: string, ram = false) {
-  const undo = el("button", { className: "undo", textContent: "↶", title: `Undo the last ${label.toLowerCase()}` });
-  undo.setAttribute("aria-label", `Undo ${label.toLowerCase()}`);
-  undo.addEventListener("click", () => { if (undoHit(damage, side, kind, count)) damageChanged(); });
-  const act = el("button", { className: `act${ram ? " ram" : ""}`, textContent: label });
-  act.addEventListener("click", () => { addHit(damage, side, kind, count); damageChanged(); });
-  return { row: el("div", { className: "hit-row" }, undo, act), undo };
+function toggleStats(side: Side) {
+  statsHidden[side] = !statsHidden[side];
+  save("ivt_stats_hidden", statsHidden);
+  renderDamage();
 }
 
-function buildCard(side: Side) {
-  const host = $(`card-${side}`);
-  const pickHost = el("div", { className: "picker" });
-  const toggle = el("button", { className: "icon-btn", textContent: "☰", title: "Show or hide the ship's details" });
-  toggle.addEventListener("click", () => { statsHidden[side] = !statsHidden[side]; save("ivt_stats_hidden", statsHidden); renderDamage(); });
-  const top = el("div", { className: "top" },
-    el("span", { className: "role", textContent: side === "us" ? "Our ship" : "Enemy" }),
-    el("div", { className: "pick-row" }, pickHost, toggle));
+const cardHandlers = { dispatch, toggleStats };
+const cardUs = createCard($("card-us"), "us", cardHandlers);
+const cardThem = createCard($("card-them"), "them", cardHandlers);
+const compact = createCompact($("compact"), cardHandlers);
 
-  const icon = el("span", { className: "hero-pic" });
-  const vessel = el("div", { className: "vessel" });
-  const hero = el("div", { className: "hero" }, icon, vessel);
-  const stats = el("table", { className: "stats" });
+/** The enemy window docks on the opposite side of the game from this one. */
+const enemySide = () => (settings.dock === "right" ? "left" : "right");
 
-  const rows = HIT_BUTTONS.map((b) => hitButton(side, b.kind, b.count, b.label));
-  const ram = hitButton(side, "ram", 1, "Ram", true);
-  const hits = el("div", { className: "hits" }, ...rows.map((r) => r.row), ram.row);
-
-  const fill = el("div", { className: "fill" });
-  const pct = el("span", { className: "pct", textContent: "0%" });
-  const taken = el("b", { className: "box", textContent: "0" });
-  const maxAt = el("b", { textContent: "–" });
-  const progress = el("div", { className: "progress" },
-    el("div", { className: "bar" }, fill, pct),
-    el("div", { className: "taken" }, el("span", {}, "Shots taken", taken), el("span", {}, "Maxed at ", maxAt)));
-
-  host.replaceChildren(top, hero, stats, hits, progress);
-
-  const refreshPicker = shipPicker(pickHost, () => (side === "us" ? damage.ourShip : damage.enemyShip), (id) => {
-    if (side === "us") {
-      damage.ourShip = id;
-      if (currentVessel) { vesselTypes[currentVessel] = id; save("ivt_vessels", vesselTypes); }
-    } else damage.enemyShip = id;
-    damageChanged(false);
-  });
-  cards[side] = { refreshPicker, vessel, icon, stats, undos: [...rows.map((r) => r.undo), ram.undo], fill, pct, taken, maxAt };
+function broadcast() {
+  if (enemyOpen) void emit("damage-state", { damage, currentVessel, statsHidden, enemySide: enemySide() });
 }
 
-function renderCard(side: Side) {
-  const c = cards[side];
-  const v = sideView(damage, side);
-  c.refreshPicker();
-  if (c.icon.dataset.ship !== (v.ship?.id ?? "")) {
-    c.icon.dataset.ship = v.ship?.id ?? "";
-    c.icon.replaceChildren(shipPicture(v.ship, 120, 64));
+const battleInProgress = () => {
+  const last = tracker.pillage.battles.at(-1);
+  return !!last && (last.result === "ongoing" || last.result === "checking");
+};
+
+/** Opens or closes the enemy window to match the layout, the open tab and the battle. */
+async function updateEnemyWindow() {
+  const want = damageMode() === "split" && !enemyClosedByUser && (activeTab === "damage" || battleInProgress());
+  if (want && !enemyOpen) {
+    enemyOpen = true;
+    try { await invoke("open_enemy_window"); } catch { enemyOpen = false; }
+  } else if (!want && enemyOpen) {
+    enemyOpen = false;
+    await invoke("close_enemy_window").catch(() => {});
   }
-  const name = side === "us" ? currentVessel : damage.enemyName;
-  c.vessel.replaceChildren(name ?? (side === "us" ? "Our vessel" : "Enemy vessel"),
-    el("small", { textContent: v.ship ? v.ship.name : "Choose the ship type above" }));
-
-  c.stats.hidden = statsHidden[side] || !v.ship;
-  if (v.ship) {
-    const row = (label: string, value: string | Node, key = false) =>
-      el("tr", { className: key ? "key" : "" }, el("td", { textContent: label }), el("td", {}, value));
-    c.stats.replaceChildren(
-      row("Moves per turn", String(v.ship.movesPerTurn)),
-      row("Shots per side", String(v.ship.shotsPerSide)),
-      row("Cannon size", el("span", { className: "chip", textContent: v.ship.gun })),
-      row("Pilly max at", cb(v.maxAt), true),
-      row("Max pirates", String(v.ship.maxCrew)),
-      row("Max swabbies", String(v.ship.maxSwabbies)),
-      row("Mass", num(v.ship.mass)),
-      row("Volume", num(v.ship.volume)),
-    );
-  }
-
-  HIT_BUTTONS.forEach((b, i) => {
-    c.undos[i].disabled = !damage.events.some((e) => e.side === side && e.kind === b.kind && e.count === b.count);
-  });
-  c.undos[3].disabled = !damage.events.some((e) => e.side === side && e.kind === "ram");
-
-  const shown = Math.min(100, v.percent);
-  c.fill.style.width = `${shown}%`;
-  c.fill.className = `fill${v.maxed ? " maxed" : v.percent >= 66 ? " warm" : ""}`;
-  c.pct.textContent = v.maxed ? `MAXED (${v.percent}%)` : `${v.percent}%`;
-  c.taken.textContent = String(v.shotsTaken);
-  c.maxAt.textContent = v.maxAt === null ? "–" : String(v.maxAt);
-  c.maxAt.className = v.maxed ? "maxed-now" : "";
 }
 
 function renderDamage() {
-  renderCard("us");
-  renderCard("them");
+  const mode = damageMode();
+  const tab = $("tab-damage");
+  tab.classList.toggle("mode-wide", mode === "wide");
+  tab.classList.toggle("mode-compact", mode === "compact");
+  tab.classList.toggle("mode-split", mode === "split");
+  $<HTMLDetailsElement>("more-tools").open = mode === "wide" ? true : $<HTMLDetailsElement>("more-tools").open;
+
+  const ctx = { damage, currentVessel, statsHidden, shortStats: mode === "split" };
+  if (mode === "compact") compact.render(ctx);
+  else { cardUs.render(ctx); if (mode === "wide") cardThem.render(ctx); }
+
   $("wins").textContent = String(score.wins);
   $("losses").textContent = String(score.losses);
   $("post-btn").hidden = settings.postMode === "off";
+  $("layout-note").hidden = !(settings.layout === "split" && splitNoRoom);
+  broadcast();
+  void updateEnemyWindow();
 }
 
 function damageChanged(post = true) {
@@ -583,6 +480,8 @@ async function postGreedyCount(battle: Battle | null, manual: boolean) {
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
 function startBattleDamage(shipType: string, enemy: string) {
   damage = newDamage({ ourShip: damage.ourShip, enemyShip: shipFromLogType(shipType)?.id ?? damage.enemyShip, enemyName: enemy });
+  enemyClosedByUser = false; // a new battle brings the enemy window back
+  splitNoRoom = false; // and tries Split again
   damageChanged(false);
 }
 
@@ -597,6 +496,7 @@ function onGoingAboard(vessel: string) {
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
 function battleEnded(battle: Battle) {
   countResult(battle.result);
+  void updateEnemyWindow();
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
   const fought = battle.melee || Object.keys(battle.greedies).length > 0;
   if (settings.greedyPost && fought && (battle.result === "won" || battle.result === "lost")) {
@@ -814,19 +714,29 @@ $("new-pillage-btn").addEventListener("click", async () => {
 });
 
 // Damage
-buildCard("us");
-buildCard("them");
-for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-score]")) {
-  btn.addEventListener("click", () => {
-    const key = btn.dataset.score as "wins" | "losses";
-    score[key] = Math.max(0, score[key] + Number(btn.dataset.delta));
-    save("ivt_score", score);
-    renderDamage();
-  });
-}
 const applyCardOrder = () => $("cards2").classList.toggle("reversed", settings.cardsReversed);
 applyCardOrder();
 $("reverse-btn").addEventListener("click", () => { settings.cardsReversed = !settings.cardsReversed; applyCardOrder(); });
+window.addEventListener("resize", () => { if (settings.layout === "auto") renderDamage(); });
+
+// The enemy window (Split layout) talks to this window through app events.
+void listen<DamageAction>("damage-action", (e) => dispatch(e.payload));
+void listen<Side>("toggle-stats", (e) => toggleStats(e.payload));
+void listen("enemy-hello", () => broadcast());
+void listen("split-no-room", () => { splitNoRoom = true; renderDamage(); });
+void listen("enemy-closed", () => {
+  if (enemyOpen) enemyClosedByUser = true; // closed with its ✕, not by the app
+  enemyOpen = false;
+});
+
+const layoutSelect = $<HTMLSelectElement>("layout");
+layoutSelect.value = settings.layout;
+layoutSelect.addEventListener("change", () => {
+  settings.layout = layoutSelect.value as Layout;
+  splitNoRoom = false;
+  enemyClosedByUser = false;
+  renderDamage();
+});
 $("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
 $("reset-score-btn").addEventListener("click", () => { score = { wins: 0, losses: 0 }; save("ivt_score", score); renderDamage(); });
 $("copy-btn").addEventListener("click", async () => {
@@ -838,6 +748,81 @@ const postSelect = $<HTMLSelectElement>("post-mode");
 postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
 $("post-btn").addEventListener("click", () => void postDamage(true));
+
+// ---------- Keyboard shortcuts ----------
+
+let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutMap());
+const shortcutErrors: Record<string, string> = {};
+let recording: string | null = null;
+
+async function registerShortcuts() {
+  await unregisterAll().catch(() => {});
+  for (const k of Object.keys(shortcutErrors)) delete shortcutErrors[k];
+  if (!settings.shortcutsOn || recording) { renderShortcuts(); return; }
+  const dupes = duplicates(shortcutMap);
+  for (const def of SHORTCUTS) {
+    const keys = shortcutMap[def.id];
+    if (!keys) continue;
+    if (dupes.has(def.id)) { shortcutErrors[def.id] = "Used twice"; continue; }
+    try {
+      await register(keys, (event) => {
+        if (event.state !== "Pressed") return;
+        dispatch(structuredClone(def.action));
+        if (settings.sound) playTick();
+      });
+    } catch {
+      shortcutErrors[def.id] = "Taken by another program";
+    }
+  }
+  renderShortcuts();
+}
+
+function renderShortcuts() {
+  $<HTMLInputElement>("shortcuts-on").checked = settings.shortcutsOn;
+  $("shortcut-list").hidden = !settings.shortcutsOn;
+  $("shortcut-rows").replaceChildren(...SHORTCUTS.map((def) => {
+    const keys = shortcutMap[def.id];
+    const btn = el("button", { className: `key-btn${recording === def.id ? " recording" : ""}`,
+      textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
+    btn.addEventListener("click", () => startRecording(def.id));
+    const clear = el("button", { className: "link small", textContent: "Clear" });
+    clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
+    return el("div", { className: "sc-row" },
+      el("span", { className: "sc-label", textContent: def.label }),
+      el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
+      ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
+  }));
+}
+
+function startRecording(id: string) {
+  recording = id;
+  $("shortcut-msg").textContent = "";
+  void unregisterAll().catch(() => {}); // so the keys reach this window while recording
+  renderShortcuts();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!recording) return;
+  e.preventDefault();
+  if (e.key === "Escape") { recording = null; void registerShortcuts(); return; }
+  const r = fromKeyEvent(e);
+  if (!r.ok) { if (r.reason) $("shortcut-msg").textContent = r.reason; return; }
+  shortcutMap[recording] = r.keys;
+  save("ivt_shortcuts", shortcutMap);
+  recording = null;
+  $("shortcut-msg").textContent = "";
+  void registerShortcuts();
+}, true);
+
+$<HTMLInputElement>("shortcuts-on").addEventListener("change", (e) => {
+  settings.shortcutsOn = (e.target as HTMLInputElement).checked;
+  void registerShortcuts();
+});
+$("shortcuts-reset").addEventListener("click", () => {
+  shortcutMap = defaultShortcutMap();
+  save("ivt_shortcuts", shortcutMap);
+  void registerShortcuts();
+});
 
 renderStatus();
 renderAlerts();
@@ -851,3 +836,4 @@ setInterval(() => void dock(), 400);
 setInterval(() => void syncBlocklist(), 60_000);
 setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
+void registerShortcuts();

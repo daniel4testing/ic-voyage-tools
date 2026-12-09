@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// The most the app reads from the chat log in one go.
 const MAX_CHUNK: u64 = 1 << 20;
@@ -94,21 +94,50 @@ fn is_safe_message(text: &str) -> bool {
 
 /// Types a chat command and Enter into the Puzzle Pirates client.
 /// - bring_to_front true (the person clicked a button): brings the game forward first.
-/// - bring_to_front false (automatic actions): only goes ahead if the game or this app is the
+/// - bring_to_front false (automatic actions): only goes ahead if the game or one of this app's windows is the
 ///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
 ///   types into another program.
 #[tauri::command(async)]
-fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_front: bool) -> Result<(), String> {
-    let own = window.hwnd().map_err(|e| e.to_string())?;
-    win::type_into_client(&command.to_chat()?, bring_to_front, own.0 as isize)
+fn game_command(command: GameCommand, bring_to_front: bool) -> Result<(), String> {
+    win::type_into_client(&command.to_chat()?, bring_to_front)
 }
 
 /// Moves this window to sit against the game window's left or right edge, matching its height.
-/// Returns false when the game isn't open or is minimised.
+/// Returns "docked", "flipped" (no room on that side, so the other side was used), "overlap"
+/// (no room on either side, so it overlaps the game's edge) or "none" (game not open or minimised).
 #[tauri::command]
-fn dock_to_client(window: tauri::WebviewWindow, side: String) -> Result<bool, String> {
+fn dock_to_client(window: tauri::WebviewWindow, side: String) -> Result<String, String> {
     let own = window.hwnd().map_err(|e| e.to_string())?;
-    win::dock(own.0 as isize, side == "left")
+    win::dock(own.0 as isize, side == "left").map(|s| s.to_string())
+}
+
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// Opens (or shows) the enemy damage window used by the Split layout.
+#[tauri::command]
+fn open_enemy_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("enemy") {
+        let _ = w.show();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
+        .title("IC's Voyage Tools - Enemy")
+        .inner_size(340.0, 640.0)
+        .min_inner_size(280.0, 380.0)
+        .always_on_top(true)
+        .resizable(true)
+        .focused(false)
+        .additional_browser_args(BROWSER_ARGS)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn close_enemy_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("enemy") {
+        let _ = w.close();
+    }
 }
 
 /// One word of letters, optionally ending in -East or -West.
@@ -218,12 +247,12 @@ mod win {
         Some(r)
     }
 
-    pub fn dock(own_raw: isize, left: bool) -> Result<bool, String> {
+    pub fn dock(own_raw: isize, left: bool) -> Result<&'static str, String> {
         let own = HWND(own_raw as *mut _);
-        let Some((client, _)) = client_windows().into_iter().next() else { return Ok(false) };
+        let Some((client, _)) = client_windows().into_iter().next() else { return Ok("none") };
         unsafe {
             if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
-                return Ok(false);
+                return Ok("none");
             }
             let c = visible_rect(client).ok_or("Can't read the game window's position.")?;
             let mut full = RECT::default();
@@ -240,28 +269,32 @@ mod win {
             let work = info.rcWork;
             let fits_right = c.right + width <= work.right;
             let fits_left = c.left - width >= work.left;
-            let x = match (left, fits_left, fits_right) {
-                (true, true, _) | (false, true, false) => c.left - width,
-                (false, _, true) | (true, false, true) => c.right,
-                (true, false, false) => c.left,
-                (false, false, false) => c.right - width,
+            let (x, status) = match (left, fits_left, fits_right) {
+                (true, true, _) => (c.left - width, "docked"),
+                (false, _, true) => (c.right, "docked"),
+                (false, true, false) => (c.left - width, "flipped"),
+                (true, false, true) => (c.right, "flipped"),
+                (true, false, false) => (c.left, "overlap"),
+                (false, false, false) => (c.right - width, "overlap"),
             };
 
             let (nx, ny, nw, nh) = (x - bl, c.top - bt, width + bl + br, (c.bottom - c.top) + bt + bb);
             if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
                 SetWindowPos(own, HWND::default(), nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
             }
+            Ok(status)
         }
-        Ok(true)
     }
 
-    pub fn type_into_client(text: &str, bring_to_front: bool, own_raw: isize) -> Result<(), String> {
+    pub fn type_into_client(text: &str, bring_to_front: bool) -> Result<(), String> {
         let hwnd = client_windows().first().map(|(h, _)| *h).ok_or("Puzzle Pirates isn't open.")?;
         unsafe {
             let front = GetForegroundWindow();
             if front != hwnd {
-                // Our own window in front means the officer is using this app, not typing elsewhere.
-                let ours_in_front = front.0 as isize == own_raw;
+                // One of our own windows in front means the officer is using this app, not typing elsewhere.
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(front, Some(&mut pid));
+                let ours_in_front = pid == std::process::id();
                 if !bring_to_front && !ours_in_front {
                     return Err("not_in_front".into());
                 }
@@ -306,8 +339,8 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn dock(_own: isize, _left: bool) -> Result<bool, String> {
-        Ok(false)
+    pub fn dock(_own: isize, _left: bool) -> Result<&'static str, String> {
+        Ok("none")
     }
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
@@ -318,7 +351,7 @@ mod win {
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool, _own: isize) -> Result<(), String> {
+    pub fn type_into_client(_text: &str, _bring_to_front: bool) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }
@@ -380,6 +413,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .on_window_event(|window, event| {
+            // Closing the main window closes the whole app, including the enemy window.
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+            // Let the main window know the enemy window was closed (e.g. with its ✕).
+            if window.label() == "enemy" && matches!(event, tauri::WindowEvent::Destroyed) {
+                let _ = window.app_handle().emit("enemy-closed", ());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             read_log,
             find_client_windows,
@@ -387,7 +431,9 @@ pub fn run() {
             idle_seconds,
             client_in_front,
             game_command,
-            dock_to_client
+            dock_to_client,
+            open_enemy_window,
+            close_enemy_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

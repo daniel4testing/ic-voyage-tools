@@ -194,3 +194,53 @@ describe("damage counter", () => {
     expect(shipFromLogType("Mystery Boat")).toBeNull();
   });
 });
+
+import { applyAction, undoLast } from "../src/damage";
+import { duplicates, fromKeyEvent, normalise, prettyKeys, SHORTCUTS } from "../src/shortcuts";
+
+describe("damage actions shared by both windows and shortcuts", () => {
+  it("applies hits, picks and undo-last", () => {
+    const d = newDamage();
+    applyAction(d, { type: "pick", side: "us", ship: "sloop" });
+    applyAction(d, { type: "pick", side: "them", ship: "sloop" });
+    applyAction(d, { type: "hit", side: "them", kind: "shot", count: 2 });
+    applyAction(d, { type: "hit", side: "us", kind: "rock", count: 1 });
+    expect(d.ourShip).toBe("sloop");
+    expect(undoLast(d, "them")).toBe(true);
+    expect(d.events).toEqual([{ side: "us", kind: "rock", count: 1 }]);
+    expect(applyAction(d, { type: "undoLast" })).toBe(true);
+    expect(applyAction(d, { type: "undoLast" })).toBe(false);
+  });
+});
+
+describe("shortcuts", () => {
+  const press = (code: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }> = {}) =>
+    fromKeyEvent({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...mods });
+
+  it("records presses in the library's format", () => {
+    expect(press("Digit1", { ctrlKey: true, altKey: true })).toEqual({ ok: true, keys: "Ctrl+Alt+Digit1" });
+    expect(press("KeyZ", { altKey: true, shiftKey: true })).toEqual({ ok: true, keys: "Alt+Shift+KeyZ" });
+    expect(press("F7")).toEqual({ ok: true, keys: "F7" });
+    expect(press("Numpad3")).toEqual({ ok: true, keys: "Numpad3" });
+  });
+
+  it("refuses shortcuts that would block normal typing", () => {
+    expect(press("KeyA")).toMatchObject({ ok: false });
+    expect(press("Digit1", { shiftKey: true })).toMatchObject({ ok: false });
+    expect(press("KeyA", { ctrlKey: true, metaKey: true })).toMatchObject({ ok: false });
+    expect(press("ControlLeft", { ctrlKey: true })).toEqual({ ok: false, reason: null });
+  });
+
+  it("only uses key names the shortcut library knows", () => {
+    for (const s of SHORTCUTS) {
+      const key = s.defaultKeys.split("+").pop()!;
+      expect(/^(Digit[0-9]|Key[A-Z])$/.test(key)).toBe(true);
+    }
+  });
+
+  it("shows keys readably and spots clashes", () => {
+    expect(prettyKeys("Ctrl+Alt+Shift+Digit2")).toBe("Ctrl + Alt + Shift + 2");
+    expect(normalise("Shift+Ctrl+KeyQ")).toBe("Ctrl+Shift+KeyQ");
+    expect([...duplicates({ a: "Ctrl+Alt+Digit1", b: "Alt+Ctrl+Digit1", c: "F5" })].sort()).toEqual(["a", "b"]);
+  });
+});

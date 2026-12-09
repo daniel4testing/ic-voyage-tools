@@ -82,6 +82,41 @@ export function undoHit(d: DamageState, side: Side, kind: HitKind, count = 1): b
   return false;
 }
 
+/** Undo the last click on one ship (any button), or on either ship if no side is given. */
+export function undoLast(d: DamageState, side?: Side): boolean {
+  for (let i = d.events.length - 1; i >= 0; i--) {
+    if (!side || d.events[i].side === side) {
+      d.events.splice(i, 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Everything either window (or a shortcut) can ask the damage counter to do. */
+export type DamageAction =
+  | { type: "hit"; side: Side; kind: HitKind; count: number }
+  | { type: "undo"; side: Side; kind: HitKind; count: number }
+  | { type: "undoLast"; side?: Side }
+  | { type: "pick"; side: Side; ship: string };
+
+/** Applies an action. Returns true if anything changed. */
+export function applyAction(d: DamageState, a: DamageAction): boolean {
+  switch (a.type) {
+    case "hit":
+      addHit(d, a.side, a.kind, a.count);
+      return true;
+    case "undo":
+      return undoHit(d, a.side, a.kind, a.count);
+    case "undoLast":
+      return undoLast(d, a.side);
+    case "pick":
+      if (a.side === "us") d.ourShip = a.ship;
+      else d.enemyShip = a.ship;
+      return true;
+  }
+}
+
 function describeSide(label: string, v: SideView): string {
   if (v.maxAt === null) return `${label}: ${v.shotsTaken} shots`;
   return v.maxed ? `${label}: MAXED (${v.shotsTaken}/${v.maxAt})` : `${label}: ${v.shotsTaken}/${v.maxAt} (${v.percent}%)`;
