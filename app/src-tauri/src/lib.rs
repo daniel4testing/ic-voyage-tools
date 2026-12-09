@@ -92,11 +92,15 @@ fn is_safe_message(text: &str) -> bool {
         && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%".contains(c))
 }
 
-/// Types a chat command and Enter into the Puzzle Pirates client. With bring_to_front false, it
-/// refuses unless the game is already the window in front, so it never types into anything else.
+/// Types a chat command and Enter into the Puzzle Pirates client.
+/// - bring_to_front true (the person clicked a button): brings the game forward first.
+/// - bring_to_front false (automatic actions): only goes ahead if the game or this app is the
+///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
+///   types into another program.
 #[tauri::command(async)]
-fn game_command(command: GameCommand, bring_to_front: bool) -> Result<(), String> {
-    win::type_into_client(&command.to_chat()?, bring_to_front)
+fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_front: bool) -> Result<(), String> {
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    win::type_into_client(&command.to_chat()?, bring_to_front, own.0 as isize)
 }
 
 /// Moves this window to sit against the game window's left or right edge, matching its height.
@@ -251,11 +255,14 @@ mod win {
         Ok(true)
     }
 
-    pub fn type_into_client(text: &str, bring_to_front: bool) -> Result<(), String> {
+    pub fn type_into_client(text: &str, bring_to_front: bool, own_raw: isize) -> Result<(), String> {
         let hwnd = client_windows().first().map(|(h, _)| *h).ok_or("Puzzle Pirates isn't open.")?;
         unsafe {
-            if GetForegroundWindow() != hwnd {
-                if !bring_to_front {
+            let front = GetForegroundWindow();
+            if front != hwnd {
+                // Our own window in front means the officer is using this app, not typing elsewhere.
+                let ours_in_front = front.0 as isize == own_raw;
+                if !bring_to_front && !ours_in_front {
                     return Err("not_in_front".into());
                 }
                 if IsIconic(hwnd).as_bool() {
@@ -311,7 +318,7 @@ mod win {
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool) -> Result<(), String> {
+    pub fn type_into_client(_text: &str, _bring_to_front: bool, _own: isize) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }

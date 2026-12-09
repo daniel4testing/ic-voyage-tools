@@ -201,7 +201,7 @@ async function plank(a: Alert, manual: boolean) {
     setPlank(a, "sent");
   } catch (e) {
     const message = String(e);
-    if (message === "not_in_front") setPlank(a, "skipped", "Not planked: the game wasn't the window in front.");
+    if (message === "not_in_front") setPlank(a, "skipped", "Not planked: another program was in front of the game.");
     else setPlank(a, "failed", `Couldn't plank: ${message}`);
   }
 }
@@ -540,7 +540,7 @@ async function postDamage(manual: boolean) {
     lastPostAt = Date.now();
     status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
   } catch (e) {
-    status.textContent = String(e) === "not_in_front" ? "Not posted: the game wasn't the window in front." : `Not posted: ${String(e)}`;
+    status.textContent = String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
   }
 }
 
