@@ -6,9 +6,11 @@ This document explains, in plain terms, what IC's Voyage Tools can and can't do,
 
 - The desktop app **reads one file**: the Puzzle Pirates chat log you choose. It never uploads it. It reads it to spot events such as "Tbarry has come aboard."
 - The app **types into Puzzle Pirates only three kinds of command**: `/plank Name`, `/pay Name amount`, and `/vessel <damage score>`. Anything else is refused by the app's own native code before a key is pressed.
-- It only types **when you click a button**, or for the automatic features (auto-plank, auto-posting the damage score) **only while the game window is in front and someone has used the keyboard or mouse in the last 5 minutes**.
-- The only server it talks to is **our own Cloudflare Worker**, to download the blocklist. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
-- There's **no telemetry, analytics, ads or auto-updater**. The installer needs **no administrator rights**.
+- It only types **when you click a button**, or for the automatic features (auto-plank, auto-posting the damage score) **only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes**.
+- The only server it talks to is **our own Cloudflare Worker**, to download the blocklist, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
+- **Keyboard shortcuts** (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.
+- **Updates** come only from this repository's GitHub releases, and the app installs one only if it's signed with the maintainer's private key (checked against a public key built into the app). By default it asks before installing.
+- There's **no telemetry, analytics or ads**. The installer needs **no administrator rights**.
 - Your **Puzzle Pirates password is never involved**. The app doesn't log into the game, connect to the game's servers, or modify any game files.
 
 ## How the pieces fit together
@@ -38,7 +40,8 @@ There are two parts:
 | Blocklist entries: pirate name, ocean, reason, who added or removed it (Discord name and ID), dates | The Worker's database on Cloudflare | Anyone who can see the blocklist channel on Discord, through the commands, the web page or the app |
 | Change history (every add, remove, restore and reason edit) | The Worker's database. Nothing is ever deleted. | Server admins with Cloudflare access |
 | Your Discord sign-in | A signed token in the app's local storage on your PC (lasts 30 days), or a browser cookie for the web page (12 hours) | Only you. It can't be used to read your Discord account; it only proves to the Worker who you are. |
-| Settings, pay rules, pillage and greedy counts, damage counter, which ship type each vessel is | The app's local storage on your PC | Only you |
+| Settings, pay rules, pillage and greedy counts, damage counter, which ship type each vessel is, which chat log belongs to which pirate | The app's local storage on your PC | Only you |
+| Diagnostics (Settings → Copy diagnostics) | Copied to your clipboard only when you click | Whoever you paste it to. It has versions, settings, whether things are working, and recent error messages: no chat log contents, blocklist names or sign-in details. |
 
 **What the Worker never receives:** your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.
 
@@ -51,16 +54,28 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 | Function | What it does | Limits |
 |---|---|---|
 | `read_log` | Reads new lines from the chat log file | Read-only. It reads the path the app passes, and the app only passes the file you picked in the file chooser. It starts at the end of the file, so your old history isn't processed. |
+| `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard and whether a battle is going on. Like everything from the log, it stays on your PC. |
 | `find_client_windows` | Lists the titles of open windows starting with "Puzzle Pirates - " | Titles only, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean". No screenshots or window contents. |
 | `client_in_front` | Checks whether the game window is the active window | Yes or no only |
 | `idle_seconds` | How long since the last keyboard or mouse input on the PC | A number of seconds only. It doesn't record what was typed. This is how auto-actions pause when you're away. |
-| `game_command` | Types one chat command and Enter into the game | Only `/plank` with a valid pirate name, `/pay` with a valid pirate name and an amount from 1 to 50,000,000, or `/vessel` with up to 120 plain characters. Anything else is rejected before typing. Without a click, it refuses unless the game is already the window in front, so it can't type into another program. |
-| `dock_to_client` | Moves the app's own window beside the game window | Moves only its own window |
+| `game_command` | Types one chat command and Enter into the game | Only `/plank` with a valid pirate name, `/pay` with a valid pirate name and an amount from 1 to 50,000,000, or `/vessel` with up to 120 plain characters. Anything else is rejected before typing. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app's windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can't type into another program. |
+| `dock_to_client` | Moves the app's own window beside the game window, and says whether there was room | Moves only its own window |
+| `open_enemy_window`, `close_enemy_window` | Opens or closes the second window used by the Split damage layout | It's the same app, with the same permissions. It holds no data of its own: the main window sends it the damage counter and applies its clicks. |
+| `fetch_blocklist` | Downloads the blocklist from the Worker | Only an `https://` address ending in `/api/blocklist`. Sends your app sign-in token, and nothing else about you. |
+| `find_chat_log` | When you switch to another pirate, looks for that pirate's chat log next to the log you chose before | Reads only the **file names** in that one folder, looking for ones starting with the pirate's name and ocean. Never opens or reads other files. |
 | `start_login_listener` | Opens a temporary address on your PC (`127.0.0.1` only, not reachable from the internet) for Discord sign-in to return to | Accepts one sign-in reply, then closes. Gives up after 5 minutes. |
 
-The app window's permissions are listed in `app/src-tauri/capabilities/default.json`: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It has no general file-system, shell, process or clipboard-reading access.
+The app window's permissions are listed in `app/src-tauri/capabilities/default.json`: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register **global keyboard shortcuts**, which is how the damage counter shortcuts work while you're in the game. Windows only tells the app when one of those exact combinations is pressed; the app can't see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell, process or clipboard-reading access.
 
-**Network:** the app's code makes one kind of request: downloading the blocklist from the Worker address in `app/src/config.ts` (`app/src/main.ts`, `syncBlocklist`). For transparency: the app window's content policy (`app/src-tauri/tauri.conf.json`) allows HTTPS connections in general rather than only to that one address, so the guarantee comes from the code itself, which you can review.
+**Network:** the app window's content policy (`app/src-tauri/tauri.conf.json`) allows **no internet connections** from the window at all; it may only load images from YPPedia (`yppedia.puzzlepirates.com`) for the ship pictures. The two downloads the app makes are done by its native code: the blocklist (`fetch_blocklist`, which only accepts an `https://…/api/blocklist` address, the Worker address in `app/src/config.ts`) and the update check (see Updates). So the "only talks to our server" promise doesn't depend on reading the app's TypeScript.
+
+## Updates
+
+- **What it checks:** when the app starts (and every six hours while it's open), it downloads a small file, `latest.json`, from this repository's newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.
+- **What it installs:** only an installer whose signature matches the public key in `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Releases are signed during the GitHub build with a private key stored as an encrypted repository secret; it isn't in this repository and isn't on anyone's PC. A tampered or unsigned file is refused.
+- **When:** by default the app shows "Version X is available" and only installs when you click **Install and restart**. In Settings you can choose to install automatically when the app starts instead (never mid-session).
+- **How:** the same per-user installer as a manual install, run in passive mode (a progress window, no questions), then the app reopens. Settings, sign-in and counts are kept.
+- **Turning it off:** there's no setting to stop the check itself, but the app never installs anything without your click unless you turn on automatic installs.
 
 ## Puzzle Pirates rules
 
@@ -78,7 +93,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 ## Building and trusting the installer
 
 - The installer is built by **GitHub Actions** from the code in this repository (`.github/workflows/build-app.yml`). Nobody builds it on their own PC, and anyone can read the workflow and the build logs on the repository's Actions tab.
-- The installer is **not code-signed**, which is why Windows shows an "unknown publisher" warning. Code-signing certificates cost money each year and wouldn't change what the program does.
+- The installer is **not code-signed** for Windows, which is why Windows shows an "unknown publisher" warning on a first install. Code-signing certificates cost money each year and wouldn't change what the program does. (In-app updates use a separate, free signature that the app itself checks; see Updates above.)
 - It installs **for your Windows user only**, with no administrator rights, and can be uninstalled from Windows Settings → Apps like any program.
 - To build it yourself instead, install Node.js and Rust, then run `npm install` and `npm run tauri build` in the `app` folder.
 
@@ -86,9 +101,10 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 
 - **Anyone with access to your Windows account** could read the app's local storage, including your sign-in token. That token only allows downloading the blocklist, and it expires after 30 days.
 - **Anyone who can see the blocklist channel can edit the list.** That's by design. Every change is posted in the channel and recorded in the history, and removals can be undone with `/block restore`.
-- **The app trusts the game's window title.** If another program named its window "Puzzle Pirates - …" and was in front, an automatic plank or damage post could type into it. The typed text would still only be one of the three allowed commands.
+- **The app trusts the game's window title.** If another program named its window "Puzzle Pirates - …", an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.
 - **Typing goes to the game's chat box.** If you've half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn't confirmed.
 - **Server secrets** (the Discord bot token, the sign-in signing key and the command registration key) are stored as encrypted secrets in Cloudflare, not in this repository.
+- **The update signing key** is the most sensitive secret: anyone holding it *and* able to publish releases on this repository could push an update. It's stored only as a GitHub repository secret. If it's ever exposed, generate a new pair, put the new public key in `tauri.conf.json`, and release; older versions will then need one manual install.
 
 ## File by file
 
@@ -99,7 +115,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `README.md` | Overview of the features and how to use them |
 | `SETUP.md` | Step-by-step setup of Discord, Cloudflare and GitHub, using only the browser |
 | `.gitignore` | Tells Git which generated folders not to store (downloaded packages, build output) |
-| `.github/workflows/build-app.yml` | The GitHub Actions recipe that builds the Windows installer: it checks the Worker address is set, installs packages, runs the tests, builds, and publishes a release |
+| `.github/workflows/build-app.yml` | The GitHub Actions recipe that builds the Windows installer: it checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its `latest.json` and your release notes |
 | `docs/SECURITY.md` | This document |
 
 ### Worker (`worker/`), the Cloudflare server
@@ -111,6 +127,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `tsconfig.json` | TypeScript compiler settings |
 | `migrations/0001_blocklist.sql` | Creates the database tables: blocklist entries and their change history |
 | `migrations/0002_audit_detail.sql` | Lets the history record reason edits, keeping the old reason |
+| `migrations/0003_list_version.sql` | Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list |
 | `src/index.ts` | The entry point. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
 | `src/discord.ts` | Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can't inject formatting |
 | `src/commands.ts` | The `/block add`, `remove`, `restore`, `reason`, `info` and `list` commands. Only works in the blocklist channel, and checks names, reasons and expiry days. |
@@ -121,33 +138,38 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/auth.ts` | Discord sign-in for the web page and the app (`identify` scope only), plus the 15-minute access re-check |
 | `src/session.ts` | Creates and checks signed sign-in tokens and cookies (HMAC-SHA256). A tampered or expired token is rejected. |
 | `src/page.ts` | The read-only blocklist web page and its script. Shows names using plain text only (no HTML injection) under a strict content policy. |
-| `test/blocklist.test.ts` | 28 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
+| `test/blocklist.test.ts` | 30 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
 
 ### Desktop app (`app/`), what officers install
 
 | File | Purpose |
 |---|---|
 | `package.json`, `package-lock.json` | The web libraries the app uses (Tauri's API, its dialog and link-opener plugins) and development tools, with exact versions locked |
-| `tsconfig.json`, `vite.config.ts` | TypeScript and build settings |
+| `tsconfig.json`, `vite.config.ts` | TypeScript and build settings (the build has two pages: the main window and the enemy window) |
 | `index.html` | The layout of the app window: the four tabs and their controls |
+| `enemy.html`, `src/enemy.ts` | The enemy window used by the Split damage layout. It shows the enemy card, docks on the other side of the game, and sends its clicks to the main window. |
 | `app-icon.png` | The source image for the app's icon |
 | `src/config.ts` | The Worker's address, the only server the app contacts |
 | `src/main.ts` | The app's main logic: tabs, the once-a-second chat log check, the once-a-minute blocklist download, warnings, auto-plank, greedy pay, damage counter, docking and settings |
 | `src/auth.ts` | Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address |
 | `src/logparse.ts` | Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can't fake them. |
 | `src/matcher.ts` | Matches boardings and applications against the blocklist (same ocean only, never yourself, at most once every two minutes per pirate) |
-| `src/pillage.ts` | Follows a pillage from the log and works out greedy pay from your rules |
-| `src/damage.ts` | The damage counter's calculations, in the other ship's cannonballs |
-| `src/ships.ts` | Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume) and the ship icons |
-| `src/sound.ts` | Generates the warning sound (no sound file) |
+| `src/pillage.ts` | Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary |
+| `src/damage.ts` | The damage counter's calculations, in the other ship's cannonballs, and the actions shared by both windows and the shortcuts |
+| `src/card.ts` | The ship card, the ship dropdown and the compact scoreboard, shared by both windows |
+| `src/shortcuts.ts` | The keyboard shortcuts: their defaults, which key combinations are allowed, and clash checks |
+| `src/util.ts` | Small helpers for building the page and saving settings |
+| `src/ships.ts` | Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), the address of each ship's YPPedia picture, and the fallback ship drawings |
+| `src/sound.ts` | Generates the warning sound and shortcut tick (no sound files) |
+| `src/updates.ts` | Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs) |
 | `src/styles.css` | The app's look |
-| `test/app.test.ts`, `test/features.test.ts` | 24 automated tests: log patterns, warnings, pillage tracking, greedy pay, damage maths |
-| `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The Rust libraries the native part uses (Tauri, Microsoft's `windows` library), with exact versions locked |
+| `test/app.test.ts`, `test/features.test.ts` | 32 automated tests: log patterns, warnings, pillage tracking, greedy pay, damage maths, shortcut recording |
+| `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The Rust libraries the native part uses (Tauri, its global shortcut, updater and process plugins, Microsoft's `windows` library), with exact versions locked |
 | `src-tauri/build.rs` | Standard Tauri build step |
-| `src-tauri/tauri.conf.json` | App name, version, window settings (always on top, size), content security policy, and installer settings (per-user install) |
+| `src-tauri/tauri.conf.json` | App name, version, window settings (always on top, size), content security policy, installer settings (per-user install), and the updater's public key and update address |
 | `src-tauri/capabilities/default.json` | The exact list of permissions the app window has (see above) |
 | `src-tauri/src/main.rs` | Starts the app |
-| `src-tauri/src/lib.rs` | The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, and the sign-in listener |
+| `src-tauri/src/lib.rs` | The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener |
 | `src-tauri/icons/` | The app's icons at different sizes |
 
 ## Reporting a problem
