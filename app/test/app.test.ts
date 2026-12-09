@@ -13,6 +13,12 @@ describe("log lines", () => {
     expect(parseLine("[15:17:04] Sicksf has left the vessel.")).toEqual({ kind: "left", pirate: "Sicksf", time: "15:17:04" });
   });
 
+  it("reads log-in sections and ferries, which mean you're no longer aboard", () => {
+    expect(parseLine("====== 2026/12/08 ======\r")).toMatchObject({ kind: "session" });
+    expect(parseLine("====== 2026/12/8 ======")).toMatchObject({ kind: "session" });
+    expect(parseLine("[23:11:55] Ye hop on the ferry and are whisked away to Wensleydale...")).toMatchObject({ kind: "ferry" });
+  });
+
   it("reads which vessel you board", () => {
     expect(parseLine("[16:03:34] Going aboard the Hot Carp...")).toEqual({ kind: "goingAboard", vessel: "Hot Carp", time: "16:03:34" });
   });
@@ -30,7 +36,6 @@ describe("log lines", () => {
       "[15:17:04] Grant Haymaker has come aboard.",
       '[15:17:04] Tbarry says, "Sicksf has come aboard."',
       "[15:17:04] Sicksf has taken a job with '- Virtute et Armis -'.",
-      "====== 2026/12/08 ======",
     ]) {
       expect(parseLine(l)).toBeNull();
     }
@@ -72,5 +77,27 @@ describe("warnings", () => {
     expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_060_000)).toBeNull();
     expect(maker.check({ ...boarded("Tbarry"), kind: "applied" }, list, "Emerald", null, 5_060_000)).not.toBeNull();
     expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_121_000)).not.toBeNull();
+  });
+});
+
+import { enemyFromLines, vesselFromLines } from "../src/logparse";
+
+describe("which vessel you're aboard", () => {
+  it("follows boarding, ferries and new log-ins", () => {
+    expect(vesselFromLines(["[10:00:00] Going aboard the Hot Carp..."])).toBe("Hot Carp");
+    expect(vesselFromLines(["[10:00:00] Going aboard the Hot Carp...", "[11:00:00] Ye hop on the ferry and are whisked away to Wensleydale..."])).toBeNull();
+    expect(vesselFromLines(["[10:00:00] Going aboard the Hot Carp...", "====== 2026/12/09 ======"])).toBeNull();
+    expect(vesselFromLines(["====== 2026/12/09 ======", "[10:00:00] Going aboard the Misty Roach..."])).toBe("Misty Roach");
+    expect(vesselFromLines(["[10:00:00] Pengybr says, \"Going aboard the Fake Ship...\""], "Hot Carp")).toBe("Hot Carp");
+  });
+});
+
+describe("which battle is still going", () => {
+  it("keeps the enemy only until the booty, a ferry or a new log-in", () => {
+    const start = "[19:05:00] You intercepted the Xebec 'Slow Lamprey'!";
+    expect(enemyFromLines([start])).toBe("Slow Lamprey");
+    expect(enemyFromLines([start, "[19:40:00] The booty has been divided!"])).toBeNull();
+    expect(enemyFromLines([start, "====== 2026/12/9 ======"])).toBeNull();
+    expect(enemyFromLines(["[10:00:00] Ye hop on the ferry and are whisked away to Wensleydale..."])).toBeNull();
   });
 });

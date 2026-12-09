@@ -18,7 +18,9 @@ export type LogEvent =
   | { kind: "bootyDivided"; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
   | { kind: "payFailed"; reason: string; time: string }
-  | { kind: "goingAboard"; vessel: string; time: string };
+  | { kind: "goingAboard"; vessel: string; time: string }
+  | { kind: "ferry"; time: string }
+  | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
 export type WarningEvent = Extract<LogEvent, { kind: "applied" | "boarded" }>;
@@ -54,10 +56,14 @@ const rules: Rule[] = [
   [new RegExp(`^Success: ([\\d,]+) pieces of eight sent to ${NAME}\\.$`), (m, time) => ({ kind: "paid", amount: Number(m[1].replace(/,/g, "")), pirate: m[2], time })],
   [/^Unable to pay: (.+)$/, (m, time) => ({ kind: "payFailed", reason: m[1], time })],
   [/^Going aboard the (.+)\.\.\.$/, (m, time) => ({ kind: "goingAboard", vessel: m[1], time })],
+  [/^Ye hop on the ferry and are whisked away to /, (_m, time) => ({ kind: "ferry", time })],
 ];
 
 export function parseLine(line: string): LogEvent | null {
-  const m = LINE.exec(line.replace(/\r$/, ""));
+  const clean = line.replace(/\r$/, "");
+  // Each time you log in, the log starts a new section: "====== 2026/12/09 ======".
+  if (/^={4,} \d{4}\/\d{1,2}\/\d{1,2} ={4,}$/.test(clean)) return { kind: "session", time: "" };
+  const m = LINE.exec(clean);
   if (!m) return null;
   const [, time, text] = m;
   for (const [re, build] of rules) {
@@ -71,4 +77,34 @@ export function parseLine(line: string): LogEvent | null {
 export function parseClientTitle(title: string): { pirate: string; ocean: string } | null {
   const m = /^Puzzle Pirates - ([A-Z][a-z]+(?:-(?:East|West))?) on the ([A-Z][a-z]+) ocean$/.exec(title.trim());
   return m ? { pirate: m[1], ocean: m[2] } : null;
+}
+
+/**
+ * Which vessel you're aboard, judging from the log: "Going aboard the X..." puts you aboard X;
+ * a new log-in section or a ferry means you're not aboard (the game doesn't log you leaving a ship).
+ */
+export function vesselFromLines(lines: string[], start: string | null = null): string | null {
+  let vessel = start;
+  for (const line of lines) {
+    const e = parseLine(line);
+    if (!e) continue;
+    if (e.kind === "goingAboard") vessel = e.vessel;
+    else if (e.kind === "session" || e.kind === "ferry") vessel = null;
+  }
+  return vessel;
+}
+
+/**
+ * The enemy of a battle that's still going, judging from the log: the last battle start counts
+ * unless the booty was divided, you logged in again or took a ferry after it.
+ */
+export function enemyFromLines(lines: string[]): string | null {
+  let enemy: string | null = null;
+  for (const line of lines) {
+    const e = parseLine(line);
+    if (!e) continue;
+    if (e.kind === "battleStart") enemy = e.enemy;
+    else if (e.kind === "bootyDivided" || e.kind === "session" || e.kind === "ferry") enemy = null;
+  }
+  return enemy;
 }

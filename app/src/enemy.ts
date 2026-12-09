@@ -24,7 +24,7 @@ const card = createCard($("card-them"), "them", {
 void listen<SharedState>("damage-state", (e) => {
   state = e.payload;
   card.render({ ...state, shortStats: true });
-  $("enemy-title").textContent = state.damage.enemyName ?? "";
+  $("enemy-title").textContent = state.damage.enemyName ?? "No battle in progress";
 });
 void emit("enemy-hello");
 

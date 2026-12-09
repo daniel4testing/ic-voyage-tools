@@ -96,6 +96,21 @@ fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> 
         .map(|e| e.path().to_string_lossy().into_owned())
 }
 
+/// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
+/// you're aboard. Used only for that; warnings and pillage tracking start from the end of the file.
+#[tauri::command]
+fn read_log_tail(path: String, max_bytes: u64) -> Result<String, String> {
+    let mut file = File::open(&path).map_err(|e| format!("Can't open the chat log: {e}"))?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    let start = size.saturating_sub(max_bytes.min(4 << 20));
+    let mut buf = Vec::with_capacity((size - start) as usize);
+    file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+    file.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    // Drop the partial first line when starting mid-file.
+    let from = if start > 0 { buf.iter().position(|&b| b == b'\n').map_or(buf.len(), |i| i + 1) } else { 0 };
+    Ok(String::from_utf8_lossy(&buf[from..]).into_owned())
+}
+
 /// Titles of open Puzzle Pirates windows, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean".
 #[tauri::command]
 fn find_client_windows() -> Vec<String> {
@@ -488,7 +503,8 @@ pub fn run() {
             open_enemy_window,
             close_enemy_window,
             fetch_blocklist,
-            find_chat_log
+            find_chat_log,
+            read_log_tail
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

@@ -153,8 +153,12 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
         icon.replaceChildren(shipPicture(v.ship, 120, 64));
       }
       const name = side === "us" ? c.currentVessel : c.damage.enemyName;
-      vessel.replaceChildren(name ?? (side === "us" ? "Our vessel" : "Enemy vessel"),
-        el("small", { textContent: v.ship ? v.ship.name : "Choose the ship type above" }));
+      vessel.classList.toggle("placeholder", !name);
+      const title = name ?? (side === "us" ? "Not aboard a vessel" : "No battle in progress");
+      const sub = name
+        ? (v.ship ? v.ship.name : "Choose the ship type above")
+        : side === "us" ? "Its name shows here once you board" : "Fills in when a battle starts";
+      vessel.replaceChildren(title, el("small", { textContent: sub }));
 
       stats.hidden = c.statsHidden[side] || !v.ship;
       if (v.ship) stats.replaceChildren(...statsRows(v.ship, v.maxAt, c.shortStats));
@@ -223,7 +227,9 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
       for (const col of cols) {
         const v = sideView(c.damage, col.side);
         col.refresh();
-        col.name.textContent = (col.side === "us" ? c.currentVessel : c.damage.enemyName) ?? "";
+        const nm = col.side === "us" ? c.currentVessel : c.damage.enemyName;
+        col.name.textContent = nm ?? (col.side === "us" ? "Not aboard" : "No battle");
+        col.name.classList.toggle("placeholder", !nm);
         col.fill.style.width = `${Math.min(100, v.percent)}%`;
         col.fill.className = `fill${v.maxed ? " maxed" : v.percent >= 66 ? " warm" : ""}`;
         col.pct.textContent = v.maxed ? "MAXED" : `${v.percent}%`;

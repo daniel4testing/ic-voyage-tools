@@ -9,7 +9,7 @@ import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } f
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { emit, listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
-import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
+import { enemyFromLines, parseClientTitle, parseLine, vesselFromLines, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
@@ -92,7 +92,8 @@ let score = load("ivt_score", { wins: 0, losses: 0 });
 const statsHidden: Record<Side, boolean> = load("ivt_stats_hidden", { us: false, them: false });
 /** Which ship type each of your vessels is, remembered when you pick "Our ship". */
 const vesselTypes: Record<string, string> = load("ivt_vessels", {});
-let currentVessel: string | null = localStorage.getItem("ivt_current_vessel");
+/** The vessel you're aboard, or null. Worked out from the log, since the game doesn't log you leaving. */
+let currentVessel: string | null = null;
 
 const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save("ivt_pillage", tracker.pillage); save("ivt_paid", paid); };
@@ -551,9 +552,14 @@ function startBattleDamage(shipType: string, enemy: string) {
   damageChanged(false);
 }
 
+function setVessel(vessel: string | null) {
+  if (vessel === currentVessel) return;
+  if (vessel) onGoingAboard(vessel);
+  else { currentVessel = null; renderDamage(); }
+}
+
 function onGoingAboard(vessel: string) {
   currentVessel = vessel;
-  localStorage.setItem("ivt_current_vessel", vessel);
   const known = vesselTypes[vessel];
   if (known) { damage.ourShip = known; damageChanged(false); }
   else renderDamage();
@@ -593,7 +599,9 @@ async function detectClient() {
         const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: client.pirate, ocean: client.ocean }).catch(() => null) : null;
         if (guess) settings.logPath = guess;
       }
-      if (settings.logPath !== before) { logOffset = null; logError = null; }
+      if (settings.logPath !== before) logError = null;
+      logOffset = null; // re-check the log's end for which vessel this pirate is aboard
+      setVessel(null);
       renderStatus();
       renderPillage();
     }
@@ -617,6 +625,14 @@ async function readLog() {
   if (!path || reading) return;
   reading = true;
   try {
+    if (logOffset === null) {
+      // New log (app start, or another pirate): check its end for which vessel you're aboard.
+      const tail = splitLines(await invoke<string>("read_log_tail", { path, maxBytes: 512 * 1024 }).catch(() => ""));
+      setVessel(vesselFromLines(tail));
+      // An enemy name saved from an old battle only stays if that battle is still going.
+      const enemy = enemyFromLines(tail);
+      if (damage.enemyName && damage.enemyName !== enemy) { damage.enemyName = enemy; damageChanged(false); }
+    }
     const chunk = await invoke<{ text: string; offset: number; size: number }>("read_log", { path, offset: logOffset });
     logOffset = chunk.offset;
     if (logError) { logError = null; renderStatus(); }
@@ -648,6 +664,15 @@ async function readLog() {
           break;
         case "goingAboard":
           onGoingAboard(event.vessel);
+          break;
+        case "session":
+        case "ferry":
+          // Logged in again, or took a ferry: not aboard any more, and no battle in progress.
+          setVessel(null);
+          if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
+          break;
+        case "bootyDivided":
+          if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           break;
         case "paid":
         case "payFailed":

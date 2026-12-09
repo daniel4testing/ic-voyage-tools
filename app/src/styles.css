@@ -274,3 +274,7 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .update-notes { flex-basis: 100%; font-size: 0.85rem; }
 .update-notes summary { cursor: pointer; color: var(--good); }
 .update-notes p { margin: 0.3rem 0 0; white-space: pre-wrap; color: var(--parchment); }
+
+/* Names that aren't known yet */
+.hero .vessel.placeholder { color: var(--salt); font-style: italic; }
+.cmp-name.placeholder { font-style: italic; }
