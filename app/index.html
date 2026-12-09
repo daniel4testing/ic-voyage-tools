@@ -78,26 +78,45 @@
 
     <!-- Damage -->
     <section id="tab-damage" class="tab" hidden>
-      <p id="damage-enemy" class="summary"></p>
-      <div class="sides">
-        <div class="side">
-          <h2>Our ship</h2>
-          <div id="us-total" class="total"></div>
-          <button class="hit" data-side="us" data-hit="hit">+ Hit</button>
-          <button class="hit" data-side="us" data-hit="ram">+ Ram</button>
-          <button class="hit" data-side="us" data-hit="rock">+ Rock</button>
-        </div>
-        <div class="side">
-          <h2>Enemy</h2>
-          <div id="them-total" class="total"></div>
-          <button class="hit" data-side="them" data-hit="hit">+ Hit</button>
-          <button class="hit" data-side="them" data-hit="ram">+ Ram</button>
-          <button class="hit" data-side="them" data-hit="rock">+ Rock</button>
-        </div>
+      <div class="record">
+        <span id="record-wl"></span>
       </div>
+
+      <section class="ship-card" data-side="us">
+        <div class="card-head">
+          <h2>Our ship</h2>
+          <span id="our-vessel" class="quiet"></span>
+        </div>
+        <div class="picker" id="pick-us"></div>
+        <div class="meter"><div class="fill" id="fill-us"></div><div class="mark" id="mark-us"></div></div>
+        <p class="readout" id="read-us"></p>
+        <p class="info" id="info-us"></p>
+        <div class="btns">
+          <button class="hit" data-event="shotUs">+ Shot taken</button>
+          <button class="hit" data-event="rockUs">+ Rock</button>
+        </div>
+      </section>
+
+      <button class="hit ram" data-event="ram">+ Ram (damages both ships)</button>
+
+      <section class="ship-card" data-side="them">
+        <div class="card-head">
+          <h2>Enemy</h2>
+          <span id="enemy-name" class="quiet"></span>
+        </div>
+        <div class="picker" id="pick-them"></div>
+        <div class="meter"><div class="fill" id="fill-them"></div><div class="mark" id="mark-them"></div></div>
+        <p class="readout" id="read-them"></p>
+        <p class="info" id="info-them"></p>
+        <div class="btns">
+          <button class="hit" data-event="shotThem">+ Shot taken</button>
+          <button class="hit" data-event="rockThem">+ Rock</button>
+        </div>
+      </section>
+
       <div class="actions">
         <button id="undo-btn" class="secondary">Undo</button>
-        <button id="reset-btn" class="link">Reset</button>
+        <button id="reset-btn" class="link">Reset damage</button>
       </div>
       <div class="form">
         <label>Post to vessel chat
@@ -110,8 +129,10 @@
       </div>
       <div class="actions">
         <button id="post-btn" class="primary">Post now</button>
+        <span id="post-preview" class="quiet small"></span>
       </div>
       <p id="post-status" class="summary"></p>
+      <p class="hint">Ship figures from YPPedia's ship damage tables. The meter's line marks the swordfight max; the full bar is full damage.</p>
     </section>
 
     <!-- Settings -->

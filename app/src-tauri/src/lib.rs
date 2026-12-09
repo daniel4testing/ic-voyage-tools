@@ -89,7 +89,7 @@ impl GameCommand {
 fn is_safe_message(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 120
-        && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/".contains(c))
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%".contains(c))
 }
 
 /// Types a chat command and Enter into the Puzzle Pirates client. With bring_to_front false, it

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { add, damageMessage, newDamage, undo } from "../src/damage";
+import { damageMessage, newDamage, shotsLeft, totals } from "../src/damage";
+import { shipById, shipFromLogType } from "../src/ships";
 import { parseLine } from "../src/logparse";
 import { DEFAULT_RULES, PillageTracker, computePayouts, type Pillage } from "../src/pillage";
 
@@ -110,12 +111,45 @@ describe("greedy pay", () => {
 });
 
 describe("damage counter", () => {
-  it("counts, undoes and writes a plain message", () => {
-    const d = newDamage("Saucy Gurnard");
-    add(d, "us", "hit"); add(d, "us", "hit"); add(d, "us", "ram"); add(d, "them", "hit"); add(d, "them", "rock");
-    expect(damageMessage(d)).toBe("Damage - us: 2 hits 1 ram, them: 1 hit 1 rock");
-    undo(d);
-    expect(damageMessage(d)).toBe("Damage - us: 2 hits 1 ram, them: 1 hit");
-    expect(/^[A-Za-z0-9 :,.\-()/]+$/.test(damageMessage(d))).toBe(true);
+  it("uses each ship's cannon size, ram and rock damage", () => {
+    const d = { ...newDamage(), ourShip: "war-frigate", enemyShip: "xebec" };
+    d.events.push("shotUs", "shotUs", "shotThem", "ram", "rockThem");
+    const t = totals(d);
+    // We take two medium balls (1.5 each) plus the xebec's ram (2.5).
+    expect(t.us.damage).toBe(5.5);
+    // They take one large ball (2) plus our ram (3) plus their own rock damage (1.75).
+    expect(t.them.damage).toBe(6.75);
+  });
+
+  it("counts shots left to max and to sink", () => {
+    const xebec = shipById("xebec")!;
+    const wf = shipById("war-frigate")!;
+    expect(shotsLeft(xebec, wf, 0, "maxSf")).toBe(11); // 21 / 2, rounded up
+    expect(shotsLeft(xebec, wf, 20, "maxSf")).toBe(1);
+    expect(shotsLeft(xebec, wf, 22, "maxSf")).toBe(0);
+    expect(shotsLeft(wf, xebec, 0, "full")).toBe(34); // 50 / 1.5, rounded up
+  });
+
+  it("recalculates when a ship is changed after the fact, and undoes exactly", () => {
+    const d = { ...newDamage(), ourShip: "sloop", enemyShip: "sloop" };
+    d.events.push("shotUs", "shotUs");
+    expect(totals(d).us.damage).toBe(2);
+    d.enemyShip = "war-frigate";
+    expect(totals(d).us.damage).toBe(4);
+    d.events.pop();
+    expect(totals(d).us.damage).toBe(2);
+  });
+
+  it("writes a plain vessel chat message", () => {
+    const d = { ...newDamage(), ourShip: "war-frigate", enemyShip: "xebec" };
+    d.events.push("shotThem", "shotThem", "shotThem", "shotUs");
+    expect(damageMessage(d)).toBe("Damage - us: 5% of max (19 shots to max), them: 29% of max (8 shots to max)");
+    expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(damageMessage(d))).toBe(true);
+  });
+
+  it("recognises ship types from battle lines", () => {
+    expect(shipFromLogType("Grand Frigate")?.id).toBe("grand-frigate");
+    expect(shipFromLogType("Merchant Brig")?.id).toBe("merchant-brig");
+    expect(shipFromLogType("Mystery Boat")).toBeNull();
   });
 });

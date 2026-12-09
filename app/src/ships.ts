@@ -1,0 +1,68 @@
+// Ship data for the damage counter, from YPPedia's "Ship" article (Damage and Blockades tables).
+// Every damage figure is in "small shot" units: a medium ball counts 1.5, a large ball 2.
+
+export type Gun = "small" | "medium" | "large";
+export type SizeClass = "small" | "medium" | "large" | "grand";
+
+export interface ShipType {
+  id: string;
+  name: string;
+  gun: Gun;
+  shotsPerSide: number;
+  movesPerTurn: number;
+  maxCrew: number;
+  sizeClass: SizeClass;
+  maxSf: number; // damage at which the swordfight/rumble penalty is largest ("maxed")
+  full: number; // full damage (sinks where sinking applies)
+  ram: number; // damage this ship deals to whatever it rams
+  rock: number; // damage this ship takes from a rock or the board edge
+}
+
+export const GUN_DAMAGE: Record<Gun, number> = { small: 1, medium: 1.5, large: 2 };
+
+export const SHIPS: ShipType[] = [
+  { id: "sloop", name: "Sloop", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 7, sizeClass: "small", maxSf: 6, full: 10, ram: 0.5, rock: 0.5 },
+  { id: "cutter", name: "Cutter", gun: "small", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
+  { id: "dhow", name: "Dhow", gun: "medium", shotsPerSide: 1, movesPerTurn: 4, maxCrew: 12, sizeClass: "small", maxSf: 7.5, full: 12, ram: 0.5, rock: 0.625 },
+  { id: "fanchuan", name: "Fanchuan", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 12, sizeClass: "small", maxSf: 7.875, full: 13.125, ram: 0.5, rock: 0.65625 },
+  { id: "longship", name: "Longship", gun: "small", shotsPerSide: 2, movesPerTurn: 4, maxCrew: 15, sizeClass: "medium", maxSf: 9, full: 15, ram: 0.5, rock: 0.75 },
+  { id: "baghlah", name: "Baghlah", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 18, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
+  { id: "merchant-brig", name: "Merchant brig", gun: "medium", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 20, sizeClass: "medium", maxSf: 12, full: 20, ram: 1, rock: 1 },
+  { id: "junk", name: "Junk", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 18, sizeClass: "medium", maxSf: 15, full: 25, ram: 1.5, rock: 1.25 },
+  { id: "war-brig", name: "War brig", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 30, sizeClass: "medium", maxSf: 15, full: 25, ram: 2, rock: 1.25 },
+  { id: "merchant-galleon", name: "Merchant galleon", gun: "large", shotsPerSide: 1, movesPerTurn: 3, maxCrew: 30, sizeClass: "large", maxSf: 18, full: 30, ram: 2.5, rock: 1.5 },
+  { id: "xebec", name: "Xebec", gun: "medium", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 45, sizeClass: "large", maxSf: 21, full: 35, ram: 2.5, rock: 1.75 },
+  { id: "war-galleon", name: "War galleon", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 40, sizeClass: "large", maxSf: 15, full: 25, ram: 2.5, rock: 1.25 },
+  { id: "war-frigate", name: "War frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 75, sizeClass: "large", maxSf: 30, full: 50, ram: 3, rock: 2.5 },
+  { id: "grand-frigate", name: "Grand frigate", gun: "large", shotsPerSide: 2, movesPerTurn: 3, maxCrew: 159, sizeClass: "grand", maxSf: 36, full: 60, ram: 4, rock: 3 },
+];
+
+const byId = new Map(SHIPS.map((s) => [s.id, s]));
+export const shipById = (id: string | null | undefined) => (id ? byId.get(id) ?? null : null);
+
+/** Matches the type in "You intercepted the Grand Frigate 'Relaxed Roach'!" */
+export function shipFromLogType(type: string): ShipType | null {
+  const t = type.trim().toLowerCase();
+  return SHIPS.find((s) => s.name.toLowerCase() === t) ?? null;
+}
+
+/** How many shots of a size reach a damage amount (e.g. "max" for a sloop is 6 small, 4 medium, 3 large). */
+export const inShots = (damage: number, gun: Gun) => damage / GUN_DAMAGE[gun];
+
+/**
+ * A simple side-view drawing for each size of ship: hull plus one mast for small ships,
+ * two for medium, three for large, three taller ones for the grand frigate.
+ */
+export function shipIconSvg(ship: ShipType | null, size = 28): string {
+  const masts = !ship ? 1 : { small: 1, medium: 2, large: 3, grand: 3 }[ship.sizeClass];
+  const tall = ship?.sizeClass === "grand" ? 3 : 0;
+  const xs = masts === 1 ? [16] : masts === 2 ? [12, 21] : [9, 16, 23];
+  const sails = xs.map((x, i) => {
+    const h = (i === Math.floor(masts / 2) ? 12 : 10) + tall;
+    return `<line x1="${x}" y1="${19 - h}" x2="${x}" y2="20" stroke="currentColor" stroke-width="1.2"/>` +
+      `<path d="M${x + 0.8} ${20 - h} q${4.2} ${h / 2.2} 0 ${h - 2.5} z" fill="currentColor" opacity="0.85"/>`;
+  }).join("");
+  const unknown = ship ? "" : `<text x="16" y="13" font-size="9" text-anchor="middle" fill="currentColor">?</text>`;
+  return `<svg viewBox="0 0 32 28" width="${size}" height="${size * 0.875}" aria-hidden="true">${sails}` +
+    `<path d="M3 20 h26 l-4 5.5 h-18 z" fill="currentColor"/>${unknown}</svg>`;
+}

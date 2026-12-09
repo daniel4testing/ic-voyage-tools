@@ -3,7 +3,8 @@ import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { add, damageMessage, newDamage, undo, type DamageState, type Hit, type Side } from "./damage";
+import { damageMessage, newDamage, round, shotsLeft, totals, type DamageEvent, type DamageState } from "./damage";
+import { SHIPS, inShots, shipById, shipFromLogType, shipIconSvg, type ShipType } from "./ships";
 import { parseClientTitle, parseLine, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, computePayouts, type Battle, type PayRules, type Pillage } from "./pillage";
@@ -66,6 +67,10 @@ const tracker = new PillageTracker(load<Pillage | null>("ivt_pillage", null) ?? 
 let paid: Record<string, number> = load("ivt_paid", {});
 let rules: PayRules = load("ivt_rules", DEFAULT_RULES);
 let damage: DamageState = load("ivt_damage", newDamage());
+if (!Array.isArray(damage.events)) damage = newDamage(); // saved by an older version
+/** Which ship type each of your vessels is, remembered when you pick "Our ship". */
+const vesselTypes: Record<string, string> = load("ivt_vessels", {});
+let currentVessel: string | null = localStorage.getItem("ivt_current_vessel");
 
 const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save("ivt_pillage", tracker.pillage); save("ivt_paid", paid); };
@@ -352,23 +357,121 @@ function bindRules() {
 
 let lastPostAt = 0;
 let postTimer: ReturnType<typeof setTimeout> | null = null;
+const GUN_WORD = { small: "Small", medium: "Medium", large: "Large" } as const;
 
-function renderDamage() {
-  $("damage-enemy").textContent = damage.enemy ? `Battle against ${damage.enemy}. Resets when the next battle starts.` : "Counts reset when a battle starts.";
-  const total = (t: Record<Hit, number>) => {
-    const extra = [t.ram && `${t.ram} ${t.ram === 1 ? "ram" : "rams"}`, t.rock && `${t.rock} ${t.rock === 1 ? "rock" : "rocks"}`].filter(Boolean).join(", ");
-    return [el("strong", { textContent: String(t.hit) }), `${t.hit === 1 ? "hit" : "hits"}${extra ? `, ${extra}` : ""}`];
+/** A dropdown of ships with their icons. */
+function shipPicker(host: HTMLElement, getValue: () => string | null, onPick: (id: string) => void) {
+  const btn = el("button", { className: "pick-btn", type: "button" });
+  btn.setAttribute("aria-haspopup", "listbox");
+  const list = el("ul", { className: "pick-list", hidden: true });
+  list.setAttribute("role", "listbox");
+  host.replaceChildren(btn, list);
+  let active = 0;
+
+  const items = SHIPS.map((ship, i) => {
+    const li = el("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, 24)}</span>`;
+    li.append(el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${GUN_WORD[ship.gun]} guns, max ${ship.maxSf}` }));
+    li.addEventListener("click", () => { onPick(ship.id); close(); });
+    li.addEventListener("mousemove", () => setActive(i));
+    return li;
+  });
+  list.append(...items);
+
+  const setActive = (i: number) => {
+    active = (i + items.length) % items.length;
+    items.forEach((li, j) => li.classList.toggle("active", j === active));
+    items[active].scrollIntoView({ block: "nearest" });
   };
-  $("us-total").replaceChildren(...total(damage.us));
-  $("them-total").replaceChildren(...total(damage.them));
-  $<HTMLButtonElement>("undo-btn").disabled = damage.history.length === 0;
-  $("post-btn").hidden = settings.postMode === "off";
+  const open = () => {
+    list.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    setActive(Math.max(0, SHIPS.findIndex((s) => s.id === getValue())));
+  };
+  const close = () => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+
+  btn.addEventListener("click", () => (list.hidden ? open() : close()));
+  btn.addEventListener("keydown", (e) => {
+    if (list.hidden && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); return; }
+    if (list.hidden) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(SHIPS[active].id); close(); }
+    else if (e.key === "Escape") { e.preventDefault(); close(); }
+  });
+  document.addEventListener("click", (e) => { if (!host.contains(e.target as Node)) close(); });
+
+  return () => {
+    const ship = shipById(getValue());
+    btn.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, 28)}</span>`;
+    btn.append(el("span", { className: "name", textContent: ship?.name ?? "Choose a ship" }), el("span", { className: "caret", textContent: "▾" }));
+    items.forEach((li, i) => li.setAttribute("aria-selected", String(SHIPS[i].id === ship?.id)));
+  };
 }
 
-function damageChanged() {
+const fmt = (n: number) => String(round(n));
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function renderSide(side: "us" | "them", ship: ShipType | null, attacker: ShipType | null, taken: number) {
+  const fill = $(`fill-${side}`);
+  const mark = $(`mark-${side}`);
+  const read = $(`read-${side}`);
+  const info = $(`info-${side}`);
+  if (!ship) {
+    fill.style.width = "0";
+    mark.hidden = true;
+    read.textContent = taken ? `${fmt(taken)} damage so far. Choose the ship to see its max.` : "Choose the ship to see its max.";
+    info.textContent = "";
+    return;
+  }
+  mark.hidden = false;
+  mark.style.left = `${(ship.maxSf / ship.full) * 100}%`;
+  fill.style.width = `${Math.min(100, (taken / ship.full) * 100)}%`;
+  const maxed = taken >= ship.maxSf;
+  fill.classList.toggle("maxed", maxed);
+
+  read.replaceChildren(el("strong", { textContent: fmt(taken) }), ` of ${ship.maxSf} to max, ${ship.full} full.`);
+  if (maxed) read.append(" ", el("span", { className: "maxed", textContent: "Maxed" }));
+  else if (attacker) {
+    const toMax = shotsLeft(ship, attacker, taken, "maxSf");
+    const toFull = shotsLeft(ship, attacker, taken, "full");
+    read.append(el("br"), `${plural(toMax, "shot", "shots")} to max, ${toFull} to full (${attacker.gun} balls).`);
+  }
+
+  const s = (n: number) => fmt(n);
+  info.textContent = `${GUN_WORD[ship.gun]} cannons, ${ship.shotsPerSide} per side. ${ship.movesPerTurn} moves a turn. Crew ${ship.maxCrew}. ` +
+    `Max: ${s(inShots(ship.maxSf, "small"))} small, ${s(inShots(ship.maxSf, "medium"))} medium, ${s(inShots(ship.maxSf, "large"))} large balls. ` +
+    `Rams deal ${ship.ram}; rocks cost it ${ship.rock}.`;
+}
+
+let renderPickers: (() => void)[] = [];
+
+function renderDamage() {
+  const us = shipById(damage.ourShip);
+  const them = shipById(damage.enemyShip);
+  const t = totals(damage);
+  renderPickers.forEach((r) => r());
+
+  const battles = tracker.pillage.battles;
+  const won = battles.filter((b) => b.result === "won").length;
+  const lost = battles.filter((b) => b.result === "lost" || b.result === "sunk").length;
+  $("record-wl").replaceChildren("This pillage: ", el("strong", { textContent: `${won} won` }), ", ", el("span", { className: "l", textContent: `${lost} lost` }));
+  $("our-vessel").textContent = currentVessel ?? "";
+  $("enemy-name").textContent = damage.enemyName ?? "";
+
+  renderSide("us", us, them, t.us.damage);
+  renderSide("them", them, us, t.them.damage);
+
+  $<HTMLButtonElement>("undo-btn").disabled = damage.events.length === 0;
+  $("post-btn").hidden = settings.postMode === "off";
+  $("post-preview").textContent = settings.postMode === "off" ? "" : `“${damageMessage(damage)}”`;
+}
+
+function damageChanged(post = true) {
   save("ivt_damage", damage);
   renderDamage();
-  if (settings.postMode !== "auto") return;
+  if (!post || settings.postMode !== "auto" || damage.events.length === 0) return;
   // Wait for a pause in clicking, and post at most every 30 seconds.
   if (postTimer) clearTimeout(postTimer);
   const wait = Math.max(5000, lastPostAt + 30_000 - Date.now());
@@ -385,6 +488,20 @@ async function postDamage(manual: boolean) {
   } catch (e) {
     status.textContent = String(e) === "not_in_front" ? "Not posted: the game wasn't the window in front." : `Not posted: ${String(e)}`;
   }
+}
+
+/** A new battle: keep our ship, take the enemy's type from the log line, clear the counts. */
+function startBattleDamage(shipType: string, enemy: string) {
+  damage = newDamage({ ourShip: damage.ourShip, enemyShip: shipFromLogType(shipType)?.id ?? null, enemyName: enemy });
+  damageChanged(false);
+}
+
+function onGoingAboard(vessel: string) {
+  currentVessel = vessel;
+  localStorage.setItem("ivt_current_vessel", vessel);
+  const known = vesselTypes[vessel];
+  if (known) { damage.ourShip = known; damageChanged(false); }
+  else renderDamage();
 }
 
 // ---------- Client window and docking ----------
@@ -441,9 +558,10 @@ async function readLog() {
           pillageChanged = true;
           break;
         case "battleStart":
-          damage = newDamage(event.enemy);
-          save("ivt_damage", damage);
-          renderDamage();
+          startBattleDamage(event.shipType, event.enemy);
+          break;
+        case "goingAboard":
+          onGoingAboard(event.vessel);
           break;
         case "paid":
         case "payFailed":
@@ -451,7 +569,7 @@ async function readLog() {
           break;
       }
     }
-    if (pillageChanged) { savePillage(); renderPillage(); }
+    if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
     if (logError !== message) { logError = message; renderStatus(); }
@@ -578,11 +696,19 @@ $("new-pillage-btn").addEventListener("click", async () => {
 });
 
 // Damage
-for (const btn of document.querySelectorAll<HTMLButtonElement>(".hit")) {
-  btn.addEventListener("click", () => { add(damage, btn.dataset.side as Side, btn.dataset.hit as Hit); damageChanged(); });
+renderPickers = [
+  shipPicker($("pick-us"), () => damage.ourShip, (id) => {
+    damage.ourShip = id;
+    if (currentVessel) { vesselTypes[currentVessel] = id; save("ivt_vessels", vesselTypes); }
+    damageChanged(false);
+  }),
+  shipPicker($("pick-them"), () => damage.enemyShip, (id) => { damage.enemyShip = id; damageChanged(false); }),
+];
+for (const btn of document.querySelectorAll<HTMLButtonElement>(".hit[data-event]")) {
+  btn.addEventListener("click", () => { damage.events.push(btn.dataset.event as DamageEvent); damageChanged(); });
 }
-$("undo-btn").addEventListener("click", () => { if (undo(damage)) damageChanged(); });
-$("reset-btn").addEventListener("click", () => { damage = newDamage(damage.enemy); damageChanged(); });
+$("undo-btn").addEventListener("click", () => { if (damage.events.pop()) damageChanged(); });
+$("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
 const postSelect = $<HTMLSelectElement>("post-mode");
 postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });

@@ -1,38 +1,67 @@
-// The damage counter: hits, rams and rocks for our ship and the enemy, entered by hand.
+// The damage counter. Every click is kept as an event, so totals follow the chosen ships
+// (changing a ship afterwards recalculates) and undo is exact.
+import { GUN_DAMAGE, inShots, shipById, type ShipType } from "./ships";
 
-export type Side = "us" | "them";
-export type Hit = "hit" | "ram" | "rock";
+export type DamageEvent = "shotUs" | "shotThem" | "ram" | "rockUs" | "rockThem";
 
 export interface DamageState {
-  enemy: string | null;
-  us: Record<Hit, number>;
-  them: Record<Hit, number>;
-  history: { side: Side; hit: Hit }[]; // for undo
+  ourShip: string | null; // ship id
+  enemyShip: string | null;
+  enemyName: string | null;
+  events: DamageEvent[];
 }
 
-const zero = (): Record<Hit, number> => ({ hit: 0, ram: 0, rock: 0 });
-export const newDamage = (enemy: string | null = null): DamageState => ({ enemy, us: zero(), them: zero(), history: [] });
+export const newDamage = (prev?: Partial<DamageState>): DamageState => ({
+  ourShip: prev?.ourShip ?? null,
+  enemyShip: prev?.enemyShip ?? null,
+  enemyName: prev?.enemyName ?? null,
+  events: [],
+});
 
-export function add(d: DamageState, side: Side, hit: Hit) {
-  d[side][hit]++;
-  d.history.push({ side, hit });
+export interface SideTotals {
+  damage: number; // small-shot units
+  shots: number;
+  rams: number;
+  rocks: number;
 }
 
-export function undo(d: DamageState): boolean {
-  const last = d.history.pop();
-  if (!last) return false;
-  d[last.side][last.hit] = Math.max(0, d[last.side][last.hit] - 1);
-  return true;
+/** Damage each ship has taken. A ram hurts both ships: each takes the other's ram damage. */
+export function totals(d: DamageState): { us: SideTotals; them: SideTotals } {
+  const us = shipById(d.ourShip);
+  const them = shipById(d.enemyShip);
+  const count = (e: DamageEvent) => d.events.filter((x) => x === e).length;
+  const shotUs = count("shotUs"), shotThem = count("shotThem"), rams = count("ram"), rockUs = count("rockUs"), rockThem = count("rockThem");
+  return {
+    us: {
+      damage: shotUs * (them ? GUN_DAMAGE[them.gun] : 1) + rams * (them?.ram ?? 0) + rockUs * (us?.rock ?? 0),
+      shots: shotUs, rams, rocks: rockUs,
+    },
+    them: {
+      damage: shotThem * (us ? GUN_DAMAGE[us.gun] : 1) + rams * (us?.ram ?? 0) + rockThem * (them?.rock ?? 0),
+      shots: shotThem, rams, rocks: rockThem,
+    },
+  };
 }
 
-function describe(t: Record<Hit, number>): string {
-  const parts: string[] = [`${t.hit} ${t.hit === 1 ? "hit" : "hits"}`];
-  if (t.ram) parts.push(`${t.ram} ${t.ram === 1 ? "ram" : "rams"}`);
-  if (t.rock) parts.push(`${t.rock} ${t.rock === 1 ? "rock" : "rocks"}`);
-  return parts.join(" ");
+/** Shots from `attacker` still needed for `target` to reach a damage level (rounded up, never below 0). */
+export function shotsLeft(target: ShipType, attacker: ShipType, taken: number, level: "maxSf" | "full"): number {
+  return Math.max(0, Math.ceil(inShots(target[level] - taken, attacker.gun) - 1e-9));
 }
 
-/** The vessel chat line, kept to plain characters the app is allowed to type. */
+const pct = (n: number, of: number) => Math.min(999, Math.round((n / of) * 100));
+
+/** The vessel chat line, using only characters the app is allowed to type. */
 export function damageMessage(d: DamageState): string {
-  return `Damage - us: ${describe(d.us)}, them: ${describe(d.them)}`;
+  const us = shipById(d.ourShip);
+  const them = shipById(d.enemyShip);
+  const t = totals(d);
+  const side = (label: string, ship: ShipType | null, attacker: ShipType | null, taken: number) => {
+    if (!ship) return `${label}: ${round(taken)} dmg`;
+    const left = attacker ? shotsLeft(ship, attacker, taken, "maxSf") : null;
+    const tail = taken >= ship.maxSf ? "MAXED" : left !== null ? `${left} ${left === 1 ? "shot" : "shots"} to max` : "";
+    return `${label}: ${pct(taken, ship.maxSf)}% of max${tail ? ` (${tail})` : ""}`;
+  };
+  return `Damage - ${side("us", us, them, t.us.damage)}, ${side("them", them, us, t.them.damage)}`;
 }
+
+export const round = (n: number) => Math.round(n * 100) / 100;

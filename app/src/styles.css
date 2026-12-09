@@ -97,14 +97,40 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 .rules .form { margin-bottom: 0.4rem; }
 
 /* Damage */
-.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.side { background: var(--deck); padding: 0.6rem; display: grid; gap: 0.45rem; align-content: start; }
-.side h2 { margin: 0; }
-.total { font-size: 0.9rem; color: var(--salt); min-height: 2.6em; }
-.total strong { display: block; font: 1.9rem Georgia, serif; color: var(--parchment); }
+.record { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem; font-size: 0.9rem; }
+.record strong { color: var(--good); } .record .l { color: var(--alarm); }
+.ship-card { background: var(--deck); padding: 0.65rem 0.7rem; margin-bottom: 0.55rem; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.card-head h2 { margin: 0 0 0.35rem; font-size: 1rem; }
+.card-head .quiet { margin: 0; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meter { position: relative; height: 0.7rem; background: var(--harbor); border: 1px solid var(--rule); border-radius: 3px; margin: 0.55rem 0 0.35rem; overflow: hidden; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--parchment); transition: width 0.15s; }
+.meter .fill.maxed { background: var(--alarm); }
+.meter .mark { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--brass); }
+.readout { margin: 0; font-size: 0.9rem; }
+.readout strong { font: 1.15rem Georgia, serif; }
+.readout .maxed { color: var(--alarm); font-weight: 700; }
+.info { margin: 0.2rem 0 0.5rem; color: var(--salt); font-size: 0.78rem; line-height: 1.35; }
+.btns { display: grid; grid-template-columns: 2fr 1fr; gap: 0.4rem; }
 .hit { background: var(--deck-2); color: var(--parchment); border: 1px solid var(--rule); border-radius: 5px; padding: 0.5rem; font-weight: 600; }
 .hit:hover { border-color: var(--brass); }
 .hit:active { background: var(--brass); color: var(--harbor); }
+.hit.ram { width: 100%; margin-bottom: 0.55rem; }
+
+.picker { position: relative; }
+.pick-btn { width: 100%; display: flex; align-items: center; gap: 0.5rem; background: var(--harbor); color: var(--parchment);
+  border: 1px solid var(--rule); border-radius: 5px; padding: 0.3rem 0.5rem; text-align: left; }
+.pick-btn:hover { border-color: var(--brass); }
+.pick-btn .name { flex: 1; font-weight: 600; }
+.pick-btn .caret { color: var(--salt); }
+.pick-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 2px); max-height: 16rem; overflow-y: auto;
+  margin: 0; padding: 0.2rem 0; list-style: none; background: var(--deck-2); border: 1px solid var(--brass); border-radius: 5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); }
+.pick-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.55rem; cursor: pointer; }
+.pick-list li .sub { margin-left: auto; color: var(--salt); font-size: 0.75rem; }
+.pick-list li[aria-selected="true"] { color: var(--brass); }
+.pick-list li.active, .pick-list li:hover { background: var(--rule); }
+.ship-icon { color: var(--parchment); display: inline-flex; }
 
 /* Settings */
 .status { margin: 0; }

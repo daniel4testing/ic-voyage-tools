@@ -13,6 +13,10 @@ describe("log lines", () => {
     expect(parseLine("[15:17:04] Sicksf has left the vessel.")).toEqual({ kind: "left", pirate: "Sicksf", time: "15:17:04" });
   });
 
+  it("reads which vessel you board", () => {
+    expect(parseLine("[16:03:34] Going aboard the Hot Carp...")).toEqual({ kind: "goingAboard", vessel: "Hot Carp", time: "16:03:34" });
+  });
+
   it("reads plank confirmations", () => {
     expect(parseLine("[12:00:01] Breezybree forced Achinaboys to walk the plank.")).toEqual({
       kind: "planked", by: "Breezybree", pirate: "Achinaboys", time: "12:00:01",

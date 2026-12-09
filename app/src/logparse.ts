@@ -17,7 +17,8 @@ export type LogEvent =
   | { kind: "sunk"; time: string }
   | { kind: "bootyDivided"; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
-  | { kind: "payFailed"; reason: string; time: string };
+  | { kind: "payFailed"; reason: string; time: string }
+  | { kind: "goingAboard"; vessel: string; time: string };
 
 /** The events that can raise a blocklist warning. */
 export type WarningEvent = Extract<LogEvent, { kind: "applied" | "boarded" }>;
@@ -52,6 +53,7 @@ const rules: Rule[] = [
 
   [new RegExp(`^Success: ([\\d,]+) pieces of eight sent to ${NAME}\\.$`), (m, time) => ({ kind: "paid", amount: Number(m[1].replace(/,/g, "")), pirate: m[2], time })],
   [/^Unable to pay: (.+)$/, (m, time) => ({ kind: "payFailed", reason: m[1], time })],
+  [/^Going aboard the (.+)\.\.\.$/, (m, time) => ({ kind: "goingAboard", vessel: m[1], time })],
 ];
 
 export function parseLine(line: string): LogEvent | null {
