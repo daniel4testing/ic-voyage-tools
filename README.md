@@ -5,6 +5,7 @@ Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Window
 - `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
 - `app/` — the desktop app officers run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
 - `.github/workflows/build-app.yml` — builds the Windows installer and publishes it as a GitHub release.
+- `docs/SECURITY.md` — what the app can and can't do, what data goes where, and what every file is for.
 
 ## Blocklist commands
 
@@ -66,7 +67,7 @@ The enemy's type is filled in from the log when a battle starts, and our ship is
 
 Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
 
-- the Puzzle Pirates window is the one in front (it never types into another window), and
+- the Puzzle Pirates window or IC's Voyage Tools is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
 - someone has used the keyboard or mouse in the last 5 minutes (the game's rules forbid unattended use).
 
 Otherwise the warning shows **Plank now**, which brings the game to the front and planks. The app watches for the game's "forced X to walk the plank" line to confirm, and says so if no confirmation arrives within 15 seconds (for example, no plank rights on that ship, or text already in the chat box). Applications never trigger a plank, since the pirate isn't aboard.
