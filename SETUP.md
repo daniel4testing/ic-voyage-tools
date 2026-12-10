@@ -79,7 +79,7 @@ In the developer portal:
 
 In Discord:
 
-4. Open the blocklist channel's settings → **Permissions** → add the app's role → allow **View Channel**. The web page needs the bot to see the channel to check who else can.
+4. Open the blocklist channel's settings → **Permissions** → add the app's role → allow **View Channel** and **Send Messages**. The bot needs to see the channel to check who else can, and to post changes made in the app.
 
 ## 8. Register the /block command
 
@@ -120,6 +120,10 @@ The app updates itself from your GitHub releases, but only installs updates sign
 4. Run **Build app**. The release now includes `latest.json`, which installed apps check.
 
 Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arrive through the app.
+
+## Updating to 1.0
+
+In the blocklist channel's permissions, also allow the app's role **Send Messages** (step 7.4), so changes made in the app are posted there. Without it, changes still work, and the app says they couldn't be posted.
 
 ## Database updates
 

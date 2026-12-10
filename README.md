@@ -42,7 +42,25 @@ The app only warns about pirates listed for the ocean you're on, and never about
 
 On first run the Warnings tab shows a **Getting started** list (chat logging, sign-in, chat log, game, dock) that ticks itself off. Each pirate has its own chat log, pillage, greedy pay and damage counter. With more than one game open, the app keeps following the same pirate even when you bring another game window to the front; switch with **Settings → Following**. Commands are only typed into the followed pirate's window. When you come back to a pirate (or reopen the app), it catches up on the log lines it missed, so battles and greedies still count; those older lines don't trigger auto-plank, sounds or automatic posts. **Settings → Copy diagnostics** copies details for bug reports. Only one copy of the app runs at a time: opening it again (for example from a pinned taskbar icon) brings the running one to the front.
 
-The window has four tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter) and **Settings**. In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
+The window has five tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter), **Crew** (who's aboard) and **Settings** (grouped, with a status line at the top showing the game, chat log and blocklist). In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
+
+### Crew
+
+Who's aboard since you boarded: each pirate marked **crew** or **jobber** (from "has taken a job with …"), the time they came aboard and their greedies this pillage, with blocklisted pirates in red. Pirates who left or were planked are listed below. The game only logs people coming aboard after you did, so it's everyone since you boarded, not necessarily the whole ship.
+
+### The game's client log
+
+The game also writes its own technical log (`yohoho_*.log`, a new file each time it starts, in `%LOCALAPPDATA%\Puzzle Pirates\app`). The app finds the right one by itself, and uses it for three things:
+
+- **Battle turns.** The Damage tab shows the turn ("Turn 4"), and when a turn resolves it says "Turn 4 done: add this turn's hits" and highlights the buttons. With automatic posting on, the damage line is posted once per turn, right after it resolves, and only if something changed.
+- **Puzzles.** Auto-plank and automatic posts wait while you're navigating, gunning, swordfighting or in any other puzzle, and go through as soon as you finish (Settings → Warnings → In a puzzle). Plank now and Post now always work straight away.
+- **Leaving a ship.** The chat log never says when you step off a ship; the client log does, so "Not aboard a vessel" is exact.
+
+The client log doesn't record damage, so hits are still entered by hand. Everything works without it, just less precisely; Settings shows "Game log: linked" when it's found.
+
+### Changing the blocklist from the app
+
+Signed-in officers who can see the blocklist channel can **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**). It's the same as `/block`: same rules, same history, and every change is posted in the blocklist channel by the bot.
 
 ### Pillage and greedy pay
 
@@ -97,7 +115,8 @@ Otherwise the warning shows **Plank now**, which brings the game to the front an
 ```bash
 cd app
 npm install
-npm test          # log parsing and warning rules
+npm test          # unit tests: log parsing, warnings, pillage, damage, crew
+npm run e2e       # click-through tests of the interface (needs: npx playwright install chromium)
 npm run tauri dev # run the app locally (needs Rust and Windows)
 
 cd worker
