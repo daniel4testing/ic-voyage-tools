@@ -16,7 +16,10 @@ import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
 import { lastUpdateError, setupUpdates } from "./updates";
-import { aboardNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
+import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
+import { huntView, mmss, parseCounter, peteEnd, peteStart, snapToEnd, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { historyTable, weekStats, type HistoryEntry } from "./history";
+import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 const poe = (n: number) => n.toLocaleString("en-US");
@@ -53,6 +56,12 @@ const settings = {
   set shortcutsOn(v: boolean) { localStorage.setItem("ivt_shortcuts_on", v ? "1" : "0"); },
   get cardsReversed() { return localStorage.getItem("ivt_cards_reversed") === "1"; },
   set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
+  get mode(): "pillage" | "smh" { return localStorage.getItem("ivt_mode") === "smh" ? "smh" : "pillage"; },
+  set mode(v: "pillage" | "smh") { localStorage.setItem("ivt_mode", v); },
+  get skills(): DutySkill[] { return load<DutySkill[]>("ivt_skill_pick", []).filter((x) => (DUTY_SKILLS as readonly string[]).includes(x)); },
+  set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
+  get showTabs(): Record<"pillage" | "damage" | "crew", boolean> { return load("ivt_show_tabs", { pillage: true, damage: true, crew: true }); },
+  set showTabs(v: Record<"pillage" | "damage" | "crew", boolean>) { save("ivt_show_tabs", v); },
   get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
   set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
@@ -212,6 +221,7 @@ function renderStatus() {
 // ---------- Crew panel ----------
 
 function renderCrew() {
+  const smhMode = settings.mode === "smh";
   const here = aboardNow(crew);
   const left = gone(crew);
   const greedies = countGreedies(tracker.pillage, "all");
@@ -226,6 +236,8 @@ function renderCrew() {
     const listed = ocean ? blocklist.find(ocean, m.pirate) : null;
     const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.role }));
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
+    const rates = ratesFor(m.pirate);
+    if (rates) name.append(rates);
     const action = el("td", { className: "num" });
     if (!listed && getToken()) {
       const b = el("button", { className: "link small", textContent: "Block" });
@@ -234,8 +246,20 @@ function renderCrew() {
     }
     return el("tr", { className: listed ? "listed" : "" }, name,
       el("td", { className: "since", textContent: m.since }),
-      el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) }),
+      ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
+  }));
+  document.querySelector("#tab-crew thead th.num")?.toggleAttribute("hidden", smhMode);
+  // People who applied for the posted job, with the skills you're hiring for.
+  const apps = applicantsNow(crew);
+  $("applicants-wrap").hidden = apps.length === 0;
+  $("applicant-rows").replaceChildren(...apps.map((a) => {
+    const listed = ocean ? blocklist.find(ocean, a.pirate) : null;
+    const name = el("td", {}, a.pirate);
+    if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
+    const rates = ratesFor(a.pirate);
+    if (rates) name.append(rates);
+    return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: a.at }));
   }));
   $("crew-gone-wrap").hidden = left.length === 0;
   $("crew-gone-title").textContent = `Left or planked (${left.length})`;
@@ -344,6 +368,416 @@ async function removeFromBlocklist(pirate: string, ocean: string) {
   });
 }
 
+/** A <label> holding a checkbox and its text. */
+function labelWith(className: string, ...children: (Node | string)[]): HTMLLabelElement {
+  const l = document.createElement("label");
+  l.className = className;
+  l.append(...children);
+  return l;
+}
+
+// ---------- Modes: Pillage and SMH (sea monster hunts) ----------
+
+function applyMode() {
+  const smh = settings.mode === "smh";
+  const show = settings.showTabs;
+  $("mode-pillage").classList.toggle("on", !smh);
+  $("mode-smh").classList.toggle("on", smh);
+  const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
+  tabBtn("pillage").hidden = smh || !show.pillage;
+  tabBtn("hunt").hidden = !smh || !show.pillage;
+  tabBtn("damage").hidden = smh || !show.damage;
+  tabBtn("crew").hidden = !show.crew;
+  if (tabBtn(activeTab)?.hidden) showTab("warnings");
+  if (smh) void updateEnemyWindow();
+  renderCrew();
+}
+
+function setMode(mode: "pillage" | "smh") {
+  if (settings.mode === mode) return;
+  if (mode === "pillage") finishHunt();
+  settings.mode = mode;
+  $("mode-banner").hidden = true;
+  applyMode();
+  showTab(mode === "smh" ? "hunt" : "pillage");
+}
+
+let offeredFor: string | null = null;
+/** "This looks like a monster hunt. Switch to SMH mode?" Never switches by itself. */
+function offerMode(mode: "pillage" | "smh") {
+  const key = `${mode}:${currentVessel ?? currentCrew ?? ""}`;
+  if (offeredFor === key) return; // asked once per voyage
+  offeredFor = key;
+  $("mode-banner-text").textContent = mode === "smh"
+    ? "This looks like a sea monster hunt. Switch to SMH mode?"
+    : "This vessel is pillaging. Switch back to Pillage mode?";
+  $("mode-banner-yes").dataset.mode = mode;
+  $("mode-banner").hidden = false;
+}
+
+// ---------- Hunt: segment clock and gunner pay ----------
+
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean }
+interface HuntState {
+  clock: HuntClock | null;
+  startedAt: number | null;
+  gunners: string[];
+  amount: number;
+  auto: boolean;
+  log: SegmentLog[];
+  pending: number | null; // segment waiting to be paid
+  treasure: number;
+}
+const newHunt = (keep?: Partial<HuntState>): HuntState =>
+  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0 });
+let hunt: HuntState = newHunt();
+let syncKind: "segment" | "break" = "segment";
+let syncSegmentNo = 1;
+let payingGunners = false;
+const saveHunt = () => save(keyed("ivt_hunt"), hunt);
+function loadHunt() { hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) }; }
+
+function onTreasure(amount: number) {
+  hunt.treasure += amount;
+  if (hunt.clock && !catchingUp) {
+    const r = snapToEnd(hunt.clock, Date.now());
+    hunt.clock = r.clock;
+    if (r.ended) { segmentEnded(r.ended); return; }
+  }
+  saveHunt();
+}
+
+function huntTick() {
+  if (settings.mode !== "smh" || !hunt.clock) return;
+  let r = tick(hunt.clock, Date.now());
+  while (true) {
+    hunt.clock = r.clock;
+    if (r.ended) segmentEnded(r.ended);
+    const next = tick(hunt.clock, Date.now());
+    if (next.clock === hunt.clock && !next.ended) break;
+    r = next;
+  }
+  renderHuntClock();
+}
+
+const payableGunners = () => hunt.gunners.filter((g) => g.toLowerCase() !== client?.pirate.toLowerCase());
+
+function segmentEnded(segment: number) {
+  if (hunt.log.some((l) => l.segment === segment)) return; // counted already (snap and tick both saw it)
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [] });
+  hunt.pending = segment;
+  saveHunt();
+  noteAway("hunt", `Segment ${segment} ended`);
+  if (hunt.auto && payableGunners().length) {
+    whenFree("gunner pay", () => void payGunners(segment));
+  }
+  renderHunt();
+}
+
+function currentAmount(): number {
+  return hunt.amount > 0 ? hunt.amount : 5000;
+}
+
+async function payGunners(segment: number) {
+  const entry = hunt.log.find((l) => l.segment === segment);
+  const who = payableGunners();
+  if (!entry || paying || payingGunners || !who.length) return;
+  payingGunners = true;
+  paying = true;
+  $("paycard-status").textContent = "Paying…";
+  for (const pirate of who) {
+    try {
+      await gameCommand({ kind: "pay", pirate, amount: entry.amount }, false);
+      const result = await waitForPayment(pirate, entry.amount);
+      entry.results.push({ pirate, ok: result.ok, note: result.note });
+    } catch (e) {
+      entry.results.push({ pirate, ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e) });
+      noteError("gunner pay", String(e));
+      break;
+    }
+    saveHunt();
+    renderHunt();
+  }
+  payingGunners = false;
+  paying = false;
+  if (hunt.pending === segment) hunt.pending = null;
+  const ok = entry.results.filter((r) => r.ok).length;
+  noteAway("hunt", `Segment ${segment}: paid ${ok} ${ok === 1 ? "gunner" : "gunners"} ${poe(entry.amount)} each`);
+  saveHunt();
+  renderHunt();
+}
+
+function skipSegment(segment: number) {
+  const entry = hunt.log.find((l) => l.segment === segment);
+  if (entry) entry.skipped = true;
+  if (hunt.pending === segment) hunt.pending = null;
+  saveHunt();
+  renderHunt();
+}
+
+/** The hunt is over (mode switched back, left the ship, or "End this hunt"): add it to History. */
+function finishHunt() {
+  if (!hunt.startedAt && !hunt.log.length) return;
+  if (hunt.log.length) {
+    addHistory({
+      kind: "hunt", endedAt: Date.now(),
+      minutes: hunt.startedAt ? Math.round((Date.now() - hunt.startedAt) / 60_000) : null,
+      segments: hunt.log.length, treasure: hunt.treasure,
+      gunnerPay: hunt.log.reduce((s, l) => s + l.results.filter((r) => r.ok).length * l.amount, 0),
+    });
+  }
+  hunt = newHunt(hunt);
+  saveHunt();
+  renderHunt();
+}
+
+function renderHuntClock() {
+  const box = $("hunt-clock");
+  if (!hunt.clock) {
+    $("hunt-seg").textContent = "Not synced yet";
+    $("hunt-left").textContent = "–";
+    $("hunt-phase").textContent = "Type the game's counter below to start.";
+    box.className = "hunt-clock";
+    return;
+  }
+  const v = huntView(hunt.clock, Date.now());
+  box.className = `hunt-clock ${v.phase}`;
+  $("hunt-seg").textContent = `Segment ${v.segment}`;
+  $("hunt-left").textContent = v.phase === "pete" ? "…" : mmss(v.leftMs);
+  $("hunt-phase").textContent = v.phase === "segment" ? "until the break"
+    : v.phase === "report" ? "duty report, then the break"
+    : v.phase === "break" ? "break: next segment soon"
+    : "Purser Pete is checking: the break waits for him";
+}
+
+function renderHunt() {
+  renderHuntClock();
+  $("hunt-sync").hidden = !!hunt.clock && !resyncOpen;
+  $("hunt-resync").hidden = !hunt.clock || resyncOpen;
+  $("sync-seg").classList.toggle("on", syncKind === "segment");
+  $("sync-break").classList.toggle("on", syncKind === "break");
+  $("sync-seg-no").textContent = String(syncSegmentNo);
+
+  // Gunners: whoever is aboard, plus anyone added by hand.
+  const names = [...new Set([...hunt.gunners, ...aboardNow(crew).map((m) => m.pirate)])]
+    .filter((n) => n.toLowerCase() !== client?.pirate.toLowerCase()).sort((a, b) => a.localeCompare(b));
+  $("gunner-list").replaceChildren(...names.map((n): HTMLLIElement => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = hunt.gunners.includes(n);
+    box.addEventListener("change", () => {
+      hunt.gunners = box.checked ? [...new Set([...hunt.gunners, n])] : hunt.gunners.filter((g) => g !== n);
+      saveHunt();
+      renderHunt();
+    });
+    return el("li", {}, labelWith("check", box, ` ${n}`));
+  }));
+  if (!names.length) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "Nobody aboard yet. Add gunners by name below." }));
+
+  const amountSel = $<HTMLSelectElement>("gunner-amount");
+  const preset = ["5000", "7000", "10000"].includes(String(hunt.amount));
+  if (document.activeElement !== amountSel) amountSel.value = preset ? String(hunt.amount) : "custom";
+  $("gunner-custom-row").hidden = preset;
+  $<HTMLInputElement>("gunner-auto").checked = hunt.auto;
+
+  // Pay card for the segment that just ended.
+  const card = $("hunt-paycard");
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  card.hidden = !pending;
+  if (pending) {
+    const who = payableGunners();
+    $("paycard-title").textContent = `Segment ${pending.segment} ended`;
+    $("paycard-who").textContent = who.length
+      ? `Pay ${who.join(", ")} ${poe(pending.amount)} each (${poe(pending.amount * who.length)} PoE).`
+      : "No gunners ticked yet. Tick them below, then pay.";
+    $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
+    $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
+  }
+
+  $("hunt-log").replaceChildren(...[...hunt.log].reverse().map((l) => {
+    const ok = l.results.filter((r) => r.ok);
+    const bad = l.results.filter((r) => !r.ok);
+    const text = l.skipped ? `Segment ${l.segment}: not paid` : l.results.length
+      ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}`
+      : `Segment ${l.segment}: waiting to pay`;
+    return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
+  }));
+  $("hunt-empty").hidden = hunt.log.length > 0;
+}
+let resyncOpen = false;
+
+function syncHunt() {
+  const ms = parseCounter($<HTMLInputElement>("sync-time").value);
+  if (ms === null || (syncKind === "break" && ms > 60_000)) {
+    $("sync-error").textContent = syncKind === "break" ? "Type the break counter, 1:00 or less (e.g. 0:40)." : "Type the counter as minutes:seconds, 10:30 or less (e.g. 5:12).";
+    return;
+  }
+  $("sync-error").textContent = "";
+  const now = Date.now();
+  // Keep segment numbers going when resyncing mid-hunt.
+  const seg = hunt.clock && resyncOpen ? huntView(hunt.clock, now).segment : syncSegmentNo;
+  hunt.clock = syncKind === "segment" ? syncSegment(now, ms, seg) : syncBreak(now, ms, seg);
+  hunt.startedAt ??= now;
+  resyncOpen = false;
+  $<HTMLInputElement>("sync-time").value = "";
+  saveHunt();
+  renderHunt();
+}
+
+// ---------- History ----------
+
+let historyEntries: HistoryEntry[] = [];
+const loadHistory = () => { historyEntries = load<HistoryEntry[]>(keyed("ivt_history"), []); };
+function addHistory(e: HistoryEntry) {
+  historyEntries.unshift(e);
+  historyEntries.splice(200);
+  save(keyed("ivt_history"), historyEntries);
+  renderHistory();
+}
+
+/** When the booty is divided, the pillage goes into History (once). */
+function recordPillage() {
+  const p = tracker.pillage;
+  if (!p.battles.length) return;
+  const key = `${p.startedAt ?? p.battles[0].startedAt}|${p.endedAt}`;
+  if (localStorage.getItem(keyed("ivt_history_last")) === key) return;
+  localStorage.setItem(keyed("ivt_history_last"), key);
+  const sum = summarize(p, paid);
+  addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
+    plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid });
+}
+
+let historyView = false;
+function renderHistory() {
+  $("view-now").classList.toggle("on", !historyView);
+  $("view-history").classList.toggle("on", historyView);
+  $("history").hidden = !historyView;
+  $("pillage-now").hidden = historyView;
+  if (!historyView) return;
+  const st = weekStats(historyEntries, Date.now());
+  const fmtMin = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+  const big = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : poe(n));
+  const stat = (b: string, t: string) => el("div", {}, el("b", { textContent: b }), el("span", { textContent: t }));
+  $("history-stats").replaceChildren(
+    stat(String(st.pillages), `pillages this week${st.hunts ? ` (+${st.hunts} ${st.hunts === 1 ? "hunt" : "hunts"})` : ""}`),
+    stat(`${st.won} / ${st.battles}`, "battles won"),
+    stat(big(st.plunder), "PoE plunder and treasure"),
+    stat(st.avgMinutes === null ? "–" : fmtMin(st.avgMinutes), "average length"),
+  );
+  $("history-best").textContent = st.best ? `Best this week: ${new Date(st.best.endedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${poe(st.best.plunder)} PoE.` : "";
+  const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("history-list").replaceChildren(...historyEntries.slice(0, 50).map((e) => e.kind === "pillage"
+    ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small", textContent: `${e.battles} battles, ${e.won} won${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
+        el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: e.top ? `top greedy ${e.top} (${e.topGreedies})` : "" })))
+    : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
+        el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
+  $("history-empty").hidden = historyEntries.length > 0;
+}
+
+// ---------- While you were away ----------
+
+const AWAY_AFTER_S = 180;
+type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt";
+let away: { since: number | null; items: { kind: AwayKind; text: string }[] } = { since: null, items: [] };
+const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt" };
+
+function noteAway(kind: AwayKind, text: string) {
+  if (away.since === null || catchingUp) return;
+  away.items.push({ kind, text });
+  away.items.splice(0, Math.max(0, away.items.length - 40));
+}
+
+async function checkAway() {
+  const idle = await invoke<number>("idle_seconds").catch(() => 0);
+  if (away.since === null && idle >= AWAY_AFTER_S) {
+    away = { since: Date.now() - idle * 1000, items: [] };
+  } else if (away.since !== null && idle < 15) {
+    if (away.items.length) { lastAwayItems = away.items; renderAway(Math.round((Date.now() - away.since) / 60_000)); }
+    away = { since: null, items: [] };
+  }
+}
+
+function renderAway(minutes: number) {
+  $("away-for").textContent = `${minutes} min`;
+  $("away-list").replaceChildren(...lastAwayItems.splice(0).map((i) => el("li", {}, el("span", { className: `k ${i.kind}`, textContent: AWAY_LABEL[i.kind] }), el("span", { textContent: i.text }))));
+  $("away").hidden = false;
+}
+let lastAwayItems: { kind: AwayKind; text: string }[] = [];
+
+// ---------- Crew skills (public Yoweb pages) ----------
+
+type SkillCacheEntry = { at: number; skills?: Partial<Record<DutySkill, SkillRating>>; error?: string };
+const skillCache: Record<string, SkillCacheEntry> = load("ivt_skills", {});
+const SKILL_FRESH_MS = 24 * 3_600_000;
+const SKILL_RETRY_MS = 3_600_000;
+const SHORT: Record<DutySkill, string> = { Sailing: "Sail", Rigging: "Rig", Carpentry: "Carp", Patching: "Patch", Bilging: "Bilge",
+  "Duty Navigation": "DNav", Gunning: "Gun", Swordfighting: "SF", Rumble: "Rumble" };
+const skillKey = (ocean: string, pirate: string) => `${ocean}:${pirate}`.toLowerCase();
+let skillQueue: string[] = [];
+let lookingUp = false;
+
+function wantSkills(pirate: string) {
+  const ocean = currentOcean();
+  if (!ocean || !settings.skills.length) return;
+  const k = skillKey(ocean, pirate);
+  const c = skillCache[k];
+  if (c && Date.now() - c.at < (c.error ? SKILL_RETRY_MS : SKILL_FRESH_MS)) return;
+  if (!skillQueue.includes(k)) skillQueue.push(k);
+}
+
+/** One Yoweb lookup at a time, a couple of seconds apart: a normal, manual-like pace. */
+async function lookupNextSkill() {
+  if (lookingUp || !skillQueue.length) return;
+  lookingUp = true;
+  const k = skillQueue.shift()!;
+  const [ocean, pirate] = k.split(":");
+  const name = pirate.charAt(0).toUpperCase() + pirate.slice(1);
+  try {
+    const html = await invoke<string>("fetch_pirate_page", { ocean, pirate: name });
+    skillCache[k] = { at: Date.now(), skills: parseSkills(html) };
+  } catch (e) {
+    skillCache[k] = { at: Date.now(), error: String(e) };
+    noteError("yoweb", String(e));
+  }
+  save("ivt_skills", skillCache);
+  lookingUp = false;
+  renderCrew();
+}
+
+function ratesFor(pirate: string): HTMLElement | null {
+  const picked = settings.skills;
+  const ocean = currentOcean();
+  if (!picked.length || !ocean) return null;
+  wantSkills(pirate);
+  const c = skillCache[skillKey(ocean, pirate)];
+  const box = el("div", { className: "rates" });
+  for (const sk of picked) {
+    const r = c?.skills?.[sk];
+    const chip = el("span", { className: `rate ${r ? `r${r.rank}` : "unknown"}` }, el("span", { className: "sk", textContent: SHORT[sk] }),
+      r ? r.standing : c?.error ? "?" : c ? "–" : "…");
+    chip.title = r ? `${sk}: ${r.experience ? `${r.experience}/` : ""}${r.standing}${r.archipelago ? ` (archipelago: ${r.archipelago})` : ""}`
+      : c?.error ? `${sk}: couldn't read their Yoweb page` : c ? `${sk}: not on their Yoweb page` : `${sk}: looking up…`;
+    box.append(chip);
+  }
+  return box;
+}
+
+function renderSkillPicker() {
+  const picked = settings.skills;
+  $("skill-summary").textContent = picked.length ? picked.join(", ") : "none";
+  $("skill-chips").replaceChildren(...DUTY_SKILLS.map((sk): HTMLLabelElement => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = picked.includes(sk);
+    box.addEventListener("change", () => {
+      settings.skills = box.checked ? [...settings.skills, sk] : settings.skills.filter((x) => x !== sk);
+      renderSkillPicker();
+      renderCrew();
+    });
+    return labelWith(`chip${picked.includes(sk) ? " on" : ""}`, box, ` ${sk}`);
+  }));
+}
+
 // ---------- Getting started checklist ----------
 
 function renderChecklist() {
@@ -418,6 +852,7 @@ function renderAlerts() {
 let catchingUp = false;
 
 function raise(alert: Alert) {
+  noteAway("warn", `${alert.pirate} ${alert.kind === "boarded" ? "came aboard" : "applied for the job"} (on the blocklist)`);
   if (catchingUp) {
     // An old line: list it, but no sound, flashing or auto-plank.
     alert.plank = { state: "skipped", note: "Seen while catching up on the log, so not planked automatically.", at: Date.now() };
@@ -603,8 +1038,8 @@ async function payAll() {
 
 function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" }>) {
   if (e.kind === "paid") {
-    paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount;
-    savePillage();
+    // Gunner pay in a monster hunt isn't greedy pay.
+    if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
   } else if (awaitingPay) {
     awaitingPay.resolve(false, e.reason);
@@ -706,7 +1141,7 @@ const battleInProgress = () => {
 let enemyHelloTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function updateEnemyWindow() {
-  const want = damageMode() === "split" && !enemyClosedByUser && (activeTab === "damage" || battleInProgress());
+  const want = settings.mode === "pillage" && settings.showTabs.damage && damageMode() === "split" && !enemyClosedByUser && (activeTab === "damage" || battleInProgress());
   if (want && !enemyOpen) {
     enemyOpen = true;
     // If the enemy window doesn't report in, don't leave a blank window: close it and use compact.
@@ -849,10 +1284,11 @@ function setAboard(next: Aboard) {
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
 function battleEnded(battle: Battle) {
   countResult(battle.result);
+  if (battle.result === "won" || battle.result === "lost") noteAway(battle.result, `${battle.result === "won" ? "Won" : "Lost"} vs ${battle.enemy}${battle.plunder ? `: ${poe(battle.plunder)} PoE` : ""}`);
   void updateEnemyWindow();
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
   const fought = battle.melee || Object.keys(battle.greedies).length > 0;
-  if (settings.greedyPost && !catchingUp && fought && (battle.result === "won" || battle.result === "lost")) {
+  if (settings.mode === "pillage" && settings.greedyPost && !catchingUp && fought && (battle.result === "won" || battle.result === "lost")) {
     setTimeout(() => {
       if (whenFree("greedy count", () => void postGreedyCount(battle, false))) $("greedy-post-status").textContent = "Waiting until you finish your puzzle to post.";
     }, 3000); // after the booty lines settle
@@ -914,6 +1350,8 @@ async function followClient(next: { pirate: string; ocean: string }) {
   client = next;
   localStorage.setItem("ivt_follow", keyOf(next));
   loadProfile();
+  loadHunt();
+  loadHistory();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   if (!settings.logPath) {
     // A pirate we haven't seen: look for their log beside the last one used.
@@ -1016,6 +1454,7 @@ async function readLog() {
     if (lastLineReadAt === null) { lastLineReadAt = Date.now(); renderStatus(); } else lastLineReadAt = Date.now();
     let pillageChanged = false;
     let crewChanged = false;
+    let pillageFinished = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
       const before = tracker.pillage;
@@ -1030,6 +1469,7 @@ async function readLog() {
         case "boarded": {
           const alert = alertMaker.check(event, blocklist, currentOcean(), client?.pirate ?? null);
           if (alert) raise(alert);
+          else if (event.kind === "applied") noteAway("job", `${event.pirate} applied for the job`);
           break;
         }
         case "planked":
@@ -1047,9 +1487,34 @@ async function readLog() {
         case "ferry":
           // Logged in again, or took a ferry: no battle in progress.
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
+          if (event.kind === "ferry") finishHunt(); // a new log-in alone doesn't end a hunt (e.g. after a crash)
           break;
+        case "huntStart":
+          if (!catchingUp && settings.mode === "pillage") offerMode("smh");
+          break;
+        case "pillageStart":
+          if (!catchingUp && settings.mode === "smh") offerMode("pillage");
+          break;
+        case "treasure":
+          if (settings.mode === "smh") onTreasure(event.amount);
+          break;
+        case "peteStart":
+          if (settings.mode === "smh" && hunt.clock && !catchingUp) {
+            const r = snapToEnd(hunt.clock, Date.now()); // Pete appears right at the segment end
+            hunt.clock = peteStart(r.clock, Date.now());
+            if (r.ended) segmentEnded(r.ended); else saveHunt();
+          }
+          break;
+        case "peteEnd":
+          if (settings.mode === "smh" && hunt.clock && !catchingUp) { hunt.clock = peteEnd(hunt.clock, Date.now()); saveHunt(); }
+          break;
+        case "tell":
+          noteAway("tell", `${event.pirate}: ${event.text}`);
+          break;
+
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
+          pillageFinished = true;
           break;
         case "paid":
         case "payFailed":
@@ -1067,6 +1532,7 @@ async function readLog() {
     rememberOffset(pillageChanged || countedSinceSave);
     countedSinceSave = false;
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
+    if (pillageFinished) recordPillage();
     if (crewChanged || pillageChanged) { save(keyed("ivt_crew"), crew); renderCrew(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
@@ -1200,6 +1666,7 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       if (e.to < 0) {
         // You left the ship (the chat log never says so).
         setAboard(NOT_ABOARD);
+        finishHunt();
         if (aboardNow(crew).length || gone(crew).length) { crew = emptyCrew(); save(keyed("ivt_crew"), crew); renderCrew(); }
         if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
       }
@@ -1421,6 +1888,70 @@ for (const id of ["bf-pirate", "bf-reason", "bf-days"]) {
   $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void saveBlockForm(); });
 }
 
+// Modes, hunt, history, away, skills, tabs
+for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button")) {
+  b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
+}
+$("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
+$("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
+$("sync-seg").addEventListener("click", () => { syncKind = "segment"; renderHunt(); });
+$("sync-break").addEventListener("click", () => { syncKind = "break"; renderHunt(); });
+$("sync-seg-minus").addEventListener("click", () => { syncSegmentNo = Math.max(1, syncSegmentNo - 1); renderHunt(); });
+$("sync-seg-plus").addEventListener("click", () => { syncSegmentNo++; renderHunt(); });
+$("sync-go").addEventListener("click", syncHunt);
+$("sync-time").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") syncHunt(); });
+$("hunt-resync").addEventListener("click", () => { resyncOpen = true; renderHunt(); $("sync-time").focus(); });
+$("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending); });
+$("paycard-skip").addEventListener("click", () => { if (hunt.pending !== null) skipSegment(hunt.pending); });
+const addGunner = () => {
+  const n = $<HTMLInputElement>("gunner-add").value.trim();
+  if (!/^[A-Za-z]+(?:-(?:East|West))?$/.test(n)) return;
+  const name = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+  hunt.gunners = [...new Set([...hunt.gunners, name])];
+  $<HTMLInputElement>("gunner-add").value = "";
+  saveHunt();
+  renderHunt();
+};
+$("gunner-add-btn").addEventListener("click", addGunner);
+$("gunner-add").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") addGunner(); });
+$<HTMLSelectElement>("gunner-amount").addEventListener("change", (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v !== "custom") hunt.amount = Number(v);
+  $("gunner-custom-row").hidden = v !== "custom";
+  saveHunt();
+  renderHunt();
+});
+$<HTMLInputElement>("gunner-custom").addEventListener("change", (e) => {
+  const v = Math.floor(Number((e.target as HTMLInputElement).value));
+  if (v > 0) { hunt.amount = v; saveHunt(); renderHunt(); }
+});
+$<HTMLInputElement>("gunner-auto").addEventListener("change", (e) => { hunt.auto = (e.target as HTMLInputElement).checked; saveHunt(); });
+$("hunt-end").addEventListener("click", async () => {
+  if (!(await confirm("End this hunt? It's added to History and the segment clock stops.", { title: "End hunt", kind: "info" }))) return;
+  finishHunt();
+});
+$("view-now").addEventListener("click", () => { historyView = false; renderHistory(); });
+$("view-history").addEventListener("click", () => { historyView = true; renderHistory(); });
+$("history-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(historyTable(historyEntries)); $("history-status").textContent = "Copied. Paste it into a spreadsheet."; }
+  catch { $("history-status").textContent = "Couldn't copy."; }
+});
+$("history-clear").addEventListener("click", async () => {
+  if (!(await confirm("Clear all pillage and hunt history on this PC?", { title: "Clear history", kind: "warning" }))) return;
+  historyEntries = [];
+  save(keyed("ivt_history"), historyEntries);
+  renderHistory();
+});
+$("away-ok").addEventListener("click", () => { $("away").hidden = true; });
+for (const box of document.querySelectorAll<HTMLInputElement>("[data-showtab]")) {
+  const key = box.dataset.showtab as "pillage" | "damage" | "crew";
+  box.checked = settings.showTabs[key];
+  box.addEventListener("change", () => { settings.showTabs = { ...settings.showTabs, [key]: box.checked }; applyMode(); });
+}
+setInterval(huntTick, 1000);
+setInterval(() => void lookupNextSkill(), 2500);
+setInterval(() => void checkAway(), 20_000);
+
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {
   const text = summaryLines(summarize(tracker.pillage, paid)).join(" ");
@@ -1534,9 +2065,15 @@ $("shortcuts-reset").addEventListener("click", () => {
   void registerShortcuts();
 });
 
+loadHunt();
+loadHistory();
 renderStatus();
 renderAlerts();
+renderSkillPicker();
+applyMode();
 renderCrew();
+renderHunt();
+renderHistory();
 renderPillage();
 renderDamage();
 void detectClient();

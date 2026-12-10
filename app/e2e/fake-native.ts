@@ -11,6 +11,7 @@ export interface World {
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: string[]; // paths in `files` that are game client logs (yohoho_*.log)
+  pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
 }
 
 export const PENGYBR = "Puzzle Pirates - Pengybr on the Emerald ocean";
@@ -70,7 +71,12 @@ export async function fakeNative(page: Page, world: World) {
             return { status: 200, body: JSON.stringify({ ok: true, posted: true, pirate: body.pirate }) };
           }
           case "dock_to_client": return "docked";
-          case "idle_seconds": return 1;
+          case "idle_seconds": return g.__idle ?? 1;
+          case "fetch_pirate_page": {
+            const page = (w.pages ?? {})[`${a.ocean}:${a.pirate}`];
+            if (!page) throw new Error("Yoweb answered 404");
+            return page;
+          }
           case "plugin:app|version": return "1.0.0";
           case "plugin:dialog|message": return "Ok"; // the person clicks OK on confirm dialogs
           default: return null;

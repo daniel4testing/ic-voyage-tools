@@ -13,9 +13,10 @@ export interface CrewMember {
 export interface Crew {
   members: Record<string, CrewMember>;
   jobbers: string[]; // took a job this voyage (the job line usually comes just before boarding)
+  applicants?: Record<string, string>; // applied for the posted job (pirate → game time), until they board
 }
 
-export const emptyCrew = (): Crew => ({ members: {}, jobbers: [] });
+export const emptyCrew = (): Crew => ({ members: {}, jobbers: [], applicants: {} });
 
 /** Updates the crew list from one log event. Returns the same object if nothing changed. */
 export function nextCrew(crew: Crew, e: LogEvent): Crew {
@@ -25,16 +26,20 @@ export function nextCrew(crew: Crew, e: LogEvent): Crew {
     case "session":
     case "ferry":
       // A new ship (or none): start a fresh list.
-      return Object.keys(crew.members).length || crew.jobbers.length ? emptyCrew() : crew;
+      return Object.keys(crew.members).length || crew.jobbers.length || Object.keys(crew.applicants ?? {}).length ? emptyCrew() : crew;
+    case "applied":
+      return { ...crew, applicants: { ...(crew.applicants ?? {}), [e.pirate]: e.time } };
     case "jobTaken": {
       const jobbers = crew.jobbers.includes(e.pirate) ? crew.jobbers : [...crew.jobbers, e.pirate];
       const m = crew.members[e.pirate];
       const members = m && m.role !== "jobber" ? { ...crew.members, [e.pirate]: { ...m, role: "jobber" as const } } : crew.members;
       return { members, jobbers };
     }
-    case "boarded":
+    case "boarded": {
+      const { [e.pirate]: _gone, ...applicants } = crew.applicants ?? {};
       return {
         ...crew,
+        applicants,
         members: {
           ...crew.members,
           [e.pirate]: {
@@ -46,6 +51,7 @@ export function nextCrew(crew: Crew, e: LogEvent): Crew {
           },
         },
       };
+    }
     case "left": {
       const m = crew.members[e.pirate];
       if (!m || m.status !== "aboard") return crew;
@@ -74,3 +80,6 @@ export const aboardNow = (crew: Crew) =>
   Object.values(crew.members).filter((m) => m.status === "aboard").sort((a, b) => a.pirate.localeCompare(b.pirate));
 export const gone = (crew: Crew) =>
   Object.values(crew.members).filter((m) => m.status !== "aboard").sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+
+export const applicantsNow = (crew: Crew) =>
+  Object.entries(crew.applicants ?? {}).map(([pirate, at]) => ({ pirate, at })).sort((a, b) => b.at.localeCompare(a.at));

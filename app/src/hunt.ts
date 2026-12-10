@@ -1,0 +1,95 @@
+// Sea monster hunt (SMH) segments. A segment is 10:30 on the game's counter; then the duty report
+// (~14 s) and a 1:00 break, about 1:14 in all (measured across 145 segments in real logs). Purser
+// Pete sometimes appears right at the segment end and holds the break for ~16 s more.
+
+export const SEGMENT_MS = 630_000;
+export const REPORT_MS = 14_000; // duty report before the break counter starts
+export const BREAK_MS = 60_000; // the break counter
+/** How close a log line must be to the expected segment end to snap the clock to it. */
+export const SNAP_MS = 25_000;
+
+export interface HuntClock {
+  segment: number; // the segment playing now (or the one that just ended, during a break)
+  segEndAt: number; // when the current segment ends
+  breakEndAt: number | null; // set while on the duty report or break
+  lastEndAt: number | null;
+  peteSince: number | null;
+}
+
+/** Synced from the game's counter while a segment is running. */
+export const syncSegment = (now: number, leftMs: number, segment = 1): HuntClock =>
+  ({ segment, segEndAt: now + leftMs, breakEndAt: null, lastEndAt: null, peteSince: null });
+
+/** Synced from the game's counter during the break (the break counter, 1:00 at most). */
+export const syncBreak = (now: number, leftMs: number, segment = 1): HuntClock => {
+  const breakEndAt = now + leftMs;
+  return { segment, segEndAt: breakEndAt + SEGMENT_MS, breakEndAt, lastEndAt: breakEndAt - BREAK_MS - REPORT_MS, peteSince: null };
+};
+
+function endSegment(c: HuntClock, at: number): HuntClock {
+  const breakEndAt = at + REPORT_MS + BREAK_MS;
+  return { ...c, lastEndAt: at, breakEndAt, segEndAt: breakEndAt + SEGMENT_MS };
+}
+
+/** Moves the clock on. `ended` is the segment number that just ended, if one did. */
+export function tick(c: HuntClock, now: number): { clock: HuntClock; ended?: number } {
+  if (c.peteSince !== null) return { clock: c }; // paused while Pete checks
+  if (c.breakEndAt === null && now >= c.segEndAt) return { clock: endSegment(c, c.segEndAt), ended: c.segment };
+  if (c.breakEndAt !== null && now >= c.breakEndAt) return { clock: { ...c, breakEndAt: null, segment: c.segment + 1 } };
+  return { clock: c };
+}
+
+/**
+ * A line the game writes at the segment end (the treasure payout or Pete starting) was seen at
+ * `at`. If it's close to where we expect the end, line the clock up with the game exactly.
+ */
+/** Segment ends always come 10–13 minutes after the previous one (11:44 normally, 12:00 with Pete). */
+const CYCLE_MIN_MS = 600_000;
+const CYCLE_MAX_MS = 780_000;
+
+export function snapToEnd(c: HuntClock, at: number): { clock: HuntClock; ended?: number } {
+  const sinceLast = c.lastEndAt === null ? null : at - c.lastEndAt;
+  if (c.breakEndAt === null) {
+    // Segment running: end it now if the line is close to the expected end, or a full cycle
+    // after the previous end (the clock had drifted). Mid-segment payouts match neither.
+    const close = Math.abs(c.segEndAt - at) <= SNAP_MS;
+    const aCycleLater = sinceLast !== null && sinceLast >= CYCLE_MIN_MS && sinceLast <= CYCLE_MAX_MS;
+    if (close || aCycleLater) return { clock: endSegment(c, at), ended: c.segment };
+    return { clock: c };
+  }
+  // On the duty report or break already: the game's end came a little later than predicted.
+  if (c.lastEndAt !== null && sinceLast !== null && Math.abs(sinceLast) <= REPORT_MS + BREAK_MS) {
+    const d = at - c.lastEndAt;
+    return { clock: { ...c, lastEndAt: at, breakEndAt: c.breakEndAt + d, segEndAt: c.segEndAt + d } };
+  }
+  return { clock: c };
+}
+
+export const peteStart = (c: HuntClock, at: number): HuntClock => (c.peteSince === null ? { ...c, peteSince: at } : c);
+export function peteEnd(c: HuntClock, at: number): HuntClock {
+  if (c.peteSince === null) return c;
+  const d = Math.max(0, at - c.peteSince);
+  return { ...c, peteSince: null, breakEndAt: c.breakEndAt === null ? null : c.breakEndAt + d, segEndAt: c.segEndAt + d };
+}
+
+export type HuntPhase = "segment" | "report" | "break" | "pete";
+export function huntView(c: HuntClock, now: number): { phase: HuntPhase; leftMs: number; segment: number } {
+  if (c.peteSince !== null) return { phase: "pete", leftMs: 0, segment: c.segment };
+  if (c.breakEndAt === null) return { phase: "segment", leftMs: Math.max(0, c.segEndAt - now), segment: c.segment };
+  const left = c.breakEndAt - now;
+  return left > BREAK_MS ? { phase: "report", leftMs: left - BREAK_MS, segment: c.segment } : { phase: "break", leftMs: Math.max(0, left), segment: c.segment };
+}
+
+/** "5:12" → 312000 ms; also "5.12", "512", "0:40". */
+export function parseCounter(text: string): number | null {
+  const t = text.trim().replace(".", ":");
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t) ?? /^(\d{1,2})(\d{2})$/.exec(t);
+  if (!m) return null;
+  const s = Number(m[1]) * 60 + Number(m[2]);
+  return Number(m[2]) < 60 && s <= 630 ? s * 1000 : null;
+}
+
+export const mmss = (ms: number) => {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};

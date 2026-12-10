@@ -149,6 +149,32 @@ fn find_client_logs() -> Vec<ClientLogFile> {
     files
 }
 
+/// Oceans whose public Yoweb pages the app may read.
+const OCEANS: [&str; 4] = ["cerulean", "emerald", "meridian", "obsidian"];
+
+/// Downloads a pirate's public Yoweb page (https://<ocean>.puzzlepirates.com/yoweb/pirate.wm),
+/// for the jobber skills in the Crew tab. Grey Havens' rules allow reading public ocean pages at a
+/// normal, manual-like pace; the app looks each pirate up at most once a day.
+#[tauri::command]
+async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) || !is_pirate_name(&pirate) {
+        return Err("That isn't a pirate on a known ocean.".into());
+    }
+    let url = format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("ICVoyageTools/1 (officer helper; one lookup per pirate per day)")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("Yoweb answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(body.chars().take(400_000).collect())
+}
+
 /// Finds another pirate's chat log in the same folder as the log you chose before.
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
 #[tauri::command]
@@ -658,7 +684,8 @@ pub fn run() {
             get_damage_state,
             enemy_action,
             blocklist_change,
-            find_client_logs
+            find_client_logs,
+            fetch_pirate_page
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

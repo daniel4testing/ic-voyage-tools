@@ -9,12 +9,20 @@
 <body>
   <header class="bar">
     <span class="brand">IC's Voyage Tools</span>
+    <span class="mode-switch" role="group" aria-label="Mode">
+      <button id="mode-pillage" data-mode="pillage">Pillage</button><button id="mode-smh" data-mode="smh">SMH</button>
+    </span>
     <span id="who" class="who"></span>
   </header>
+  <div id="mode-banner" class="mode-banner" hidden>
+    <span id="mode-banner-text"></span>
+    <span class="row"><button id="mode-banner-yes" class="primary small-btn">Switch</button><button id="mode-banner-no" class="link">Not now</button></span>
+  </div>
 
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="warnings" aria-selected="true">Warnings<span id="badge" class="badge" hidden></span></button>
     <button role="tab" data-tab="pillage">Pillage</button>
+    <button role="tab" data-tab="hunt" hidden>Hunt</button>
     <button role="tab" data-tab="damage">Damage</button>
     <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
@@ -52,6 +60,11 @@
 
     <!-- Warnings -->
     <section id="tab-warnings" class="tab">
+      <section id="away" class="panel away" hidden>
+        <div class="away-head"><h1>While you were away</h1><span id="away-for" class="quiet small"></span></div>
+        <ul id="away-list" class="away-list"></ul>
+        <div class="row"><button id="away-ok" class="secondary">Got it</button><span class="quiet small">Tells stay in your chat log too.</span></div>
+      </section>
       <section id="checklist" class="panel checklist" hidden>
         <h1>Getting started</h1>
         <ol id="checklist-items"></ol>
@@ -71,6 +84,18 @@
 
     <!-- Pillage -->
     <section id="tab-pillage" class="tab" hidden>
+      <div class="seg" role="group" aria-label="View">
+        <button id="view-now" class="on">This pillage</button><button id="view-history">History</button>
+      </div>
+      <section id="history" hidden>
+        <div id="history-stats" class="stats"></div>
+        <p id="history-best" class="summary"></p>
+        <ol id="history-list" class="hist"></ol>
+        <p id="history-empty" class="quiet">Finished pillages and hunts show up here.</p>
+        <div class="row"><button id="history-copy" class="link">Copy as a table</button><button id="history-clear" class="link">Clear history</button></div>
+        <p id="history-status" class="quiet small"></p>
+      </section>
+      <div id="pillage-now">
       <p id="pillage-summary" class="summary"></p>
       <section id="summary-card" class="panel summary-card" hidden>
         <h1>Pillage summary</h1>
@@ -132,6 +157,51 @@
         <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
       </p>
       <p id="pay-status" class="summary"></p>
+      </div>
+    </section>
+
+    <!-- Hunt (SMH mode) -->
+    <section id="tab-hunt" class="tab" hidden>
+      <div id="hunt-clock" class="hunt-clock">
+        <p class="hunt-seg" id="hunt-seg">Not synced yet</p>
+        <p class="hunt-left" id="hunt-left">–</p>
+        <p class="hunt-phase quiet" id="hunt-phase">Type the game's counter below to start.</p>
+      </div>
+      <div id="hunt-sync" class="panel hunt-sync">
+        <div class="row">
+          <span class="seg mini" role="group" aria-label="Counter shows">
+            <button id="sync-seg" class="on">Segment</button><button id="sync-break">Break</button>
+          </span>
+          <input id="sync-time" type="text" inputmode="numeric" placeholder="5:12" maxlength="5" aria-label="Time left on the game's counter">
+          <button id="sync-go" class="primary small-btn">Sync</button>
+        </div>
+        <p id="sync-error" class="hint warn"></p>
+        <p class="hint">Type what the game's counter shows now. Segment <span id="sync-seg-no">1</span>.
+          <button id="sync-seg-minus" class="link small">−</button> <button id="sync-seg-plus" class="link small">+</button></p>
+      </div>
+      <button id="hunt-resync" class="link small" hidden>Resync with the game's counter</button>
+
+      <section id="hunt-paycard" class="panel paycard" hidden>
+        <h1 id="paycard-title"></h1>
+        <p id="paycard-who" class="small"></p>
+        <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="link">Skip this segment</button></div>
+        <p id="paycard-status" class="quiet small"></p>
+      </section>
+
+      <h2>Gunners</h2>
+      <ul id="gunner-list" class="gunners"></ul>
+      <div class="row add-gunner"><input id="gunner-add" type="text" placeholder="Add a pirate" maxlength="40" aria-label="Add a gunner"><button id="gunner-add-btn" class="secondary small-btn">Add</button></div>
+      <div class="form">
+        <label>Pay per gunner, each segment
+          <select id="gunner-amount"><option value="5000">5,000</option><option value="7000">7,000</option><option value="10000">10,000</option><option value="custom">Other…</option></select>
+        </label>
+        <label id="gunner-custom-row" hidden>Amount <input id="gunner-custom" type="number" min="1" step="500"></label>
+        <label class="check"><input id="gunner-auto" type="checkbox"> Pay automatically at every break</label>
+      </div>
+      <h2>This hunt</h2>
+      <ol id="hunt-log" class="hunt-log"></ol>
+      <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
+      <div class="actions"><button id="hunt-end" class="link">End this hunt</button></div>
     </section>
 
     <!-- Damage -->
@@ -174,6 +244,15 @@
 
     <!-- Crew -->
     <section id="tab-crew" class="tab" hidden>
+      <details id="skillpick" class="skillpick">
+        <summary>Skills shown: <b id="skill-summary">none</b></summary>
+        <div id="skill-chips" class="chips"></div>
+        <p class="hint">From each pirate's public Yoweb page, looked up at most once a day. Only the skills you tick are shown.</p>
+      </details>
+      <section id="applicants-wrap" hidden>
+        <h2 class="sec">Applied for the job</h2>
+        <table class="grid crew skills"><tbody id="applicant-rows"></tbody></table>
+      </section>
       <p id="crew-summary" class="summary"></p>
       <table class="grid crew">
         <thead><tr><th>Pirate</th><th>Since</th><th class="num">Greedies</th><th></th></tr></thead>
@@ -219,6 +298,18 @@
               <option value="left">Left of the game</option>
             </select>
             <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
+          </dd>
+        </div>
+      </dl>
+      <h2 class="group-title">Tabs</h2>
+      <dl class="status">
+        <div>
+          <dt>Tabs to show</dt>
+          <dd>
+            <label class="check"><input type="checkbox" data-showtab="pillage" checked> Pillage / Hunt</label>
+            <label class="check"><input type="checkbox" data-showtab="damage" checked> Damage</label>
+            <label class="check"><input type="checkbox" data-showtab="crew" checked> Crew</label>
+            <p class="hint">Hide what you don't use. Warnings and Settings are always shown. In SMH mode, Damage is hidden anyway.</p>
           </dd>
         </div>
       </dl>

@@ -329,3 +329,73 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 #tab-damage.turn-nudge .act, #tab-damage.turn-nudge .cmp-btn { box-shadow: 0 0 0 2px var(--brass); }
 .status-line li.off::before { content: "– "; color: var(--salt); }
 .status-line li.off { color: var(--salt); }
+
+/* Mode switch and banner */
+.mode-switch { display: inline-flex; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; }
+.mode-switch button { background: none; border: 0; color: var(--salt); font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.45rem; }
+.mode-switch button.on { background: var(--brass); color: var(--harbor); }
+.mode-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem; padding: 0.45rem 0.9rem;
+  background: #2b2a1c; border-bottom: 1px solid var(--brass); font-size: 0.86rem; }
+.mode-banner .row { display: inline-flex; gap: 0.7rem; align-items: center; }
+
+/* While you were away */
+.away h1 { margin: 0; }
+.away-head { display: flex; justify-content: space-between; align-items: baseline; }
+.away-list { list-style: none; margin: 0.5rem 0 0.6rem; padding: 0; display: grid; gap: 0.35rem; font-size: 0.86rem; }
+.away-list li { display: grid; grid-template-columns: 4.7rem 1fr; align-items: baseline; line-height: 1.35; }
+.away-list .k { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.k.tell { color: #8cc4e0; } .k.job { color: var(--brass); } .k.warn { color: var(--alarm); } .k.won { color: var(--good); } .k.lost { color: var(--alarm); } .k.hunt { color: var(--brass); }
+.away .row { display: flex; gap: 0.7rem; align-items: center; }
+
+/* View switch, history */
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; margin-bottom: 0.7rem; }
+.seg button { flex: 1; background: none; border: 0; color: var(--salt); padding: 0.35rem; font-weight: 600; }
+.seg button.on { background: var(--deck); color: var(--parchment); box-shadow: inset 0 -2px 0 var(--brass); }
+.seg.mini { margin: 0; flex: 0 0 auto; } .seg.mini button { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 0.6rem; }
+.stats div { background: var(--deck); border-radius: 6px; padding: 0.45rem 0.55rem; }
+.stats b { display: block; font: 1.25rem Georgia, serif; }
+.stats span { color: var(--salt); font-size: 0.78rem; }
+.hist { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.hist li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9rem; }
+.hist li span { display: block; }
+.hist .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hist .tag { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--brass); margin-right: 0.3rem; }
+#history .row { display: flex; gap: 0.9rem; }
+
+/* Hunt */
+.hunt-clock { text-align: center; background: var(--deck); border-radius: 8px; padding: 0.6rem; margin-bottom: 0.6rem; }
+.hunt-clock p { margin: 0; }
+.hunt-seg { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--brass); }
+.hunt-left { font: 2.4rem Georgia, serif; font-variant-numeric: tabular-nums; }
+.hunt-clock.break .hunt-left { color: var(--good); } .hunt-clock.pete .hunt-left { color: var(--brass); }
+.hunt-sync .row { display: flex; gap: 0.5rem; align-items: center; }
+.hunt-sync input { width: 4.5rem; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.4rem; font: inherit; text-align: center; }
+.paycard { border-left-color: var(--good); }
+.paycard h1 { font-size: 1.1rem; }
+.paycard .row { display: flex; gap: 0.8rem; align-items: center; }
+.gunners { list-style: none; margin: 0.2rem 0 0.5rem; padding: 0; }
+.gunners li { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9rem; }
+.gunners .you { color: var(--salt); font-size: 0.78rem; }
+.add-gunner { display: flex; gap: 0.5rem; }
+.add-gunner input { flex: 1; color: var(--parchment); background: var(--deck); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; }
+.hunt-log { list-style: none; margin: 0; padding: 0; font-size: 0.86rem; }
+.hunt-log li { padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.hunt-log .paid { color: var(--good); } .hunt-log .skipped { color: var(--salt); } .hunt-log .failed { color: var(--alarm); }
+
+/* Crew skills */
+.skillpick { background: var(--deck); border-radius: 6px; padding: 0.45rem 0.6rem; margin-bottom: 0.7rem; }
+.skillpick summary { cursor: pointer; font-size: 0.88rem; color: var(--salt); }
+.skillpick summary b { color: var(--parchment); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.5rem; }
+.chip { display: inline-flex; gap: 0.25rem; align-items: center; font-size: 0.78rem; border: 1px solid var(--rule); border-radius: 12px; padding: 0.1rem 0.5rem; color: var(--salt); cursor: pointer; }
+.chip.on { border-color: var(--brass); color: var(--parchment); background: #2a2b1e; }
+.chip input { margin: 0; accent-color: #c8a14b; }
+.sec { font: 600 0.78rem "Segoe UI", system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.07em; color: var(--brass); margin: 0.6rem 0 0.25rem; }
+.rates { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.15rem; }
+.rate { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.05rem 0.35rem; border-radius: 4px; background: #22343c; color: #cfd8d9; white-space: nowrap; }
+.rate .sk { font-weight: 400; color: var(--salt); margin-right: 0.2rem; }
+.rate.r0, .rate.r1 { background: #26343a; color: #9db0b2; } .rate.r2, .rate.r3 { background: #24394a; color: #9cc8e6; }
+.rate.r4 { background: #2f3b25; color: #b7d68f; } .rate.r5 { background: #3d3a20; color: #e3cf7d; } .rate.r6 { background: #4a3520; color: #f0b36b; }
+.rate.r7 { background: #4a2433; color: #f08bb0; } .rate.r8 { background: #3a2450; color: #c9a3f5; }
+.rate.unknown { background: none; color: var(--salt); font-weight: 400; }

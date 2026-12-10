@@ -22,6 +22,11 @@ export type LogEvent =
   | { kind: "ferry"; time: string }
   | { kind: "jobAccepted"; crew: string; time: string }
   | { kind: "jobTaken"; pirate: string; crew: string; time: string }
+  | { kind: "huntStart"; time: string }
+  | { kind: "treasure"; amount: number; time: string }
+  | { kind: "peteStart"; time: string }
+  | { kind: "peteEnd"; time: string }
+  | { kind: "tell"; pirate: string; text: string; time: string }
   | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
@@ -47,6 +52,13 @@ const rules: Rule[] = [
   [new RegExp(`^${NAME} performs a powerful attack against (.+), and steals some loot in the process!$`), (m, time) => ({ kind: "greedy", pirate: m[1], target: m[2], time })],
 
   [/^This vessel is now Pillaging\b/, (_m, time) => ({ kind: "pillageStart", time })],
+  // Sea monster hunts are "Exploring the …" voyages.
+  [/^This vessel is now Exploring\b/, (_m, time) => ({ kind: "huntStart", time })],
+  [/^Ye received ([\d,]+) pieces of eight from treasure recently hauled aboard!$/, (m, time) => ({ kind: "treasure", amount: Number(m[1].replace(/,/g, "")), time })],
+  // Purser Pete (the game's check) pauses the break for ~16 s.
+  [/^The purser is checking a manifest\. Stand by\.$/, (_m, time) => ({ kind: "peteStart", time })],
+  [/^Manifest checked\.$/, (_m, time) => ({ kind: "peteEnd", time })],
+  [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],
   [/^You (?:have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[1], enemy: m[2], time })],
   [/^(.+) has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", grappler: m[1], enemy: m[2], time })],
   [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],
