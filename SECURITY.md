@@ -4,11 +4,14 @@ This document explains, in plain terms, what IC's Voyage Tools can and can't do,
 
 ## The short version
 
-- The desktop app **reads one file**: the Puzzle Pirates chat log you choose. It never uploads it. It reads it to spot events such as "Tbarry has come aboard."
+- The desktop app **reads the Puzzle Pirates chat log** you choose, to spot events such as "Tbarry has come aboard", and, from 1.1, **the game's own client log** (`yohoho_*.log`, which Grey Havens' rules also allow), to know battle turns, which puzzle you're in, and when you leave a ship. It never uploads either.
 - The app **types into Puzzle Pirates only three kinds of command**: `/plank Name`, `/pay Name amount`, and `/vessel <damage score>`. Anything else is refused by the app's own native code before a key is pressed.
 - It only types **when you click a button**, or for the automatic features (auto-plank, auto-posting the damage score) **only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes**.
-- The only server it talks to is **our own Cloudflare Worker**, to download the blocklist, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
+- From 1.0 the app can also **change the blocklist** (add, remove, restore, change a reason), with exactly the same rules as the Discord `/block` commands. Only people who can see the blocklist channel can do it (checked with Discord on every change), every change is recorded in the history and **posted in the blocklist channel**, and removals can be undone.
+- From 1.2 it can also read **public Yoweb pirate pages** (`<ocean>.puzzlepirates.com/yoweb/pirate.wm`) to show jobbers' duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. Grey Havens' rules allow reading public ocean pages at a normal pace.
+- The only server of ours it talks to is **our own Cloudflare Worker**, to download and change the blocklist, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
 - **Keyboard shortcuts** (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.
+- **Only one copy** of the app runs at a time; starting it again brings the open one to the front.
 - **Updates** come only from this repository's GitHub releases, and the app installs one only if it's signed with the maintainer's private key (checked against a public key built into the app). By default it asks before installing.
 - There's **no telemetry, analytics or ads**. The installer needs **no administrator rights**.
 - Your **Puzzle Pirates password is never involved**. The app doesn't log into the game, connect to the game's servers, or modify any game files.
@@ -36,11 +39,13 @@ There are two parts:
 
 | Data | Where it lives | Who can see it |
 |---|---|---|
+| The game's client log (`yohoho_*.log`) | Only on your PC. The app only uses battle-turn lines, puzzle start/end lines and "Vessel change" lines from it. The file also contains your **account login name** and technical details; the app ignores them and never stores or sends them. | Only you |
 | Your chat log | Only on your PC. The app reads new lines and keeps nothing from it except the pillage counts below. | Only you |
-| Blocklist entries: pirate name, ocean, reason, who added or removed it (Discord name and ID), dates | The Worker's database on Cloudflare | Anyone who can see the blocklist channel on Discord, through the commands, the web page or the app |
+| Blocklist entries: pirate name, ocean, reason, who added or removed it (Discord name and ID), dates | The Worker's database on Cloudflare | Anyone who can see the blocklist channel on Discord, through the commands, the web page or the app. Changes made in the app are posted in that channel too. |
 | Change history (every add, remove, restore and reason edit) | The Worker's database. Nothing is ever deleted. | Server admins with Cloudflare access |
 | Your Discord sign-in | A signed token in the app's local storage on your PC (lasts 30 days), or a browser cookie for the web page (12 hours) | Only you. It can't be used to read your Discord account; it only proves to the Worker who you are. |
 | Settings, pay rules, pillage and greedy counts, damage counter, which ship type each vessel is, which chat log belongs to which pirate | The app's local storage on your PC | Only you |
+| History of your pillages and hunts; the current hunt (segments, gunners, pay); "While you were away" notes; looked-up Yoweb standings | The app's local storage on your PC | Only you. "While you were away" includes tells you received; it's only shown on your screen and never sent anywhere. |
 | Diagnostics (Settings → Copy diagnostics) | Copied to your clipboard only when you click | Whoever you paste it to. It has versions, settings, whether things are working, and recent error messages: no chat log contents, blocklist names or sign-in details. |
 
 **What the Worker never receives:** your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.
@@ -53,15 +58,19 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 
 | Function | What it does | Limits |
 |---|---|---|
-| `read_log` | Reads new lines from the chat log file | Read-only. It reads the path the app passes, and the app only passes the file you picked in the file chooser. It starts at the end of the file, so your old history isn't processed. |
-| `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard and whether a battle is going on. Like everything from the log, it stays on your PC. |
+| `read_log` | Reads new lines from the chat log file | Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn't missed while you were on another pirate or the app was closed; older history isn't processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts. |
+| `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard (or which crew you're jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC. |
+| `find_client_logs` | Lists the game's client log files (`yohoho_*.log`) in `%LOCALAPPDATA%\Puzzle Pirates\app` | Only file names, sizes and dates in that one folder, newest first. The app then reads the newest ones (with `read_log` / `read_log_tail`) to find the one belonging to the pirate you follow. |
 | `find_client_windows` | Lists the titles of open windows starting with "Puzzle Pirates - " | Titles only, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean". No screenshots or window contents. |
 | `client_in_front` | Checks whether the game window is the active window | Yes or no only |
 | `idle_seconds` | How long since the last keyboard or mouse input on the PC | A number of seconds only. It doesn't record what was typed. This is how auto-actions pause when you're away. |
-| `game_command` | Types one chat command and Enter into the game | Only `/plank` with a valid pirate name, `/pay` with a valid pirate name and an amount from 1 to 50,000,000, or `/vessel` with up to 120 plain characters. Anything else is rejected before typing. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app's windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can't type into another program. |
-| `dock_to_client` | Moves the app's own window beside the game window, and says whether there was room | Moves only its own window |
-| `open_enemy_window`, `close_enemy_window` | Opens or closes the second window used by the Split damage layout | It's the same app, with the same permissions. It holds no data of its own: the main window sends it the damage counter and applies its clicks. |
+| `game_command` | Types one chat command and Enter into the game | Only `/plank` with a valid pirate name, `/pay` with a valid pirate name and an amount from 1 to 50,000,000, or `/vessel` with up to 120 plain characters. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. "Puzzle Pirates - Pengybr on the …"), never another pirate's window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app's windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can't type into another program. |
+| `dock_to_client` | Moves the app's own window beside the followed pirate's game window, and says whether there was room | Moves only its own window |
+| `open_enemy_window`, `close_enemy_window` | Opens or closes the second window used by the Split damage layout | It's the same app, with the same permissions. Never more than one at a time. |
+| `set_damage_state`, `get_damage_state`, `enemy_action` | Pass the damage counter between the main window and the enemy window | Held in the app's memory only (not saved, not sent anywhere). The enemy window holds no data of its own; its clicks are applied by the main window. |
 | `fetch_blocklist` | Downloads the blocklist from the Worker | Only an `https://` address ending in `/api/blocklist`. Sends your app sign-in token, and nothing else about you. |
+| `blocklist_change` | Sends a blocklist change you make in the app (add, remove, restore, reason) to the Worker | Only an `https://…/api/blocklist/change` address. Sends your app sign-in token and the change itself. The Worker checks with Discord that you can see the blocklist channel before applying it, applies the same rules as `/block`, records it in the history and posts it in the channel. |
+| `fetch_pirate_page` | Downloads one pirate's public Yoweb page | Only `https://<ocean>.puzzlepirates.com/yoweb/pirate.wm?target=<pirate>`, for the four oceans and a valid pirate name. The app only asks for pirates on your crew list or who applied, only if you've ticked skills to show, at most once a day each, one every few seconds. Nothing about you is sent. |
 | `find_chat_log` | When you switch to another pirate, looks for that pirate's chat log next to the log you chose before | Reads only the **file names** in that one folder, looking for ones starting with the pirate's name and ocean. Never opens or reads other files. |
 | `start_login_listener` | Opens a temporary address on your PC (`127.0.0.1` only, not reachable from the internet) for Discord sign-in to return to | Accepts one sign-in reply, then closes. Gives up after 5 minutes. |
 
@@ -84,6 +93,7 @@ Grey Havens publishes a list of what third-party software may do ([Official:Thir
 | Grey Havens allows | How the app uses it |
 |---|---|
 | Reading the chat log as saved to file | All warnings, pillage tracking, greedy counts and payment confirmations come from the chat log |
+| Reading `yohoho.log` | Battle turns (for the damage counter's turn line and once-per-turn posts), whether you're in a puzzle (automatic actions wait until you're out), and leaving a ship |
 | Entering chat commands from an allowed list, with no unattended use and normal chat rules | Only `/plank`, `/pay` and `/vessel`, all on Grey Havens' list. Automatic actions pause after 5 minutes without input. Automatic damage posts happen at most once every 30 seconds. |
 | Reading public ocean websites at normal manual rates | Not used |
 | Modifying game files (not allowed) | Never done. The app never writes to the game's files or folder. |
@@ -115,7 +125,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `README.md` | Overview of the features and how to use them |
 | `SETUP.md` | Step-by-step setup of Discord, Cloudflare and GitHub, using only the browser |
 | `.gitignore` | Tells Git which generated folders not to store (downloaded packages, build output) |
-| `.github/workflows/build-app.yml` | The GitHub Actions recipe that builds the Windows installer: it checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its `latest.json` and your release notes |
+| `.github/workflows/build-app.yml` | The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its `latest.json` and your release notes |
 | `docs/SECURITY.md` | This document |
 
 ### Worker (`worker/`), the Cloudflare server
@@ -128,9 +138,9 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `migrations/0001_blocklist.sql` | Creates the database tables: blocklist entries and their change history |
 | `migrations/0002_audit_detail.sql` | Lets the history record reason edits, keeping the old reason |
 | `migrations/0003_list_version.sql` | Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list |
-| `src/index.ts` | The entry point. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
+| `src/index.ts` | The entry point. Also handles blocklist changes from the app (`/api/blocklist/change`): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
 | `src/discord.ts` | Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can't inject formatting |
-| `src/commands.ts` | The `/block add`, `remove`, `restore`, `reason`, `info` and `list` commands. Only works in the blocklist channel, and checks names, reasons and expiry days. |
+| `src/commands.ts` | The `/block add`, `remove`, `restore`, `reason`, `info` and `list` commands. The add/remove/restore/reason rules live in one function shared with the app's changes. Only works in the blocklist channel, and checks names, reasons and expiry days. |
 | `src/command-definitions.ts` | The `/block` command's options as shown in Discord |
 | `src/blocklist.ts` | All database reads and writes for the blocklist. Removals are reversible, and every change is written to the history. |
 | `src/names.ts` | Checks and tidies pirate names (one word, optional -East/-West) and the list of oceans |
@@ -138,7 +148,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/auth.ts` | Discord sign-in for the web page and the app (`identify` scope only), plus the 15-minute access re-check |
 | `src/session.ts` | Creates and checks signed sign-in tokens and cookies (HMAC-SHA256). A tampered or expired token is rejected. |
 | `src/page.ts` | The read-only blocklist web page and its script. Shows names using plain text only (no HTML injection) under a strict content policy. |
-| `test/blocklist.test.ts` | 30 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
+| `test/blocklist.test.ts` | 33 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
 
 ### Desktop app (`app/`), what officers install
 
@@ -153,6 +163,12 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/main.ts` | The app's main logic: tabs, the once-a-second chat log check, the once-a-minute blocklist download, warnings, auto-plank, greedy pay, damage counter, docking and settings |
 | `src/auth.ts` | Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address |
 | `src/logparse.ts` | Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can't fake them. |
+| `src/hunt.ts` | The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game's segment-end lines |
+| `src/history.ts` | History of finished pillages and hunts, weekly totals, and the copy-as-a-table text |
+| `src/skills.ts` | Reads duty-puzzle standings from a Yoweb pirate page (on Yoweb, each skill is named by its icon's label; the ocean-wide standing is used, and the archipelago one kept alongside) |
+| `test/fixtures/yoweb-piracy-skills.html` | The skills table from a real Yoweb page (layout only, no name or other details), so the reader is tested against the real format |
+| `src/clientlog.ts` | Reads the game's client log: battle turns, which puzzle you're in, and boarding/leaving a ship. Only plain-text messages are used, since the game's internal names change between versions. |
+| `src/crew.ts` | The Crew tab: who's aboard (crew or jobber, since when), who left or was planked, from the chat log |
 | `src/matcher.ts` | Matches boardings and applications against the blocklist (same ocean only, never yourself, at most once every two minutes per pirate) |
 | `src/pillage.ts` | Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary |
 | `src/damage.ts` | The damage counter's calculations, in the other ship's cannonballs, and the actions shared by both windows and the shortcuts |
@@ -163,8 +179,9 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/sound.ts` | Generates the warning sound and shortcut tick (no sound files) |
 | `src/updates.ts` | Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs) |
 | `src/styles.css` | The app's look |
-| `test/app.test.ts`, `test/features.test.ts` | 32 automated tests: log patterns, warnings, pillage tracking, greedy pay, damage maths, shortcut recording |
-| `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The Rust libraries the native part uses (Tauri, its global shortcut, updater and process plugins, Microsoft's `windows` library), with exact versions locked |
+| `e2e/*.spec.ts`, `e2e/fake-native.ts`, `playwright.config.ts` | Click-through tests of the app's interface, run on every build before the installer is made: every Damage button in every layout, two clients, restarts, the enemy window, the Crew tab, blocklist changes, battle turns, holding automatic actions in a puzzle, that automatic posts never repeat, SMH mode (segment clock, Purser Pete, gunner pay), crew skills, History, "While you were away" and Tabs to show. `fake-native.ts` stands in for the native side. |
+| `test/*.test.ts` | 54 automated tests: log patterns, warnings, pillage tracking, greedy pay, damage maths, shortcut recording |
+| `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The Rust libraries the native part uses (Tauri, its global shortcut, updater, process and single-instance plugins, Microsoft's `windows` library), with exact versions locked |
 | `src-tauri/build.rs` | Standard Tauri build step |
 | `src-tauri/tauri.conf.json` | App name, version, window settings (always on top, size), content security policy, installer settings (per-user install), and the updater's public key and update address |
 | `src-tauri/capabilities/default.json` | The exact list of permissions the app window has (see above) |

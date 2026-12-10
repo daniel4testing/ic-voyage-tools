@@ -44,7 +44,31 @@ On first run the Warnings tab shows a **Getting started** list (chat logging, si
 
 The window has five tabs: **Warnings** (blocklist), **Pillage** (battles, greedies and greedy pay), **Damage** (damage counter), **Crew** (who's aboard) and **Settings** (grouped, with a status line at the top showing the game, chat log and blocklist). In Settings, **Dock** keeps the window against the game's left or right edge and moves it along with the game.
 
+### Pillage and SMH modes
+
+The **Pillage | SMH** switch at the top changes what the app is for. When the vessel starts a sea monster hunt ("Exploring the …"), a banner offers to switch to SMH mode; it never switches by itself.
+
+In **SMH mode** the Pillage and Damage tabs make way for **Hunt**, and greedy features are off (there are no greedies in a hunt). Warnings, Crew and everything else stay.
+
+- **Segment clock.** When you're on the board, type what the game's counter shows (segment or break, e.g. "5:12") once. The app then counts every segment (10:30) and break (the duty report plus the 1:00 break, about 1:14 in all) by itself, shows "Segment 3 · 4:58", pauses while Purser Pete checks, and lines itself up with the game whenever the segment-end lines appear. **Resync** if it ever looks off.
+- **Gunner pay.** Tick who's gunning (anyone aboard, or add a name). At each segment end, a card offers "Pay Blindbob, Jackley 7,000 each"; or turn on **Pay automatically at every break**. Payments are typed one at a time and checked against the game's "Success" lines, and wait if you're mid-puzzle. Gunner pay never counts as greedy pay.
+- **End this hunt** (or switching back to Pillage, or leaving the ship) adds the hunt to History.
+
+### History
+
+In the Pillage tab, **This pillage | History** shows finished pillages and hunts: the week's totals (pillages, battles won, plunder, average length), the best pillage, and each entry with plunder or treasure, top greedier or gunner pay. **Copy as a table** pastes into a spreadsheet. History stays on your PC.
+
+### While you were away
+
+After 3 minutes without keyboard or mouse, the app starts noting what happens: tells, job applications, blocklist warnings, battle results and hunt segments. When you're back, a **While you were away** card on the Warnings tab lists them until you click **Got it**.
+
+### Tabs to show
+
+**Settings → Tabs** hides tabs you don't use (Pillage/Hunt, Damage, Crew).
+
 ### Crew
+
+Pick **Skills shown** (any of Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble) to see those standings, from each pirate's public Yoweb page, beside everyone aboard and everyone who **applied for the job**. Only ticked skills are shown and looked up, at most once a day per pirate.
 
 Who's aboard since you boarded: each pirate marked **crew** or **jobber** (from "has taken a job with …"), the time they came aboard and their greedies this pillage, with blocklisted pirates in red. Pirates who left or were planked are listed below. The game only logs people coming aboard after you did, so it's everyone since you boarded, not necessarily the whole ship.
 

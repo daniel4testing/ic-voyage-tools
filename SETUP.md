@@ -125,6 +125,17 @@ Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arriv
 
 In the blocklist channel's permissions, also allow the app's role **Send Messages** (step 7.4), so changes made in the app are posted there. Without it, changes still work, and the app says they couldn't be posted.
 
+## Testing a beta before releasing it
+
+Betas are built from a separate **`beta` branch**, so the stable version (`main`) is never touched, and they're published as **pre-releases**, which installed apps never update to. Stable users never get a beta.
+
+1. **Make the branch (once).** On the repository's front page, open the branch menu (it says **main**), type `beta`, and choose **Create branch beta from main**.
+2. **Upload the new version to `beta`.** Switch the branch menu to **beta**, then **Add file → Upload files** as usual. At the bottom, keep **Commit directly to the beta branch**.
+3. **Set a beta version.** In `app/src-tauri/tauri.conf.json` on the beta branch, use a version like `1.2.0-beta.1` (then `-beta.2` for the next try).
+4. **Build it.** Actions → **Build app** → **Run workflow**: choose **Use workflow from: beta** and **Channel: beta**.
+5. **Testers install it** from the Releases page (it's marked *Pre-release*), installing over their current version.
+6. **When it's good:** on the front page, GitHub shows "beta had recent pushes" → **Compare & pull request** → **Create pull request** → **Merge pull request**. Then on `main`, set the version to `1.2.0` (no `-beta`) and run **Build app** with **Channel: stable** from **main**. Testers' apps update themselves to the stable version.
+
 ## Database updates
 
 When a new zip adds a file in `worker/migrations/`, paste it into the D1 console as in step 3. Run each one only once, in order. (For 0.9.0: run `0003_list_version.sql`; that one is harmless if run twice.)
