@@ -1,7 +1,8 @@
 import { finishLogin, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
 import { listActive, listVersion, type Db } from "./blocklist";
 import { COMMANDS } from "./command-definitions";
-import { handleBlockCommand } from "./commands";
+import { applyChange, handleBlockCommand } from "./commands";
+import { userCanViewChannel } from "./access";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { APP_JS, PAGE_HTML } from "./page";
 
@@ -127,6 +128,55 @@ async function handleBlocklistApi(request: Request, env: Env): Promise<Response>
   return json({ generatedAt: now, viewer: viewer.session.name, entries }, { headers });
 }
 
+/** Posts a message in the blocklist channel as the bot (never pings anyone). */
+async function postToChannel(env: Env, content: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://discord.com/api/v10/channels/${env.BLOCKLIST_CHANNEL_ID}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    });
+    if (!res.ok) console.warn(`Couldn't post to the blocklist channel: ${res.status} ${await res.text()}`);
+    return res.ok;
+  } catch (err) {
+    console.warn("Couldn't post to the blocklist channel:", err);
+    return false;
+  }
+}
+
+/**
+ * Changes to the blocklist from the app: add, remove, restore or change a reason. Same rules and
+ * history as the /block commands. Channel access is checked with Discord on every change, and the
+ * change is posted in the blocklist channel like a /block command.
+ */
+async function handleBlocklistChange(request: Request, env: Env): Promise<Response> {
+  const viewer = await getAppViewer(request, env, nowSeconds()).catch(() => null);
+  if (!viewer) return json({ ok: false, message: "Discord couldn't be reached. Try again." }, { status: 502 });
+  if (!viewer.ok) return json({ ok: false, message: "Sign in again to change the blocklist." }, { status: viewer.status });
+  let allowed = false;
+  try {
+    allowed = await userCanViewChannel(viewer.session.uid, env.GUILD_ID, env.BLOCKLIST_CHANNEL_ID, env.DISCORD_BOT_TOKEN);
+  } catch {
+    return json({ ok: false, message: "Discord couldn't be reached. Try again." }, { status: 502 });
+  }
+  if (!allowed) return json({ ok: false, message: "Your Discord account can no longer see the blocklist channel." }, { status: 403 });
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return json({ ok: false, message: "That request couldn't be read." }, { status: 400 });
+  }
+  if (!["add", "remove", "restore", "reason"].includes(String(body.action))) {
+    return json({ ok: false, message: "Unknown blocklist change." }, { status: 400 });
+  }
+  const actor = { id: viewer.session.uid, name: viewer.session.name };
+  const result = await applyChange(env.DB, { ...body, action: String(body.action) }, actor, nowSeconds());
+  if (!result.ok) return json({ ok: false, message: result.message }, { status: 422 });
+  const posted = await postToChannel(env, `${result.message}\n-# Made in IC's Voyage Tools`);
+  return json({ ok: true, posted, pirate: result.pirate });
+}
+
 const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
   pirate: e.pirate,
   ocean: e.ocean,
@@ -184,6 +234,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
   if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
   if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
+  if (request.method === "POST" && pathname === "/api/blocklist/change") return handleBlocklistChange(request, env);
   if (request.method === "GET" && pathname === "/health") return json({ ok: true });
   if (request.method === "GET" && pathname === "/") {
     return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });

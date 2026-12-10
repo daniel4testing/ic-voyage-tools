@@ -398,3 +398,66 @@ describe("list version", () => {
     expect(await listVersion(old)).toBe(`${T0}-1`);
   });
 });
+
+describe("blocklist changes from the app", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const VIEW = String(1 << 10);
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
+  });
+  const now = () => Math.floor(Date.now() / 1000);
+  const token = (kind: "app" | "web" = "app") => signSession({ uid: "42", name: "Officer", exp: now() + 3600, checked: now(), kind }, "session-secret");
+  const posts: { url: string; body: { content: string; allowed_mentions: unknown } }[] = [];
+  function discord(canSee: boolean) {
+    posts.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { posts.push({ url, body: JSON.parse(String(init.body)) }); return new Response("{}", { status: 200 }); }
+      const body = url.includes("/members/") ? { roles: [] }
+        : url.includes("/channels/") ? { permission_overwrites: canSee ? [] : [{ id: "G", type: 0, allow: "0", deny: VIEW }] }
+        : { owner_id: "owner", roles: [{ id: "G", permissions: VIEW }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+  }
+  const change = async (e: ReturnType<typeof env>, body: unknown, kind: "app" | "web" = "app") =>
+    worker.fetch(new Request("https://x/api/blocklist/change", {
+      method: "POST", headers: { Authorization: `Bearer ${await token(kind)}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), e);
+
+  it("adds with the same rules as /block, records who did it, and posts in the channel", async () => {
+    discord(true);
+    const e = env();
+    const res = await change(e, { action: "add", pirate: "saltbeard", ocean: "Emerald", reason: "stole @everyone" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, posted: true, pirate: "Saltbeard" });
+    const [entry] = await listActive(e.DB, null, now());
+    expect(entry).toMatchObject({ pirate: "Saltbeard", added_by_id: "42", added_by_name: "Officer" });
+    expect(posts[0].url).toContain("/channels/C/messages");
+    expect(posts[0].body.allowed_mentions).toEqual({ parse: [] });
+    expect(posts[0].body.content).toContain("Made in IC's Voyage Tools");
+    expect(posts[0].body.content).not.toContain("@everyone");
+  });
+
+  it("removes, restores and edits reasons; explains refusals", async () => {
+    discord(true);
+    const e = env();
+    await change(e, { action: "add", pirate: "Saltbeard", ocean: "Emerald", reason: "a" });
+    expect((await (await change(e, { action: "add", pirate: "Saltbeard", ocean: "Emerald", reason: "b" })).json()).message).toContain("already on the list");
+    expect((await change(e, { action: "reason", pirate: "Saltbeard", ocean: "Emerald", reason: "b" })).status).toBe(200);
+    expect((await change(e, { action: "remove", pirate: "Saltbeard", ocean: "Emerald" })).status).toBe(200);
+    expect((await change(e, { action: "restore", pirate: "Saltbeard", ocean: "Emerald" })).status).toBe(200);
+    expect((await listActive(e.DB, null, now()))[0].reason).toBe("b");
+    expect((await change(e, { action: "add", pirate: "Two Words", ocean: "Emerald", reason: "x" })).status).toBe(422);
+    expect((await change(e, { action: "delete-everything" })).status).toBe(400);
+  });
+
+  it("refuses people who lost channel access, web cookies and the admin key", async () => {
+    discord(false);
+    const e = env();
+    expect((await change(e, { action: "add", pirate: "Saltbeard", ocean: "Emerald", reason: "a" })).status).toBe(403);
+    expect((await change(e, { action: "add", pirate: "Saltbeard", ocean: "Emerald", reason: "a" }, "web")).status).toBe(401);
+    const keyed = await worker.fetch(new Request("https://x/api/blocklist/change", { method: "POST", headers: { Authorization: "Bearer k" }, body: "{}" }), e);
+    expect(keyed.status).toBe(401);
+    expect(await listActive(e.DB, null, now())).toHaveLength(0);
+  });
+});

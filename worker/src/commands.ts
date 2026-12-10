@@ -57,6 +57,84 @@ function readPirateAndOcean(opts: Record<string, unknown>): { pirate: string; oc
   return { pirate, ocean };
 }
 
+export type ChangeAction = "add" | "remove" | "restore" | "reason";
+
+export interface ChangeRequest {
+  action: string;
+  pirate?: unknown;
+  ocean?: unknown;
+  reason?: unknown;
+  days?: unknown;
+}
+
+export interface ChangeResult {
+  ok: boolean;
+  /** For the blocklist channel when ok; for the person making the change when not. */
+  message: string;
+  pirate?: string;
+}
+
+/**
+ * Adds, removes, restores or re-reasons a blocklist entry. Shared by the Discord /block commands
+ * and the app, so both follow exactly the same rules and write the same history.
+ */
+export async function applyChange(db: Db, req: ChangeRequest, actor: Actor, now: number): Promise<ChangeResult> {
+  const opts = req as unknown as Record<string, unknown>;
+  const fail = (message: string): ChangeResult => ({ ok: false, message });
+  const target = readPirateAndOcean(opts);
+  if (typeof target === "string") return fail(target);
+
+  switch (req.action) {
+    case "add": {
+      const reason = readReason(opts);
+      if (typeof reason !== "string") return fail(reason.error);
+      const days = opts.days === undefined || opts.days === null || opts.days === "" ? null : Number(opts.days);
+      if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) {
+        return fail(`Days must be a whole number from 1 to ${MAX_DAYS}.`);
+      }
+      const result = await addEntry(db, { ...target, reason, expiresAt: days === null ? null : now + days * 86400 }, actor, now);
+      if (!result.ok) return fail(`${result.entry.pirate} is already on the list.\n${describe(result.entry, now)}`);
+      return { ok: true, pirate: result.entry.pirate, message: `🚫 <@${actor.id}> added a pirate to the blocklist.\n${describe(result.entry, now)}` };
+    }
+    case "remove": {
+      const result = await removeEntry(db, target.pirate, target.ocean, actor, now);
+      if (!result.ok) return fail(`${target.pirate} (${target.ocean}) isn't on the list.`);
+      return {
+        ok: true,
+        pirate: result.entry.pirate,
+        message: `↩️ <@${actor.id}> removed **${result.entry.pirate}** (${result.entry.ocean}) from the blocklist. ` +
+          `Undo with \`/block restore\`.\nReason was: ${escapeMarkdown(result.entry.reason)}`,
+      };
+    }
+    case "restore": {
+      const result = await restoreEntry(db, target.pirate, target.ocean, actor, now);
+      if (result.ok) return { ok: true, pirate: result.entry.pirate, message: `🔁 <@${actor.id}> restored a blocklist entry.\n${describe(result.entry, now)}` };
+      switch (result.error) {
+        case "already_listed":
+          return fail(`${result.entry.pirate} is already on the list.`);
+        case "expired":
+          return fail(`That entry has expired. Add ${result.entry.pirate} again instead.`);
+        default:
+          return fail(`There's no removed entry for ${target.pirate} (${target.ocean}) to restore.`);
+      }
+    }
+    case "reason": {
+      const reason = readReason(opts);
+      if (typeof reason !== "string") return fail(reason.error);
+      const result = await updateReason(db, target.pirate, target.ocean, reason, actor, now);
+      if (!result.ok) return fail(`${target.pirate} (${target.ocean}) isn't on the list.`);
+      return {
+        ok: true,
+        pirate: result.entry.pirate,
+        message: `✏️ <@${actor.id}> changed the reason for **${result.entry.pirate}** (${result.entry.ocean}).\n` +
+          `Was: ${escapeMarkdown(result.previous)}\nNow: ${escapeMarkdown(result.entry.reason)}`,
+      };
+    }
+    default:
+      return fail("Unknown blocklist change.");
+  }
+}
+
 export async function handleBlockCommand(
   interaction: Interaction,
   db: Db,
@@ -75,64 +153,12 @@ export async function handleBlockCommand(
   const opts = optionsOf(sub);
 
   switch (sub.name) {
-    case "add": {
-      const target = readPirateAndOcean(opts);
-      if (typeof target === "string") return reply(target, { ephemeral: true });
-      const reason = readReason(opts);
-      if (typeof reason !== "string") return reply(reason.error, { ephemeral: true });
-      const days = opts.days === undefined ? null : Number(opts.days);
-      if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) {
-        return reply(`Days must be a whole number from 1 to ${MAX_DAYS}.`, { ephemeral: true });
-      }
-      const result = await addEntry(
-        db,
-        { ...target, reason, expiresAt: days === null ? null : now + days * 86400 },
-        actor,
-        now,
-      );
-      if (!result.ok) {
-        return reply(`${result.entry.pirate} is already on the list.\n${describe(result.entry, now)}`, { ephemeral: true });
-      }
-      return reply(`🚫 <@${actor.id}> added a pirate to the blocklist.\n${describe(result.entry, now)}`);
-    }
-
-    case "remove": {
-      const target = readPirateAndOcean(opts);
-      if (typeof target === "string") return reply(target, { ephemeral: true });
-      const result = await removeEntry(db, target.pirate, target.ocean, actor, now);
-      if (!result.ok) return reply(`${target.pirate} (${target.ocean}) isn't on the list.`, { ephemeral: true });
-      return reply(
-        `↩️ <@${actor.id}> removed **${result.entry.pirate}** (${result.entry.ocean}) from the blocklist. ` +
-          `Undo with \`/block restore\`.\nReason was: ${escapeMarkdown(result.entry.reason)}`,
-      );
-    }
-
-    case "restore": {
-      const target = readPirateAndOcean(opts);
-      if (typeof target === "string") return reply(target, { ephemeral: true });
-      const result = await restoreEntry(db, target.pirate, target.ocean, actor, now);
-      if (result.ok) return reply(`🔁 <@${actor.id}> restored a blocklist entry.\n${describe(result.entry, now)}`);
-      switch (result.error) {
-        case "already_listed":
-          return reply(`${result.entry.pirate} is already on the list.`, { ephemeral: true });
-        case "expired":
-          return reply(`That entry has expired. Use \`/block add\` to list ${result.entry.pirate} again.`, { ephemeral: true });
-        default:
-          return reply(`There's no removed entry for ${target.pirate} (${target.ocean}) to restore.`, { ephemeral: true });
-      }
-    }
-
+    case "add":
+    case "remove":
+    case "restore":
     case "reason": {
-      const target = readPirateAndOcean(opts);
-      if (typeof target === "string") return reply(target, { ephemeral: true });
-      const reason = readReason(opts);
-      if (typeof reason !== "string") return reply(reason.error, { ephemeral: true });
-      const result = await updateReason(db, target.pirate, target.ocean, reason, actor, now);
-      if (!result.ok) return reply(`${target.pirate} (${target.ocean}) isn't on the list.`, { ephemeral: true });
-      return reply(
-        `✏️ <@${actor.id}> changed the reason for **${result.entry.pirate}** (${result.entry.ocean}).\n` +
-          `Was: ${escapeMarkdown(result.previous)}\nNow: ${escapeMarkdown(result.entry.reason)}`,
-      );
+      const result = await applyChange(db, { action: sub.name, ...opts }, actor, now);
+      return reply(result.message, { ephemeral: !result.ok });
     }
 
     case "info": {
