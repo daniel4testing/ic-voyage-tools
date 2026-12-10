@@ -8,6 +8,12 @@ name: Build app
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: "stable: everyone gets it as an update. beta: a pre-release for testers only (version like 1.2.0-beta.1)"
+        required: true
+        default: stable
+        type: choice
+        options: [stable, beta]
       notes:
         description: "What's new in this version (shown in the app's update banner)"
         required: false
@@ -76,6 +82,17 @@ jobs:
             throw "Add the TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets first (SETUP.md step 11)."
           }
 
+      - name: Check the version matches the channel
+        shell: pwsh
+        run: |
+          $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("${{ inputs.channel }}" -eq "beta" -and $v -notmatch "-beta\.\d+$") {
+            throw "Beta builds need a version like 1.2.0-beta.1 in app/src-tauri/tauri.conf.json (it's $v)."
+          }
+          if ("${{ inputs.channel }}" -eq "stable" -and $v -match "-") {
+            throw "Stable builds need a plain version like 1.2.0 in app/src-tauri/tauri.conf.json (it's $v)."
+          }
+
       - name: Point in-app updates at this repository
         shell: pwsh
         run: |
@@ -112,6 +129,8 @@ jobs:
             ---
             New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself.
           releaseDraft: false
-          prerelease: false
-          includeUpdaterJson: true
+          # Beta builds are pre-releases: installed apps only ever update to normal releases, so
+          # stable users never get a beta. Testers download it from the Releases page.
+          prerelease: ${{ inputs.channel == 'beta' }}
+          includeUpdaterJson: ${{ inputs.channel != 'beta' }}
           updaterJsonPreferNsis: true
