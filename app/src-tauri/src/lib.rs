@@ -80,6 +80,75 @@ async fn fetch_blocklist(url: String, token: String, etag: Option<String>) -> Re
     Ok(BlocklistResponse { status, etag, refreshed_token, body })
 }
 
+#[derive(Serialize)]
+struct ChangeResponse {
+    status: u16,
+    body: String,
+}
+
+/// Sends a blocklist change (add, remove, restore, reason) to the Worker. Only an https address
+/// ending in /api/blocklist/change is accepted; the Worker checks the sign-in and channel access.
+#[tauri::command]
+async fn blocklist_change(url: String, token: String, json: String) -> Result<ChangeResponse, String> {
+    if !url.starts_with("https://") || !url.ends_with("/api/blocklist/change") || url.contains('?') {
+        return Err("That isn't a blocklist address.".into());
+    }
+    if json.len() > 2000 {
+        return Err("That change is too long.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .post(&url)
+        .bearer_auth(token)
+        .header("Content-Type", "application/json")
+        .body(json)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = res.status().as_u16();
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(ChangeResponse { status, body })
+}
+
+#[derive(Serialize)]
+struct ClientLogFile {
+    path: String,
+    modified_ms: u64,
+    size: u64,
+}
+
+/// The game client's own log files ("yohoho_<number>.log", a new one each time the game starts) in
+/// %LOCALAPPDATA%\Puzzle Pirates\app, newest first. Grey Havens' rules allow reading these.
+#[tauri::command]
+fn find_client_logs() -> Vec<ClientLogFile> {
+    let Ok(base) = std::env::var("LOCALAPPDATA") else { return Vec::new() };
+    let folder = std::path::Path::new(&base).join("Puzzle Pirates").join("app");
+    let Ok(entries) = std::fs::read_dir(&folder) else { return Vec::new() };
+    let mut files: Vec<ClientLogFile> = entries
+        .filter_map(Result::ok)
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            name.starts_with("yohoho") && name.ends_with(".log")
+        })
+        .filter_map(|e| {
+            let meta = e.metadata().ok()?;
+            let modified_ms = meta
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_millis() as u64;
+            Some(ClientLogFile { path: e.path().to_string_lossy().into_owned(), modified_ms, size: meta.len() })
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
+    files.truncate(8);
+    files
+}
+
 /// Finds another pirate's chat log in the same folder as the log you chose before.
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
 #[tauri::command]
@@ -587,7 +656,9 @@ pub fn run() {
             read_log_tail,
             set_damage_state,
             get_damage_state,
-            enemy_action
+            enemy_action,
+            blocklist_change,
+            find_client_logs
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

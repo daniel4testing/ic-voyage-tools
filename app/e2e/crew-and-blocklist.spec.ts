@@ -1,0 +1,81 @@
+// The Crew panel, and changing the blocklist from the app.
+import { expect, test } from "@playwright/test";
+import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+
+const P = "C:\\logs\\Pengybr_emerald_x";
+const world = {
+  windows: [PENGYBR],
+  signedIn: true,
+  blocklist: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Stole from the hold." }],
+  files: { [P]: "[19:00:00] Going aboard the Hot Carp...\n" },
+  settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": P }) },
+};
+
+test("crew panel lists crew and jobbers, leavers and planks, and blocklisted pirates", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await append(page, P, "[19:01:00] Marrowind has come aboard.\n[19:02:00] Sicksf has taken a job with 'Midnight Aurora'.\n" +
+    "[19:02:05] Sicksf has come aboard.\n[19:03:00] Grimwake has come aboard.\n[19:04:00] Marrowind has left the vessel.\n");
+  await page.click("[data-tab=crew]");
+  await expect(page.locator("#crew-summary")).toContainText("2 aboard on the Hot Carp: 1 crew, 1 jobber");
+  await expect(page.locator("#crew-rows tr.listed")).toContainText("On the blocklist: Stole from the hold.");
+  await expect(page.locator("#crew-rows")).toContainText("Sicksf");
+  await expect(page.locator("#crew-gone-title")).toHaveText("Left or planked (1)");
+});
+
+test("block a pirate from the crew panel, then edit and remove from the warning", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await append(page, P, "[19:02:05] Sicksf has come aboard.\n");
+  await page.click("[data-tab=crew]");
+  await page.locator("#crew-rows tr", { hasText: "Sicksf" }).getByRole("button", { name: "Block" }).click();
+  await expect(page.locator("#bf-pirate")).toHaveValue("Sicksf");
+  await page.click("#bf-save");
+  await expect(page.locator("#bf-error")).toContainText("reason");
+  await page.fill("#bf-reason", "Left mid-pillage");
+  await page.click("#bf-save");
+  await expect(page.locator("#toast")).toContainText("Sicksf is on the blocklist.");
+  const sent = (await calls(page, "blocklist_change")).map((a: any) => JSON.parse(a.json));
+  expect(sent.at(-1)).toMatchObject({ action: "add", pirate: "Sicksf", ocean: "Emerald", reason: "Left mid-pillage" });
+  await expect(page.locator("#crew-rows tr.listed")).toContainText("Sicksf");
+
+  // Sicksf boards again: the warning offers Edit reason and Remove.
+  await append(page, P, "[19:10:00] Sicksf has left the vessel.\n");
+  await page.waitForTimeout(1200);
+  await append(page, P, "[19:12:00] Sicksf has come aboard.\n");
+  await page.click("[data-tab=warnings]");
+  const card = page.locator("#alerts li").first();
+  await expect(card).toContainText("Sicksf");
+  await card.getByRole("button", { name: "Edit reason" }).click();
+  await page.fill("#bf-reason", "Left mid-pillage twice");
+  await page.click("#bf-save");
+  await expect(page.locator("#toast")).toContainText("Reason updated");
+  await card.getByRole("button", { name: "Remove from blocklist" }).click();
+  await expect(page.locator("#toast")).toContainText("removed");
+  await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#toast")).toContainText("back on the blocklist");
+  const actions = (await calls(page, "blocklist_change")).map((a: any) => JSON.parse(a.json).action);
+  expect(actions).toEqual(["add", "reason", "remove", "restore"]);
+});
+
+test("Settings is grouped and shows a status line", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.click("[data-tab=settings]");
+  await expect(page.locator(".group-title")).toHaveText(["Game & chat log", "Damage counter", "Warnings", "Updates & help", "Account"]);
+  await expect(page.locator("#status-line li").first()).toHaveText("Game: Pengybr");
+  await expect(page.locator("#status-line li.bad")).toHaveCount(0);
+});
+
+test("a planked pirate who comes straight back is warned about again", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await append(page, P, "[19:03:00] Grimwake has come aboard.\n[19:03:10] Pengybr forced Grimwake to walk the plank.\n");
+  await expect(page.locator("#alerts li")).toHaveCount(1);
+  await append(page, P, "[19:03:20] Grimwake has come aboard.\n");
+  await expect(page.locator("#alerts li")).toHaveCount(2);
+  await expect(page.locator("#alerts li").first()).toContainText("19:03:20");
+});

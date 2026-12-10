@@ -287,3 +287,45 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 /* Names that aren't known yet */
 .hero .vessel.placeholder { color: var(--salt); font-style: italic; }
 .cmp-name.placeholder { font-style: italic; }
+
+/* Five tabs */
+.tabs button { font-size: 0.85rem; padding-left: 0.1rem; padding-right: 0.1rem; }
+
+/* Blocklist form and messages */
+.block-form h1 { font-size: 1.15rem; }
+.block-form input[type="text"] { color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; }
+.block-form .row { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.3rem; }
+.block-form .hint { margin-top: 0.5rem; }
+.toast { margin: 0 0 0.7rem; padding: 0.45rem 0.7rem; border-left: 3px solid var(--good); background: #1f3a2c; font-size: 0.88rem; }
+.toast.bad { border-left-color: var(--alarm); background: #3a2520; }
+.add-block { display: block; margin: -0.3rem 0 0.7rem; }
+.card-actions { margin-top: 0.4rem; display: flex; gap: 0.8rem; font-size: 0.85rem; }
+
+/* Crew */
+.crew td { vertical-align: middle; }
+.crew .role { display: inline-block; margin-left: 0.35rem; font-size: 0.7rem; padding: 0 0.3rem; border-radius: 3px; border: 1px solid var(--rule); color: var(--salt); }
+.crew .role.jobber { color: var(--brass); border-color: #6b5a2d; }
+.crew tr.listed td:first-child { color: var(--alarm); font-weight: 700; }
+.crew .listed-tag { display: block; font-size: 0.75rem; color: var(--alarm); font-weight: 400; }
+.crew .since { color: var(--salt); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crew-gone { margin-top: 0.8rem; }
+.crew-gone summary { cursor: pointer; color: var(--brass); font-size: 0.9rem; }
+.crew-gone td { color: var(--salt); font-size: 0.85rem; }
+
+/* Settings groups and status line */
+.group-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--brass); font-family: inherit; margin: 1.1rem 0 0.1rem; }
+.group-title:first-of-type { margin-top: 0.2rem; }
+.status-line { list-style: none; margin: 0 0 0.9rem; padding: 0.5rem 0.6rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; background: var(--deck); border-radius: 6px; font-size: 0.85rem; }
+.status-line li::before { content: "✓ "; color: var(--good); font-weight: 700; }
+.status-line li.bad::before { content: "! "; color: var(--alarm); }
+.status-line li.bad { color: var(--alarm); }
+
+/* Settings controls never wider than the column */
+.status dd select { max-width: 100%; }
+
+/* Battle turns (from the game's client log) */
+.turn-line { margin: 0; text-align: center; font-size: 0.85rem; color: var(--salt); }
+.turn-line.nudge { color: var(--harbor); background: var(--brass); border-radius: 5px; padding: 0.3rem 0.5rem; font-weight: 700; }
+#tab-damage.turn-nudge .act, #tab-damage.turn-nudge .cmp-btn { box-shadow: 0 0 0 2px var(--brass); }
+.status-line li.off::before { content: "– "; color: var(--salt); }
+.status-line li.off { color: var(--salt); }

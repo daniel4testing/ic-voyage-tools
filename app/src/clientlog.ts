@@ -1,0 +1,79 @@
+// The game client's own log (yohoho_<number>.log). It has no damage in it, but it does log each
+// battle turn, which puzzle you're in, and when you leave a ship. Only the plain-text messages are
+// used: the internal class names in it change from one game version to the next.
+
+export type ClientEvent =
+  | { kind: "skirmishStart"; time: string }
+  | { kind: "turnStart"; time: string }
+  | { kind: "turnEnd"; time: string }
+  | { kind: "skirmishEnd"; time: string }
+  | { kind: "puzzleStart"; game: string; players: string[]; time: string }
+  | { kind: "puzzleEnd"; time: string }
+  | { kind: "vesselChange"; from: number; to: number; time: string };
+
+// "2026/12/09 18:42:44:789 INFO hn.doLog: Skirmish did start."  (older lines have no "xx.doLog:")
+const LINE = /^\d{4}\/\d{2}\/\d{2} (\d{2}:\d{2}:\d{2}):\d{3} [A-Z]+ (?:[A-Za-z]+\.doLog: )?(.*?)\r?$/;
+const GAME = /^Entering game (?:[a-z]+\.)*([A-Za-z]+)Object:\d+\((.*)\):\d+\.$/;
+
+export function parseClientLine(line: string): ClientEvent | null {
+  const m = LINE.exec(line);
+  if (!m) return null;
+  const [, time, text] = m;
+  if (text === "Skirmish did start.") return { kind: "skirmishStart", time };
+  if (text === "Executing skirmish hands...") return { kind: "turnStart", time };
+  if (text === "Hand execution finished.") return { kind: "turnEnd", time };
+  if (text === "Skirmish did finish." || text === "Skirmish did shutdown.") return { kind: "skirmishEnd", time };
+  let r = /^Vessel change \[ovid=(-?\d+), nvid=(-?\d+)\]$/.exec(text);
+  if (r) return { kind: "vesselChange", from: Number(r[1]), to: Number(r[2]), time };
+  r = GAME.exec(text);
+  if (r) return { kind: "puzzleStart", game: r[1].toLowerCase(), players: r[2].split(", ").map((p) => p.trim()), time };
+  // A puzzle's panel is swapped back for the ship or island view when the puzzle ends.
+  if (/^Popped top of stack into view \[.*replaced=class com\.threerings\.(?:piracy\.puzzle|yohoho\.roister)\./.test(text)) {
+    return { kind: "puzzleEnd", time };
+  }
+  return null;
+}
+
+export interface ClientState {
+  inBattle: boolean;
+  turn: number; // turns resolved in the current battle
+  turnRunning: boolean;
+  puzzle: string | null; // e.g. "navi", "gunnery", "sword" while you're in it
+  aboardVessel: boolean | null; // null until the log says
+}
+
+export const emptyClientState = (): ClientState => ({ inBattle: false, turn: 0, turnRunning: false, puzzle: null, aboardVessel: null });
+
+export function nextClientState(s: ClientState, e: ClientEvent): ClientState {
+  switch (e.kind) {
+    case "skirmishStart": return { ...s, inBattle: true, turn: 0, turnRunning: false };
+    case "turnStart": return { ...s, inBattle: true, turnRunning: true };
+    case "turnEnd": return { ...s, turn: s.turn + 1, turnRunning: false };
+    case "skirmishEnd": return { ...s, inBattle: false, turnRunning: false };
+    case "puzzleStart": return { ...s, puzzle: e.game };
+    case "puzzleEnd": return { ...s, puzzle: null };
+    case "vesselChange": return { ...s, aboardVessel: e.to >= 0, ...(e.to < 0 ? { inBattle: false, turnRunning: false } : {}) };
+  }
+}
+
+export function clientStateFromLines(lines: string[]): ClientState {
+  let s = emptyClientState();
+  for (const l of lines) {
+    const e = parseClientLine(l);
+    if (e) s = nextClientState(s, e);
+  }
+  return s;
+}
+
+/**
+ * Whose client log is this? Duty puzzles (gunnery, sailing, navigation…) list only the pirate
+ * playing them, so a one-name puzzle line names the log's owner. Returns the latest one found.
+ */
+export function ownerFromLines(lines: string[]): string | null {
+  let owner: string | null = null;
+  for (const l of lines) {
+    const e = parseClientLine(l);
+    if (e?.kind === "puzzleStart" && e.players.length === 1 && /^[A-Z][a-z]+(?:-(?:East|West))?$/.test(e.players[0])) owner = e.players[0];
+  }
+  return owner;
+}

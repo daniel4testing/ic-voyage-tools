@@ -9,6 +9,10 @@ describe("log lines", () => {
     expect(parseLine("[09:01:00] Yassenn-West has come aboard.")).toMatchObject({ pirate: "Yassenn-West" });
   });
 
+  it("reads pirates taking a job", () => {
+    expect(parseLine("[15:17:04] Sicksf has taken a job with '- Virtute et Armis -'.")).toEqual({ kind: "jobTaken", pirate: "Sicksf", crew: "- Virtute et Armis -", time: "15:17:04" });
+  });
+
   it("reads pirates leaving the ship", () => {
     expect(parseLine("[15:17:04] Sicksf has left the vessel.")).toEqual({ kind: "left", pirate: "Sicksf", time: "15:17:04" });
   });
@@ -35,7 +39,6 @@ describe("log lines", () => {
       "[15:17:04] 54 swabbies have come aboard.",
       "[15:17:04] Grant Haymaker has come aboard.",
       '[15:17:04] Tbarry says, "Sicksf has come aboard."',
-      "[15:17:04] Sicksf has taken a job with '- Virtute et Armis -'.",
     ]) {
       expect(parseLine(l)).toBeNull();
     }
@@ -69,6 +72,13 @@ describe("warnings", () => {
     expect(new AlertMaker().check(boarded("Oldnews"), list, "Emerald", null, 2_000_000)).toBeNull();
     expect(new AlertMaker().check(boarded("Tbarry"), list, "Emerald", "tbarry", 5_000_000)).toBeNull();
     expect(new AlertMaker().check(boarded("Tbarry"), list, null, null, 5_000_000)).toBeNull();
+  });
+
+  it("warns again when a pirate comes back after leaving or being planked", () => {
+    const maker = new AlertMaker();
+    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_000_000)).not.toBeNull();
+    maker.forget("Tbarry"); // planked
+    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_010_000)).not.toBeNull();
   });
 
   it("doesn't repeat the same warning within two minutes", () => {

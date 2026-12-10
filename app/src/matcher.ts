@@ -59,6 +59,15 @@ export class AlertMaker {
   private nextId = 1;
   constructor(private repeatAfterMs = 2 * 60_000) {}
 
+  /**
+   * Someone left the ship or was planked: their next boarding must warn again, even within two
+   * minutes (a planked pirate coming straight back is exactly what the warning is for).
+   */
+  forget(pirate: string) {
+    const p = pirate.toLowerCase();
+    for (const key of [...this.lastSeen.keys()]) if (key.startsWith("boarded:") && key.endsWith(`:${p}`)) this.lastSeen.delete(key);
+  }
+
   check(event: WarningEvent, list: Blocklist, ocean: string | null, self: string | null, now = Date.now()): Alert | null {
     if (!ocean) return null;
     if (self && event.pirate.toLowerCase() === self.toLowerCase()) return null;

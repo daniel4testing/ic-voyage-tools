@@ -21,6 +21,7 @@ export type LogEvent =
   | { kind: "goingAboard"; vessel: string; time: string }
   | { kind: "ferry"; time: string }
   | { kind: "jobAccepted"; crew: string; time: string }
+  | { kind: "jobTaken"; pirate: string; crew: string; time: string }
   | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
@@ -36,6 +37,7 @@ const rules: Rule[] = [
   [new RegExp(`^${NAME} has come aboard\\.$`), (m, time) => ({ kind: "boarded", pirate: m[1], time })],
   [new RegExp(`^${NAME} has left the vessel\\.$`), (m, time) => ({ kind: "left", pirate: m[1], time })],
   [new RegExp(`^${NAME} has applied for the posted job\\.$`), (m, time) => ({ kind: "applied", pirate: m[1], time })],
+  [new RegExp(`^${NAME} has taken a job with '(.+)'\\.$`), (m, time) => ({ kind: "jobTaken", pirate: m[1], crew: m[2], time })],
   [new RegExp(`^${NAME} forced ${NAME} to walk the plank\\.$`), (m, time) => ({ kind: "planked", by: m[1], pirate: m[2], time })],
 
   // The four greedy strikes.

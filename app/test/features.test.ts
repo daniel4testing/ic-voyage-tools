@@ -273,3 +273,24 @@ describe("pillage summary", () => {
     for (const l of lines) expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(l) && l.length <= 120).toBe(true);
   });
 });
+
+import { aboardNow, crewFromLines, gone } from "../src/crew";
+
+describe("crew panel", () => {
+  it("tracks crew and jobbers, leavers and planks, and starts fresh on a new ship", () => {
+    const crew = crewFromLines([
+      "[19:00:00] Going aboard the Hot Carp...",
+      "[19:01:00] Marrowind has come aboard.",
+      "[19:02:00] Sicksf has taken a job with 'Midnight Aurora'.",
+      "[19:02:05] Sicksf has come aboard.",
+      "[19:03:00] Tbarry has come aboard.",
+      "[19:03:30] Tbarry has taken a job with 'Midnight Aurora'.",
+      "[19:04:00] Grimwake has come aboard.",
+      "[19:04:10] Pengybr forced Grimwake to walk the plank.",
+      "[19:05:00] Marrowind has left the vessel.",
+    ]);
+    expect(aboardNow(crew).map((m) => `${m.pirate}:${m.role}`)).toEqual(["Sicksf:jobber", "Tbarry:jobber"]);
+    expect(gone(crew).map((m) => `${m.pirate}:${m.status}`)).toEqual(["Marrowind:left", "Grimwake:planked"]);
+    expect(crewFromLines(["[19:01:00] Marrowind has come aboard.", "[20:00:00] Going aboard the Misty Roach..."]).members).toEqual({});
+  });
+});

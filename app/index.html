@@ -16,6 +16,7 @@
     <button role="tab" data-tab="warnings" aria-selected="true">Warnings<span id="badge" class="badge" hidden></span></button>
     <button role="tab" data-tab="pillage">Pillage</button>
     <button role="tab" data-tab="damage">Damage</button>
+    <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
   </nav>
 
@@ -28,7 +29,27 @@
     </span>
   </div>
 
-  <main>
+  <main id="main-area">
+    <!-- Blocklist form: shared by Warnings and Crew -->
+    <section id="block-form" class="panel block-form" hidden>
+      <h1 id="bf-title">Add to the blocklist</h1>
+      <div class="form">
+        <label>Pirate <input id="bf-pirate" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
+        <label>Ocean
+          <select id="bf-ocean"><option>Cerulean</option><option>Emerald</option><option>Meridian</option><option>Obsidian</option></select>
+        </label>
+        <label>Reason <input id="bf-reason" type="text" maxlength="200" autocomplete="off"></label>
+        <label id="bf-days-row">Remove automatically after (days, optional) <input id="bf-days" type="number" min="1" max="365" step="1"></label>
+      </div>
+      <p id="bf-error" class="hint warn"></p>
+      <div class="row">
+        <button id="bf-save" class="primary">Add</button>
+        <button id="bf-cancel" class="link">Cancel</button>
+      </div>
+      <p class="hint">Changes are posted in the blocklist channel on Discord, just like /block.</p>
+    </section>
+    <p id="toast" class="toast" hidden></p>
+
     <!-- Warnings -->
     <section id="tab-warnings" class="tab">
       <section id="checklist" class="panel checklist" hidden>
@@ -42,6 +63,7 @@
         <button id="signin-btn" class="primary">Sign in with Discord</button>
       </section>
       <p id="list" class="summary">Not loaded</p>
+      <button id="add-block-btn" class="link small add-block" hidden>Add a pirate to the blocklist</button>
       <p id="setup-hint" class="summary warn" hidden></p>
       <ol id="alerts" class="cards"></ol>
       <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
@@ -121,6 +143,7 @@
       <section class="compact" id="compact"></section>
 
       <section class="score-panel">
+        <p id="turn-line" class="turn-line" hidden></p>
         <div class="wl">
           <div class="counter win"><span class="lbl">Wins</span><button data-score="wins" data-delta="-1" aria-label="One fewer win">−</button><b id="wins">0</b><button data-score="wins" data-delta="1" aria-label="One more win">+</button></div>
           <div class="counter loss"><span class="lbl">Losses</span><button data-score="losses" data-delta="-1" aria-label="One fewer loss">−</button><b id="losses">0</b><button data-score="losses" data-delta="1" aria-label="One more loss">+</button></div>
@@ -149,8 +172,25 @@
       <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
     </section>
 
+    <!-- Crew -->
+    <section id="tab-crew" class="tab" hidden>
+      <p id="crew-summary" class="summary"></p>
+      <table class="grid crew">
+        <thead><tr><th>Pirate</th><th>Since</th><th class="num">Greedies</th><th></th></tr></thead>
+        <tbody id="crew-rows"></tbody>
+      </table>
+      <p id="crew-empty" class="quiet">Nobody has come aboard since you did.</p>
+      <details id="crew-gone-wrap" class="crew-gone" hidden>
+        <summary id="crew-gone-title">Left or planked</summary>
+        <table class="grid crew"><tbody id="crew-gone"></tbody></table>
+      </details>
+      <p class="hint">The game only logs pirates coming aboard after you did, so this lists everyone since you boarded, not necessarily the whole ship.</p>
+    </section>
+
     <!-- Settings -->
     <section id="tab-settings" class="tab" hidden>
+      <ul id="status-line" class="status-line" aria-label="Status"></ul>
+      <h2 class="group-title">Game &amp; chat log</h2>
       <dl class="status">
         <div><dt>Client</dt><dd id="client">Looking for Puzzle Pirates…</dd></div>
         <div id="follow-row" hidden>
@@ -181,6 +221,9 @@
             <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
           </dd>
         </div>
+      </dl>
+      <h2 class="group-title">Damage counter</h2>
+      <dl class="status">
         <div>
           <dt><label for="layout">Damage layout</label></dt>
           <dd>
@@ -206,11 +249,21 @@
             </div>
           </dd>
         </div>
+      </dl>
+      <h2 class="group-title">Warnings</h2>
+      <dl class="status">
         <div>
           <dt>Auto-plank</dt>
           <dd>
             <label class="check"><input id="autoplank" type="checkbox"> <span id="autoplank-label">Off</span></label>
             <p class="hint">When on, listed pirates who come aboard are planked right away, but only while the game or this app is the window in front and you're at the keyboard.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>In a puzzle</dt>
+          <dd>
+            <label class="check"><input id="hold-puzzle" type="checkbox" checked> Wait until I'm out of a puzzle before typing automatically</label>
+            <p class="hint">Auto-plank and automatic posts wait while you're navigating, gunning, swordfighting or in any other puzzle, then go through as soon as you finish, so nothing gets typed into your chat box mid-puzzle. Needs the game's own log, which the app finds by itself. Plank now and Post now always work straight away.</p>
           </dd>
         </div>
         <div>
@@ -220,6 +273,9 @@
             <button id="test-btn" class="link">Test warning</button>
           </dd>
         </div>
+      </dl>
+      <h2 class="group-title">Updates &amp; help</h2>
+      <dl class="status">
         <div>
           <dt>Updates</dt>
           <dd>
@@ -236,6 +292,9 @@
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
           </dd>
         </div>
+      </dl>
+      <h2 class="group-title">Account</h2>
+      <dl class="status">
         <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="link" hidden>Sign out</button></dd></div>
       </dl>
     </section>

@@ -11,11 +11,13 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, computePayouts, countGreedies, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
 import { lastUpdateError, setupUpdates } from "./updates";
+import { aboardNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
+import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 const poe = (n: number) => n.toLocaleString("en-US");
 
@@ -51,6 +53,8 @@ const settings = {
   set shortcutsOn(v: boolean) { localStorage.setItem("ivt_shortcuts_on", v ? "1" : "0"); },
   get cardsReversed() { return localStorage.getItem("ivt_cards_reversed") === "1"; },
   set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
+  get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
+  set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
 };
@@ -90,6 +94,7 @@ const tracker = new PillageTracker();
 let paid: Record<string, number> = {};
 let rules: PayRules = load("ivt_rules", DEFAULT_RULES);
 let damage: DamageState = newDamage();
+let crew: Crew = emptyCrew();
 
 /** Loads the followed pirate's saved state. Data saved before 0.9.5 (one shared copy) goes to the first pirate followed. */
 function loadProfile() {
@@ -102,6 +107,7 @@ function loadProfile() {
   tracker.loadPillage(pick<Pillage | null>("ivt_pillage", null));
   paid = pick("ivt_paid", {});
   damage = pick("ivt_damage", newDamage());
+  crew = load<Crew>(keyed("ivt_crew"), emptyCrew());
   if (!Array.isArray(damage.events) || damage.events.some((e) => typeof e !== "object")) damage = newDamage(damage);
   if (legacy) localStorage.setItem("ivt_legacy_moved", "1");
 }
@@ -149,8 +155,23 @@ function fileName(path: string) {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
+function renderStatusLine() {
+  const items: [string, boolean][] = [
+    [client ? (clientOpen ? `Game: ${client.pirate}` : `Game closed (${client.pirate})`) : "Game not found", !!client && clientOpen],
+    [logError ? "Chat log error" : settings.logPath ? (lastLineReadAt ? "Chat log: reading" : "Chat log: waiting for lines") : "No chat log", !!settings.logPath && !logError],
+    [getToken() ? (listError ? "Blocklist offline" : `Blocklist: ${blocklist.size}`) : "Not signed in", !!getToken() && !listError],
+  ];
+  const clientItem = clientLogPath
+    ? (clientState.puzzle ? `Game log: in a puzzle${held.length ? `, ${held.length} waiting` : ""}` : "Game log: linked")
+    : "Game log: not linked yet";
+  $("status-line").replaceChildren(...items.map(([t, ok]) => el("li", { className: ok ? "" : "bad", textContent: t })),
+    el("li", { className: clientLogPath ? "" : "off", textContent: clientItem }));
+}
+
 function renderStatus() {
   renderChecklist();
+  renderStatusLine();
+  $("add-block-btn").hidden = !getToken();
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
@@ -186,6 +207,141 @@ function renderStatus() {
   const missing = [!settings.logPath && "choose your chat log", !ocean && "open Puzzle Pirates or pick your ocean"].filter(Boolean);
   hint.hidden = missing.length === 0 || !$("checklist").hidden;
   hint.textContent = missing.length ? `To get warnings, ${missing.join(" and ")} in Settings.` : "";
+}
+
+// ---------- Crew panel ----------
+
+function renderCrew() {
+  const here = aboardNow(crew);
+  const left = gone(crew);
+  const greedies = countGreedies(tracker.pillage, "all");
+  const ocean = currentOcean();
+  const jobbers = here.filter((m) => m.role === "jobber").length;
+  const where = currentVessel ? ` on the ${currentVessel}` : currentCrew ? ` (jobbing for ${currentCrew})` : "";
+  $("crew-summary").textContent = here.length
+    ? `${here.length} aboard${where}: ${here.length - jobbers} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}.`
+    : `Nobody listed yet${where}.`;
+  $("crew-empty").hidden = here.length > 0;
+  $("crew-rows").replaceChildren(...here.map((m) => {
+    const listed = ocean ? blocklist.find(ocean, m.pirate) : null;
+    const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.role }));
+    if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
+    const action = el("td", { className: "num" });
+    if (!listed && getToken()) {
+      const b = el("button", { className: "link small", textContent: "Block" });
+      b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
+      action.append(b);
+    }
+    return el("tr", { className: listed ? "listed" : "" }, name,
+      el("td", { className: "since", textContent: m.since }),
+      el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) }),
+      action);
+  }));
+  $("crew-gone-wrap").hidden = left.length === 0;
+  $("crew-gone-title").textContent = `Left or planked (${left.length})`;
+  $("crew-gone").replaceChildren(...left.map((m) => el("tr", {},
+    el("td", { textContent: m.pirate }),
+    el("td", { textContent: m.status === "planked" ? "Planked" : "Left" }),
+    el("td", { className: "since", textContent: m.changedAt }))));
+}
+
+// ---------- Changing the blocklist from the app ----------
+
+type FormMode = { mode: "add"; pirate?: string } | { mode: "reason"; pirate: string; ocean: string; reason: string };
+let formMode: FormMode | null = null;
+
+function openBlockForm(m: FormMode) {
+  formMode = m;
+  $("block-form").hidden = false;
+  $("bf-title").textContent = m.mode === "add" ? "Add to the blocklist" : `Change the reason for ${m.pirate}`;
+  const pirate = $<HTMLInputElement>("bf-pirate");
+  pirate.value = m.pirate ?? "";
+  pirate.disabled = m.mode === "reason";
+  const ocean = $<HTMLSelectElement>("bf-ocean");
+  ocean.value = m.mode === "reason" ? m.ocean : currentOcean() ?? "Emerald";
+  ocean.disabled = m.mode === "reason";
+  $<HTMLInputElement>("bf-reason").value = m.mode === "reason" ? m.reason : "";
+  $<HTMLInputElement>("bf-days").value = "";
+  $("bf-days-row").hidden = m.mode === "reason";
+  $("bf-save").textContent = m.mode === "add" ? "Add" : "Save reason";
+  $("bf-error").textContent = "";
+  (m.pirate ? $("bf-reason") : pirate).focus();
+  $("main-area").scrollTop = 0;
+}
+
+function closeBlockForm() {
+  formMode = null;
+  $("block-form").hidden = true;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function toast(text: string, bad = false, undo?: () => void) {
+  const t = $("toast");
+  t.hidden = false;
+  t.className = `toast${bad ? " bad" : ""}`;
+  t.replaceChildren(text);
+  if (undo) {
+    const b = el("button", { className: "link small", textContent: "Undo" });
+    b.addEventListener("click", () => { t.hidden = true; undo(); });
+    t.append(" ", b);
+  }
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 12_000);
+}
+
+/** Sends a change to the Worker, which checks your access and posts it in the blocklist channel. */
+async function changeBlocklist(body: Record<string, unknown>): Promise<{ ok: boolean; message: string; pirate?: string }> {
+  const token = getToken();
+  if (!token) return { ok: false, message: "Sign in first." };
+  try {
+    const res = await invoke<{ status: number; body: string }>("blocklist_change", {
+      url: `${WORKER_URL}/api/blocklist/change`, token, json: JSON.stringify(body),
+    });
+    let data: { ok?: boolean; message?: string; pirate?: string; posted?: boolean } = {};
+    try { data = JSON.parse(res.body); } catch { /* not JSON */ }
+    if (res.status === 200 && data.ok) {
+      listEtag = null;
+      void syncBlocklist();
+      return { ok: true, message: data.posted === false ? "Done, but it couldn't be posted in the Discord channel." : "", pirate: data.pirate };
+    }
+    // Discord-style formatting isn't wanted here.
+    const msg = (data.message ?? `The server answered ${res.status}.`).replace(/\*\*/g, "").replace(/<@\d+>/g, "someone").split("\n")[0];
+    return { ok: false, message: msg };
+  } catch (e) {
+    noteError("blocklist change", String(e));
+    return { ok: false, message: "Couldn't reach the server. Try again." };
+  }
+}
+
+async function saveBlockForm() {
+  if (!formMode) return;
+  const pirate = $<HTMLInputElement>("bf-pirate").value.trim();
+  const ocean = $<HTMLSelectElement>("bf-ocean").value;
+  const reason = $<HTMLInputElement>("bf-reason").value.trim();
+  const daysText = $<HTMLInputElement>("bf-days").value.trim();
+  if (!pirate) { $("bf-error").textContent = "Enter the pirate's name."; return; }
+  if (!reason) { $("bf-error").textContent = "Add a short reason so other officers know why."; return; }
+  const btn = $<HTMLButtonElement>("bf-save");
+  btn.disabled = true;
+  const result = formMode.mode === "add"
+    ? await changeBlocklist({ action: "add", pirate, ocean, reason, days: daysText ? Number(daysText) : undefined })
+    : await changeBlocklist({ action: "reason", pirate: formMode.pirate, ocean: formMode.ocean, reason });
+  btn.disabled = false;
+  if (!result.ok) { $("bf-error").textContent = result.message; return; }
+  const name = result.pirate ?? pirate;
+  const wasAdd = formMode.mode === "add";
+  closeBlockForm();
+  toast(result.message || (wasAdd ? `${name} is on the blocklist.` : `Reason updated for ${name}.`), !!result.message);
+}
+
+async function removeFromBlocklist(pirate: string, ocean: string) {
+  if (!(await confirm(`Remove ${pirate} from the blocklist? It's posted in the Discord channel and can be undone.`, { title: "Remove from the blocklist", kind: "warning" }))) return;
+  const result = await changeBlocklist({ action: "remove", pirate, ocean });
+  if (!result.ok) { toast(result.message, true); return; }
+  toast(result.message || `${pirate} was removed from the blocklist.`, !!result.message, async () => {
+    const back = await changeBlocklist({ action: "restore", pirate, ocean });
+    toast(back.ok ? (back.message || `${pirate} is back on the blocklist.`) : back.message, !back.ok || !!back.message);
+  });
 }
 
 // ---------- Getting started checklist ----------
@@ -245,6 +401,14 @@ function renderAlerts() {
       el("div", { className: "meta", textContent: `${a.time} in game. Listed by ${a.addedBy}.` }),
     );
     if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
+    const entry = a.id !== 0 && getToken() ? blocklist.find(a.ocean, a.pirate) : null;
+    if (entry) {
+      const edit = el("button", { className: "link small", textContent: "Edit reason" });
+      edit.addEventListener("click", () => openBlockForm({ mode: "reason", pirate: entry.pirate, ocean: entry.ocean, reason: entry.reason }));
+      const remove = el("button", { className: "link small", textContent: "Remove from blocklist" });
+      remove.addEventListener("click", () => void removeFromBlocklist(entry.pirate, entry.ocean));
+      li.append(el("div", { className: "card-actions" }, edit, remove));
+    }
     return li;
   }));
   $("no-alerts").hidden = alerts.length > 0;
@@ -269,7 +433,14 @@ function raise(alert: Alert) {
   renderAlerts();
   if (settings.sound) playWarning();
   void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
-  if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) void plank(alert, false);
+  if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) {
+    const waiting = whenFree("plank", () => {
+      // Still aboard? Only then plank.
+      if (crew.members[alert.pirate]?.status === "aboard" || !crew.members[alert.pirate]) void plank(alert, false);
+      else setPlank(alert, "skipped", "Not planked: they left while you were in your puzzle.");
+    }, `plank:${alert.id}`);
+    if (waiting) setPlank(alert, "skipped", "Waiting until you finish your puzzle to plank. Use Plank now to do it anyway.");
+  }
 }
 
 // ---------- Planking ----------
@@ -281,6 +452,9 @@ function setPlank(a: Alert, state: PlankState, note = "") {
 }
 
 async function plank(a: Alert, manual: boolean) {
+  if (manual) { // planking by hand replaces any automatic plank still waiting
+    for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1);
+  }
   if (!manual && (await isIdle())) return setPlank(a, "skipped", "Not planked: you've been away from the keyboard.");
   setPlank(a, "sending");
   try {
@@ -462,6 +636,12 @@ function bindRules() {
 
 let lastPostAt = 0;
 let postTimer: ReturnType<typeof setTimeout> | null = null;
+/** Shown for a few seconds after a battle turn resolves: "add this turn's hits". */
+let turnNudge = false;
+let turnNudgeTimer: ReturnType<typeof setTimeout> | null = null;
+/** Bumped on every damage change, so a turn's post only happens when something changed. */
+let damageVersion = 0;
+let lastPostedVersion = -1;
 
 type Layout = "auto" | "split" | "compact";
 type Mode = "wide" | "compact" | "split";
@@ -567,6 +747,14 @@ function renderDamage() {
 
   $("wins").textContent = String(score.wins);
   $("losses").textContent = String(score.losses);
+  const turnEl = $("turn-line");
+  const showTurn = !!clientLogPath && clientState.inBattle;
+  turnEl.hidden = !showTurn;
+  turnEl.classList.toggle("nudge", showTurn && turnNudge);
+  turnEl.textContent = !showTurn ? "" : turnNudge
+    ? `Turn ${clientState.turn} done: add this turn's hits.`
+    : clientState.turnRunning ? `Turn ${clientState.turn + 1} playing out…` : `Turn ${clientState.turn + 1}`;
+  $("tab-damage").classList.toggle("turn-nudge", showTurn && turnNudge);
   $("post-btn").hidden = settings.postMode === "off";
   const note = $("layout-note");
   note.hidden = !(settings.layout === "split" && (splitNoRoom || splitFailed));
@@ -579,8 +767,12 @@ function renderDamage() {
 
 function damageChanged(post = true) {
   save(keyed("ivt_damage"), damage);
+  damageVersion++;
+  if (post && turnNudge) { turnNudge = false; }
   renderDamage();
   if (!post || settings.postMode !== "auto" || damage.events.length === 0) return;
+  // With the client log, posts happen once per battle turn (see onClientEvent), not on a timer.
+  if (clientLogPath && clientState.inBattle) return;
   // Wait for a pause in clicking, and post at most every 30 seconds.
   if (postTimer) clearTimeout(postTimer);
   const wait = Math.max(5000, lastPostAt + 30_000 - Date.now());
@@ -589,10 +781,25 @@ function damageChanged(post = true) {
 
 async function postDamage(manual: boolean) {
   const status = $("post-status");
+  // Automatic posts only when something changed since the last post, whatever triggered them
+  // (turn end, timer, end of a puzzle), so the same line is never typed twice.
+  if (!manual && damageVersion === lastPostedVersion) return;
+  if (!manual && postTimer) { clearTimeout(postTimer); postTimer = null; }
+  if (!manual && settings.holdInPuzzle && inPuzzle()) {
+    // Hold it (once) and post when the puzzle ends. Never re-queue itself: it runs the real post.
+    if (!held.some((h) => h.key === "damage-post")) {
+      held.push({ label: "damage post", at: Date.now(), key: "damage-post", run: () => void postDamage(false) });
+      renderStatus();
+    }
+    status.textContent = "Waiting until you finish your puzzle to post.";
+    return;
+  }
   if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
   try {
-    await gameCommand({ kind: "vessel", text: damageMessage(damage) }, manual);
+    const turn = clientLogPath && clientState.inBattle && clientState.turn ? `Turn ${clientState.turn} ` : "";
+    await gameCommand({ kind: "vessel", text: `${turn}${damageMessage(damage)}` }, manual);
     lastPostAt = Date.now();
+    lastPostedVersion = damageVersion;
     status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
   } catch (e) {
     status.textContent = String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
@@ -646,7 +853,9 @@ function battleEnded(battle: Battle) {
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
   const fought = battle.melee || Object.keys(battle.greedies).length > 0;
   if (settings.greedyPost && !catchingUp && fought && (battle.result === "won" || battle.result === "lost")) {
-    setTimeout(() => void postGreedyCount(battle, false), 3000); // after the booty lines settle
+    setTimeout(() => {
+      if (whenFree("greedy count", () => void postGreedyCount(battle, false))) $("greedy-post-status").textContent = "Waiting until you finish your puzzle to post.";
+    }, 3000); // after the booty lines settle
   }
 }
 
@@ -714,10 +923,12 @@ async function followClient(next: { pirate: string; ocean: string }) {
   }
   logError = null;
   restartLog(); // carry on from where this pirate's log was last read
+  resetClientLog();
   aboard = NOT_ABOARD; currentVessel = null; currentCrew = null;
   renderStatus();
   renderPillage();
   renderDamage();
+  renderCrew();
 }
 
 function renderFollowing() {
@@ -781,6 +992,9 @@ async function readLog() {
       const tail = splitLines(await invoke<string>("read_log_tail", { path, maxBytes: 512 * 1024 }).catch(() => ""));
       if (stale()) return;
       setAboard(aboardFromLines(tail));
+      crew = crewFromLines(tail);
+      save(keyed("ivt_crew"), crew);
+      renderCrew();
       const enemy = enemyFromLines(tail);
       if (damage.enemyName !== enemy) { damage.enemyName = enemy; damageChanged(false); }
       // Then carry on from where this log was last read, if that isn't too far back.
@@ -801,6 +1015,7 @@ async function readLog() {
     if (!chunk.text) return;
     if (lastLineReadAt === null) { lastLineReadAt = Date.now(); renderStatus(); } else lastLineReadAt = Date.now();
     let pillageChanged = false;
+    let crewChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
       const before = tracker.pillage;
@@ -819,7 +1034,11 @@ async function readLog() {
         }
         case "planked":
           confirmPlank(event.pirate, event.by);
+          alertMaker.forget(event.pirate);
           pillageChanged = true;
+          break;
+        case "left":
+          alertMaker.forget(event.pirate);
           break;
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
@@ -839,6 +1058,8 @@ async function readLog() {
       }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
+      const nc = nextCrew(crew, event);
+      if (nc !== crew) { crew = nc; crewChanged = true; }
     }
     if (chunk.offset >= chunk.size) catchingUp = false; // caught up
     // Save where we got to. Straight away if a battle, greedy or result was recorded, so a restart
@@ -846,6 +1067,7 @@ async function readLog() {
     rememberOffset(pillageChanged || countedSinceSave);
     countedSinceSave = false;
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
+    if (crewChanged || pillageChanged) { save(keyed("ivt_crew"), crew); renderCrew(); }
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
     if (logError !== message) { logError = message; noteError("chat log", message); renderStatus(); }
@@ -863,6 +1085,154 @@ async function chooseLog() {
   logError = null;
   renderStatus();
 }
+
+// ---------- Game client log (yohoho_*.log) ----------
+// Battle turns, the puzzle you're in, and boarding/leaving a ship. Optional: everything works
+// without it, just less precisely.
+
+let clientLogPath: string | null = null;
+let clientLogOffset: number | null = null;
+let clientState: ClientState = emptyClientState();
+let clientLogChecking = false;
+let lastClientLogSearch = 0;
+let clientLogGen = 0;
+const linkedPirate = () => client?.pirate ?? null;
+
+/** Finds the followed pirate's client log: one whose duty puzzles name them, or the only one in use. */
+async function findClientLog() {
+  if (clientLogChecking || Date.now() - lastClientLogSearch < 15_000) return;
+  clientLogChecking = true;
+  lastClientLogSearch = Date.now();
+  const gen = clientLogGen;
+  try {
+    const files = await invoke<{ path: string; modified_ms: number; size: number }[]>("find_client_logs");
+    const recent = files.filter((f) => Date.now() - f.modified_ms < 15 * 60_000);
+    let pick: string | null = null;
+    for (const f of recent) {
+      const tail = splitLines(await invoke<string>("read_log_tail", { path: f.path, maxBytes: 2 * 1024 * 1024 }).catch(() => ""));
+      if (linkedPirate() && ownerFromLines(tail) === linkedPirate()) { pick = f.path; break; }
+    }
+    // Only one game open and one log in use: it must be this one.
+    if (!pick && recent.length === 1 && openClients.length <= 1) pick = recent[0].path;
+    if (gen !== clientLogGen || !pick) return;
+    // Read the last stretch of the file from a known position and carry on from exactly where
+    // that read ended, so no line written meanwhile is skipped.
+    const { size } = await invoke<{ size: number }>("read_log", { path: pick, offset: null });
+    const chunk = await invoke<{ text: string; offset: number }>("read_log", { path: pick, offset: Math.max(0, size - 512 * 1024) });
+    if (gen !== clientLogGen) return;
+    clientLogPath = pick;
+    clientState = clientStateFromLines(splitLines(chunk.text));
+    clientLogOffset = chunk.offset;
+    renderStatus();
+    renderDamage();
+  } catch (e) {
+    noteError("client log", String(e));
+  } finally {
+    clientLogChecking = false;
+  }
+}
+
+/** Forget the client log (another pirate followed): it's looked for again. */
+function resetClientLog() {
+  clientLogGen++;
+  clientLogPath = null;
+  clientLogOffset = null;
+  clientState = emptyClientState();
+  lastClientLogSearch = 0;
+  releaseHeld("pirate changed");
+}
+
+let readingClientLog = false;
+async function readClientLog() {
+  if (!clientLogPath) { void findClientLog(); return; }
+  if (readingClientLog) return;
+  readingClientLog = true;
+  const path = clientLogPath;
+  const gen = clientLogGen;
+  try {
+    const chunk = await invoke<{ text: string; offset: number; size: number }>("read_log", { path, offset: clientLogOffset });
+    if (gen !== clientLogGen) return;
+    clientLogOffset = chunk.offset;
+    for (const line of splitLines(chunk.text)) {
+      const e = parseClientLine(line);
+      if (!e) continue;
+      const before = clientState;
+      clientState = nextClientState(clientState, e);
+      onClientEvent(e, before);
+    }
+  } catch {
+    // The game was closed (a new file is made next time): look for it again.
+    clientLogPath = null;
+  } finally {
+    readingClientLog = false;
+  }
+}
+
+function onClientEvent(e: ClientEvent, before: ClientState) {
+  switch (e.kind) {
+    case "skirmishStart":
+    case "turnStart":
+      turnNudge = false;
+      renderDamage();
+      break;
+    case "turnEnd":
+      // A turn just resolved: nudge to enter its hits, and post the damage once per turn.
+      turnNudge = true;
+      if (turnNudgeTimer) clearTimeout(turnNudgeTimer);
+      turnNudgeTimer = setTimeout(() => { turnNudge = false; renderDamage(); }, 15_000);
+      renderDamage();
+      if (settings.postMode === "auto" && damage.events.length && damageVersion !== lastPostedVersion) {
+        setTimeout(() => void postDamage(false), 1500);
+      }
+      break;
+    case "skirmishEnd":
+      turnNudge = false;
+      renderDamage();
+      break;
+    case "puzzleStart":
+      renderStatus();
+      break;
+    case "puzzleEnd":
+      if (before.puzzle) releaseHeld("puzzle finished");
+      renderStatus();
+      break;
+    case "vesselChange":
+      if (e.to < 0) {
+        // You left the ship (the chat log never says so).
+        setAboard(NOT_ABOARD);
+        if (aboardNow(crew).length || gone(crew).length) { crew = emptyCrew(); save(keyed("ivt_crew"), crew); renderCrew(); }
+        if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
+      }
+      releaseHeld("ship changed");
+      break;
+  }
+}
+
+// ---------- Holding automatic actions while you're in a puzzle ----------
+
+type Held = { label: string; at: number; run: () => void; key?: string };
+const held: Held[] = [];
+const HOLD_LIMIT_MS = 30 * 60_000;
+const inPuzzle = () => !!clientLogPath && !!clientState.puzzle;
+
+/** Runs an automatic action now, or holds it until you're out of your puzzle. Returns true if held. */
+function whenFree(label: string, run: () => void, key?: string): boolean {
+  if (!settings.holdInPuzzle || !inPuzzle()) { run(); return false; }
+  held.push({ label, at: Date.now(), run, key });
+  renderStatus();
+  return true;
+}
+
+function releaseHeld(_why: string) {
+  if (inPuzzle() && _why === "puzzle finished") return; // a new puzzle already started
+  const ready = held.splice(0);
+  for (const h of ready) if (Date.now() - h.at < HOLD_LIMIT_MS) h.run();
+  renderStatus();
+}
+setInterval(() => {
+  // Safety: never hold for longer than the limit, in case a puzzle's end is ever missed.
+  if (held.length && Date.now() - held[0].at > HOLD_LIMIT_MS) { clientState = { ...clientState, puzzle: null }; releaseHeld("time limit"); }
+}, 30_000);
 
 // ---------- Blocklist ----------
 
@@ -887,6 +1257,8 @@ async function syncBlocklist() {
     if (res.status !== 200 || !res.body) throw new Error(`server answered ${res.status}`);
     const data = JSON.parse(res.body) as { viewer: string; entries: BlockEntry[] };
     blocklist = new Blocklist(data.entries);
+    renderCrew();
+    renderAlerts();
     viewerName = data.viewer;
     listEtag = res.etag;
     listLoadedAt = Date.now();
@@ -948,6 +1320,10 @@ const renderPlankToggle = () => { $("autoplank-label").textContent = plankBox.ch
 plankBox.checked = settings.autoPlank;
 renderPlankToggle();
 plankBox.addEventListener("change", () => { settings.autoPlank = plankBox.checked; renderPlankToggle(); });
+
+const holdBox = $<HTMLInputElement>("hold-puzzle");
+holdBox.checked = settings.holdInPuzzle;
+holdBox.addEventListener("change", () => { settings.holdInPuzzle = holdBox.checked; if (!holdBox.checked) releaseHeld("setting off"); });
 
 const soundBox = $<HTMLInputElement>("sound");
 soundBox.checked = settings.sound;
@@ -1037,6 +1413,14 @@ postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
 $("post-btn").addEventListener("click", () => void postDamage(true));
 
+// Blocklist form
+$("add-block-btn").addEventListener("click", () => openBlockForm({ mode: "add" }));
+$("bf-cancel").addEventListener("click", closeBlockForm);
+$("bf-save").addEventListener("click", () => void saveBlockForm());
+for (const id of ["bf-pirate", "bf-reason", "bf-days"]) {
+  $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void saveBlockForm(); });
+}
+
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {
   const text = summaryLines(summarize(tracker.pillage, paid)).join(" ");
@@ -1066,6 +1450,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
+    `Game client log: ${clientLogPath ? `linked; ${clientState.inBattle ? `battle turn ${clientState.turn}` : "no battle"}; ${clientState.puzzle ? `in ${clientState.puzzle} puzzle` : "no puzzle"}; ${held.length} held` : "not linked"}`,
     ...(lastUpdateError ? [`Last update check error: ${lastUpdateError}`] : []),
     `Recent errors:${recentErrors.length ? "" : " none"}`,
     ...recentErrors.map((e) => `  ${e}`),
@@ -1151,11 +1536,13 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 renderStatus();
 renderAlerts();
+renderCrew();
 renderPillage();
 renderDamage();
 void detectClient();
 void syncBlocklist();
 setInterval(() => void readLog(), 1000);
+setInterval(() => void readClientLog(), 1000);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
 setInterval(() => void syncBlocklist(), 60_000);
