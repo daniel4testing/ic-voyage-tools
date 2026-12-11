@@ -1,5 +1,7 @@
 # IC's Voyage Tools
 
+**Officers:** the step-by-step help pages are in [docs/help](docs/help/README.md): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
+
 Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
 
 - `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
@@ -61,6 +63,10 @@ In the Pillage tab, **This pillage | History** shows finished pillages and hunts
 ### While you were away
 
 After 3 minutes without keyboard or mouse, the app starts noting what happens: tells, job applications, blocklist warnings, battle results and hunt segments. When you're back, a **While you were away** card on the Warnings tab lists them until you click **Got it**.
+
+### Discord DMs (opt-in)
+
+**Settings › Discord DMs** sends chosen chat to your own Discord DMs while you're idle (3+ minutes) and/or in a puzzle: **Tells**, or **Tells and alerts** (job applications, blocklisted pirates, your ship attacked), plus **Trade** and/or **Global** chat, and any chat with your **words to watch for**. Off by default, and you agree to a privacy note first: nothing is stored, the Worker just passes lines on to your DMs. See [the help page](docs/help/discord-dms.md).
 
 ### Tabs to show
 
