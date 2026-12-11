@@ -7,9 +7,10 @@ Puzzle Pirates logs you off after 15 minutes without activity, and it's easy to 
 **Settings › Discord DMs**. You need to be [signed in](sign-in.md).
 
 - **Send to Discord**: **Nothing**, **Tells**, or **Tells and alerts**. Alerts are: someone applied for the job, a blocklisted pirate applied or came aboard, your ship was attacked.
-- **Chat**: tick **Trade chat** and/or **Global chat** to get all of it. Global chat is busy, so watched words are usually better.
-- **Words to watch for**: any chat in any channel (global, trade, officer, battle) that uses one of these words is sent too. For example your pirate's name, `smh`, `jobbing`. Separate them with commas.
+- **Chat channels**: tap the channels you want in full: Crew, Officer, Flag, Flag officer, Flag broadcasts, Battle, Trade, Shouts, Global, Local (says). Global and local chat are busy, so watched words are usually better there. (Crew and Flag show a **?** because they haven't been checked against a real chat log yet.)
+- **Words to watch for**: chat in any channel that uses one of these words is sent too, even channels you didn't pick. For example your pirate's name, `smh`, `jobbing`. Separate them with commas.
 - **When**: **when I've been idle for 3 minutes or more** and/or **while I'm in a puzzle**. Nothing is sent while you're at the keyboard and not puzzling.
+- **Warn me before the game logs me off**: Puzzle Pirates logs you off after 15 minutes without using the game, even if you're busy in another program. With this on, you get a DM after 12 minutes, about 3 minutes before it happens. Once per idle stretch. It only warns: the app never keeps you logged in.
 
 The first time you turn anything on, the app explains what's sent and asks you to agree:
 

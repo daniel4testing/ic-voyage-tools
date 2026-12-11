@@ -36,6 +36,17 @@ You (the officer) are never paid.
 
 **When a battle ends › Post the greedy count to vessel chat** posts that battle's greedies and the running total. **Post greedy count now** posts it on demand.
 
+## Handing over to another officer
+
+When another officer takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
+
+1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
+2. Them: **Take over a pillage**, paste the code, check the preview, and click **Take over**.
+
+![Handing off a pillage](img/handoff-give.png)
+
+From then on their app carries on counting from their own chat log. Pirates you already paid show as **Paid**, and **Pay** only pays what's still owed. It works mid-battle too.
+
 ## After the pillage
 
 When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.

@@ -13,6 +13,6 @@ With two games open, do a duty puzzle on each so the app can tell their logs apa
 
 **Planks or payments don't happen.** The app only types into the game while it, or the game, is the window in front, and you're at the keyboard. If you're in a puzzle, it waits until you finish. **Plank now** always works straight away.
 
-**Two games open.** The app follows one pirate. Switch with **Settings › Following**.
+**Two games open.** The app follows the pirate you're playing: once another game window has been in front for 10 to 15 seconds, it switches to that pirate's chat log, pillage and docking (quick alt-tabs don't count). If you'd rather it stuck to one pirate, for example your main running the pillage while you puzzle on an alt, choose **Stay with this pirate** in **Settings › Following**.
 
 **Still stuck?** In **Settings › Help**, click **Copy diagnostics** and paste it to your officer or the app's maintainer. It has no chat contents or private details.

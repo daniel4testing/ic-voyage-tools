@@ -1,5 +1,11 @@
 # Set up the window
 
+## The setup guide
+
+The first time you open the app, a short guide walks you through it: turning on chat logging, choosing your chat log, the game's own log, signing in, and docking. Each step shows ✓ once it works. Open it again any time from **Settings › Help › Setup guide**.
+
+![The setup guide](img/guide-welcome.png)
+
 ## Getting started list
 
 On first run, the **Warnings** tab shows a short list. Each step ticks itself off, and **How?** opens the matching help page. Once the required steps are done, the list goes away (docking is optional).
@@ -9,6 +15,10 @@ On first run, the **Warnings** tab shows a short list. Each step ticks itself of
 ## Dock it beside the game
 
 **Settings › Dock** keeps the app against the left or right edge of the game window and moves it along with the game. You can resize its width; the height follows the game.
+
+## More than one game open
+
+The app follows the pirate you're playing, switching about 10 seconds after another game window comes to the front. **Settings › Following** can instead keep it on one pirate.
 
 ## Tabs
 
