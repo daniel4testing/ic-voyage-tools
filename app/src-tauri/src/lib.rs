@@ -348,6 +348,13 @@ fn client_in_front() -> bool {
     win::client_in_front()
 }
 
+/// The title of the game window in front ("Puzzle Pirates - Pirate on the Emerald ocean"), if a
+/// game window is in front. Lets the app follow the pirate being played.
+#[tauri::command]
+fn front_client() -> Option<String> {
+    win::front_client()
+}
+
 /// A chat command the app may type into the game. Only these, and only in this shape.
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -540,6 +547,10 @@ mod win {
         }
     }
 
+    pub fn front_client() -> Option<String> {
+        unsafe { title_of(GetForegroundWindow()).filter(|t| t.starts_with(PREFIX)) }
+    }
+
     pub fn idle_seconds() -> u64 {
         unsafe {
             let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
@@ -698,6 +709,10 @@ mod win {
         }
     }
 
+    pub fn front_client() -> Option<String> {
+        None
+    }
+
     pub fn client_in_front() -> bool {
         false
     }
@@ -795,6 +810,7 @@ pub fn run() {
             start_login_listener,
             idle_seconds,
             client_in_front,
+            front_client,
             game_command,
             dock_to_client,
             open_enemy_window,

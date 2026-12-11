@@ -1,22 +1,47 @@
 // Forwarding chat to Discord DMs (opt-in): which lines go, and how they look. Nothing here is
 // stored; lines go to the officer's own DMs via the Worker, which doesn't keep them.
-import type { LogEvent } from "./logparse";
+import type { ChatChannel, LogEvent } from "./logparse";
 
 export interface ForwardSettings {
   consent: number | null; // when the officer agreed to the privacy note (nothing is sent without it)
   what: "off" | "tells" | "alerts"; // tells; or tells plus alerts (job applications, attacks, blocklist)
-  trade: boolean;
-  global: boolean;
+  channels: ChatChannel[]; // chat channels sent in full
+  logoffWarning: boolean; // a DM shortly before the game's idle logoff
   words: string[]; // chat in any channel mentioning these is sent too
   whenIdle: boolean; // after 3 minutes without keyboard or mouse
   whenPuzzle: boolean; // while in a puzzle (needs the game's own log)
 }
 
-export const DEFAULT_FORWARD: ForwardSettings = { consent: null, what: "off", trade: false, global: false, words: [], whenIdle: true, whenPuzzle: false };
+export const DEFAULT_FORWARD: ForwardSettings = { consent: null, what: "off", channels: [], words: [], whenIdle: true, whenPuzzle: false, logoffWarning: false };
+
+/** The chip labels, in display order, and which are confirmed from real chat logs. */
+export const CHANNEL_LABELS: { key: ChatChannel; label: string; busy?: boolean; unconfirmed?: boolean }[] = [
+  { key: "crew", label: "Crew", unconfirmed: true },
+  { key: "officer", label: "Officer" },
+  { key: "flag", label: "Flag", unconfirmed: true },
+  { key: "flagofficer", label: "Flag officer" },
+  { key: "flagbroadcast", label: "Flag broadcasts" },
+  { key: "battle", label: "Battle" },
+  { key: "trade", label: "Trade" },
+  { key: "shout", label: "Shouts" },
+  { key: "global", label: "Global", busy: true },
+  { key: "say", label: "Local (says)", busy: true },
+];
+
+/** Settings saved by 1.3: separate trade and global ticks become channels. */
+export function migrateForward(s: ForwardSettings & { trade?: boolean; global?: boolean }): ForwardSettings {
+  const { trade, global, ...rest } = s;
+  const channels = new Set(rest.channels ?? []);
+  if (trade) channels.add("trade");
+  if (global) channels.add("global");
+  return { ...DEFAULT_FORWARD, ...rest, channels: [...channels] };
+}
 export const IDLE_SECONDS = 180;
+/** Puzzle Pirates logs you off after 15 minutes without using the game: warn at 12. */
+export const LOGOFF_WARN_SECONDS = 12 * 60;
 
 /** Is anything turned on? */
-export const forwardingOn = (s: ForwardSettings) => s.what !== "off" || s.trade || s.global || s.words.length > 0;
+export const forwardingOn = (s: ForwardSettings) => s.what !== "off" || s.channels.length > 0 || s.words.length > 0 || s.logoffWarning;
 
 /** "smh, jobbing , Pengybr" → ["smh", "jobbing", "pengybr"] (at most 20 words, 2+ characters each) */
 export function parseWords(text: string): string[] {
@@ -29,7 +54,12 @@ export function mentions(text: string, words: string[]): boolean {
   return words.some((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(w)}($|[^\\p{L}\\p{N}])`, "iu").test(text));
 }
 
-const CHANNEL_ICON = { global: "🌐", trade: "🛒", officer: "⚓", battle: "⚔️" } as const;
+const CHANNEL_ICON: Record<ChatChannel, string> = {
+  say: "🗨️", shout: "📣", global: "🌐", trade: "🛒", crew: "👥", officer: "⚓", flag: "🏴", flagofficer: "🏴", flagbroadcast: "📢", battle: "⚔️",
+};
+const CHANNEL_NAME: Record<ChatChannel, string> = {
+  say: "says", shout: "shout", global: "global", trade: "trade", crew: "crew", officer: "officer", flag: "flag", flagofficer: "flag officer", flagbroadcast: "flag broadcast", battle: "battle",
+};
 
 /**
  * The Discord line for a chat log event, or null if it isn't forwarded. Your own lines never are.
@@ -46,9 +76,8 @@ export function forwardLine(e: LogEvent, s: ForwardSettings, self: string | null
       return s.what === "alerts" && e.attacked ? `⚔️ Your ship was attacked by the ${e.shipType} *${e.enemy}*` : null;
     case "chat": {
       if (me(e.pirate)) return null;
-      const ticked = (e.channel === "trade" && s.trade) || (e.channel === "global" && s.global);
-      if (!ticked && !mentions(e.text, s.words)) return null;
-      return `${CHANNEL_ICON[e.channel]} [${e.channel}] **${e.pirate}**: ${e.text}`;
+      if (!s.channels.includes(e.channel) && !mentions(e.text, s.words)) return null;
+      return `${CHANNEL_ICON[e.channel]} [${CHANNEL_NAME[e.channel]}] **${e.pirate}**: ${e.text}`;
     }
     default:
       return null;

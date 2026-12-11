@@ -27,7 +27,7 @@ export type LogEvent =
   | { kind: "peteStart"; time: string }
   | { kind: "peteEnd"; time: string }
   | { kind: "tell"; pirate: string; text: string; time: string }
-  | { kind: "chat"; channel: "global" | "trade" | "officer" | "battle"; pirate: string; text: string; time: string }
+  | { kind: "chat"; channel: ChatChannel; pirate: string; text: string; time: string }
   | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
@@ -35,6 +35,23 @@ export type WarningEvent = Extract<LogEvent, { kind: "applied" | "boarded" }>;
 
 // One word, optionally -East/-West. Brigands, swabbies and mercenaries have spaces in their names.
 const NAME = "([A-Z][a-z]+(?:-(?:East|West))?)";
+
+/** Chat channels, as they're written in the chat log: "Name says, …", "Name flag officer chats, …" */
+export const CHAT_CHANNELS = {
+  say: "says",
+  shout: "shouts",
+  global: "global chats",
+  trade: "trade chats",
+  crew: "crew chats", // not seen in a real log yet
+  officer: "officer chats",
+  flag: "flag chats", // not seen in a real log yet
+  flagofficer: "flag officer chats",
+  flagbroadcast: "flag broadcasts",
+  battle: "battle chats",
+} as const;
+export type ChatChannel = keyof typeof CHAT_CHANNELS;
+const CHANNEL_BY_TEXT = Object.fromEntries(Object.entries(CHAT_CHANNELS).map(([k, v]) => [v, k as ChatChannel]));
+const CHANNEL_RE = Object.values(CHAT_CHANNELS).sort((a, b) => b.length - a.length).join("|");
 const LINE = /^\[(\d{2}:\d{2}:\d{2})\] (.*)$/;
 
 type Rule = [RegExp, (m: RegExpExecArray, time: string) => LogEvent];
@@ -61,7 +78,7 @@ const rules: Rule[] = [
   [/^Manifest checked\.$/, (_m, time) => ({ kind: "peteEnd", time })],
   [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],
   // Public chat channels (only read for forwarding to Discord, if the officer turns that on)
-  [new RegExp(`^${NAME} (global|trade|officer|battle) chats, "(.*)"$`), (m, time) => ({ kind: "chat", channel: m[2] as "global", pirate: m[1], text: m[3], time })],
+  [new RegExp(`^${NAME} (${CHANNEL_RE}), "(.*)"$`), (m, time) => ({ kind: "chat", channel: CHANNEL_BY_TEXT[m[2]], pirate: m[1], text: m[3], time })],
   [/^You (have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[2], enemy: m[3], time, attacked: m[1] !== "intercepted" })],
   [/^(.+) has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", grappler: m[1], enemy: m[2], time })],
   [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],

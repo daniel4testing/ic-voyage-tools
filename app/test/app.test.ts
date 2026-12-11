@@ -38,10 +38,12 @@ describe("log lines", () => {
       "[15:17:04] A swabbie has come aboard.",
       "[15:17:04] 54 swabbies have come aboard.",
       "[15:17:04] Grant Haymaker has come aboard.",
-      '[15:17:04] Tbarry says, "Sicksf has come aboard."',
     ]) {
       expect(parseLine(l)).toBeNull();
     }
+    // Someone typing a boarding line in chat is chat, never a boarding
+    expect(parseLine('[15:17:04] Tbarry says, "Sicksf has come aboard."')).toMatchObject({ kind: "chat", channel: "say", pirate: "Tbarry" });
+    expect(parseLine('[15:17:04] Tbarry global chats, "Sicksf has applied for the posted job."')).toMatchObject({ kind: "chat" });
   });
 
   it("reads the client window title", () => {

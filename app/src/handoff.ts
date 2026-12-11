@@ -1,0 +1,76 @@
+// Officer hand-off: one officer passes a pillage (battles, greedies, crew status, who's been paid,
+// pay rules) to the officer taking over, as a code they send each other. No server, no chat.
+import type { PayRules, Pillage } from "./pillage";
+
+export interface Handoff {
+  v: 1;
+  from: string; // the officer handing over (their pirate)
+  at: number; // when the code was made
+  pillage: Pillage;
+  paid: Record<string, number>;
+  rules: PayRules;
+}
+
+const PREFIX = "IVT1-";
+const NAME = /^[A-Z][a-z]{1,18}(-(East|West))?$/; // a pirate's name
+const RESULTS = new Set(["ongoing", "checking", "won", "lost", "fled", "unknown"]);
+
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream));
+  return new Uint8Array(await out.arrayBuffer());
+}
+
+/** The code to send: "IVT1-" and the hand-off, compressed. */
+export async function makeHandoffCode(h: Omit<Handoff, "v">): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify({ v: 1, ...h }));
+  return PREFIX + b64url(await pipe(json, new CompressionStream("deflate-raw")));
+}
+
+/** Reads a pasted code, checking every part. Throws a plain-language error if it isn't right. */
+export async function readHandoffCode(code: string): Promise<Handoff> {
+  const text = code.trim().replace(/\s+/g, "");
+  if (!text.startsWith(PREFIX)) throw new Error("That isn't a hand-off code (they start with IVT1-).");
+  if (text.length > 60_000) throw new Error("That code is too long.");
+  let h: Handoff;
+  try {
+    const bytes = await pipe(fromB64url(text.slice(PREFIX.length)), new DecompressionStream("deflate-raw"));
+    if (bytes.length > 400_000) throw new Error("too big");
+    h = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error("That code is damaged or incomplete. Ask for it again and copy all of it.");
+  }
+  const bad = () => new Error("That code doesn't contain a valid pillage.");
+  if (h?.v !== 1 || typeof h.from !== "string" || typeof h.at !== "number") throw bad();
+  const p = h.pillage;
+  if (!p || !Array.isArray(p.battles) || p.battles.length > 300 || typeof p.crew !== "object" || p.crew === null) throw bad();
+  const count = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 10_000;
+  for (const b of p.battles) {
+    if (typeof b?.id !== "number" || typeof b.enemy !== "string" || b.enemy.length > 60 || !RESULTS.has(b.result)) throw bad();
+    if (typeof b.greedies !== "object" || b.greedies === null) throw bad();
+    for (const [name, n] of Object.entries(b.greedies)) if (!NAME.test(name) || !count(n)) throw bad();
+  }
+  for (const [name, st] of Object.entries(p.crew)) if (!NAME.test(name) || !["aboard", "left", "planked"].includes(st as string)) throw bad();
+  if (typeof h.paid !== "object" || h.paid === null) throw bad();
+  for (const [name, n] of Object.entries(h.paid)) if (!NAME.test(name) || typeof n !== "number" || n < 0 || n > 1e9) throw bad();
+  if (typeof h.rules !== "object" || h.rules === null) throw bad();
+  return h;
+}
+
+/** "Pillage since 19:05: 4 battles, 23 greedies, 2 pirates paid" */
+export function describeHandoff(h: Handoff): string {
+  const greedies = h.pillage.battles.reduce((s, b) => s + Object.values(b.greedies).reduce((a, n) => a + n, 0), 0);
+  const paidCount = Object.keys(h.paid).length;
+  const battles = h.pillage.battles.length;
+  const since = h.pillage.startedAt ? `since ${h.pillage.startedAt.slice(0, 5)}` : "";
+  return `${h.from}'s pillage ${since}: ${battles} ${battles === 1 ? "battle" : "battles"}, ${greedies} ${greedies === 1 ? "greedy" : "greedies"}, ${paidCount} ${paidCount === 1 ? "pirate" : "pirates"} already paid${h.pillage.ended ? " (the booty has been divided)" : ""}.`.replace("  ", " ");
+}
+
+/** Payments made by either officer: the larger amount per pirate (nobody is paid twice). */
+export function mergePaid(mine: Record<string, number>, theirs: Record<string, number>): Record<string, number> {
+  const out = { ...mine };
+  for (const [p, n] of Object.entries(theirs)) out[p] = Math.max(out[p] ?? 0, n);
+  return out;
+}

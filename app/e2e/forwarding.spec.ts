@@ -92,3 +92,42 @@ test("closed DMs are explained; the test DM works; Turn it all off", async ({ pa
   await expect(page.locator("#fw-what")).toHaveValue("off");
   await expect(page.locator("#fw-status")).toHaveText("Off.");
 });
+
+test("chat channel chips: only the picked channels are sent", async ({ page }) => {
+  await page.clock.install();
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_forward: JSON.stringify({ consent: 1, what: "off", trade: true, global: false, words: [], whenIdle: true, whenPuzzle: false }) } });
+  await page.goto("/");
+  await page.clock.runFor(2000);
+  await page.click('.tabs [data-tab="settings"]');
+  // 1.3's "Trade chat" tick carried over as the Trade chip
+  await expect(page.locator("#fw-channels button", { hasText: "Trade" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#fw-channels button", { hasText: "Flag officer" }).click();
+  await page.locator("#fw-channels button", { hasText: "Trade" }).click(); // off again
+  await expect(page.locator("#fw-channels button", { hasText: "Flag officer" })).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => { (window as any).__idle = 400; });
+  await page.clock.runFor(11_000);
+  await append(page, CHAT, '[19:20:00] Elerrina flag officer chats, "blockade meeting at 9"\n[19:20:05] Omnii trade chats, "selling"\n[19:20:07] Tange officer chats, "x"\n');
+  await page.clock.runFor(10_000);
+  expect((await dms(page)).flat()).toEqual(["`19:20` 🏴 [flag officer] **Elerrina**: blockade meeting at 9"]);
+});
+
+test("logoff warning: one DM after 12 minutes without using the game, even if busy elsewhere", async ({ page }) => {
+  await page.clock.install();
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_forward: JSON.stringify({ consent: 1, what: "off", channels: [], words: [], whenIdle: true, whenPuzzle: false, logoffWarning: true }) } });
+  await page.goto("/");
+  await page.clock.runFor(12_000); // playing: game in front, active
+  // Busy in Discord: active on the PC, but not in the game
+  await page.evaluate(() => { (window as any).__front = false; (window as any).__idle = 2; });
+  await page.clock.runFor(11 * 60_000);
+  expect(await dms(page)).toHaveLength(0);
+  await page.clock.runFor(70_000);
+  expect((await dms(page)).flat()).toEqual([expect.stringMatching(/^⏰ \*\*Pengybr\*\*: Puzzle Pirates will log you off in about 3 minutes/)]);
+  await page.clock.runFor(2 * 60_000);
+  expect(await dms(page)).toHaveLength(1); // once per idle stretch
+  // Back in the game: the next idle stretch warns again
+  await page.evaluate(() => { (window as any).__front = true; (window as any).__idle = 1; });
+  await page.clock.runFor(20_000);
+  await page.evaluate(() => { (window as any).__front = false; });
+  await page.clock.runFor(12 * 60_000 + 20_000);
+  expect(await dms(page)).toHaveLength(2);
+});

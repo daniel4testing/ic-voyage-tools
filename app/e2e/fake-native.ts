@@ -6,6 +6,7 @@ export interface World {
   files?: Record<string, string>; // chat log path → contents
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
+  showGuide?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
   blocklist?: { pirate: string; ocean: string; reason: string }[];
   signedIn?: boolean;
   slowReads?: number; // ms per log read, to land switches in the middle of reads
@@ -22,6 +23,7 @@ export async function fakeNative(page: Page, world: World) {
   await page.addInitScript((w: World) => {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
+      if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
       for (const [k, v] of Object.entries(w.settings ?? {})) localStorage.setItem(k, v);
       if (w.signedIn) localStorage.setItem("ivt_token", "test-token");
       sessionStorage.setItem("__seeded", "1");
@@ -85,6 +87,9 @@ export async function fakeNative(page: Page, world: World) {
           }
           case "dock_to_client": return "docked";
           case "idle_seconds": return g.__idle ?? 1;
+          case "client_in_front": return g.__front ?? true;
+          // The game window in front: the first one open, unless a test brings another forward
+          case "front_client": return g.__frontTitle !== undefined ? g.__frontTitle : (g.__windows[0] ?? null);
           case "fetch_pirate_page": {
             const page = (w.pages ?? {})[`${a.ocean}:${a.pirate}`];
             if (!page) throw new Error("Yoweb answered 404");

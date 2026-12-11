@@ -37,10 +37,24 @@
     </span>
   </div>
 
+  <div id="guide" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="modal-box guide-box">
+      <p id="guide-step" class="guide-step"></p>
+      <h1 id="guide-title"></h1>
+      <div id="guide-body"></div>
+      <div class="row guide-nav">
+        <button id="guide-back" class="link">Back</button>
+        <span class="grow"></span>
+        <button id="guide-skip" class="link">Skip the guide</button>
+        <button id="guide-next" class="primary">Next</button>
+      </div>
+    </div>
+  </div>
+
   <div id="consent" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="consent-title">
     <div class="modal-box">
       <h1 id="consent-title">Sending chat to your Discord</h1>
-      <p>When you turn this on, the app sends the chat you choose (tells, alerts, trade or global chat, or chat with your words) <b>to your own Discord DMs</b>, only when you're idle or in a puzzle, as you set.</p>
+      <p>When you turn this on, the app sends the chat you choose (tells, alerts, chat channels you pick, or chat with your words) <b>to your own Discord DMs</b>, only when you're idle or in a puzzle, as you set.</p>
       <ul>
         <li><b>We don't store any of it.</b> The lines go from this app to the IC's Voyage Tools service, which sends them on to you as a private Discord DM and keeps nothing: not the messages, and not a log of them.</li>
         <li><b>They're never posted anywhere else.</b> Not in any Discord server or channel: they only ever arrive in your own DMs.</li>
@@ -184,6 +198,20 @@
         <button id="stop-btn" class="secondary" hidden>Stop paying</button>
         <button id="new-pillage-btn" class="link">Start a new pillage</button>
       </div>
+      <p class="small handoff-links"><button id="handoff-give" class="link">Hand off this pillage</button> · <button id="handoff-take" class="link">Take over a pillage</button></p>
+      <div id="handoff-give-panel" class="panel small" hidden>
+        <p>Send this code to the officer taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
+        <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
+        <span class="row"><button id="handoff-copy" class="primary">Copy the code</button> <button id="handoff-give-close" class="link">Close</button></span>
+        <p id="handoff-give-status" class="hint"></p>
+      </div>
+      <div id="handoff-take-panel" class="panel small" hidden>
+        <p>Paste the code the other officer sent you. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
+        <textarea id="handoff-paste" rows="3" spellcheck="false" placeholder="IVT1-…"></textarea>
+        <p id="handoff-preview" class="hint"></p>
+        <label class="check"><input id="handoff-rules" type="checkbox" checked> Use their pay rules too</label>
+        <span class="row"><button id="handoff-go" class="primary" disabled>Take over</button> <button id="handoff-take-close" class="link">Cancel</button></span>
+      </div>
       <p id="pay-confirm" class="panel small" hidden>
         This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
         a payment, confirm it there; the app waits for the game's "Success" line before the next one.
@@ -309,7 +337,11 @@
           <dt><label for="follow">Following</label></dt>
           <dd>
             <select id="follow"></select>
-            <p class="hint">With more than one game open, the app sticks to this pirate: their chat log, pillage and damage counter, and commands are typed only into their window. Bringing another game window to the front doesn't change it.</p>
+            <select id="follow-mode" aria-label="How the app picks the pirate">
+              <option value="playing">Follow the game I'm playing</option>
+              <option value="stay">Stay with this pirate</option>
+            </select>
+            <p id="follow-hint" class="hint"></p>
           </dd>
         </div>
         <div id="ocean-row" hidden>
@@ -425,18 +457,17 @@
           </dd>
         </div>
         <div>
-          <dt>Chat</dt>
+          <dt>Chat channels</dt>
           <dd>
-            <label class="check"><input id="fw-trade" type="checkbox"> Trade chat</label>
-            <label class="check"><input id="fw-global" type="checkbox"> Global chat</label>
-            <p class="hint">Global chat is busy (often hundreds of lines an hour). The words below are usually the better choice.</p>
+            <div id="fw-channels" class="chan-chips" role="group" aria-label="Chat channels to send in full"></div>
+            <p class="hint">Everything said in the channels you pick is sent. Global and local chat are busy (hundreds of lines an hour), so the words below are usually the better choice there. Crew and flag chat haven't been checked against a real chat log yet.</p>
           </dd>
         </div>
         <div>
           <dt><label for="fw-words">Words to watch for</label></dt>
           <dd>
             <input id="fw-words" type="text" maxlength="300" placeholder="e.g. Pengybr, smh, jobbing" autocomplete="off" spellcheck="false">
-            <p class="hint">Chat in any channel (global, trade, officer, battle) that uses one of these words is sent too. Separate them with commas.</p>
+            <p class="hint">Chat in any channel that uses one of these words is sent too, even channels you didn't pick. Separate them with commas.</p>
           </dd>
         </div>
         <div>
@@ -444,7 +475,8 @@
           <dd>
             <label class="check"><input id="fw-idle" type="checkbox"> When I've been idle for 3 minutes or more</label>
             <label class="check"><input id="fw-puzzle" type="checkbox"> While I'm in a puzzle</label>
-            <p id="fw-when-hint" class="hint">"While I'm in a puzzle" needs the game's own log (Settings shows "Game log: linked").</p>
+            <label class="check"><input id="fw-logoff" type="checkbox"> Warn me before the game logs me off</label>
+            <p id="fw-when-hint" class="hint">"While I'm in a puzzle" needs the game's own log (see Game log above). The logoff warning is a DM about 3 minutes before Puzzle Pirates logs you off for being idle (after 12 minutes without using the game).</p>
             <p><button id="fw-test" class="link">Send a test DM</button> · <button id="fw-off" class="link">Turn it all off</button></p>
             <p id="fw-status" class="hint"></p>
           </dd>
@@ -464,7 +496,7 @@
         <div>
           <dt>Help</dt>
           <dd>
-            <button id="help-btn" class="link">Help pages</button> · <button id="diag-btn" class="link">Copy diagnostics</button>
+            <button id="help-btn" class="link">Help pages</button> · <button id="guide-btn" class="link">Setup guide</button> · <button id="diag-btn" class="link">Copy diagnostics</button>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
           </dd>
         </div>

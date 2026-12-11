@@ -16,7 +16,8 @@ import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
 import { help } from "./links";
-import { DEFAULT_FORWARD, IDLE_SECONDS, forwardLine, forwardingOn, parseWords, takeBatch, type ForwardSettings } from "./forward";
+import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
+import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
@@ -65,6 +66,9 @@ const settings = {
   set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
   get showTabs(): Record<"pillage" | "damage" | "crew", boolean> { return load("ivt_show_tabs", { pillage: true, damage: true, crew: true }); },
   set showTabs(v: Record<"pillage" | "damage" | "crew", boolean>) { save("ivt_show_tabs", v); },
+  /** "playing": follow the game window in front (after 10 s); "stay": stick to one pirate. */
+  get followMode(): "playing" | "stay" { return localStorage.getItem("ivt_follow_mode") === "stay" ? "stay" : "playing"; },
+  set followMode(v: "playing" | "stay") { localStorage.setItem("ivt_follow_mode", v); },
   get autoTabs() { return localStorage.getItem("ivt_auto_tabs") !== "off"; },
   set autoTabs(v: boolean) { localStorage.setItem("ivt_auto_tabs", v ? "on" : "off"); },
   get greedyView(): "battle" | "pillage" { return localStorage.getItem("ivt_greedy_view") === "battle" ? "battle" : "pillage"; },
@@ -1098,25 +1102,33 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" }>) {
   renderPillage();
 }
 
-function bindRules() {
-  const num = (id: string, key: keyof PayRules) => {
+const RULE_FIELDS: [string, keyof PayRules, "num" | "sel" | "box"][] = [
+  ["r-mode", "mode", "sel"], ["r-rate", "rate", "num"], ["r-pot", "pot", "num"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "num"],
+  ["r-battles", "battles", "sel"], ["r-planked", "excludePlanked", "box"], ["r-left", "excludeLeft", "box"],
+  ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "num"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
+];
+
+/** Shows the current pay rules in the form. */
+function fillRules() {
+  for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
-    input.value = String(rules[key]);
-    input.addEventListener("change", () => { (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0)); input.value = String(rules[key]); save("ivt_rules", rules); renderPillage(); });
-  };
-  const sel = (id: string, key: keyof PayRules) => {
-    const s = $<HTMLSelectElement>(id);
-    s.value = String(rules[key]);
-    s.addEventListener("change", () => { (rules as any)[key] = s.value; save("ivt_rules", rules); renderPillage(); });
-  };
-  const box = (id: string, key: keyof PayRules) => {
-    const c = $<HTMLInputElement>(id);
-    c.checked = Boolean(rules[key]);
-    c.addEventListener("change", () => { (rules as any)[key] = c.checked; save("ivt_rules", rules); renderPillage(); });
-  };
-  sel("r-mode", "mode"); num("r-rate", "rate"); num("r-pot", "pot"); num("r-min", "minGreedies"); num("r-cap", "cap");
-  sel("r-battles", "battles"); box("r-planked", "excludePlanked"); box("r-left", "excludeLeft");
-  box("r-bonus", "bonusOn"); num("r-bonus-amount", "bonusAmount"); sel("r-bonus-when", "bonusWhen"); sel("r-bonus-ties", "bonusTies");
+    if (kind === "box") input.checked = Boolean(rules[key]); else input.value = String(rules[key]);
+  }
+}
+
+/** Fills the pay rules form and listens for changes (once, at start). */
+function bindRules() {
+  fillRules();
+  for (const [id, key, kind] of RULE_FIELDS) {
+    const input = $<HTMLInputElement>(id);
+    input.addEventListener("change", () => {
+      if (kind === "num") { (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0)); input.value = String(rules[key]); }
+      else if (kind === "box") (rules as any)[key] = input.checked;
+      else (rules as any)[key] = input.value;
+      save("ivt_rules", rules);
+      renderPillage();
+    });
+  }
 }
 
 // ---------- Switching tabs automatically during battles ----------
@@ -1391,18 +1403,35 @@ const sameClient = (a: { pirate: string; ocean: string } | null, b: { pirate: st
   !!a && !!b && a.pirate === b.pirate && a.ocean === b.ocean;
 const keyOf = (c: { pirate: string; ocean: string }) => `${c.pirate}@${c.ocean}`.toLowerCase();
 
+/** How long another game window must be in front before the app follows that pirate. */
+const SWITCH_AFTER_MS = 10_000;
+let frontCandidate: { key: string; since: number } | null = null;
+
 /**
- * Keeps following the same pirate even when another game window is brought to the front. Only
- * switches when that pirate's window is gone and another is open, or when you pick one in Settings.
+ * Which pirate to follow. "Follow the game I'm playing" (default): once another game window has been
+ * in front for 10 seconds, follow that pirate (quick alt-tabs don't switch). "Stay with this pirate":
+ * only switch when their window is gone, or when picked in Settings. Either way, a closed game's
+ * pirate is replaced by an open one.
  */
 async function detectClient() {
   try {
-    const titles = await invoke<string[]>("find_client_windows");
+    const [titles, frontTitle] = await Promise.all([
+      invoke<string[]>("find_client_windows"),
+      invoke<string | null>("front_client").catch(() => null),
+    ]);
     openClients = titles.map(parseClientTitle).filter((c): c is { pirate: string; ocean: string } => c !== null);
     let next = client;
     if (!client || !openClients.some((c) => sameClient(c, client))) {
       const wanted = localStorage.getItem("ivt_follow");
-      next = openClients.find((c) => keyOf(c) === wanted) ?? openClients[0] ?? client; // keep the last pirate if no game is open
+      const front = frontTitle ? parseClientTitle(frontTitle) : null;
+      next = (front && openClients.some((c) => sameClient(c, front)) ? front : null)
+        ?? openClients.find((c) => keyOf(c) === wanted) ?? openClients[0] ?? client; // keep the last pirate if no game is open
+      frontCandidate = null;
+    } else if (settings.followMode === "playing") {
+      const front = frontTitle ? parseClientTitle(frontTitle) : null;
+      if (!front || sameClient(front, client)) frontCandidate = null;
+      else if (frontCandidate?.key !== keyOf(front)) frontCandidate = { key: keyOf(front), since: Date.now() };
+      else if (Date.now() - frontCandidate.since >= SWITCH_AFTER_MS) { next = front; frontCandidate = null; }
     }
     clientOpen = !!next && openClients.some((c) => sameClient(c, next));
     if (!sameClient(next, client) && next) await followClient(next);
@@ -1444,6 +1473,10 @@ async function followClient(next: { pirate: string; ocean: string }) {
 function renderFollowing() {
   const row = $("follow-row");
   row.hidden = openClients.length < 2 && sameClient(openClients[0] ?? null, client);
+  $<HTMLSelectElement>("follow-mode").value = settings.followMode;
+  $("follow-hint").textContent = settings.followMode === "playing"
+    ? "With more than one game open, the app follows the pirate you're playing: their chat log, pillage, damage counter and docking. It switches once another game window has been in front for 10 to 15 seconds, so quick alt-tabs don't count."
+    : "The app sticks to the pirate picked here (their chat log, pillage, damage counter and docking), even when another game window is in front. Useful when your main runs the pillage while you puzzle on an alt.";
   const select = $<HTMLSelectElement>("follow");
   const options = [...openClients];
   if (client && !options.some((c) => sameClient(c, client))) options.unshift(client);
@@ -1842,7 +1875,7 @@ setInterval(() => {
 // Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
 // this officer and keeps nothing. Only sent while idle or in a puzzle, as the officer chose.
 
-let fw: ForwardSettings = load("ivt_forward", DEFAULT_FORWARD);
+let fw: ForwardSettings = migrateForward(load("ivt_forward", DEFAULT_FORWARD));
 const fwQueue: string[] = [];
 let idleNow = false;
 let fwStatus = "";
@@ -1890,15 +1923,37 @@ async function flushForward() {
   try { await sendLines(takeBatch(fwQueue, 20)); } finally { fwSending = false; }
 }
 
+// The game's own idle time: how long since it was in front and being used. Puzzle Pirates logs you
+// off after 15 minutes of that, even if you're busy in another program.
+let lastGameUse = Date.now();
+let logoffWarned = false;
 async function checkIdle() {
-  const idle = await invoke<number>("idle_seconds").catch(() => 0);
+  const [idle, gameInFront] = await Promise.all([
+    invoke<number>("idle_seconds").catch(() => 0),
+    invoke<boolean>("client_in_front").catch(() => false),
+  ]);
   idleNow = idle >= IDLE_SECONDS;
+  if (gameInFront && idle < 15) lastGameUse = Date.now() - idle * 1000;
+  const gameIdle = (Date.now() - lastGameUse) / 1000;
+  if (gameIdle < LOGOFF_WARN_SECONDS || !client) { logoffWarned = false; return; }
+  if (!logoffWarned && fw.logoffWarning && fwActive()) {
+    logoffWarned = true; // once per idle stretch
+    void sendLines([`⏰ **${client.pirate}**: Puzzle Pirates will log you off in about 3 minutes (no activity in the game for ${Math.floor(gameIdle / 60)} minutes).`]);
+  }
 }
 
 function renderForward() {
   $<HTMLSelectElement>("fw-what").value = fw.what;
-  $<HTMLInputElement>("fw-trade").checked = fw.trade;
-  $<HTMLInputElement>("fw-global").checked = fw.global;
+  $("fw-channels").replaceChildren(...CHANNEL_LABELS.map((c) => {
+    const on = fw.channels.includes(c.key);
+    const b = el("button", { type: "button" }, c.label, ...(c.unconfirmed ? [el("span", { className: "q", textContent: "?" })] : []));
+    b.setAttribute("aria-pressed", String(on));
+    if (c.unconfirmed) b.title = "Not checked against a real chat log yet";
+    if (c.busy) b.title = "Busy: often hundreds of lines an hour";
+    b.addEventListener("click", () => void changeForward({ channels: on ? fw.channels.filter((k) => k !== c.key) : [...fw.channels, c.key] }));
+    return b;
+  }));
+  $<HTMLInputElement>("fw-logoff").checked = fw.logoffWarning;
   if (document.activeElement !== $("fw-words")) $<HTMLInputElement>("fw-words").value = fw.words.join(", ");
   $<HTMLInputElement>("fw-idle").checked = fw.whenIdle;
   $<HTMLInputElement>("fw-puzzle").checked = fw.whenPuzzle;
@@ -2033,6 +2088,13 @@ $("test-btn").addEventListener("click", () => {
     addedBy: "nobody", time: new Date().toTimeString().slice(0, 8), at: Date.now() });
 });
 
+// Following: the game being played, or one pirate
+$("follow-mode").addEventListener("change", (e) => {
+  settings.followMode = (e.target as HTMLSelectElement).value as "playing" | "stay";
+  frontCandidate = null;
+  renderFollowing();
+});
+
 // Pillage
 bindRules();
 $("gv-battle").addEventListener("click", () => { settings.greedyView = "battle"; renderPillage(); });
@@ -2058,6 +2120,58 @@ $("new-pillage-btn").addEventListener("click", async () => {
   savePillage(); renderPillage();
   $("pay-status").textContent = "";
 });
+
+// Officer hand-off: give this pillage to another officer as a code, or take one over
+$("handoff-give").addEventListener("click", async () => {
+  $("handoff-take-panel").hidden = true;
+  const code = await makeHandoffCode({ from: client?.pirate ?? "An officer", at: Date.now(), pillage: tracker.pillage, paid, rules });
+  $<HTMLTextAreaElement>("handoff-code").value = code;
+  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
+  $("handoff-give-panel").hidden = false;
+});
+$("handoff-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to the officer taking over."; }
+  catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
+});
+$("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
+
+let handoffIn: Handoff | null = null;
+$("handoff-take").addEventListener("click", () => {
+  $("handoff-give-panel").hidden = true;
+  $("handoff-take-panel").hidden = false;
+  $<HTMLTextAreaElement>("handoff-paste").focus();
+});
+$("handoff-paste").addEventListener("input", async () => {
+  const text = $<HTMLTextAreaElement>("handoff-paste").value;
+  handoffIn = null;
+  $<HTMLButtonElement>("handoff-go").disabled = true;
+  if (!text.trim()) { $("handoff-preview").textContent = ""; return; }
+  try {
+    handoffIn = await readHandoffCode(text);
+    $("handoff-preview").textContent = describeHandoff(handoffIn);
+    $("handoff-preview").classList.remove("warn");
+    $<HTMLButtonElement>("handoff-go").disabled = false;
+  } catch (e) {
+    $("handoff-preview").textContent = (e as Error).message;
+    $("handoff-preview").classList.add("warn");
+  }
+});
+$("handoff-go").addEventListener("click", async () => {
+  if (!handoffIn) return;
+  const mine = tracker.pillage.battles.length;
+  if (mine && !(await confirm(`Replace your current pillage (${mine} ${mine === 1 ? "battle" : "battles"}) with ${handoffIn.from}'s?`, { title: "Take over a pillage", kind: "warning" }))) return;
+  tracker.loadPillage(handoffIn.pillage);
+  paid = mergePaid(paid, handoffIn.paid);
+  if ($<HTMLInputElement>("handoff-rules").checked) { rules = { ...DEFAULT_RULES, ...handoffIn.rules }; save("ivt_rules", rules); fillRules(); }
+  for (const k of Object.keys(payStatus)) delete payStatus[k];
+  savePillage();
+  renderPillage();
+  $("handoff-take-panel").hidden = true;
+  $<HTMLTextAreaElement>("handoff-paste").value = "";
+  $("pay-status").textContent = `Took over ${handoffIn.from}'s pillage. Pirates they paid show as Paid.`;
+  handoffIn = null;
+});
+$("handoff-take-close").addEventListener("click", () => { $("handoff-take-panel").hidden = true; });
 
 // Damage
 const applyCardOrder = () => $("cards2").classList.toggle("reversed", settings.cardsReversed);
@@ -2225,12 +2339,11 @@ $("game-log-auto").addEventListener("click", async () => {
 
 // Discord DMs
 $("fw-what").addEventListener("change", (e) => void changeForward({ what: (e.target as HTMLSelectElement).value as ForwardSettings["what"] }));
-$("fw-trade").addEventListener("change", (e) => void changeForward({ trade: (e.target as HTMLInputElement).checked }));
-$("fw-global").addEventListener("change", (e) => void changeForward({ global: (e.target as HTMLInputElement).checked }));
+$("fw-logoff").addEventListener("change", (e) => void changeForward({ logoffWarning: (e.target as HTMLInputElement).checked }));
 $("fw-words").addEventListener("change", (e) => void changeForward({ words: parseWords((e.target as HTMLInputElement).value) }));
 $("fw-idle").addEventListener("change", (e) => void changeForward({ whenIdle: (e.target as HTMLInputElement).checked }));
 $("fw-puzzle").addEventListener("change", (e) => void changeForward({ whenPuzzle: (e.target as HTMLInputElement).checked }));
-$("fw-off").addEventListener("click", () => void changeForward({ what: "off", trade: false, global: false, words: [] }));
+$("fw-off").addEventListener("click", () => void changeForward({ what: "off", channels: [], words: [], logoffWarning: false }));
 $("fw-test").addEventListener("click", async () => {
   if (fw.consent === null && !(await askConsent())) return;
   if (fw.consent === null) { fw.consent = Date.now(); saveFw(); }
@@ -2240,6 +2353,117 @@ $("fw-test").addEventListener("click", async () => {
 setInterval(() => void checkIdle(), 10_000);
 setInterval(() => void flushForward(), 8_000);
 renderForward();
+
+// ---------- First-run setup guide ----------
+// Walks a new officer through the setup, doing each step with the app's own controls.
+let guideStep = 0;
+const GUIDE_STEPS = ["welcome", "logging", "chatlog", "gamelog", "signin", "dock", "done"] as const;
+
+function guideState(ok: boolean, text: string) {
+  return el("p", { className: `state ${ok ? "ok" : "bad"}`, textContent: `${ok ? "✓" : "–"} ${text}` });
+}
+function guideButton(label: string, run: () => void, primary = false) {
+  const b = el("button", { className: primary ? "primary" : "secondary", textContent: label });
+  b.addEventListener("click", run);
+  return b;
+}
+function helpLink(page: string, label = "How?") {
+  const url = help(page);
+  return url ? guideButton(label, () => void openUrl(url)) : el("span");
+}
+
+function renderGuide() {
+  if ($("guide").hidden) return;
+  const step = GUIDE_STEPS[guideStep];
+  $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}`;
+  $<HTMLButtonElement>("guide-back").hidden = guideStep === 0;
+  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : "Next";
+  $<HTMLButtonElement>("guide-skip").hidden = step === "done";
+  const body = $("guide-body");
+  const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  switch (step) {
+    case "welcome":
+      $("guide-title").textContent = "Welcome aboard";
+      body.replaceChildren(
+        el("p", { textContent: "IC's Voyage Tools helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
+        el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about two minutes." }));
+      break;
+    case "logging":
+      $("guide-title").textContent = "Turn on chat logging in the game";
+      body.replaceChildren(
+        el("p", { textContent: "Puzzle Pirates can save your chat to a file. The app reads that file, so turn it on first:" }),
+        el("p", { textContent: "In the game: Ye › Options › Chat, turn on chat logging, and save it somewhere easy to find, like your Documents folder. Each pirate gets its own file." }),
+        el("div", { className: "choices" }, helpLink("chat-log", "Show me how")));
+      break;
+    case "chatlog":
+      $("guide-title").textContent = "Choose your chat log";
+      body.replaceChildren(
+        el("p", { textContent: "Pick the file you just named in the game (not the game itself, the .exe)." }),
+        settings.logPath ? guideState(true, `Chosen: ${fileName(settings.logPath)}`) : guideState(false, "Not chosen yet"),
+        ...($("log-error").hidden ? [] : [el("p", { className: "state bad", textContent: $("log-error").textContent ?? "" })]),
+        el("div", { className: "choices" }, guideButton(settings.logPath ? "Choose a different file" : "Choose the chat log", () => void chooseLog().then(renderGuide), !settings.logPath), helpLink("chat-log")));
+      break;
+    case "gamelog":
+      $("guide-title").textContent = "The game's own log";
+      body.replaceChildren(
+        el("p", { textContent: "The game also keeps its own log (battle turns, puzzles, leaving the ship). The app finds it by itself once the game is open, for the standard and Steam versions." }),
+        clientLogPath ? guideState(true, `Found: ${fileName(clientLogPath)}`) : guideState(false, client ? "Looking for it…" : "Open Puzzle Pirates, and it'll be found"),
+        el("div", { className: "choices" }, guideButton("Find again", () => void findClientLog(true).then(renderGuide))),
+        el("p", { className: "hint", textContent: "Optional: everything else works without it. Settings › Game log can also pick it by hand." }));
+      break;
+    case "signin":
+      $("guide-title").textContent = "Sign in with Discord";
+      body.replaceChildren(
+        el("p", { textContent: "Signing in loads your flag's blocklist, so the app can warn you about listed pirates. It's also needed for Discord DMs." }),
+        getToken() ? guideState(true, "Signed in") : guideState(false, "Not signed in (optional)"),
+        el("div", { className: "choices" }, ...(getToken() ? [] : [guideButton("Sign in with Discord", () => { $("signin-btn").click(); }, true)])),
+        el("p", { className: "hint", textContent: "Your browser opens Discord; come back here afterwards. You can skip this and sign in later on the Warnings tab." }));
+      break;
+    case "dock": {
+      $("guide-title").textContent = "Keep it beside the game?";
+      const pick = (v: string) => { const sel = $<HTMLSelectElement>("dock"); sel.value = v; sel.dispatchEvent(new Event("change")); renderGuide(); };
+      const current = settings.dock;
+      body.replaceChildren(
+        el("p", { textContent: "The app can sit against the edge of the game window and move with it." }),
+        el("div", { className: "choices" },
+          guideButton("Left of the game", () => pick("left"), current === "left"),
+          guideButton("Right of the game", () => pick("right"), current === "right"),
+          guideButton("Don't dock", () => pick("off"), current === "off")),
+        el("p", { className: "hint", textContent: "You can change this any time in Settings." }));
+      break;
+    }
+    case "done":
+      $("guide-title").textContent = "You're set";
+      body.replaceChildren(
+        el("ul", { className: "done" },
+          el("li", { textContent: `${settings.logPath ? "✓" : "–"} Chat log ${settings.logPath ? "chosen" : "not chosen yet (Settings › Chat log)"}` }),
+          el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
+          el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
+          el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
+        el("p", { textContent: "The tabs fill in as you play. The help pages explain each one." }),
+        el("div", { className: "choices" }, helpLink("README", "Open the help pages")));
+      break;
+  }
+}
+
+function openGuide(start = 0) {
+  guideStep = start;
+  $("guide").hidden = false;
+  renderGuide();
+  $<HTMLButtonElement>("guide-next").focus();
+}
+function closeGuide() {
+  $("guide").hidden = true;
+  localStorage.setItem("ivt_guide_done", "1");
+  renderStatus();
+}
+$("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] === "done") closeGuide(); else { guideStep++; renderGuide(); } });
+$("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
+$("guide-skip").addEventListener("click", closeGuide);
+$("guide-btn").addEventListener("click", () => openGuide());
+setInterval(() => { if (!$("guide").hidden) renderGuide(); }, 2000); // shows things working as they happen
+// New users only: never set up, and the guide not seen before
+if (!localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();
 
 // Help pages (hidden in a local build, where the repository isn't known)
 $("help-btn").hidden = !help();
@@ -2274,7 +2498,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
-    `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.trade ? " + trade" : ""}${fw.global ? " + global" : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
+    `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.channels.length ? ` + ${fw.channels.join("/")}` : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}${fw.logoffWarning ? " + logoff warning" : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
     `Game client log: ${clientLogPath ? `linked; ${clientState.inBattle ? `battle turn ${clientState.turn}` : "no battle"}; ${clientState.puzzle ? `in ${clientState.puzzle} puzzle` : "no puzzle"}; ${held.length} held` : "not linked"}`,
     ...(lastUpdateError ? [`Last update check error: ${lastUpdateError}`] : []),
     `Recent errors:${recentErrors.length ? "" : " none"}`,

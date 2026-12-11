@@ -371,11 +371,11 @@ describe("forwarding chat to Discord", () => {
     const glob = '[21:00:00] Naploen global chats, "anyone up for SMH tonight?"';
     const officer = '[21:00:00] Elerrina officer chats, "Pengybr can you nav?"';
     expect(line(trade, {})).toBeNull();
-    expect(line(trade, { trade: true })).toBe("🛒 [trade] **Omnii**: selling 17 pete trinkets");
-    expect(line(glob, { trade: true })).toBeNull();
+    expect(line(trade, { channels: ["trade"] })).toBe("🛒 [trade] **Omnii**: selling 17 pete trinkets");
+    expect(line(glob, { channels: ["trade"] })).toBeNull();
     expect(line(glob, { words: ["smh"] })).toContain("[global]");
     expect(line(officer, { words: ["pengybr"] })).toContain("[officer]");
-    expect(line('[21:00:00] Pengybr global chats, "smh tonight"', { global: true, words: ["smh"] })).toBeNull();
+    expect(line('[21:00:00] Pengybr global chats, "smh tonight"', { channels: ["global"], words: ["smh"] })).toBeNull();
   });
 
   it("matches whole words only, any case", () => {
@@ -393,5 +393,67 @@ describe("forwarding chat to Discord", () => {
     expect(batch).toHaveLength(20);
     expect(batch[19]).toBe("…and 31 more lines (too many to send at once)");
     expect(q).toHaveLength(0);
+  });
+});
+
+import { migrateForward } from "../src/forward";
+describe("all chat channels", () => {
+  const f = (l: string, channels: string[]) => forwardLine(parse2(l)!, { ...DEFAULT_FORWARD, consent: 1, channels: channels as never }, "Pengybr");
+  it("reads every channel format from real chat logs", () => {
+    expect(parse2('[21:00:00] Omnii says, "ahoy"')).toMatchObject({ kind: "chat", channel: "say" });
+    expect(parse2('[21:00:00] Omnii shouts, "selling"')).toMatchObject({ kind: "chat", channel: "shout" });
+    expect(parse2('[21:00:00] Omnii flag officer chats, "meeting at 9"')).toMatchObject({ kind: "chat", channel: "flagofficer" });
+    expect(parse2('[21:00:00] Omnii officer chats, "x"')).toMatchObject({ kind: "chat", channel: "officer" });
+    expect(parse2('[21:00:00] Omnii flag broadcasts, "blockade tonight"')).toMatchObject({ kind: "chat", channel: "flagbroadcast" });
+    expect(parse2('[21:00:00] Omnii crew chats, "x"')).toMatchObject({ kind: "chat", channel: "crew" });
+    expect(parse2('[21:00:00] Omnii flag chats, "x"')).toMatchObject({ kind: "chat", channel: "flag" });
+  });
+  it("sends the channels picked, and only those", () => {
+    expect(f('[21:00:00] Omnii flag officer chats, "meeting at 9"', ["flagofficer"])).toBe("🏴 [flag officer] **Omnii**: meeting at 9");
+    expect(f('[21:00:00] Omnii officer chats, "x"', ["flagofficer"])).toBeNull(); // officer isn't flag officer
+    expect(f('[21:00:00] Omnii says, "ahoy"', ["say"])).toBe("🗨️ [says] **Omnii**: ahoy");
+    expect(f('[21:00:00] Omnii flag broadcasts, "blockade tonight"', ["flagbroadcast"])).toContain("[flag broadcast]");
+  });
+  it("keeps 1.3's trade and global ticks", () => {
+    expect(migrateForward({ ...DEFAULT_FORWARD, consent: 5, trade: true, global: true } as never)).toMatchObject({ consent: 5, channels: ["trade", "global"] });
+    expect(migrateForward({ consent: null, what: "off", trade: false, global: false, words: [], whenIdle: true, whenPuzzle: false } as never).channels).toEqual([]);
+  });
+});
+
+import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode } from "../src/handoff";
+import type { Pillage as PillageT } from "../src/pillage";
+describe("officer hand-off codes", () => {
+  const pillage: PillageT = {
+    startedAt: "19:05:00", ended: false, crew: { Grimwake: "planked" },
+    battles: [
+      { id: 1, enemy: "Cowardly Lamprey", startedAt: "19:05:00", result: "won", melee: true, greedies: { Marrowind: 3, Seaspray: 1 }, plunder: 86727 },
+      { id: 2, enemy: "Thick Bass", startedAt: "19:30:00", result: "ongoing", melee: true, greedies: { Seaspray: 2 } },
+    ],
+  };
+  const handoff = { from: "Pengybr", at: 1797000000000, pillage, paid: { Marrowind: 15000 }, rules: { ...DEFAULT_RULES, bonusOn: true } };
+
+  it("round-trips a pillage, mid-battle included, as a short code", async () => {
+    const code = await makeHandoffCode(handoff);
+    expect(code.startsWith("IVT1-")).toBe(true);
+    expect(code.length).toBeLessThan(600);
+    const back = await readHandoffCode(`  ${code.slice(0, 40)}\n${code.slice(40)}  `); // pasted with a line break
+    expect(back.pillage).toEqual(pillage);
+    expect(back.paid).toEqual({ Marrowind: 15000 });
+    expect(back.rules.bonusOn).toBe(true);
+    expect(describeHandoff(back)).toBe("Pengybr's pillage since 19:05: 2 battles, 6 greedies, 1 pirate already paid.");
+  });
+
+  it("refuses damaged, cut-off and tampered codes with a clear reason", async () => {
+    const code = await makeHandoffCode(handoff);
+    await expect(readHandoffCode("hello")).rejects.toThrow("isn't a hand-off code");
+    await expect(readHandoffCode(code.slice(0, code.length - 20))).rejects.toThrow("damaged or incomplete");
+    const evil = await makeHandoffCode({ ...handoff, pillage: { ...pillage, battles: [{ ...pillage.battles[0], greedies: { "<script>": 5 } }] } } as never);
+    await expect(readHandoffCode(evil)).rejects.toThrow("doesn't contain a valid pillage");
+    const huge = await makeHandoffCode({ ...handoff, paid: { Marrowind: 5e12 } });
+    await expect(readHandoffCode(huge)).rejects.toThrow("doesn't contain a valid pillage");
+  });
+
+  it("nobody is paid twice: the larger payment per pirate is kept", () => {
+    expect(mergePaid({ Seaspray: 5000 }, { Marrowind: 15000, Seaspray: 2000 })).toEqual({ Seaspray: 5000, Marrowind: 15000 });
   });
 });
