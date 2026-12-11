@@ -21,13 +21,14 @@ The first time you turn anything on, the app explains what's sent and asks you t
 
 ## Your privacy
 
-- **Nothing is stored.** Lines go from the app to the flag's server, which passes them straight to Discord as a DM to you, and keeps nothing: not the messages, and not a log of them.
+- **Nothing is stored.** Lines go from the app to the IC's Voyage Tools service, which sends them on to you as a private Discord DM and keeps nothing: not the messages, and not a log of them.
+- **Never posted anywhere else.** They're not shown in any Discord server or channel, only in your own DMs.
 - **Only you get them.** The bot only ever DMs the person signed in to the app.
 - Discord keeps the DMs in your DM history, like any message.
 - Your own messages are never sent.
 
 ## Not getting them?
 
-Allow DMs from members of your flag's Discord server: in Discord, right-click the server › **Privacy Settings** › turn on **Direct Messages**. Then use **Send a test DM**. Settings shows a message if Discord refused.
+Allow direct messages from members of a Discord server you share with the bot: in Discord, right-click that server › **Privacy Settings** › turn on **Direct Messages**. Then use **Send a test DM**. Settings shows a message if Discord refused.
 
 You can't reply from Discord. The game doesn't allow typing into it when nobody's at the computer.
