@@ -177,6 +177,75 @@ async function handleBlocklistChange(request: Request, env: Env): Promise<Respon
   return json({ ok: true, posted, pirate: result.pirate });
 }
 
+/** A Discord API error, with Discord's own error code (e.g. 50007: the user doesn't accept DMs). */
+class DiscordError extends Error {
+  constructor(readonly status: number, readonly code?: number) {
+    super(`Discord answered ${status}`);
+  }
+}
+
+async function discord<T>(env: Env, path: string, init: { method: string; body?: unknown }): Promise<T> {
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    method: init.method,
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { code?: number };
+    throw new DiscordError(res.status, err.code);
+  }
+  return (await res.json()) as T;
+}
+
+/** Limits for one forwarded batch (the app groups lines every few seconds). */
+const NOTIFY_MAX_LINES = 25;
+const NOTIFY_MAX_LINE = 300;
+
+/**
+ * Chat forwarding from the app: DMs the signed-in officer (and only them) the lines their app sends,
+ * e.g. tells received while they're away. Nothing is stored and the lines are never logged: they
+ * go straight from the request into one Discord DM.
+ */
+async function handleNotify(request: Request, env: Env): Promise<Response> {
+  const viewer = await getAppViewer(request, env, nowSeconds()).catch(() => null);
+  if (!viewer) return json({ ok: false, reason: "discord" }, { status: 502 });
+  if (!viewer.ok) return json({ ok: false, reason: "signin" }, { status: viewer.status });
+
+  let body: { lines?: unknown };
+  try {
+    body = (await request.json()) as { lines?: unknown };
+  } catch {
+    return json({ ok: false, reason: "bad" }, { status: 400 });
+  }
+  const lines = Array.isArray(body.lines) ? body.lines : [];
+  if (!lines.length || lines.length > NOTIFY_MAX_LINES) return json({ ok: false, reason: "bad" }, { status: 400 });
+  const text = lines.map((l) => String(l ?? "").replace(/[\r\n]+/g, " ").slice(0, NOTIFY_MAX_LINE));
+
+  // Split into Discord-sized messages (2,000 characters), at most 3
+  const messages: string[] = [];
+  let current = "";
+  for (const t of text) {
+    const next = current ? `${current}\n${t}` : t;
+    if (next.length > 1900) { messages.push(current); current = t; } else current = next;
+  }
+  if (current) messages.push(current);
+
+  try {
+    const dm = await discord<{ id: string }>(env, "/users/@me/channels", { method: "POST", body: { recipient_id: viewer.session.uid } });
+    for (const content of messages.slice(0, 3)) {
+      await discord(env, `/channels/${dm.id}/messages`, { method: "POST", body: { content, allowed_mentions: { parse: [] } } });
+    }
+  } catch (err) {
+    // Only the status is logged, never the message lines
+    const status = err instanceof DiscordError ? err.status : 0;
+    const code = err instanceof DiscordError ? err.code : undefined;
+    console.warn(`Chat forwarding DM failed (Discord ${status}${code ? `, code ${code}` : ""})`);
+    if (code === 50007) return json({ ok: false, reason: "dm_closed" }, { status: 409 });
+    return json({ ok: false, reason: "discord" }, { status: 502 });
+  }
+  return json({ ok: true, sent: text.length });
+}
+
 const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
   pirate: e.pirate,
   ocean: e.ocean,
@@ -235,6 +304,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
   if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
   if (request.method === "POST" && pathname === "/api/blocklist/change") return handleBlocklistChange(request, env);
+  if (request.method === "POST" && pathname === "/api/notify") return handleNotify(request, env);
   if (request.method === "GET" && pathname === "/health") return json({ ok: true });
   if (request.method === "GET" && pathname === "/") {
     return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });

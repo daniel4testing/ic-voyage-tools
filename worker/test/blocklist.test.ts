@@ -461,3 +461,64 @@ describe("blocklist changes from the app", () => {
     expect(await listActive(e.DB, null, now())).toHaveLength(0);
   });
 });
+
+describe("chat forwarding to Discord DMs", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const env = () => ({
+    DB: fakeD1(), DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k",
+    DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: "session-secret",
+  });
+  const now = () => Math.floor(Date.now() / 1000);
+  const token = (kind: "app" | "web" = "app") => signSession({ uid: "42", name: "Officer", exp: now() + 3600, checked: now(), kind }, "session-secret");
+  const sent: { url: string; body: any }[] = [];
+  function discordFake(closed = false) {
+    sent.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      sent.push({ url, body });
+      if (url.endsWith("/users/@me/channels")) return new Response(JSON.stringify({ id: "dm1" }), { status: 200 });
+      if (closed) return new Response(JSON.stringify({ code: 50007, message: "Cannot send messages to this user" }), { status: 403 });
+      return new Response("{}", { status: 200 });
+    }));
+  }
+  const notify = async (e: ReturnType<typeof env>, lines: unknown, kind: "app" | "web" = "app") =>
+    worker.fetch(new Request("https://x/api/notify", { method: "POST", headers: { Authorization: `Bearer ${await token(kind)}`, "Content-Type": "application/json" }, body: JSON.stringify({ lines }) }), e);
+
+  it("DMs the signed-in officer, and only them, with pings switched off", async () => {
+    discordFake();
+    const log = vi.spyOn(console, "warn"); const info = vi.spyOn(console, "log");
+    const res = await notify(env(), ['💬 Tange tells ye: "are you running @everyone?"', "⚓ Quillfin applied for the job"]);
+    expect(res.status).toBe(200);
+    expect(sent[0].body).toEqual({ recipient_id: "42" });
+    expect(sent[1].body.content).toContain("Tange tells ye");
+    expect(sent[1].body.allowed_mentions).toEqual({ parse: [] });
+    // Nothing about the messages is written to the logs
+    expect([...log.mock.calls, ...info.mock.calls].flat().join(" ")).not.toContain("Tange");
+    log.mockRestore(); info.mockRestore();
+  });
+
+  it("says when the officer doesn't accept DMs, without logging the lines", async () => {
+    discordFake(true);
+    const log = vi.spyOn(console, "warn");
+    const res = await notify(env(), ["secret line"]);
+    expect(await res.json()).toEqual({ ok: false, reason: "dm_closed" });
+    expect(log.mock.calls.flat().join(" ")).not.toContain("secret line");
+    log.mockRestore();
+  });
+
+  it("refuses web cookies, oversized batches and nonsense", async () => {
+    discordFake();
+    expect((await notify(env(), ["x"], "web")).status).toBe(401);
+    expect((await notify(env(), Array(26).fill("x"))).status).toBe(400);
+    expect((await notify(env(), [])).status).toBe(400);
+    expect((await notify(env(), "not a list")).status).toBe(400);
+  });
+
+  it("splits long batches into Discord-sized messages", async () => {
+    discordFake();
+    await notify(env(), Array.from({ length: 20 }, (_, i) => `${i} ${"x".repeat(280)}`));
+    const dms = sent.filter((x) => x.url.includes("/channels/dm1/messages"));
+    expect(dms.length).toBe(3);
+    for (const d of dms) expect(d.body.content.length).toBeLessThanOrEqual(2000);
+  });
+});
