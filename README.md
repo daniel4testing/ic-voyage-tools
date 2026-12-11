@@ -1,5 +1,7 @@
 # IC's Voyage Tools
 
+**Install:** from the Microsoft Store (no Windows warnings), or the installer on the Releases page. **Privacy:** see [docs/PRIVACY.md](docs/PRIVACY.md).
+
 **Officers:** the step-by-step help pages are in [docs/help](docs/help/README.md): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
 
 Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.

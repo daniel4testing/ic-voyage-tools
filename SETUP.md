@@ -157,3 +157,39 @@ Update zips leave out `worker/wrangler.toml` and `app/src/config.ts`, so uploadi
 - **The build fails at "Check the update signing key is set":** do step 11.
 - **The build fails while signing:** the password secret doesn't match the key. Copy both again from the file.
 - **Settings says it couldn't check for updates:** the repository must be public, and the newest release must be a normal release (not a draft or pre-release).
+
+## Microsoft Store (no virus or SmartScreen warnings)
+
+Store installs are signed by Microsoft, so Windows trusts them: no "Virus detected", no "Windows protected your PC". The GitHub installer stays available for testers, beta builds and PCs without the Store.
+
+### Once
+
+1. **Developer account (free):** go to https://storedeveloper.microsoft.com, choose **Individual developer**, and sign in with your Microsoft account. Complete the identity check it asks for.
+2. **Reserve the name:** in Partner Center, **Apps and games › + New product › MSIX or PWA app**, and reserve **IC's Voyage Tools** (or the name you want shown in the Store).
+3. **Copy the app's identity:** open the app in Partner Center › **Product management › Product identity**. Copy these three values.
+4. **Put them in GitHub as variables** (not secrets): your repository › **Settings › Secrets and variables › Actions › Variables** tab › **New repository variable**, three times:
+   - `STORE_IDENTITY_NAME` = **Package/Identity/Name** (like `12345YourName.ICsVoyageTools`)
+   - `STORE_PUBLISHER` = **Package/Identity/Publisher** (like `CN=1A2B3C4D-…`)
+   - `STORE_PUBLISHER_NAME` = **Package/Properties/PublisherDisplayName**
+   - If the reserved name isn't exactly "IC's Voyage Tools", also add `STORE_DISPLAY_NAME` with the reserved name.
+
+### Each release
+
+1. Run **Build app** with **Channel: stable** as usual. With the variables set, it also makes the Store package. Open the finished run (Actions tab) and download **microsoft-store-package** under **Artifacts**. Unzip it to get the `.msix` file.
+2. In Partner Center, open the app › **Start your submission** (first time) or **Update** (later releases).
+3. The first time, fill in each section (later releases only need **Packages**):
+   - **Pricing and availability:** Free. Markets: all. For a first test, you can choose **Private audience** under Visibility and add your own Microsoft account email, then make it public once you've tried it.
+   - **Properties:** category **Utilities & tools**. Privacy policy URL: `https://github.com/<you>/ic-voyage-tools/blob/main/docs/PRIVACY.md`.
+   - **Age ratings:** answer the questionnaire (no violence, no user-to-user chat inside the app, no purchases).
+   - **Packages:** drag in the `.msix` file.
+   - **Store listings › English:** copy the text from `docs/store/LISTING.md`, and upload the screenshots from `docs/store/`.
+   - **Submission options › Notes for certification:** paste the notes from `docs/store/LISTING.md`.
+4. **Submit to the Store.** Microsoft reviews it, usually within a few days. You get an email; it appears in the Store once approved.
+
+If certification asks about the app typing into the game, the notes already explain it; reply pointing to Grey Havens' third-party software rules.
+
+### Things to know
+
+- The Store edition's own updater is off: the Store updates it. Store users and GitHub users are separate installs with separate settings (an officer who switches signs in again and re-chooses their chat log).
+- It needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already have.
+- Store versions must be plain (like 1.4.0); beta builds aren't sent to the Store.
