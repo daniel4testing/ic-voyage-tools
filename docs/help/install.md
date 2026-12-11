@@ -1,14 +1,22 @@
 # Install the app
 
+## The easy way: Microsoft Store
+
+Install **IC's Voyage Tools** from the Microsoft Store (your flag will share the link). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.
+
+## From GitHub
+
+For testers, or PCs without the Store:
+
 1. Open the app's **Releases** page on GitHub (your flag will share the link).
 2. Under the newest version, click the file ending in **`-setup.exe`** to download it.
 3. Open the downloaded file and follow the installer. It installs just for you, so it never asks for an administrator password.
 
 After that, the app updates itself: when a new version is out, it offers **Install and restart**.
 
-## If Windows warns you
+## If Windows warns you (GitHub download)
 
-The app is new and isn't "signed" with a paid Microsoft certificate, so Windows sometimes treats it with suspicion. You may see one of these.
+The GitHub installer isn't "signed" with a paid Microsoft certificate, so Windows sometimes treats it with suspicion. The Microsoft Store version doesn't have this problem. You may see one of these.
 
 ### "Windows protected your PC" (a blue window)
 

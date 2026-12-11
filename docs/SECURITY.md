@@ -62,7 +62,7 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 |---|---|---|
 | `read_log` | Reads new lines from the chat log file | Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn't missed while you were on another pirate or the app was closed; older history isn't processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts. |
 | `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard (or which crew you're jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC. |
-| `find_client_logs` | Lists the game's client log files (`yohoho_*.log`) in `%LOCALAPPDATA%\Puzzle Pirates\app` | Only file names, sizes and dates in that one folder, newest first. The app then reads the newest ones (with `read_log` / `read_log_tail`) to find the one belonging to the pirate you follow. |
+| `find_client_logs` | Lists the game's own log files (`yohoho*.log`) in the folders the game can be installed in: `%LOCALAPPDATA%\Puzzle Pirates\app` (standard), `%APPDATA%\Three Rings Design\Puzzle Pirates` (older installs), the Puzzle Pirates folders of your Steam libraries, and a folder you chose yourself | Only file names, sizes and dates in those folders. To find Steam, it reads where Steam is installed from Windows' registry (`Software\Valve\Steam`), and Steam's own list of library folders (`steamapps\libraryfolders.vdf`); it changes nothing. The app then reads the newest logs (with `read_log` / `read_log_tail`) to find the one belonging to the pirate you follow. |
 | `find_client_windows` | Lists the titles of open windows starting with "Puzzle Pirates - " | Titles only, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean". No screenshots or window contents. |
 | `client_in_front` | Checks whether the game window is the active window | Yes or no only |
 | `idle_seconds` | How long since the last keyboard or mouse input on the PC | A number of seconds only. It doesn't record what was typed. This is how auto-actions pause when you're away. |
@@ -178,7 +178,10 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/damage.ts` | The damage counter's calculations, in the other ship's cannonballs, and the actions shared by both windows and the shortcuts |
 | `src/card.ts` | The ship card, the ship dropdown and the compact scoreboard, shared by both windows |
 | `src/shortcuts.ts` | The keyboard shortcuts: their defaults, which key combinations are allowed, and clash checks |
+| `src/edition.ts` | Whether this is the Microsoft Store edition (built with `VITE_STORE=1`). The Store edition never checks GitHub for updates: the Store updates it. |
 | `src/links.ts` | The address of the help pages (in this repository). Help links open in your web browser; the app window itself still has no internet access. |
+| `.github/store/` | How the Microsoft Store package is made: its manifest (the app's identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script |
+| `docs/PRIVACY.md` | The privacy policy (also the Store's privacy policy link) |
 | `docs/help/` | Plain-language help pages with screenshots, for officers |
 | `src/util.ts` | Small helpers for building the page and saving settings |
 | `src/ships.ts` | Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), the address of each ship's YPPedia picture, and the fallback ship drawings |
