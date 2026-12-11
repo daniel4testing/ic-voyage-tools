@@ -3,6 +3,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { STORE } from "./edition";
 import { $ } from "./util";
 
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
@@ -71,6 +72,13 @@ export async function checkForUpdate(opts: { startup?: boolean; manual?: boolean
 
 export async function setupUpdates() {
   $("app-version").textContent = await getVersion().catch(() => "");
+  if (STORE) {
+    // Installed from the Microsoft Store: the Store keeps it up to date
+    $("update-check").hidden = true;
+    $<HTMLInputElement>("auto-update").closest("label")!.hidden = true;
+    $("update-status").textContent = "Updates come from the Microsoft Store.";
+    return;
+  }
   const box = $<HTMLInputElement>("auto-update");
   box.checked = autoInstall.on;
   box.addEventListener("change", () => { autoInstall.on = box.checked; });

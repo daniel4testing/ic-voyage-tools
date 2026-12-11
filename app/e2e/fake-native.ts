@@ -10,7 +10,7 @@ export interface World {
   signedIn?: boolean;
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
-  clientLogs?: string[]; // paths in `files` that are game client logs (yohoho_*.log)
+  clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
 }
 
@@ -43,7 +43,16 @@ export async function fakeNative(page: Page, world: World) {
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
           case "find_client_windows": return g.__windows;
-          case "find_client_logs": return (w.clientLogs ?? []).map((path) => ({ path, modified_ms: Date.now(), size: (g.__files[path] ?? "").length }));
+          case "find_client_logs": {
+            // Like the real search: known places plus a chosen folder; newest session first
+            const known = [...(w.clientLogs ?? []), ...(g.__extraClientLogs ?? [])].map((x: any) => (typeof x === "string" ? { path: x } : x));
+            const chosen = a?.extra ? Object.keys(g.__files).filter((p) => p.startsWith(a.extra + "\\") && /\\yohoho[^\\]*\.log$/i.test(p)).map((path) => ({ path, place: "chosen folder" })) : [];
+            const list = [...known, ...chosen].map((f: any) => {
+              const n = /yohoho_(\d+)\.log$/i.exec(f.path);
+              return { path: f.path, place: f.place ?? "standard", modified_ms: g.__staleDates ? 0 : (f.modified ?? (n ? Number(n[1]) : Date.now())), size: (g.__files[f.path] ?? "").length, started_ms: n ? Number(n[1]) : null };
+            });
+            return list.sort((x: any, y: any) => Math.max(y.started_ms ?? 0, y.modified_ms) - Math.max(x.started_ms ?? 0, x.modified_ms));
+          }
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {

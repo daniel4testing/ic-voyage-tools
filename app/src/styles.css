@@ -416,3 +416,5 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .modal-box ul { padding-left: 1.1rem; margin: 0.5rem 0; }
 .modal-box .row { display: flex; gap: 0.9rem; align-items: center; margin-top: 0.8rem; }
 #fw-words { width: 100%; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; }
+
+.actions-line { margin: 0.25rem 0 0; font-size: 0.85rem; }

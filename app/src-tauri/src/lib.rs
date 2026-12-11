@@ -118,34 +118,129 @@ struct ClientLogFile {
     path: String,
     modified_ms: u64,
     size: u64,
+    /// When that game session started: the number in "yohoho_<number>.log" (milliseconds).
+    /// Reliable, unlike the modified date, which Windows often doesn't update while the game
+    /// has the file open, and which goes stale when the game is quiet (up to an hour).
+    /// Older clients (and possibly Steam) write a plain "yohoho.log" instead: no number.
+    started_ms: Option<u64>,
+    /// Where it was found, for Settings: "standard", "older install", "Steam" or "chosen folder".
+    place: String,
 }
 
-/// The game client's own log files ("yohoho_<number>.log", a new one each time the game starts) in
-/// %LOCALAPPDATA%\Puzzle Pirates\app, newest first. Grey Havens' rules allow reading these.
+/// Where Steam is installed, from Windows' registry (where Steam records it).
+#[cfg(windows)]
+fn steam_path() -> Option<std::path::PathBuf> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let read = |hkey: HKEY, subkey: PCWSTR, value: PCWSTR| -> Option<String> {
+        let mut buf = vec![0u16; 1024];
+        let mut size = (buf.len() * 2) as u32;
+        let r = unsafe { RegGetValueW(hkey, subkey, value, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)) };
+        if r.is_err() {
+            return None;
+        }
+        let len = (size as usize / 2).saturating_sub(1);
+        Some(String::from_utf16_lossy(&buf[..len]))
+    };
+    read(HKEY_CURRENT_USER, w!("Software\\Valve\\Steam"), w!("SteamPath"))
+        .or_else(|| read(HKEY_LOCAL_MACHINE, w!("SOFTWARE\\WOW6432Node\\Valve\\Steam"), w!("InstallPath")))
+        .map(|s| std::path::PathBuf::from(s.replace('/', "\\")))
+}
+
+#[cfg(not(windows))]
+fn steam_path() -> Option<std::path::PathBuf> {
+    None
+}
+
+/// Every Steam library folder: Steam's own, plus those listed in steamapps\libraryfolders.vdf
+/// (games can be installed on other drives).
+fn steam_libraries(steam: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut libs = vec![steam.to_path_buf()];
+    if let Ok(vdf) = std::fs::read_to_string(steam.join("steamapps").join("libraryfolders.vdf")) {
+        for line in vdf.lines() {
+            let parts: Vec<&str> = line.split('"').collect();
+            // A line like:   "path"   "D:\\SteamLibrary"
+            if parts.len() >= 4 && parts[1].eq_ignore_ascii_case("path") {
+                let p = std::path::PathBuf::from(parts[3].replace("\\\\", "\\"));
+                if !libs.contains(&p) {
+                    libs.push(p);
+                }
+            }
+        }
+    }
+    libs
+}
+
+/// The folders the game's own log can be in, with a label for each.
+fn client_log_folders(extra: Option<&str>) -> Vec<(std::path::PathBuf, &'static str)> {
+    let mut dirs = Vec::new();
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        dirs.push((std::path::Path::new(&local).join("Puzzle Pirates").join("app"), "standard"));
+    }
+    if let Ok(roaming) = std::env::var("APPDATA") {
+        // Installed before November 2025
+        dirs.push((std::path::Path::new(&roaming).join("Three Rings Design").join("Puzzle Pirates"), "older install"));
+    }
+    let mut steams: Vec<std::path::PathBuf> = steam_path().into_iter().collect();
+    for guess in ["C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam"] {
+        let g = std::path::PathBuf::from(guess);
+        if !steams.contains(&g) {
+            steams.push(g);
+        }
+    }
+    for steam in steams {
+        for lib in steam_libraries(&steam) {
+            let Ok(games) = std::fs::read_dir(lib.join("steamapps").join("common")) else { continue };
+            for game in games.filter_map(Result::ok) {
+                if game.file_name().to_string_lossy().to_lowercase().starts_with("puzzle pirates") {
+                    dirs.push((game.path(), "Steam"));
+                    dirs.push((game.path().join("app"), "Steam"));
+                }
+            }
+        }
+    }
+    if let Some(extra) = extra {
+        dirs.push((std::path::PathBuf::from(extra), "chosen folder"));
+    }
+    dirs
+}
+
+/// The game client's own log files ("yohoho_<number>.log", a new one each time the game starts, or a
+/// plain "yohoho.log") in every folder the game can be installed in: the standard folder, an older
+/// install, Steam (any library), and a folder the officer chose. Newest first. Only file names are
+/// read here. Grey Havens' rules allow reading these logs.
 #[tauri::command]
-fn find_client_logs() -> Vec<ClientLogFile> {
-    let Ok(base) = std::env::var("LOCALAPPDATA") else { return Vec::new() };
-    let folder = std::path::Path::new(&base).join("Puzzle Pirates").join("app");
-    let Ok(entries) = std::fs::read_dir(&folder) else { return Vec::new() };
-    let mut files: Vec<ClientLogFile> = entries
-        .filter_map(Result::ok)
-        .filter(|e| {
+fn find_client_logs(extra: Option<String>) -> Vec<ClientLogFile> {
+    let mut files: Vec<ClientLogFile> = Vec::new();
+    for (folder, place) in client_log_folders(extra.as_deref()) {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for e in entries.filter_map(Result::ok) {
             let name = e.file_name().to_string_lossy().to_lowercase();
-            name.starts_with("yohoho") && name.ends_with(".log")
-        })
-        .filter_map(|e| {
-            let meta = e.metadata().ok()?;
+            if !(name.starts_with("yohoho") && name.ends_with(".log")) {
+                continue;
+            }
+            let Ok(meta) = e.metadata() else { continue };
+            if !meta.is_file() {
+                continue;
+            }
             let modified_ms = meta
                 .modified()
-                .ok()?
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()?
-                .as_millis() as u64;
-            Some(ClientLogFile { path: e.path().to_string_lossy().into_owned(), modified_ms, size: meta.len() })
-        })
-        .collect();
-    files.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
-    files.truncate(8);
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let started_ms = name.strip_prefix("yohoho_").and_then(|r| r.strip_suffix(".log")).and_then(|n| n.parse::<u64>().ok());
+            let path = e.path().to_string_lossy().into_owned();
+            if files.iter().any(|f| f.path == path) {
+                continue;
+            }
+            files.push(ClientLogFile { path, modified_ms, size: meta.len(), started_ms, place: place.to_string() });
+        }
+    }
+    // Newest game session first: the session number when there is one, otherwise the file's date
+    // (a plain yohoho.log is rewritten when the game starts, so its date is at least that new).
+    files.sort_by_key(|f| std::cmp::Reverse(f.started_ms.unwrap_or(0).max(f.modified_ms)));
+    files.truncate(12);
     files
 }
 

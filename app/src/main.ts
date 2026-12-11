@@ -181,7 +181,13 @@ function renderStatusLine() {
   ];
   const clientItem = clientLogPath
     ? (clientState.puzzle ? `Game log: in a puzzle${held.length ? `, ${held.length} waiting` : ""}` : "Game log: linked")
-    : "Game log: not linked yet";
+    : `Game log: not linked yet${clientLogWaiting ? ` (${clientLogWaiting})` : ""}`;
+  const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  $("game-log").textContent = clientLogPath
+    ? `${fileName(clientLogPath)} (${clientLogPlace === "Steam" ? "Steam folder" : clientLogPlace === "chosen folder" ? "your chosen folder" : clientLogPlace === "older install" ? "older install" : "standard folder"})`
+    : `Not linked yet${clientLogWaiting ? `: ${clientLogWaiting}` : ""}`;
+  $("game-log").classList.toggle("warn", !clientLogPath);
+  $("game-log-auto-wrap").hidden = !chosenLogFolder();
   $("status-line").replaceChildren(...items.map(([t, ok]) => el("li", { className: ok ? "" : "bad", textContent: t })),
     el("li", { className: clientLogPath ? "" : "off", textContent: clientItem }));
 }
@@ -1677,22 +1683,40 @@ let clientLogGen = 0;
 const linkedPirate = () => client?.pirate ?? null;
 
 /** Finds the followed pirate's client log: one whose duty puzzles name them, or the only one in use. */
-async function findClientLog() {
-  if (clientLogChecking || Date.now() - lastClientLogSearch < 15_000) return;
+let clientLogWaiting = ""; // why it isn't linked yet, for the status line
+let clientLogPlace = ""; // where the linked log was found: standard, older install, Steam, chosen folder
+/** A folder the officer chose by hand (picking a log file): searched too, and preferred. */
+const chosenLogFolder = () => localStorage.getItem("ivt_client_log_dir");
+
+/**
+ * Finds the followed pirate's client log. Each game session writes a new "yohoho_<start time>.log":
+ * - a log whose duty puzzles name this pirate is theirs (newest first);
+ * - with one game open, the newest session's log is the one;
+ * - with two or more games open, it waits until a duty puzzle names the pirate.
+ * Also re-checks every minute after linking, to follow a restarted game to its new log.
+ */
+async function findClientLog(force = false) {
+  if (clientLogChecking || (!force && Date.now() - lastClientLogSearch < (clientLogPath ? 60_000 : 15_000))) return;
   clientLogChecking = true;
   lastClientLogSearch = Date.now();
   const gen = clientLogGen;
   try {
-    const files = await invoke<{ path: string; modified_ms: number; size: number }[]>("find_client_logs");
-    const recent = files.filter((f) => Date.now() - f.modified_ms < 15 * 60_000);
+    const all = await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
+      "find_client_logs", { extra: chosenLogFolder() });
+    // A folder chosen by hand wins, if it has logs (so a restart there is still followed)
+    const chosen = all.filter((f) => f.place === "chosen folder");
+    const files = chosen.length ? chosen : all;
+    const candidates = files.slice(0, Math.max(2, openClients.length + 1));
     let pick: string | null = null;
-    for (const f of recent) {
+    for (const f of candidates) {
       const tail = splitLines(await invoke<string>("read_log_tail", { path: f.path, maxBytes: 2 * 1024 * 1024 }).catch(() => ""));
       if (linkedPirate() && ownerFromLines(tail) === linkedPirate()) { pick = f.path; break; }
     }
-    // Only one game open and one log in use: it must be this one.
-    if (!pick && recent.length === 1 && openClients.length <= 1) pick = recent[0].path;
-    if (gen !== clientLogGen || !pick) return;
+    if (!pick && openClients.length <= 1 && candidates.length) pick = candidates[0].path;
+    clientLogWaiting = pick ? "" : !files.length ? "no game log found: use Choose the file yourself" : "do a duty puzzle so the app can tell your games apart";
+    if (gen !== clientLogGen) return;
+    clientLogPlace = files.find((f) => f.path === (pick ?? clientLogPath))?.place ?? clientLogPlace;
+    if (!pick || pick === clientLogPath) { renderStatus(); return; }
     // Read the last stretch of the file from a known position and carry on from exactly where
     // that read ended, so no line written meanwhile is skipped.
     const { size } = await invoke<{ size: number }>("read_log", { path: pick, offset: null });
@@ -1722,7 +1746,8 @@ function resetClientLog() {
 
 let readingClientLog = false;
 async function readClientLog() {
-  if (!clientLogPath) { void findClientLog(); return; }
+  void findClientLog(); // finds it, or (every minute) notices a restarted game's new log
+  if (!clientLogPath) return;
   if (readingClientLog) return;
   readingClientLog = true;
   const path = clientLogPath;
@@ -2163,6 +2188,40 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-showtab]"))
 setInterval(huntTick, 1000);
 setInterval(() => void lookupNextSkill(), 2500);
 setInterval(() => void checkAway(), 20_000);
+
+// Game log: find again, choose by hand, or back to automatic
+$("game-log-find").addEventListener("click", async () => {
+  $("game-log-msg").textContent = "Searching…";
+  await findClientLog(true);
+  $("game-log-msg").textContent = clientLogPath ? "Found." : "Not found yet. Is the game open? You can also choose the file yourself.";
+  renderStatus();
+});
+$("game-log-choose").addEventListener("click", async () => {
+  const picked = await open({ multiple: false, directory: false, title: "Choose the game's own log (yohoho.log)",
+    filters: [{ name: "Puzzle Pirates game log", extensions: ["log"] }] });
+  if (typeof picked !== "string") return;
+  const name = picked.split(/[\\/]/).pop() ?? picked;
+  const sample = await invoke<string>("read_log_tail", { path: picked, maxBytes: 64 * 1024 }).catch(() => "");
+  const looksRight = /^yohoho.*\.log$/i.test(name) && splitLines(sample).some((l) => /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}:\d{3} [A-Z]+ /.test(l));
+  if (!looksRight) {
+    $("game-log-msg").textContent = `"${name}" isn't the game's own log. It's called yohoho.log (or yohoho_ and a number), in the game's folder. For Steam: right-click Puzzle Pirates in your library › Manage › Browse local files.`;
+    $("game-log-msg").classList.add("warn");
+    return;
+  }
+  $("game-log-msg").classList.remove("warn");
+  localStorage.setItem("ivt_client_log_dir", picked.slice(0, picked.length - name.length).replace(/[\\/]$/, ""));
+  resetClientLog();
+  await findClientLog(true);
+  $("game-log-msg").textContent = clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
+  renderStatus();
+});
+$("game-log-auto").addEventListener("click", async () => {
+  localStorage.removeItem("ivt_client_log_dir");
+  resetClientLog();
+  await findClientLog(true);
+  $("game-log-msg").textContent = "Searching automatically again.";
+  renderStatus();
+});
 
 // Discord DMs
 $("fw-what").addEventListener("change", (e) => void changeForward({ what: (e.target as HTMLSelectElement).value as ForwardSettings["what"] }));
