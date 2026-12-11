@@ -158,6 +158,11 @@ export interface PayRules {
   battles: "won" | "all"; // which battles' greedies count
   excludePlanked: boolean;
   excludeLeft: boolean;
+  // Top basher bonus: extra pay for whoever got the most greedy hits
+  bonusOn?: boolean;
+  bonusAmount?: number;
+  bonusWhen?: "battle" | "pillage"; // the top of each battle, or of the whole pillage
+  bonusTies?: "each" | "split"; // a tie: everyone tied gets the bonus, or they share it
 }
 
 export const DEFAULT_RULES: PayRules = {
@@ -169,14 +174,27 @@ export const DEFAULT_RULES: PayRules = {
   battles: "won",
   excludePlanked: true,
   excludeLeft: false,
+  bonusOn: false,
+  bonusAmount: 10000,
+  bonusWhen: "pillage",
+  bonusTies: "each",
 };
 
 export interface Payout {
   pirate: string;
-  greedies: number;
-  pay: number;
+  greedies: number; // counted for pay
+  pay: number; // greedy pay plus any bonus
   note: string; // why someone gets nothing, if they don't
+  bonus?: number; // top basher bonus included in pay
+  bonusFor?: string; // e.g. "top basher" or "top basher in 2 battles"
+  live?: number; // greedies in the battle still being fought (not counted for pay yet)
 }
+
+/** The battle being fought right now (its result isn't in yet), if any. */
+export const currentBattle = (p: Pillage): Battle | null => {
+  const last = p.battles.at(-1);
+  return last && (last.result === "ongoing" || last.result === "checking") ? last : null;
+};
 
 /** Greedy hits per pirate in the battles the rules count. */
 export function countGreedies(p: Pillage, battles: PayRules["battles"]): Record<string, number> {
@@ -188,18 +206,33 @@ export function countGreedies(p: Pillage, battles: PayRules["battles"]): Record<
   return counts;
 }
 
+/**
+ * Who gets paid what. Greedies count from the battles the rules count; the battle still being fought
+ * is shown live (`live`) but only counts once its result is in. The top basher bonus goes to the
+ * qualifying pirate(s) with the most greedy hits, per battle or over the whole pillage.
+ */
 export function computePayouts(p: Pillage, rules: PayRules, self: string | null): Payout[] {
   const counts = countGreedies(p, rules.battles);
-  const rows: Payout[] = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([pirate, greedies]) => ({ pirate, greedies, pay: 0, note: "" }));
+  const now = currentBattle(p);
+  const live = now ? now.greedies : {};
+  // While a battle is being fought, "all battles" would already count it: keep it live instead.
+  if (now && rules.battles === "all") for (const [pirate, n] of Object.entries(now.greedies)) counts[pirate] = (counts[pirate] ?? 0) - n;
 
+  const names = new Set([...Object.keys(counts).filter((k) => counts[k] > 0), ...Object.keys(live)]);
+  const rows: Payout[] = [...names]
+    .map((pirate) => ({ pirate, greedies: counts[pirate] ?? 0, pay: 0, note: "", ...(live[pirate] ? { live: live[pirate] } : {}) }))
+    .sort((a, b) => (b.greedies + (b.live ?? 0)) - (a.greedies + (a.live ?? 0)) || a.pirate.localeCompare(b.pirate));
+
+  const excluded = (pirate: string): string => {
+    const status = p.crew[pirate];
+    if (self && pirate.toLowerCase() === self.toLowerCase()) return "You";
+    if (rules.excludePlanked && status === "planked") return "Planked";
+    if (rules.excludeLeft && status === "left") return "Left the ship";
+    return "";
+  };
   for (const r of rows) {
-    const status = p.crew[r.pirate];
-    if (self && r.pirate.toLowerCase() === self.toLowerCase()) r.note = "You";
-    else if (rules.excludePlanked && status === "planked") r.note = "Planked";
-    else if (rules.excludeLeft && status === "left") r.note = "Left the ship";
-    else if (r.greedies < rules.minGreedies) r.note = `Fewer than ${rules.minGreedies}`;
+    r.note = excluded(r.pirate);
+    if (!r.note && r.greedies < rules.minGreedies) r.note = r.greedies === 0 && r.live ? "This battle isn't over yet" : `Fewer than ${rules.minGreedies}`;
   }
 
   const qualifying = rows.filter((r) => !r.note);
@@ -209,7 +242,49 @@ export function computePayouts(p: Pillage, rules: PayRules, self: string | null)
     if (rules.cap > 0) pay = Math.min(pay, rules.cap);
     r.pay = Math.max(0, Math.floor(pay));
   }
+
+  // Top basher bonus (on top of greedy pay, not limited by the cap)
+  const amount = Math.max(0, Math.floor(rules.bonusAmount ?? 0));
+  if (rules.bonusOn && amount > 0) {
+    const ok = new Set(qualifying.map((r) => r.pirate));
+    const award = (tops: string[], label: string) => {
+      const each = rules.bonusTies === "split" ? Math.floor(amount / tops.length) : amount;
+      for (const t of tops) {
+        const r = rows.find((x) => x.pirate === t)!;
+        r.bonus = (r.bonus ?? 0) + each;
+        r.pay += each;
+        r.bonusFor = label;
+      }
+    };
+    const topOf = (c: Record<string, number>) => {
+      const eligible = Object.entries(c).filter(([pirate, n]) => n > 0 && ok.has(pirate));
+      const best = Math.max(0, ...eligible.map(([, n]) => n));
+      return best > 0 ? eligible.filter(([, n]) => n === best).map(([pirate]) => pirate) : [];
+    };
+    if (rules.bonusWhen === "battle") {
+      // The top greedier of each finished battle that counts gets the bonus for that battle
+      const timesTop: Record<string, number> = {};
+      for (const b of p.battles) {
+        if (b === now || (rules.battles === "won" && b.result !== "won")) continue;
+        const tops = topOf(b.greedies);
+        if (!tops.length) continue;
+        award(tops, "");
+        for (const t of tops) timesTop[t] = (timesTop[t] ?? 0) + 1;
+      }
+      for (const r of rows) if (timesTop[r.pirate]) r.bonusFor = `top basher in ${timesTop[r.pirate]} ${timesTop[r.pirate] === 1 ? "battle" : "battles"}`;
+    } else {
+      const tops = topOf(Object.fromEntries(qualifying.map((r) => [r.pirate, r.greedies])));
+      if (tops.length) award(tops, tops.length > 1 ? "top basher (tied)" : "top basher");
+    }
+  }
   return rows;
+}
+
+/** Greedies in one battle, most first: for the "This battle" view. */
+export function battleGreedies(b: Battle | null | undefined): { pirate: string; greedies: number }[] {
+  if (!b) return [];
+  return Object.entries(b.greedies).filter(([, n]) => n > 0).map(([pirate, greedies]) => ({ pirate, greedies }))
+    .sort((a, c) => c.greedies - a.greedies || a.pirate.localeCompare(c.pirate));
 }
 
 // ---------- Greedy count for vessel chat ----------

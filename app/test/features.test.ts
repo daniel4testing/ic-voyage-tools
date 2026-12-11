@@ -294,3 +294,104 @@ describe("crew panel", () => {
     expect(crewFromLines(["[19:01:00] Marrowind has come aboard.", "[20:00:00] Going aboard the Misty Roach..."]).members).toEqual({});
   });
 });
+
+import { battleGreedies, currentBattle } from "../src/pillage";
+
+describe("top basher bonus and live greedies", () => {
+  const battle = (id: number, result: "won" | "lost" | "ongoing", greedies: Record<string, number>) =>
+    ({ id, enemy: `E${id}`, startedAt: "", result, melee: true, greedies });
+  const pillage = (battles: ReturnType<typeof battle>[]): Pillage => ({ startedAt: "19:00:00", ended: false, crew: {}, battles });
+  const rules = { ...DEFAULT_RULES, rate: 1000 };
+  const pay = (p: Pillage, r: Partial<typeof DEFAULT_RULES>) =>
+    Object.fromEntries(computePayouts(p, { ...rules, ...r }, "Pengybr").map((x) => [x.pirate, x.pay]));
+
+  it("whole pillage: the top greedier gets the bonus on top of greedy pay", () => {
+    const p = pillage([battle(1, "won", { Marrowind: 3, Seaspray: 1 }), battle(2, "won", { Seaspray: 1, Marrowind: 1 })]);
+    expect(pay(p, { bonusOn: true, bonusAmount: 10000, bonusWhen: "pillage" })).toEqual({ Marrowind: 14000, Seaspray: 2000 });
+  });
+
+  it("each battle: the top greedier of every finished, counted battle gets it", () => {
+    const p = pillage([battle(1, "won", { Marrowind: 3, Seaspray: 1 }), battle(2, "won", { Seaspray: 2, Marrowind: 1 }), battle(3, "lost", { Seaspray: 5 })]);
+    const rows = computePayouts(p, { ...rules, bonusOn: true, bonusAmount: 5000, bonusWhen: "battle" }, null);
+    expect(Object.fromEntries(rows.map((r) => [r.pirate, r.pay]))).toEqual({ Marrowind: 9000, Seaspray: 8000 }); // lost battle not counted
+    expect(rows.find((r) => r.pirate === "Marrowind")?.bonusFor).toBe("top basher in 1 battle");
+  });
+
+  it("ties: everyone tied gets the full bonus, or they share it", () => {
+    const p = pillage([battle(1, "won", { Marrowind: 2, Seaspray: 2 })]);
+    expect(pay(p, { bonusOn: true, bonusAmount: 10000, bonusTies: "each" })).toEqual({ Marrowind: 12000, Seaspray: 12000 });
+    expect(pay(p, { bonusOn: true, bonusAmount: 10000, bonusTies: "split" })).toEqual({ Marrowind: 7000, Seaspray: 7000 });
+  });
+
+  it("you (and excluded pirates) never get the bonus; the cap doesn't limit it", () => {
+    const p = pillage([battle(1, "won", { Pengybr: 9, Marrowind: 2, Grimwake: 3 })]);
+    p.crew = { Grimwake: "planked" };
+    expect(pay(p, { bonusOn: true, bonusAmount: 10000, cap: 1000 })).toEqual({ Pengybr: 0, Grimwake: 0, Marrowind: 11000 });
+  });
+
+  it("the battle being fought shows live, but only counts once it's won", () => {
+    const p = pillage([battle(1, "won", { Marrowind: 1 }), battle(2, "ongoing", { Marrowind: 2, Quillfin: 1 })]);
+    const rows = computePayouts(p, rules, null);
+    expect(rows.map((r) => [r.pirate, r.greedies, r.live ?? 0, r.pay])).toEqual([["Marrowind", 1, 2, 1000], ["Quillfin", 0, 1, 0]]);
+    expect(rows[1].note).toBe("This battle isn't over yet");
+    expect(currentBattle(p)?.id).toBe(2);
+    expect(battleGreedies(currentBattle(p))).toEqual([{ pirate: "Marrowind", greedies: 2 }, { pirate: "Quillfin", greedies: 1 }]);
+    // With "all battles", the battle in progress still waits until it's over
+    expect(computePayouts(p, { ...rules, battles: "all" }, null).map((r) => [r.pirate, r.greedies, r.live ?? 0])).toEqual([["Marrowind", 1, 2], ["Quillfin", 0, 1]]);
+  });
+});
+
+import { DEFAULT_FORWARD, forwardLine, forwardingOn, mentions, parseWords, takeBatch } from "../src/forward";
+import { parseLine as parse2 } from "../src/logparse";
+
+describe("forwarding chat to Discord", () => {
+  const s = (over: Partial<typeof DEFAULT_FORWARD>) => ({ ...DEFAULT_FORWARD, consent: 1, ...over });
+  const line = (l: string, over: Partial<typeof DEFAULT_FORWARD>, self = "Pengybr") => forwardLine(parse2(l)!, s(over), self);
+
+  it("reads chat channels and who attacked whom", () => {
+    expect(parse2('[21:00:00] Omnii trade chats, "selling 17 pete trinkets 90k"')).toMatchObject({ kind: "chat", channel: "trade", pirate: "Omnii", text: "selling 17 pete trinkets 90k" });
+    expect(parse2('[21:00:00] Elerrina officer chats, "spoon"')).toMatchObject({ kind: "chat", channel: "officer" });
+    expect(parse2("[22:35:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!")).toMatchObject({ kind: "battleStart", attacked: true });
+    expect(parse2("[22:35:00] You intercepted the Xebec 'Greedy Shiner'!")).toMatchObject({ kind: "battleStart", attacked: false });
+  });
+
+  it("follows the 'what to send' setting", () => {
+    const tell = '[12:00:00] Tange tells ye, "are you running the 8pm pilly?"';
+    const job = "[12:01:00] Quillfin has applied for the posted job.";
+    expect(line(tell, { what: "off" })).toBeNull();
+    expect(line(tell, { what: "tells" })).toBe('💬 **Tange** tells ye: are you running the 8pm pilly?');
+    expect(line(job, { what: "tells" })).toBeNull();
+    expect(line(job, { what: "alerts" })).toBe("📝 **Quillfin** applied for the posted job");
+    expect(line("[22:35:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!", { what: "alerts" })).toContain("attacked");
+    expect(line("[22:35:00] You intercepted the Xebec 'Greedy Shiner'!", { what: "alerts" })).toBeNull(); // you started it
+  });
+
+  it("trade and global chat when ticked; watched words from any channel; never your own lines", () => {
+    const trade = '[21:00:00] Omnii trade chats, "selling 17 pete trinkets"';
+    const glob = '[21:00:00] Naploen global chats, "anyone up for SMH tonight?"';
+    const officer = '[21:00:00] Elerrina officer chats, "Pengybr can you nav?"';
+    expect(line(trade, {})).toBeNull();
+    expect(line(trade, { trade: true })).toBe("🛒 [trade] **Omnii**: selling 17 pete trinkets");
+    expect(line(glob, { trade: true })).toBeNull();
+    expect(line(glob, { words: ["smh"] })).toContain("[global]");
+    expect(line(officer, { words: ["pengybr"] })).toContain("[officer]");
+    expect(line('[21:00:00] Pengybr global chats, "smh tonight"', { global: true, words: ["smh"] })).toBeNull();
+  });
+
+  it("matches whole words only, any case", () => {
+    expect(mentions("Running SMH at 8!", ["smh"])).toBe(true);
+    expect(mentions("smhs everywhere", ["smh"])).toBe(false);
+    expect(mentions("need a nav (DNav)", ["dnav"])).toBe(true);
+    expect(parseWords("SMH, jobbing ;Pengybr, a, smh")).toEqual(["smh", "jobbing", "pengybr"]);
+  });
+
+  it("is off until something is chosen, and cuts floods short", () => {
+    expect(forwardingOn(DEFAULT_FORWARD)).toBe(false);
+    expect(forwardingOn({ ...DEFAULT_FORWARD, words: ["smh"] })).toBe(true);
+    const q = Array.from({ length: 50 }, (_, i) => `line ${i}`);
+    const batch = takeBatch(q, 20);
+    expect(batch).toHaveLength(20);
+    expect(batch[19]).toBe("…and 31 more lines (too many to send at once)");
+    expect(q).toHaveLength(0);
+  });
+});

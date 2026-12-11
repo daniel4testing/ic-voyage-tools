@@ -7,7 +7,7 @@ export type LogEvent =
   | { kind: "left"; pirate: string; time: string }
   | { kind: "planked"; pirate: string; by: string; time: string }
   | { kind: "pillageStart"; time: string }
-  | { kind: "battleStart"; enemy: string; shipType: string; time: string }
+  | { kind: "battleStart"; enemy: string; shipType: string; time: string; attacked?: boolean }
   | { kind: "melee"; enemy: string; grappler: string; time: string }
   | { kind: "greedy"; pirate: string; target: string; time: string }
   | { kind: "plundered"; amount: number; time: string }
@@ -27,6 +27,7 @@ export type LogEvent =
   | { kind: "peteStart"; time: string }
   | { kind: "peteEnd"; time: string }
   | { kind: "tell"; pirate: string; text: string; time: string }
+  | { kind: "chat"; channel: "global" | "trade" | "officer" | "battle"; pirate: string; text: string; time: string }
   | { kind: "session"; time: string };
 
 /** The events that can raise a blocklist warning. */
@@ -59,7 +60,9 @@ const rules: Rule[] = [
   [/^The purser is checking a manifest\. Stand by\.$/, (_m, time) => ({ kind: "peteStart", time })],
   [/^Manifest checked\.$/, (_m, time) => ({ kind: "peteEnd", time })],
   [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],
-  [/^You (?:have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[1], enemy: m[2], time })],
+  // Public chat channels (only read for forwarding to Discord, if the officer turns that on)
+  [new RegExp(`^${NAME} (global|trade|officer|battle) chats, "(.*)"$`), (m, time) => ({ kind: "chat", channel: m[2] as "global", pirate: m[1], text: m[3], time })],
+  [/^You (have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[2], enemy: m[3], time, attacked: m[1] !== "intercepted" })],
   [/^(.+) has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", grappler: m[1], enemy: m[2], time })],
   [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],
   [/^Ye received [\d,]+ pieces of eight as your initial cut of the booty!$/, (_m, time) => ({ kind: "initialCut", time })],

@@ -70,6 +70,10 @@ export async function fakeNative(page: Page, world: World) {
             if (body.action === "reason") g.__blocklist[i].reason = body.reason;
             return { status: 200, body: JSON.stringify({ ok: true, posted: true, pirate: body.pirate }) };
           }
+          case "discord_notify": {
+            (g.__dms ??= []).push(JSON.parse(a.json).lines);
+            return g.__notifyReply ?? { status: 200, body: JSON.stringify({ ok: true, sent: JSON.parse(a.json).lines.length }) };
+          }
           case "dock_to_client": return "docked";
           case "idle_seconds": return g.__idle ?? 1;
           case "fetch_pirate_page": {
@@ -79,6 +83,7 @@ export async function fakeNative(page: Page, world: World) {
           }
           case "plugin:app|version": return "1.0.0";
           case "plugin:dialog|message": return "Ok"; // the person clicks OK on confirm dialogs
+          case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
           default: return null;
         }
       },

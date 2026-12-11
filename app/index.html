@@ -37,6 +37,21 @@
     </span>
   </div>
 
+  <div id="consent" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="modal-box">
+      <h1 id="consent-title">Sending chat to your Discord</h1>
+      <p>When you turn this on, the app sends the chat you choose (tells, alerts, trade or global chat, or chat with your words) <b>to your own Discord DMs</b>, only when you're idle or in a puzzle, as you set.</p>
+      <ul>
+        <li><b>We don't store any of it.</b> The lines go from this app to the flag's server, which passes them straight to Discord as a DM to you, and keeps nothing: not the messages, and not a log of them.</li>
+        <li>Discord keeps the DMs in your DM history, like any message.</li>
+        <li>Only you get them. Tells are private messages to you, and they're only ever sent to you.</li>
+        <li>You can turn it off any time (Settings › Discord DMs › Turn it all off).</li>
+      </ul>
+      <p class="hint">You need to allow DMs from members of your flag's Discord server for the bot to reach you.</p>
+      <div class="row"><button id="consent-yes" class="primary">I agree, turn it on</button><button id="consent-no" class="link">Cancel</button></div>
+    </div>
+  </div>
+
   <main id="main-area">
     <!-- Blocklist form: shared by Warnings and Crew -->
     <section id="block-form" class="panel block-form" hidden>
@@ -108,9 +123,15 @@
       </section>
       <ol id="battles" class="battles"></ol>
 
-      <h2>Greedies</h2>
-      <table class="grid">
-        <thead><tr><th>Pirate</th><th class="num">Greedies</th><th class="num">Pay</th><th></th></tr></thead>
+      <div class="greedy-head">
+        <h2>Greedies</h2>
+        <span class="seg mini" role="group" aria-label="Show greedies for">
+          <button id="gv-battle">This battle</button><button id="gv-pillage">Whole pillage</button>
+        </span>
+      </div>
+      <p id="gv-caption" class="quiet small"></p>
+      <table class="grid" id="greedy-table">
+        <thead><tr><th>Pirate</th><th class="num">Greedies</th><th class="num gv-pay">Pay</th><th class="gv-pay"></th></tr></thead>
         <tbody id="greedy-rows"></tbody>
       </table>
       <p id="no-greedies" class="quiet">No greedy hits yet.</p>
@@ -143,6 +164,17 @@
           </label>
           <label class="check"><input id="r-planked" type="checkbox"> Skip pirates who were planked</label>
           <label class="check"><input id="r-left" type="checkbox"> Skip pirates who left the ship</label>
+          <label class="check"><input id="r-bonus" type="checkbox"> Top basher bonus</label>
+          <div id="r-bonus-rows" class="sub-rules">
+            <label>Bonus <input id="r-bonus-amount" type="number" min="0" step="1000"></label>
+            <label>For the top basher of
+              <select id="r-bonus-when"><option value="pillage">The whole pillage</option><option value="battle">Each battle</option></select>
+            </label>
+            <label>If there's a tie
+              <select id="r-bonus-ties"><option value="each">Each gets the full bonus</option><option value="split">They share it</option></select>
+            </label>
+            <p class="hint">The top basher is whoever has the most greedy hits among the pirates being paid. The bonus is added to their greedy pay (the "most per pirate" limit doesn't apply to it).</p>
+          </div>
         </div>
       </details>
 
@@ -288,7 +320,8 @@
             </select>
           </dd>
         </div>
-        <div><dt>Chat log</dt><dd><span id="log">Not chosen</span> <button id="log-btn" class="link">Choose</button></dd></div>
+        <div><dt>Chat log</dt><dd><span id="log">Not chosen</span> <button id="log-btn" class="link">Choose</button>
+          <p id="log-error" class="hint warn" hidden></p></dd></div>
         <div>
           <dt><label for="dock">Dock</label></dt>
           <dd>
@@ -315,6 +348,13 @@
       </dl>
       <h2 class="group-title">Damage counter</h2>
       <dl class="status">
+        <div>
+          <dt>Battles</dt>
+          <dd>
+            <label class="check"><input id="auto-tabs" type="checkbox"> Switch tabs automatically</label>
+            <p class="hint">Opens the Damage tab when a battle starts, and the Pillage tab 5 seconds after the grapple, to watch the greedies.</p>
+          </dd>
+        </div>
         <div>
           <dt><label for="layout">Damage layout</label></dt>
           <dd>
@@ -365,6 +405,45 @@
           </dd>
         </div>
       </dl>
+      <h2 class="group-title">Discord DMs</h2>
+      <dl class="status">
+        <div>
+          <dt><label for="fw-what">Send to Discord</label></dt>
+          <dd>
+            <select id="fw-what">
+              <option value="off">Nothing</option>
+              <option value="tells">Tells</option>
+              <option value="alerts">Tells and alerts</option>
+            </select>
+            <p class="hint">Alerts: someone applied for the job, a blocklisted pirate applied or came aboard, your ship was attacked. Sent to your own Discord DMs by the blocklist bot.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Chat</dt>
+          <dd>
+            <label class="check"><input id="fw-trade" type="checkbox"> Trade chat</label>
+            <label class="check"><input id="fw-global" type="checkbox"> Global chat</label>
+            <p class="hint">Global chat is busy (often hundreds of lines an hour). The words below are usually the better choice.</p>
+          </dd>
+        </div>
+        <div>
+          <dt><label for="fw-words">Words to watch for</label></dt>
+          <dd>
+            <input id="fw-words" type="text" maxlength="300" placeholder="e.g. Pengybr, smh, jobbing" autocomplete="off" spellcheck="false">
+            <p class="hint">Chat in any channel (global, trade, officer, battle) that uses one of these words is sent too. Separate them with commas.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>When</dt>
+          <dd>
+            <label class="check"><input id="fw-idle" type="checkbox"> When I've been idle for 3 minutes or more</label>
+            <label class="check"><input id="fw-puzzle" type="checkbox"> While I'm in a puzzle</label>
+            <p id="fw-when-hint" class="hint">"While I'm in a puzzle" needs the game's own log (Settings shows "Game log: linked").</p>
+            <p><button id="fw-test" class="link">Send a test DM</button> · <button id="fw-off" class="link">Turn it all off</button></p>
+            <p id="fw-status" class="hint"></p>
+          </dd>
+        </div>
+      </dl>
       <h2 class="group-title">Updates &amp; help</h2>
       <dl class="status">
         <div>
@@ -379,7 +458,7 @@
         <div>
           <dt>Help</dt>
           <dd>
-            <button id="diag-btn" class="link">Copy diagnostics</button>
+            <button id="help-btn" class="link">Help pages</button> · <button id="diag-btn" class="link">Copy diagnostics</button>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
           </dd>
         </div>

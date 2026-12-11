@@ -399,3 +399,20 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .rate.r4 { background: #2f3b25; color: #b7d68f; } .rate.r5 { background: #3d3a20; color: #e3cf7d; } .rate.r6 { background: #4a3520; color: #f0b36b; }
 .rate.r7 { background: #4a2433; color: #f08bb0; } .rate.r8 { background: #3a2450; color: #c9a3f5; }
 .rate.unknown { background: none; color: var(--salt); font-weight: 400; }
+
+/* Greedies: this battle / whole pillage */
+.greedy-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.greedy-head h2 { margin: 0; }
+#greedy-table.battle-view .gv-pay { display: none; }
+.live { color: var(--brass); font-size: 0.78rem; font-weight: 700; margin-left: 0.3rem; }
+.bonus-note { color: var(--good); font-size: 0.78rem; }
+.sub-rules { display: grid; gap: 0.5rem; margin-left: 1.4rem; }
+
+/* Pop-up (privacy agreement) */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; padding: 1rem; }
+.modal-box { background: var(--deck); border: 1px solid var(--brass); border-radius: 8px; padding: 1rem 1.1rem; max-width: 26rem; max-height: 90vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.modal-box h1 { font-size: 1.15rem; margin: 0 0 0.5rem; }
+.modal-box p, .modal-box li { font-size: 0.9rem; line-height: 1.45; }
+.modal-box ul { padding-left: 1.1rem; margin: 0.5rem 0; }
+.modal-box .row { display: flex; gap: 0.9rem; align-items: center; margin-top: 0.8rem; }
+#fw-words { width: 100%; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; }

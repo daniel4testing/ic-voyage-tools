@@ -64,7 +64,7 @@ test("Settings is grouped and shows a status line", async ({ page }) => {
   await fakeNative(page, world);
   await page.goto("/");
   await page.click("[data-tab=settings]");
-  await expect(page.locator(".group-title")).toHaveText(["Game & chat log", "Tabs", "Damage counter", "Warnings", "Updates & help", "Account"]);
+  await expect(page.locator(".group-title")).toHaveText(["Game & chat log", "Tabs", "Damage counter", "Warnings", "Discord DMs", "Updates & help", "Account"]);
   await expect(page.locator("#status-line li").first()).toHaveText("Game: Pengybr");
   await expect(page.locator("#status-line li.bad")).toHaveCount(0);
 });

@@ -11,10 +11,13 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, computePayouts, countGreedies, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
+import { help } from "./links";
+import { DEFAULT_FORWARD, IDLE_SECONDS, forwardLine, forwardingOn, parseWords, takeBatch, type ForwardSettings } from "./forward";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
 import { huntView, mmss, parseCounter, peteEnd, peteStart, snapToEnd, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
@@ -62,6 +65,10 @@ const settings = {
   set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
   get showTabs(): Record<"pillage" | "damage" | "crew", boolean> { return load("ivt_show_tabs", { pillage: true, damage: true, crew: true }); },
   set showTabs(v: Record<"pillage" | "damage" | "crew", boolean>) { save("ivt_show_tabs", v); },
+  get autoTabs() { return localStorage.getItem("ivt_auto_tabs") !== "off"; },
+  set autoTabs(v: boolean) { localStorage.setItem("ivt_auto_tabs", v ? "on" : "off"); },
+  get greedyView(): "battle" | "pillage" { return localStorage.getItem("ivt_greedy_view") === "battle" ? "battle" : "pillage"; },
+  set greedyView(v: "battle" | "pillage") { localStorage.setItem("ivt_greedy_view", v); },
   get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
   set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
@@ -75,6 +82,8 @@ export function noteError(where: string, message: string) {
   recentErrors.splice(15);
 }
 let lastLineReadAt: number | null = null;
+/** The chosen chat log already has chat in it (so logging is on), even before a new line arrives. */
+let logHasLines = false;
 
 /** Auto actions pause when nobody has touched the keyboard or mouse for this long (no unattended use). */
 const AWAY_AFTER_SECONDS = 5 * 60;
@@ -782,15 +791,16 @@ function renderSkillPicker() {
 
 function renderChecklist() {
   const items = [
-    { done: lastLineReadAt !== null, text: "Turn on chat logging in the game",
+    { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
-    { done: !!getToken(), text: "Sign in with Discord", how: "Use the Sign in button below." },
-    { done: !!settings.logPath, text: client ? `Choose ${client.pirate}'s chat log` : "Choose your chat log", how: "", action: "Choose", run: () => void chooseLog() },
+    { done: !!getToken(), text: "Sign in with Discord", how: "Use the Sign in button below.", page: "sign-in" },
+    { done: !!settings.logPath, text: client ? `Choose ${client.pirate}'s chat log` : "Choose your chat log", how: "", action: "Choose", run: () => void chooseLog(), page: "chat-log" },
     { done: !!client, text: "Open Puzzle Pirates", how: "The app finds the game window by itself." },
-    { done: settings.dock !== "off", text: "Dock the app beside the game (optional)", how: "", action: "Settings", run: () => showTab("settings") },
-  ];
+    { done: settings.dock !== "off", text: "Dock the app beside the game (optional)", how: "", action: "Settings", run: () => showTab("settings"), page: "setup" },
+  ] as { done: boolean; text: string; how: string; action?: string; run?: () => void; page?: string }[];
   const hidden = localStorage.getItem("ivt_checklist_hidden") === "1";
-  $("checklist").hidden = hidden || items.every((i) => i.done);
+  // The dock step is optional: the list goes away once the required steps are done
+  $("checklist").hidden = hidden || items.filter((i) => !i.text.includes("(optional)")).every((i) => i.done);
   $("checklist-items").replaceChildren(...items.map((i) => {
     const li = el("li", { className: i.done ? "done" : "" }, el("span", { className: "tick", textContent: i.done ? "✓" : "○" }));
     const body = el("span", {}, i.text);
@@ -799,6 +809,12 @@ function renderChecklist() {
     if (!i.done && i.action) {
       const b = el("button", { className: "link small", textContent: i.action });
       b.addEventListener("click", i.run!);
+      li.append(b);
+    }
+    const url = i.page ? help(i.page) : null;
+    if (!i.done && url) {
+      const b = el("button", { className: "link small", textContent: "How?" });
+      b.addEventListener("click", () => void openUrl(url));
       li.append(b);
     }
     return li;
@@ -852,6 +868,9 @@ function renderAlerts() {
 let catchingUp = false;
 
 function raise(alert: Alert) {
+  if (!catchingUp && fw.what === "alerts") {
+    queueForward(`🚫 Blocklisted **${alert.pirate}** ${alert.kind === "boarded" ? "came aboard" : "applied for the job"} (listed: ${alert.reason})`, alert.time);
+  }
   noteAway("warn", `${alert.pirate} ${alert.kind === "boarded" ? "came aboard" : "applied for the job"} (on the blocklist)`);
   if (catchingUp) {
     // An old line: list it, but no sound, flashing or auto-plank.
@@ -970,18 +989,43 @@ function renderPillage() {
   }));
 
   const rows = computePayouts(p, rules, client?.pirate ?? null);
-  $("greedy-rows").replaceChildren(...rows.map((r) => {
-    const st = paid[r.pirate] !== undefined ? { cls: "paid", text: "Paid" } : payStatus[r.pirate]
-      ? { cls: payStatus[r.pirate].state, text: payStatus[r.pirate].state === "failed" ? payStatus[r.pirate].note ?? "Failed" : payStatus[r.pirate].state === "sending" ? "Sending…" : "Waiting for game" }
-      : { cls: "", text: "" };
-    return el("tr", {},
-      el("td", {}, r.pirate, ...(r.note ? [el("div", { className: "note", textContent: r.note })] : [])),
-      el("td", { className: "num", textContent: String(r.greedies) }),
-      el("td", { className: "num", textContent: r.pay ? poe(r.pay) : "–" }),
-      el("td", { className: `st ${st.cls}`, textContent: st.text }),
-    );
-  }));
-  $("no-greedies").hidden = rows.length > 0;
+  const view = settings.greedyView;
+  $("gv-battle").classList.toggle("on", view === "battle");
+  $("gv-pillage").classList.toggle("on", view === "pillage");
+  $("greedy-table").classList.toggle("battle-view", view === "battle");
+  const now = currentBattle(p);
+  if (view === "battle") {
+    // The battle being fought (or the last one): greedies update live as they happen
+    const b = now ?? battles.at(-1) ?? null;
+    const list = battleGreedies(b);
+    $("gv-caption").textContent = !b ? "No battle yet." : now ? `Battle vs ${b.enemy}, in progress: counting live.` : `Last battle, vs ${b.enemy} (${RESULT_TEXT[b.result].toLowerCase()}).`;
+    $("greedy-rows").replaceChildren(...list.map((r) => el("tr", {},
+      el("td", {}, r.pirate), el("td", { className: "num", textContent: String(r.greedies) }))));
+    $("no-greedies").hidden = list.length > 0;
+  } else {
+    const liveTotal = rows.reduce((s2, r) => s2 + (r.live ?? 0), 0);
+    $("gv-caption").textContent = now
+      ? `Battle vs ${now.enemy} in progress: its greedies show as "+N now" and count for pay once ${rules.battles === "won" ? "it's won" : "it's over"}.`
+      : "";
+    $("gv-caption").hidden = !now || liveTotal === 0;
+    $("greedy-rows").replaceChildren(...rows.map((r) => {
+      const st = paid[r.pirate] !== undefined ? { cls: "paid", text: "Paid" } : payStatus[r.pirate]
+        ? { cls: payStatus[r.pirate].state, text: payStatus[r.pirate].state === "failed" ? payStatus[r.pirate].note ?? "Failed" : payStatus[r.pirate].state === "sending" ? "Sending…" : "Waiting for game" }
+        : { cls: "", text: "" };
+      const notes = [
+        ...(r.note ? [el("div", { className: "note", textContent: r.note })] : []),
+        ...(r.bonus ? [el("div", { className: "bonus-note", textContent: `Includes ${poe(r.bonus)} bonus: ${r.bonusFor}` })] : []),
+      ];
+      return el("tr", {},
+        el("td", {}, r.pirate, ...notes),
+        el("td", { className: "num" }, String(r.greedies), ...(r.live ? [el("span", { className: "live", textContent: `+${r.live} now` })] : [])),
+        el("td", { className: "num gv-pay", textContent: r.pay ? poe(r.pay) : "–" }),
+        el("td", { className: `st gv-pay ${st.cls}`, textContent: st.text }),
+      );
+    }));
+    $("no-greedies").hidden = rows.length > 0;
+  }
+  $("gv-caption").hidden = $("gv-caption").textContent === "";
 
   const toPay = rows.filter((r) => r.pay > 0 && paid[r.pirate] === undefined);
   const total = toPay.reduce((s, r) => s + r.pay, 0);
@@ -992,6 +1036,7 @@ function renderPillage() {
   $("stop-btn").hidden = !paying;
   $("r-rate-row").hidden = rules.mode !== "perGreedy";
   $("r-pot-row").hidden = rules.mode !== "pot";
+  $("r-bonus-rows").hidden = !rules.bonusOn;
 }
 
 function waitForPayment(pirate: string, amount: number): Promise<{ ok: boolean; note?: string }> {
@@ -1065,6 +1110,27 @@ function bindRules() {
   };
   sel("r-mode", "mode"); num("r-rate", "rate"); num("r-pot", "pot"); num("r-min", "minGreedies"); num("r-cap", "cap");
   sel("r-battles", "battles"); box("r-planked", "excludePlanked"); box("r-left", "excludeLeft");
+  box("r-bonus", "bonusOn"); num("r-bonus-amount", "bonusAmount"); sel("r-bonus-when", "bonusWhen"); sel("r-bonus-ties", "bonusTies");
+}
+
+// ---------- Switching tabs automatically during battles ----------
+
+let autoTabTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Battle starts: Damage. Grapple: Pillage, after a delay. Only in Pillage mode, only to tabs that are
+ * shown, and never away from Settings (someone may be in the middle of changing something).
+ */
+function autoTab(tab: "damage" | "pillage", delayMs = 0) {
+  if (!settings.autoTabs || settings.mode !== "pillage") return;
+  if (autoTabTimer) clearTimeout(autoTabTimer);
+  const go = () => {
+    autoTabTimer = null;
+    if (activeTab === "settings" || activeTab === tab) return;
+    if (tab === "pillage" && activeTab !== "damage") return; // only move on from the damage counter
+    if (document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${tab}"]`)?.hidden) return;
+    showTab(tab);
+  };
+  if (delayMs) autoTabTimer = setTimeout(go, delayMs); else go();
 }
 
 // ---------- Damage counter ----------
@@ -1429,6 +1495,9 @@ async function readLog() {
       // Where are we now? Check the log's end for the vessel and any battle still going.
       const tail = splitLines(await invoke<string>("read_log_tail", { path, maxBytes: 512 * 1024 }).catch(() => ""));
       if (stale()) return;
+      const hadLines = logHasLines;
+      logHasLines = tail.some((l) => parseLine(l) !== null || /^\[\d\d:\d\d:\d\d\] /.test(l));
+      if (logHasLines !== hadLines) renderStatus();
       setAboard(aboardFromLines(tail));
       crew = crewFromLines(tail);
       save(keyed("ivt_crew"), crew);
@@ -1472,6 +1541,10 @@ async function readLog() {
           else if (event.kind === "applied") noteAway("job", `${event.pirate} applied for the job`);
           break;
         }
+        case "melee":
+          // Grappled: after a moment, show the Pillage tab to watch the greedies come in
+          if (!catchingUp) autoTab("pillage", 5000);
+          break;
         case "planked":
           confirmPlank(event.pirate, event.by);
           alertMaker.forget(event.pirate);
@@ -1482,6 +1555,7 @@ async function readLog() {
           break;
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
+          if (!catchingUp) autoTab("damage");
           break;
         case "session":
         case "ferry":
@@ -1523,6 +1597,7 @@ async function readLog() {
       }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
+      if (!catchingUp) forwardEvent(event);
       const nc = nextCrew(crew, event);
       if (nc !== crew) { crew = nc; crewChanged = true; }
     }
@@ -1542,9 +1617,46 @@ async function readLog() {
   }
 }
 
+/** Why a file can't be the chat log, or null if it looks like one. */
+async function notAChatLog(path: string): Promise<string | null> {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  if (/\.(exe|msi|lnk|dll|bat|cmd|zip|7z|rar|jar|png|jpe?g|gif|bmp|pdf|docx?|xlsx?|html?|ini|url)$/i.test(name)) {
+    return `"${name}" isn't a chat log. That's the file Puzzle Pirates writes your chat to, which you named when you turned on chat logging in the game.`;
+  }
+  let sample = "";
+  try {
+    sample = await invoke<string>("read_log_tail", { path, maxBytes: 64 * 1024 });
+  } catch (e) {
+    return `That file can't be read: ${String(e)}`;
+  }
+  if (!sample.trim()) return null; // a brand-new chat log can be empty: it fills as you play
+  const lines = splitLines(sample).slice(-400);
+  const binary = sample.includes("\u0000") || (sample.match(/\uFFFD/g)?.length ?? 0) > 20;
+  const logLike = lines.filter((l) => /^\[\d\d:\d\d:\d\d\] |^={4,} \d{4}\/\d{1,2}\/\d{1,2} ={4,}/.test(l)).length;
+  if (binary || logLike === 0) {
+    return `"${name}" doesn't look like a Puzzle Pirates chat log (its lines should start with a time, like [21:04:12]).`;
+  }
+  return null;
+}
+
 async function chooseLog() {
-  const picked = await open({ multiple: false, directory: false, title: "Choose your Puzzle Pirates chat log" });
+  const picked = await open({ multiple: false, directory: false, title: "Choose your Puzzle Pirates chat log (not the game itself)" });
   if (typeof picked !== "string") return;
+  const problem = await notAChatLog(picked);
+  const box = $("log-error");
+  if (problem) {
+    box.textContent = `${problem} Not changed. `;
+    const url = help("chat-log");
+    if (url) {
+      const b = el("button", { className: "link small", textContent: "How to find your chat log" });
+      b.addEventListener("click", () => void openUrl(url));
+      box.append(b);
+    }
+    box.hidden = false;
+    noteError("chat log", problem);
+    return;
+  }
+  box.hidden = true;
   rememberOffset(true);
   settings.logPath = picked;
   restartLog();
@@ -1701,6 +1813,101 @@ setInterval(() => {
   if (held.length && Date.now() - held[0].at > HOLD_LIMIT_MS) { clientState = { ...clientState, puzzle: null }; releaseHeld("time limit"); }
 }, 30_000);
 
+// ---------- Sending chat to Discord DMs (opt-in) ----------
+// Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
+// this officer and keeps nothing. Only sent while idle or in a puzzle, as the officer chose.
+
+let fw: ForwardSettings = load("ivt_forward", DEFAULT_FORWARD);
+const fwQueue: string[] = [];
+let idleNow = false;
+let fwStatus = "";
+let fwSending = false;
+const saveFw = () => save("ivt_forward", fw);
+const fwActive = () => fw.consent !== null && forwardingOn(fw) && !!getToken();
+const fwNow = () => (fw.whenIdle && idleNow) || (fw.whenPuzzle && inPuzzle());
+
+function queueForward(text: string, time?: string) {
+  if (!fwActive() || !fwNow()) return;
+  fwQueue.push(`${time ? `\`${time.slice(0, 5)}\` ` : ""}${text}`);
+}
+
+function forwardEvent(e: LogEvent) {
+  if (!fwActive()) return;
+  const line = forwardLine(e, fw, client?.pirate ?? null);
+  if (line) queueForward(line, e.time);
+}
+
+async function sendLines(lines: string[]): Promise<boolean> {
+  const token = getToken();
+  if (!token) { fwStatus = "Sign in first (Warnings tab), so the bot knows who to DM."; renderForward(); return false; }
+  try {
+    const res = await invoke<{ status: number; body: string }>("discord_notify", { url: `${WORKER_URL}/api/notify`, token, json: JSON.stringify({ lines }) });
+    let data: { ok?: boolean; reason?: string } = {};
+    try { data = JSON.parse(res.body); } catch { /* not JSON */ }
+    const t = new Date().toTimeString().slice(0, 5);
+    if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
+    fwStatus = data.reason === "dm_closed"
+      ? "Discord didn't deliver it: allow DMs from members of your flag's Discord server (that server › Privacy Settings), then try again."
+      : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
+    noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
+  } catch (e) {
+    fwStatus = "Couldn't reach the server. It tries again with the next lines.";
+    noteError("discord dms", String(e).slice(0, 80));
+  }
+  renderForward();
+  return false;
+}
+
+async function flushForward() {
+  if (fwSending || !fwQueue.length) return;
+  if (!fwActive()) { fwQueue.length = 0; return; }
+  fwSending = true;
+  try { await sendLines(takeBatch(fwQueue, 20)); } finally { fwSending = false; }
+}
+
+async function checkIdle() {
+  const idle = await invoke<number>("idle_seconds").catch(() => 0);
+  idleNow = idle >= IDLE_SECONDS;
+}
+
+function renderForward() {
+  $<HTMLSelectElement>("fw-what").value = fw.what;
+  $<HTMLInputElement>("fw-trade").checked = fw.trade;
+  $<HTMLInputElement>("fw-global").checked = fw.global;
+  if (document.activeElement !== $("fw-words")) $<HTMLInputElement>("fw-words").value = fw.words.join(", ");
+  $<HTMLInputElement>("fw-idle").checked = fw.whenIdle;
+  $<HTMLInputElement>("fw-puzzle").checked = fw.whenPuzzle;
+  const status = !getToken() ? "Sign in with Discord (Warnings tab) to use this."
+    : !forwardingOn(fw) ? "Off." : !fw.whenIdle && !fw.whenPuzzle ? "On, but nothing is sent until you tick when to send." : fwStatus || "On. Lines are sent while you're " + [fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "in a puzzle" : ""].filter(Boolean).join(" or ") + ".";
+  $("fw-status").textContent = status;
+  $("fw-status").classList.toggle("warn", /didn't|Couldn't|expired|Sign in|nothing is sent/.test(status));
+}
+
+/** Changing a setting: the first time anything is turned on, ask for agreement first. */
+async function changeForward(update: Partial<ForwardSettings>) {
+  const next = { ...fw, ...update };
+  if (forwardingOn(next) && fw.consent === null) {
+    const agreed = await askConsent();
+    if (!agreed) { renderForward(); return; } // back to how it was
+    next.consent = Date.now();
+  }
+  fw = next;
+  saveFw();
+  fwStatus = "";
+  renderForward();
+}
+
+function askConsent(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const box = $("consent");
+    box.hidden = false;
+    $("consent-yes").focus();
+    const done = (ok: boolean) => { box.hidden = true; $("consent-yes").onclick = null; $("consent-no").onclick = null; resolve(ok); };
+    $("consent-yes").onclick = () => done(true);
+    $("consent-no").onclick = () => done(false);
+  });
+}
+
 // ---------- Blocklist ----------
 
 async function syncBlocklist() {
@@ -1803,6 +2010,11 @@ $("test-btn").addEventListener("click", () => {
 
 // Pillage
 bindRules();
+$("gv-battle").addEventListener("click", () => { settings.greedyView = "battle"; renderPillage(); });
+$("gv-pillage").addEventListener("click", () => { settings.greedyView = "pillage"; renderPillage(); });
+const autoTabsBox = $<HTMLInputElement>("auto-tabs");
+autoTabsBox.checked = settings.autoTabs;
+autoTabsBox.addEventListener("change", () => { settings.autoTabs = autoTabsBox.checked; });
 const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
 greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
 greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
@@ -1952,6 +2164,28 @@ setInterval(huntTick, 1000);
 setInterval(() => void lookupNextSkill(), 2500);
 setInterval(() => void checkAway(), 20_000);
 
+// Discord DMs
+$("fw-what").addEventListener("change", (e) => void changeForward({ what: (e.target as HTMLSelectElement).value as ForwardSettings["what"] }));
+$("fw-trade").addEventListener("change", (e) => void changeForward({ trade: (e.target as HTMLInputElement).checked }));
+$("fw-global").addEventListener("change", (e) => void changeForward({ global: (e.target as HTMLInputElement).checked }));
+$("fw-words").addEventListener("change", (e) => void changeForward({ words: parseWords((e.target as HTMLInputElement).value) }));
+$("fw-idle").addEventListener("change", (e) => void changeForward({ whenIdle: (e.target as HTMLInputElement).checked }));
+$("fw-puzzle").addEventListener("change", (e) => void changeForward({ whenPuzzle: (e.target as HTMLInputElement).checked }));
+$("fw-off").addEventListener("click", () => void changeForward({ what: "off", trade: false, global: false, words: [] }));
+$("fw-test").addEventListener("click", async () => {
+  if (fw.consent === null && !(await askConsent())) return;
+  if (fw.consent === null) { fw.consent = Date.now(); saveFw(); }
+  fwStatus = "Sending a test…"; renderForward();
+  if (await sendLines(["🧪 Test from IC's Voyage Tools: Discord DMs work."])) { fwStatus = "Test sent: check your Discord DMs."; renderForward(); }
+});
+setInterval(() => void checkIdle(), 10_000);
+setInterval(() => void flushForward(), 8_000);
+renderForward();
+
+// Help pages (hidden in a local build, where the repository isn't known)
+$("help-btn").hidden = !help();
+$("help-btn").addEventListener("click", () => { const url = help(); if (url) void openUrl(url); });
+
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {
   const text = summaryLines(summarize(tracker.pillage, paid)).join(" ");
@@ -1981,6 +2215,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
+    `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.trade ? " + trade" : ""}${fw.global ? " + global" : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
     `Game client log: ${clientLogPath ? `linked; ${clientState.inBattle ? `battle turn ${clientState.turn}` : "no battle"}; ${clientState.puzzle ? `in ${clientState.puzzle} puzzle` : "no puzzle"}; ${held.length} held` : "not linked"}`,
     ...(lastUpdateError ? [`Last update check error: ${lastUpdateError}`] : []),
     `Recent errors:${recentErrors.length ? "" : " none"}`,

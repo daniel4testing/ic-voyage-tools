@@ -175,6 +175,33 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     Ok(body.chars().take(400_000).collect())
 }
 
+/// Sends a batch of chat lines the officer chose to forward to the Worker, which DMs them to the
+/// officer on Discord (and stores nothing). Only an https address ending in /api/notify is accepted.
+#[tauri::command]
+async fn discord_notify(url: String, token: String, json: String) -> Result<ChangeResponse, String> {
+    if !url.starts_with("https://") || !url.ends_with("/api/notify") || url.contains('?') {
+        return Err("That isn't the forwarding address.".into());
+    }
+    if json.len() > 12_000 {
+        return Err("That batch is too long.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .post(&url)
+        .bearer_auth(token)
+        .header("Content-Type", "application/json")
+        .body(json)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = res.status().as_u16();
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(ChangeResponse { status, body })
+}
+
 /// Finds another pirate's chat log in the same folder as the log you chose before.
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
 #[tauri::command]
@@ -685,7 +712,8 @@ pub fn run() {
             enemy_action,
             blocklist_change,
             find_client_logs,
-            fetch_pirate_page
+            fetch_pirate_page,
+            discord_notify
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");
