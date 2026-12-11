@@ -1,0 +1,29 @@
+# Set up the window
+
+## Getting started list
+
+On first run, the **Warnings** tab shows a short list. Each step ticks itself off, and **How?** opens the matching help page. Once the required steps are done, the list goes away (docking is optional).
+
+![Getting started](img/getting-started.png)
+
+## Dock it beside the game
+
+**Settings › Dock** keeps the app against the left or right edge of the game window and moves it along with the game. You can resize its width; the height follows the game.
+
+## Tabs
+
+- **Warnings**: blocklist warnings.
+- **Pillage**: battles, greedies and greedy pay. In SMH mode, this becomes **Hunt**.
+- **Damage**: the damage counter.
+- **Crew**: who's aboard.
+- **Settings**.
+
+**Settings › Tabs** hides tabs you don't use. **Settings › Battles › Switch tabs automatically** opens the Damage tab when a battle starts, and the Pillage tab 5 seconds after the grapple. It never pulls you out of Settings.
+
+## Pillage or SMH
+
+The **Pillage | SMH** switch at the top changes the app for [sea monster hunts](smh.md). The app offers to switch when a hunt starts.
+
+## Damage layout and shortcuts
+
+See [The damage counter](damage.md).

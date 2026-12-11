@@ -1,0 +1,21 @@
+# IC's Voyage Tools: help
+
+Short guides for officers. No technical knowledge needed.
+
+**Getting started**
+
+1. [Install the app](install.md) (including what to do if Windows warns about it)
+2. [Find your chat log](chat-log.md) and choose it in the app
+3. [Sign in with Discord](sign-in.md) for the blocklist
+4. [Set up the window](setup.md): docking beside the game, tabs, layouts
+
+**Using it**
+
+- [Warnings and the blocklist](warnings.md): who's warned about, planking, adding pirates
+- [Pillages and greedy pay](pillage.md): live greedy counts, pay rules, the top basher bonus, paying
+- [The damage counter](damage.md)
+- [Sea monster hunts (SMH mode)](smh.md): the segment timer and gunner pay
+- [The Crew tab](crew.md): who's aboard, and jobbers' skills
+- [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
+
+**Something wrong?** See [Troubleshooting](troubleshooting.md).

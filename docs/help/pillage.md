@@ -1,0 +1,41 @@
+# Pillages and greedy pay
+
+The **Pillage** tab follows your pillage from the chat log: every battle, its result, and every greedy hit.
+
+## Greedies: this battle or the whole pillage
+
+The switch above the greedy list chooses what you see.
+
+**This battle** counts live as greedies happen in the battle being fought:
+
+![This battle](img/greedies-this-battle.png)
+
+**Whole pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
+
+![Whole pillage](img/greedies-whole-pillage.png)
+
+## Pay rules
+
+Open **Pay rules** under the list.
+
+![Pay rules](img/pay-rules.png)
+
+- **How to pay**: a set amount per greedy, or a total shared by greedies.
+- **Minimum greedies** and **most per pirate**.
+- **Count greedies from**: won battles only, or all battles.
+- **Skip** pirates who were planked or left the ship.
+- **Top basher bonus**: extra pay for whoever has the most greedy hits, for **the whole pillage** or **each battle**. In a tie, everyone tied gets the full bonus, or they share it. The bonus is added on top of greedy pay.
+
+You (the officer) are never paid.
+
+## Paying
+
+**Pay N pirates** types `/pay Name amount` into the game for each pirate, one at a time, and waits for the game's "Success" line before the next. If the game asks you to confirm a payment, confirm it there.
+
+## Greedy count in vessel chat
+
+**When a battle ends › Post the greedy count to vessel chat** posts that battle's greedies and the running total. **Post greedy count now** posts it on demand.
+
+## After the pillage
+
+When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.
