@@ -66,9 +66,13 @@ In the Pillage tab, **This pillage | History** shows finished pillages and hunts
 
 After 3 minutes without keyboard or mouse, the app starts noting what happens: tells, job applications, blocklist warnings, battle results and hunt segments. When you're back, a **While you were away** card on the Warnings tab lists them until you click **Got it**.
 
+### Officer hand-off
+
+**Pillage › Hand off this pillage** makes a code with the battles, greedies, payments and pay rules; the officer taking over pastes it in **Take over a pillage** and carries on, without paying anyone twice. See [the help page](docs/help/pillage.md#handing-over-to-another-officer).
+
 ### Discord DMs (opt-in)
 
-**Settings › Discord DMs** sends chosen chat to your own Discord DMs while you're idle (3+ minutes) and/or in a puzzle: **Tells**, or **Tells and alerts** (job applications, blocklisted pirates, your ship attacked), plus **Trade** and/or **Global** chat, and any chat with your **words to watch for**. Off by default, and you agree to a privacy note first: nothing is stored, the Worker just passes lines on to your DMs. See [the help page](docs/help/discord-dms.md).
+**Settings › Discord DMs** sends chosen chat to your own Discord DMs while you're idle (3+ minutes) and/or in a puzzle: **Tells**, or **Tells and alerts** (job applications, blocklisted pirates, your ship attacked), plus any **chat channels** you pick (crew, officer, flag, flag officer, broadcasts, battle, trade, shouts, global, local), any chat with your **words to watch for**, and an optional **warning before the game's idle logoff**. Off by default, and you agree to a privacy note first: nothing is stored, the Worker just passes lines on to your DMs. See [the help page](docs/help/discord-dms.md).
 
 ### Tabs to show
 
