@@ -87,7 +87,7 @@ test("closed DMs are explained; the test DM works; Turn it all off", async ({ pa
   await expect(page.locator("#fw-status")).toContainText("Test sent");
   await page.evaluate(() => { (window as any).__notifyReply = { status: 409, body: JSON.stringify({ ok: false, reason: "dm_closed" }) }; });
   await page.click("#fw-test");
-  await expect(page.locator("#fw-status")).toContainText("allow DMs from members");
+  await expect(page.locator("#fw-status")).toContainText("allow direct messages from members");
   await page.click("#fw-off");
   await expect(page.locator("#fw-what")).toHaveValue("off");
   await expect(page.locator("#fw-status")).toHaveText("Off.");

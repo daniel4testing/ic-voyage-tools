@@ -1847,7 +1847,7 @@ async function sendLines(lines: string[]): Promise<boolean> {
     const t = new Date().toTimeString().slice(0, 5);
     if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
     fwStatus = data.reason === "dm_closed"
-      ? "Discord didn't deliver it: allow DMs from members of your flag's Discord server (that server › Privacy Settings), then try again."
+      ? "Discord didn't deliver it: allow direct messages from members of a server you share with the bot (that server › Privacy Settings), then try again."
       : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
     noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
   } catch (e) {
