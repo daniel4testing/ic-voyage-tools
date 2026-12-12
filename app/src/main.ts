@@ -959,7 +959,15 @@ const RESULT_TEXT: Record<Battle["result"], string> = {
   ongoing: "In progress", checking: "Ending…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
 };
 
-type PayStatus = { state: "sending" | "waiting" | "failed"; note?: string };
+type PayStatus = { state: "sending" | "waiting" | "failed" | "offline"; note?: string };
+/** "Try again" for a pirate who was offline: back in the next payment. */
+function tryAgain(pirate: string) {
+  const b = el("button", { className: "link small", textContent: "Try again" });
+  b.addEventListener("click", () => { delete payStatus[pirate]; renderPillage(); });
+  return b;
+}
+/** The game said "That user is not online": left out of paying until "Try again". */
+const isOffline = (pirate: string) => payStatus[pirate]?.state === "offline";
 const payStatus: Record<string, PayStatus> = {};
 let paying = false;
 let stopPaying = false;
@@ -1031,7 +1039,7 @@ function renderPillage() {
       const owed = owedOf(r, paid);
       const ps = payStatus[r.pirate];
       const st = ps
-        ? { cls: ps.state, text: ps.state === "failed" ? ps.note ?? "Failed" : ps.state === "sending" ? "Sending…" : "Waiting for game" }
+        ? { cls: ps.state, text: ps.state === "failed" || ps.state === "offline" ? ps.note ?? "Failed" : ps.state === "sending" ? "Sending…" : "Waiting for game" }
         : paid[r.pirate] !== undefined
           ? (owed === 0 ? { cls: "paid", text: "Paid" } : { cls: "owed", text: `${poe(owed)} more owed` })
           : { cls: "", text: "" };
@@ -1043,14 +1051,14 @@ function renderPillage() {
         el("td", {}, r.pirate, ...notes),
         el("td", { className: "num" }, String(r.greedies), ...(r.live ? [el("span", { className: "live", textContent: `+${r.live} now` })] : [])),
         el("td", { className: "num gv-pay", textContent: r.pay ? poe(r.pay) : "–" }),
-        el("td", { className: `st gv-pay ${st.cls}`, textContent: st.text }),
+        el("td", { className: `st gv-pay ${st.cls}` }, st.text, ...(ps?.state === "offline" ? [" · ", tryAgain(r.pirate)] : [])),
       );
     }));
     $("no-greedies").hidden = rows.length > 0;
   }
   $("gv-caption").hidden = $("gv-caption").textContent === "";
 
-  const toPay = rows.filter((r) => owedOf(r, paid) > 0);
+  const toPay = rows.filter((r) => owedOf(r, paid) > 0 && !isOffline(r.pirate));
   const total = toPay.reduce((s, r) => s + owedOf(r, paid), 0);
   const payBtn = $<HTMLButtonElement>("pay-btn");
   payBtn.textContent = toPay.length ? `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE)` : "Nobody left to pay";
@@ -1076,7 +1084,7 @@ async function payAll() {
   // Each pirate is paid what they're still owed (pirates paid after an earlier battle get the difference)
   const rows = computePayouts(tracker.pillage, rules, client?.pirate ?? null)
     .map((r) => ({ pirate: r.pirate, amount: owedOf(r, paid) }))
-    .filter((r) => r.amount > 0);
+    .filter((r) => r.amount > 0 && !isOffline(r.pirate));
   paying = true;
   stopPaying = false;
   $("pay-status").textContent = "";
@@ -1098,12 +1106,14 @@ async function payAll() {
     renderPillage();
     const result = await waitForPayment(r.pirate, r.amount);
     if (result.ok) { delete payStatus[r.pirate]; done++; }
+    else if (/not online/i.test(result.note ?? "")) payStatus[r.pirate] = { state: "offline", note: "Offline: not paid" };
     else payStatus[r.pirate] = { state: "failed", note: result.note };
     renderPillage();
   }
   paying = false;
   const failed = Object.values(payStatus).filter((s) => s.state === "failed").length;
-  $("pay-status").textContent = `${done} paid${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
+  const offline = Object.values(payStatus).filter((s) => s.state === "offline").length;
+  $("pay-status").textContent = `${done} paid${offline ? `, ${offline} offline (not paid)` : ""}${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
   renderPillage();
 }
 

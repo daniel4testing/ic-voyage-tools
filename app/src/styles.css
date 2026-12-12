@@ -441,3 +441,5 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .guide-nav .grow { flex: 1; }
 
 .st.owed { color: var(--brass); }
+
+.st.offline { color: var(--salt); }
