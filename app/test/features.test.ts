@@ -503,3 +503,24 @@ describe("a ram hurts both ships", () => {
     expect(old.events).toHaveLength(0);
   });
 });
+
+import { summarize as summarize2, summaryLines as summaryLines2 } from "../src/pillage";
+describe("the pillage summary counts greedies like the pay rules", () => {
+  const p = {
+    startedAt: "21:11:34", endedAt: "00:40:00", ended: true, crew: {},
+    battles: [
+      { id: 1, enemy: "Hot Mummichog", startedAt: "21:20:00", result: "won" as const, melee: true, greedies: { Mollellie: 12, Starryskye: 10 }, plunder: 100 },
+      { id: 2, enemy: "Jealous Pollack", startedAt: "23:00:00", result: "lost" as const, melee: true, greedies: { Starryskye: 5, Mollellie: 0 } },
+    ],
+  };
+  it("won battles only: the same top greedier as the pay list", () => {
+    const s = summarize2(p as never, {}, "won");
+    expect([s.greedies, s.top]).toEqual([22, { pirate: "Mollellie", greedies: 12 }]);
+    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 22 greedies in won battles, top greedy: Mollellie (12).");
+  });
+  it("all battles: everything counts", () => {
+    const s = summarize2(p as never, {}, "all");
+    expect([s.greedies, s.top]).toEqual([27, { pirate: "Starryskye", greedies: 15 }]);
+    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 27 greedies, top greedy: Starryskye (15).");
+  });
+});

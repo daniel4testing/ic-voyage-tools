@@ -97,3 +97,26 @@ test("gunner pay doesn't count as greedy pay", async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => localStorage.getItem("ivt_paid:pengybr@emerald"))).toBeNull();
 });
+
+test("automatic gunner pay never pays while the officer is away from the keyboard", async ({ page }) => {
+  await page.clock.install();
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
+  await page.goto("/");
+  await page.clock.runFor(1500);
+  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n");
+  await page.clock.runFor(1500);
+  await page.click('.tabs [data-tab="hunt"]');
+  await page.fill("#sync-time", "0:20");
+  await page.click("#sync-go");
+  await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
+  await page.check("#gunner-auto");
+  // Away for 6 minutes when the segment ends: nothing is typed
+  await page.evaluate(() => { (window as any).__idle = 360; });
+  await page.clock.runFor(25_000);
+  expect(await calls(page, "game_command")).toHaveLength(0);
+  await expect(page.locator("#paycard-status")).toContainText("away from the keyboard");
+  // Back: paying by hand still works
+  await page.evaluate(() => { (window as any).__idle = 1; });
+  await page.click("#paycard-pay");
+  await expect.poll(async () => (await calls(page, "game_command")).length).toBe(1);
+});

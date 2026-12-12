@@ -342,6 +342,8 @@ export interface PillageSummary {
   plunder: number; // from won battles
   greedies: number;
   top: { pirate: string; greedies: number } | null;
+  /** Which battles the greedies were counted from: the same as the pay rules. */
+  greedyBattles?: PayRules["battles"];
   minutes: number | null;
   paid: number;
 }
@@ -351,9 +353,10 @@ const toSeconds = (t: string) => {
   return h * 3600 + m * 60 + s;
 };
 
-export function summarize(p: Pillage, paid: Record<string, number>): PillageSummary {
+/** The pillage summary. Greedies are counted the same way as the pay rules (won battles only, or all). */
+export function summarize(p: Pillage, paid: Record<string, number>, battles: PayRules["battles"] = "all"): PillageSummary {
   const won = p.battles.filter((b) => b.result === "won");
-  const counts = countGreedies(p, "all");
+  const counts = countGreedies(p, battles);
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   const start = p.startedAt ?? p.battles[0]?.startedAt ?? null;
   let minutes: number | null = null;
@@ -369,6 +372,7 @@ export function summarize(p: Pillage, paid: Record<string, number>): PillageSumm
     plunder: won.reduce((s, b) => s + (b.plunder ?? 0), 0),
     greedies: Object.values(counts).reduce((s, n) => s + n, 0),
     top: top ? { pirate: top[0], greedies: top[1] } : null,
+    greedyBattles: battles,
     minutes,
     paid: Object.values(paid).reduce((s, n) => s + n, 0),
   };
@@ -381,7 +385,7 @@ const fmtTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : 
 export function summaryLines(s: PillageSummary): string[] {
   const first = [`Pillage summary: ${s.battles} ${s.battles === 1 ? "battle" : "battles"}, ${s.won} won, ${s.lost} lost`];
   if (s.minutes !== null) first.push(`in ${fmtTime(s.minutes)}`);
-  const second = [`Plunder ${fmtPoe(s.plunder)} PoE`, `${s.greedies} ${s.greedies === 1 ? "greedy" : "greedies"}`];
+  const second = [`Plunder ${fmtPoe(s.plunder)} PoE`, `${s.greedies} ${s.greedies === 1 ? "greedy" : "greedies"}${s.greedyBattles === "won" && s.lost > 0 ? " in won battles" : ""}`];
   if (s.top) second.push(`top greedy: ${s.top.pirate} (${s.top.greedies})`);
   return [`${first.join(" ")}.`, `${second.join(", ")}.`];
 }

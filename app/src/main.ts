@@ -497,7 +497,7 @@ function segmentEnded(segment: number) {
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
   if (hunt.auto && payableGunners().length) {
-    whenFree("gunner pay", () => void payGunners(segment));
+    whenFree("gunner pay", () => void payGunners(segment, false));
   }
   renderHunt();
 }
@@ -506,10 +506,12 @@ function currentAmount(): number {
   return hunt.amount > 0 ? hunt.amount : 5000;
 }
 
-async function payGunners(segment: number) {
+async function payGunners(segment: number, manual: boolean) {
   const entry = hunt.log.find((l) => l.segment === segment);
   const who = payableGunners();
   if (!entry || paying || payingGunners || !who.length) return;
+  // Like every automatic action: never while the officer is away from the keyboard
+  if (!manual && (await isIdle())) { $("paycard-status").textContent = "Not paid automatically: you've been away from the keyboard. Use Pay when you're back."; return; }
   payingGunners = true;
   paying = true;
   $("paycard-status").textContent = "Paying…";
@@ -670,7 +672,7 @@ function recordPillage() {
   const key = `${p.startedAt ?? p.battles[0].startedAt}|${p.endedAt}`;
   if (localStorage.getItem(keyed("ivt_history_last")) === key) return;
   localStorage.setItem(keyed("ivt_history_last"), key);
-  const sum = summarize(p, paid);
+  const sum = summarize(p, paid, rules.battles);
   addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
     plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid });
 }
@@ -995,12 +997,12 @@ function renderPillage() {
   const card = $("summary-card");
   card.hidden = !p.ended || battles.length === 0;
   if (!card.hidden) {
-    const sum = summarize(p, paid);
+    const sum = summarize(p, paid, rules.battles);
     const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
     const rows: [string, string][] = [
       ["Battles", `${sum.battles} (${sum.won} won, ${sum.lost} lost)`],
       ["Plunder", `${poe(sum.plunder)} PoE`],
-      ["Greedies", sum.top ? `${sum.greedies} (top: ${sum.top.pirate}, ${sum.top.greedies})` : String(sum.greedies)],
+      [sum.greedyBattles === "won" && sum.lost > 0 ? "Greedies (won battles)" : "Greedies", sum.top ? `${sum.greedies} (top: ${sum.top.pirate}, ${sum.top.greedies})` : String(sum.greedies)],
       ...(sum.minutes !== null ? [["Time", fmtMin(sum.minutes)] as [string, string]] : []),
       ["Greedy pay sent", `${poe(sum.paid)} PoE`],
     ];
@@ -2278,7 +2280,7 @@ $("sync-seg-plus").addEventListener("click", () => { syncSegmentNo++; renderHunt
 $("sync-go").addEventListener("click", syncHunt);
 $("sync-time").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") syncHunt(); });
 $("hunt-resync").addEventListener("click", () => { resyncOpen = true; renderHunt(); $("sync-time").focus(); });
-$("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending); });
+$("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending, true); });
 $("paycard-skip").addEventListener("click", () => { if (hunt.pending !== null) skipSegment(hunt.pending); });
 const addGunner = () => {
   const n = $<HTMLInputElement>("gunner-add").value.trim();
@@ -2497,12 +2499,12 @@ $("help-btn").addEventListener("click", () => { const url = help(); if (url) voi
 
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {
-  const text = summaryLines(summarize(tracker.pillage, paid)).join(" ");
+  const text = summaryLines(summarize(tracker.pillage, paid, rules.battles)).join(" ");
   try { await navigator.clipboard.writeText(text); $("summary-status").textContent = "Copied."; }
   catch { $("summary-status").textContent = text; }
 });
 $("summary-post").addEventListener("click", async () => {
-  $("summary-status").textContent = await postLines(summaryLines(summarize(tracker.pillage, paid)), true);
+  $("summary-status").textContent = await postLines(summaryLines(summarize(tracker.pillage, paid, rules.battles)), true);
 });
 $("checklist-hide").addEventListener("click", () => { localStorage.setItem("ivt_checklist_hidden", "1"); renderStatus(); });
 
