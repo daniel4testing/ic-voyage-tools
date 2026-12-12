@@ -9,6 +9,7 @@ export interface DamageEvent {
   side: Side; // the ship that took it
   kind: HitKind;
   count: number; // 1 or 2 for shots, 1 otherwise
+  pair?: number; // a ram: both ships take it, as two linked events that are undone together
 }
 
 export interface DamageState {
@@ -67,7 +68,23 @@ export function sideView(d: DamageState, side: Side): SideView {
 }
 
 export function addHit(d: DamageState, side: Side, kind: HitKind, count = 1) {
+  if (kind === "ram") {
+    // A ram hurts both ships (each takes the other ship's ram damage): one click counts it on both
+    const pair = Math.max(0, ...d.events.map((e) => e.pair ?? 0)) + 1;
+    d.events.push({ side, kind, count, pair }, { side: other(side), kind, count, pair });
+    return;
+  }
   d.events.push({ side, kind, count });
+}
+
+/** Removes the event at i, and its other half if it's a ram on both ships. */
+function removeAt(d: DamageState, i: number) {
+  const pair = d.events[i].pair;
+  d.events.splice(i, 1);
+  if (pair !== undefined) {
+    const j = d.events.findIndex((e) => e.pair === pair);
+    if (j >= 0) d.events.splice(j, 1);
+  }
 }
 
 /** Undo the last click of this exact button (e.g. the last "Two Shots" on our ship). */
@@ -75,7 +92,7 @@ export function undoHit(d: DamageState, side: Side, kind: HitKind, count = 1): b
   for (let i = d.events.length - 1; i >= 0; i--) {
     const e = d.events[i];
     if (e.side === side && e.kind === kind && e.count === count) {
-      d.events.splice(i, 1);
+      removeAt(d, i);
       return true;
     }
   }
@@ -86,7 +103,7 @@ export function undoHit(d: DamageState, side: Side, kind: HitKind, count = 1): b
 export function undoLast(d: DamageState, side?: Side): boolean {
   for (let i = d.events.length - 1; i >= 0; i--) {
     if (!side || d.events[i].side === side) {
-      d.events.splice(i, 1);
+      removeAt(d, i);
       return true;
     }
   }

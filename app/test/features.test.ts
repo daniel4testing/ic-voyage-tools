@@ -457,3 +457,49 @@ describe("officer hand-off codes", () => {
     expect(mergePaid({ Seaspray: 5000 }, { Marrowind: 15000, Seaspray: 2000 })).toEqual({ Seaspray: 5000, Marrowind: 15000 });
   });
 });
+
+import { owedOf } from "../src/pillage";
+describe("what each pirate is still owed", () => {
+  const row = (pirate: string, pay: number) => ({ pirate, greedies: 1, pay, note: "" });
+  it("is earnings minus payments, never below zero", () => {
+    expect(owedOf(row("Monlizzy", 600), {})).toBe(600);
+    expect(owedOf(row("Monlizzy", 600), { Monlizzy: 400 })).toBe(200); // paid after an earlier battle
+    expect(owedOf(row("Monlizzy", 600), { Monlizzy: 600 })).toBe(0);
+    expect(owedOf(row("Gagne", 0), { Gagne: 200 })).toBe(0); // planked after being paid: nothing more, nothing back
+  });
+});
+
+import { addHit as addHit2, applyAction as applyAction2, damageTaken as damageTaken2, newDamage as newDamage2, undoHit as undoHit2, undoLast as undoLast2 } from "../src/damage";
+describe("a ram hurts both ships", () => {
+  const battle = () => ({ ...newDamage2(), ourShip: "sloop", enemyShip: "war-frigate" });
+  it("one click counts it on both ships, each taking the other's ram damage", () => {
+    const d = battle();
+    addHit2(d, "them", "ram");
+    expect(d.events).toHaveLength(2);
+    expect(damageTaken2(d, "us")).toBe(3); // the frigate's ram hits our sloop hard
+    expect(damageTaken2(d, "them")).toBe(0.5); // our sloop's ram barely dents the frigate
+    // Clicking it on our side is the same ram
+    const d2 = battle();
+    addHit2(d2, "us", "ram");
+    expect([damageTaken2(d2, "us"), damageTaken2(d2, "them")]).toEqual([3, 0.5]);
+  });
+  it("undo on either ship takes back the whole ram", () => {
+    const d = battle();
+    addHit2(d, "them", "shot", 2);
+    addHit2(d, "them", "ram");
+    addHit2(d, "them", "ram");
+    expect(undoHit2(d, "us", "ram")).toBe(true); // undone from the other card
+    expect(d.events.filter((e) => e.kind === "ram")).toHaveLength(2); // one ram (two halves) left
+    expect(undoLast2(d, "them")).toBe(true);
+    expect(d.events.filter((e) => e.kind === "ram")).toHaveLength(0);
+    expect(d.events).toEqual([{ side: "them", kind: "shot", count: 2 }]); // the shots are untouched
+  });
+  it("shortcuts and the enemy window count it the same way; old one-sided rams still undo", () => {
+    const d = battle();
+    applyAction2(d, { type: "hit", side: "us", kind: "ram", count: 1 });
+    expect(d.events).toHaveLength(2);
+    const old = { ...battle(), events: [{ side: "us" as const, kind: "ram" as const, count: 1 }] }; // saved by 1.4
+    expect(undoLast2(old, "us")).toBe(true);
+    expect(old.events).toHaveLength(0);
+  });
+});

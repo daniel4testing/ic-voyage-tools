@@ -125,7 +125,8 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
     const undo = el("button", { className: "undo", textContent: "↶", title: `Undo the last ${b.label.toLowerCase()}` });
     undo.setAttribute("aria-label", `Undo ${b.label.toLowerCase()}`);
     undo.addEventListener("click", () => handlers.dispatch({ type: "undo", side, kind: b.kind, count: b.count }));
-    const act = el("button", { className: `act${b.kind === "ram" ? " ram" : ""}`, textContent: b.label });
+    const act = el("button", { className: `act${b.kind === "ram" ? " ram" : ""}`, textContent: b.label,
+      ...(b.kind === "ram" ? { title: "A ram hurts both ships: one click counts it on both" } : {}) });
     act.addEventListener("click", () => handlers.dispatch({ type: "hit", side, kind: b.kind, count: b.count }));
     undos.push(undo);
     return el("div", { className: "hit-row" }, undo, act);
@@ -213,7 +214,8 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
       x.addEventListener("click", () => handlers.dispatch({ type: "hit", side, kind: b.kind, count: b.count }));
       return x;
     };
-    grid.append(btn("us"), el("span", { className: "cmp-label", textContent: b.label }), btn("them"));
+    grid.append(btn("us"), el("span", { className: "cmp-label", textContent: b.kind === "ram" ? "Ram (both)" : b.label,
+      ...(b.kind === "ram" ? { title: "A ram hurts both ships: one click counts it on both" } : {}) }), btn("them"));
   }
   const undo = (side: Side) => {
     const x = el("button", { className: `cmp-undo ${side}`, textContent: "↶ Undo" });

@@ -45,6 +45,14 @@ export async function fakeNative(page: Page, world: World) {
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
           case "find_client_windows": return g.__windows;
+          case "game_command": {
+            // Typing takes time, like the real thing (key by key): record when each starts and ends
+            const span = { start: Date.now(), end: 0, command: a.command };
+            (g.__typed ??= []).push(span);
+            if (g.__typingMs) await new Promise((r) => setTimeout(r, g.__typingMs));
+            span.end = Date.now();
+            return null;
+          }
           case "find_client_logs": {
             // Like the real search: known places plus a chosen folder; newest session first
             const known = [...(w.clientLogs ?? []), ...(g.__extraClientLogs ?? [])].map((x: any) => (typeof x === "string" ? { path: x } : x));

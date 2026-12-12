@@ -11,7 +11,7 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, greedyCountLines, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, greedyCountLines, owedOf, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
@@ -148,9 +148,18 @@ const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(ke
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
 type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string };
-/** Typed only into the followed pirate's game window, never another pirate's. */
-const gameCommand = (command: GameCommand, bringToFront: boolean) =>
-  invoke("game_command", { command, bringToFront, pirate: client?.pirate ?? null });
+/**
+ * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
+ * waits for the one before to finish typing (two at once would interleave their letters).
+ */
+let typingQueue: Promise<unknown> = Promise.resolve();
+const gameCommand = (command: GameCommand, bringToFront: boolean) => {
+  const pirate = client?.pirate ?? null; // the pirate followed when it was asked for
+  const run = () => invoke("game_command", { command, bringToFront, pirate });
+  const done = typingQueue.then(run, run);
+  typingQueue = done.catch(() => undefined);
+  return done;
+};
 
 // ---------- Tabs ----------
 
@@ -1019,9 +1028,13 @@ function renderPillage() {
       : "";
     $("gv-caption").hidden = !now || liveTotal === 0;
     $("greedy-rows").replaceChildren(...rows.map((r) => {
-      const st = paid[r.pirate] !== undefined ? { cls: "paid", text: "Paid" } : payStatus[r.pirate]
-        ? { cls: payStatus[r.pirate].state, text: payStatus[r.pirate].state === "failed" ? payStatus[r.pirate].note ?? "Failed" : payStatus[r.pirate].state === "sending" ? "Sending…" : "Waiting for game" }
-        : { cls: "", text: "" };
+      const owed = owedOf(r, paid);
+      const ps = payStatus[r.pirate];
+      const st = ps
+        ? { cls: ps.state, text: ps.state === "failed" ? ps.note ?? "Failed" : ps.state === "sending" ? "Sending…" : "Waiting for game" }
+        : paid[r.pirate] !== undefined
+          ? (owed === 0 ? { cls: "paid", text: "Paid" } : { cls: "owed", text: `${poe(owed)} more owed` })
+          : { cls: "", text: "" };
       const notes = [
         ...(r.note ? [el("div", { className: "note", textContent: r.note })] : []),
         ...(r.bonus ? [el("div", { className: "bonus-note", textContent: `Includes ${poe(r.bonus)} bonus: ${r.bonusFor}` })] : []),
@@ -1037,8 +1050,8 @@ function renderPillage() {
   }
   $("gv-caption").hidden = $("gv-caption").textContent === "";
 
-  const toPay = rows.filter((r) => r.pay > 0 && paid[r.pirate] === undefined);
-  const total = toPay.reduce((s, r) => s + r.pay, 0);
+  const toPay = rows.filter((r) => owedOf(r, paid) > 0);
+  const total = toPay.reduce((s, r) => s + owedOf(r, paid), 0);
   const payBtn = $<HTMLButtonElement>("pay-btn");
   payBtn.textContent = toPay.length ? `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE)` : "Nobody left to pay";
   payBtn.disabled = paying || toPay.length === 0;
@@ -1060,7 +1073,10 @@ function waitForPayment(pirate: string, amount: number): Promise<{ ok: boolean; 
 }
 
 async function payAll() {
-  const rows = computePayouts(tracker.pillage, rules, client?.pirate ?? null).filter((r) => r.pay > 0 && paid[r.pirate] === undefined);
+  // Each pirate is paid what they're still owed (pirates paid after an earlier battle get the difference)
+  const rows = computePayouts(tracker.pillage, rules, client?.pirate ?? null)
+    .map((r) => ({ pirate: r.pirate, amount: owedOf(r, paid) }))
+    .filter((r) => r.amount > 0);
   paying = true;
   stopPaying = false;
   $("pay-status").textContent = "";
@@ -1071,7 +1087,7 @@ async function payAll() {
     payStatus[r.pirate] = { state: "sending" };
     renderPillage();
     try {
-      await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.pay }, true);
+      await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.amount }, true);
     } catch (e) {
       payStatus[r.pirate] = { state: "failed", note: `Couldn't type: ${String(e)}` };
       noteError("pay", String(e));
@@ -1080,7 +1096,7 @@ async function payAll() {
     }
     payStatus[r.pirate] = { state: "waiting" };
     renderPillage();
-    const result = await waitForPayment(r.pirate, r.pay);
+    const result = await waitForPayment(r.pirate, r.amount);
     if (result.ok) { delete payStatus[r.pirate]; done++; }
     else payStatus[r.pirate] = { state: "failed", note: result.note };
     renderPillage();
@@ -2114,7 +2130,7 @@ $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
 $("new-pillage-btn").addEventListener("click", async () => {
-  const unpaid = computePayouts(tracker.pillage, rules, client?.pirate ?? null).some((r) => r.pay > 0 && paid[r.pirate] === undefined);
+  const unpaid = computePayouts(tracker.pillage, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
   if (unpaid && !(await confirm("Some greedies haven't been paid yet. Start a new pillage anyway?", { title: "Start a new pillage", kind: "warning" }))) return;
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();

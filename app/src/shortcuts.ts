@@ -13,11 +13,11 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "themOne", label: "Enemy: one shot", action: { type: "hit", side: "them", kind: "shot", count: 1 }, defaultKeys: "Ctrl+Alt+Digit1" },
   { id: "themTwo", label: "Enemy: two shots", action: { type: "hit", side: "them", kind: "shot", count: 2 }, defaultKeys: "Ctrl+Alt+Digit2" },
   { id: "themRock", label: "Enemy: rock / edge hit", action: { type: "hit", side: "them", kind: "rock", count: 1 }, defaultKeys: "Ctrl+Alt+Digit3" },
-  { id: "themRam", label: "Enemy: ram", action: { type: "hit", side: "them", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Digit4" },
+  { id: "themRam", label: "Ram (both ships take it)", action: { type: "hit", side: "them", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Digit4" },
   { id: "usOne", label: "Our ship: one shot", action: { type: "hit", side: "us", kind: "shot", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit1" },
   { id: "usTwo", label: "Our ship: two shots", action: { type: "hit", side: "us", kind: "shot", count: 2 }, defaultKeys: "Ctrl+Alt+Shift+Digit2" },
   { id: "usRock", label: "Our ship: rock / edge hit", action: { type: "hit", side: "us", kind: "rock", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit3" },
-  { id: "usRam", label: "Our ship: ram", action: { type: "hit", side: "us", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit4" },
+  { id: "usRam", label: "Ram (both ships take it, second key)", action: { type: "hit", side: "us", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit4" },
   { id: "undo", label: "Undo the last click", action: { type: "undoLast" }, defaultKeys: "Ctrl+Alt+KeyZ" },
 ];
 

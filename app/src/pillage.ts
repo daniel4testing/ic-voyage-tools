@@ -280,6 +280,14 @@ export function computePayouts(p: Pillage, rules: PayRules, self: string | null)
   return rows;
 }
 
+/**
+ * What each pirate is still owed: what they've earned so far, minus what they've already been paid.
+ * Paying after each battle is common, so a pirate paid earlier can be owed more after the next one.
+ */
+export function owedOf(row: Payout, paid: Record<string, number>): number {
+  return Math.max(0, row.pay - (paid[row.pirate] ?? 0));
+}
+
 /** Greedies in one battle, most first: for the "This battle" view. */
 export function battleGreedies(b: Battle | null | undefined): { pirate: string; greedies: number }[] {
   if (!b) return [];

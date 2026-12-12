@@ -392,8 +392,13 @@ fn is_safe_message(text: &str) -> bool {
 #[tauri::command(async)]
 fn game_command(command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
     let pirate = pirate.filter(|p| is_pirate_name(p));
+    // One message at a time: typing is key by key, so two at once would interleave their letters
+    let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
     win::type_into_client(&command.to_chat()?, bring_to_front, pirate.as_deref())
 }
+
+/// Held while a message is being typed into the game.
+static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Moves this window to sit against the game window's left or right edge, matching its height.
 /// Returns "docked", "flipped" (no room on that side, so the other side was used), "overlap"
