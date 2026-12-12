@@ -32,6 +32,8 @@ You (the officer) are never paid.
 
 **Pay N pirates** types `/pay Name amount` into the game for each pirate, one at a time, and waits for the game's "Success" line before the next. If the game asks you to confirm a payment, confirm it there.
 
+If the game says a pirate **isn't online**, they're marked **Offline: not paid** and left out of the next payments, so the button stops asking for them. When they're back, click **Try again** next to their name: they're included again with everything they're owed.
+
 You can pay after every battle: the app remembers how much each pirate has been paid. If they land more greedies later, the list shows **"200 more owed"** (for example) and the next payment sends only the difference.
 
 ## Greedy count in vessel chat
