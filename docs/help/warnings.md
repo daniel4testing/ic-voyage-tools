@@ -7,6 +7,13 @@ When a pirate on one of your blocklists **applies for a job** or **comes aboard*
 - **Plank now** types `/plank Name` into the game for you.
 - **Auto-plank** (Settings › Warnings) planks listed pirates by itself when they come aboard, but only while you're at the keyboard with the game (or the app) in front. If you're in a puzzle, it waits until you finish.
 - If they come straight back after being planked, you're warned again.
+- **Listed by** shows the pirate who added them to the list (never a Discord name).
+
+### Closing warnings
+
+- **✕** on a warning closes it. With two or more, **Clear all** closes them all.
+- A warning closes by itself **1 minute after the game confirms the plank**, and when you **remove the pirate** from the list.
+- Every other warning closes after **30 minutes**. Change that in **Settings › Old warnings** (15 minutes, 1 hour, or keep them until you close them).
 
 ## Your blocklists
 
@@ -14,6 +21,7 @@ When a pirate on one of your blocklists **applies for a job** or **comes aboard*
 
 - **Add a pirate** (Warnings tab), **Block** next to someone on the [Crew tab](crew.md), or **Edit reason** / **Remove** on a warning. **Undo** brings back a removed pirate.
 - **Manage lists** shows every pirate on a list, with Edit and Remove.
+- **Days** (optional) makes an entry temporary: give a number from 1 to 365. The warning says "Temporary, until …", and the pirate drops off the list by themselves when it ends. Leave Days empty to keep them until you remove them. Editing a reason keeps the end date.
 
 ### Sharing your list
 
@@ -26,5 +34,7 @@ In **Manage lists**, choose **Share this list** (you need to be [signed in](sign
 - **Stop sharing** deletes the online copy. Your list stays on your PC.
 
 ### Joining someone's list
+
+Lists and their members always show **pirate names**, never Discord names. A list made before 1.5.1 says "shared with you" until its owner opens 1.5.1 with the game running.
 
 **Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form.
