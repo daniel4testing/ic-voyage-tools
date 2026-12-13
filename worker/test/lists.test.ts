@@ -8,7 +8,7 @@ import worker from "../src/index";
 
 function fakeD1(): { db: Db; raw: Database.Database } {
   const raw = new Database(":memory:");
-  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
     bind: (...values) => statement(sql, values),
     first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
@@ -61,15 +61,16 @@ describe("shared blocklists", () => {
     // Names only, if the owner wants
     await call(people.owner, "POST", `/api/lists/${id}/settings`, { showReasons: false });
     r = await call(people.ann, "GET", `/api/lists/${id}`);
-    expect(r.data.entries[0]).toEqual({ pirate: "Saltbeard", ocean: "Emerald", addedAt: expect.any(Number) });
+    expect(r.data.entries[0]).toEqual({ pirate: "Saltbeard", ocean: "Emerald", addedAt: expect.any(Number), expiresAt: null });
     expect((await call(people.owner, "GET", `/api/lists/${id}`)).data.entries[0].reason).toBe("duplicate"); // the owner still sees them
     // Members can't edit; editors can
     expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Grimwake", ocean: "Emerald", reason: "x" })).status).toBe(403);
     await call(people.owner, "POST", `/api/lists/${id}/members`, { userId: people.ann.id, role: "editor" });
-    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "grimwake", ocean: "Emerald", reason: "Steals from the hold" })).status).toBe(200);
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "grimwake", ocean: "Emerald", reason: "Steals from the hold", by: "Annabelle" })).status).toBe(200);
     expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "remove", pirate: "Tidewalker", ocean: "Cerulean" })).status).toBe(200);
     r = await call(people.owner, "GET", `/api/lists/${id}`);
-    expect(r.data.entries.map((e: any) => [e.pirate, e.addedBy])).toEqual([["Grimwake", "Ann"], ["Saltbeard", "Pengybr"]]);
+    // "by" is the pirate name the app sent; Discord names are never sent with entries
+    expect(r.data.entries.map((e: any) => [e.pirate, e.by, e.addedBy])).toEqual([["Grimwake", "Annabelle", undefined], ["Saltbeard", undefined, undefined]]);
     // Bad input is explained
     expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "not a name!", ocean: "Emerald", reason: "x" })).data.error).toContain("isn't a pirate name");
     expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Foo", ocean: "Emerald", reason: "" })).data.error).toContain("reason is required");
@@ -77,7 +78,7 @@ describe("shared blocklists", () => {
 
   it("my lists, a new link, leaving and deleting", async () => {
     const { call, raw } = setup();
-    const { id, invite } = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    const { id, invite } = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", ownerPirate: "pengybr", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
     await call(people.ann, "POST", "/api/lists/join", { invite: invite.split("/l/")[1] }); // just the code works too
     let mine = (await call(people.ann, "GET", "/api/lists")).data.lists;
     expect(mine).toEqual([expect.objectContaining({ id, name: "Flag list", role: "member", owner: "Pengybr", entries: 1 })]);
@@ -146,5 +147,103 @@ describe("shared blocklists", () => {
     const list = (await call(people.owner, "GET", `/api/lists/${first.id}`)).data;
     expect(list).toMatchObject({ name: "IC blocklist", role: "owner" });
     expect(list.entries.map((e: any) => e.pirate)).toEqual(["Saltbeard"]);
+  });
+
+  it("the import keeps temporary blocks temporary, and never sends Discord names as 'by'", async () => {
+    const { call, raw, env } = setup();
+    const T = now();
+    raw.exec(`INSERT INTO blocklist_entries (pirate, pirate_key, ocean, reason, added_by_id, added_by_name, created_at, expires_at, removed_at, updated_at) VALUES
+      ('Forever', 'forever', 'Emerald', 'permanent', '1', 'Primer', ${T}, NULL, NULL, ${T}),
+      ('Shortstay', 'shortstay', 'Emerald', 'a week', '1', 'Primer', ${T}, ${T + 7 * 86400}, NULL, ${T})`);
+    const url = `https://lists.example/admin/import-flag-list?key=admin-key&owner=${people.owner.id}&owner_name=Primer&name=IC`;
+    const made = await (await worker.fetch(new Request(url), env as never)).json() as any;
+    const list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    const short = list.entries.find((e: any) => e.pirate === "Shortstay");
+    expect(short.expiresAt).toBe((T + 7 * 86400) * 1000);
+    expect(list.entries.find((e: any) => e.pirate === "Forever").expiresAt).toBeNull();
+    expect(JSON.stringify(list)).not.toContain("Primer\",\"pirate"); // owner name may show as the owner, never on entries
+    for (const e of list.entries) expect(e.by).toBeUndefined();
+  });
+
+  it("temporary entries: days on add, kept when the reason is edited, gone once they end", async () => {
+    const { call, raw } = setup();
+    const made = (await call(people.owner, "POST", "/api/lists", { name: "Temp", entries: [
+      { pirate: "Keeper", ocean: "Emerald", reason: "stays", by: "Pengybr" },
+      { pirate: "Ended", ocean: "Emerald", reason: "old", expiresAt: Date.now() - 1000 },
+      { pirate: "Later", ocean: "Emerald", reason: "soon", expiresAt: Date.now() + 86_400_000 },
+    ] })).data;
+    let list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    expect(list.entries.map((e: any) => e.pirate)).toEqual(["Keeper", "Later"]); // an already-ended one isn't shared
+    expect(list.entries[0]).toMatchObject({ by: "Pengybr", expiresAt: null });
+    // Add for 3 days, as pirate Pengybr
+    let r = await call(people.owner, "POST", `/api/lists/${made.id}/change`, { action: "add", pirate: "tidewalker", ocean: "Emerald", reason: "Spam", days: 3, by: "pengybr" });
+    expect(r.status).toBe(200);
+    list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    const tide = list.entries.find((e: any) => e.pirate === "Tidewalker");
+    expect(tide.by).toBe("Pengybr");
+    expect(Math.abs(tide.expiresAt - (Date.now() + 3 * 86_400_000))).toBeLessThan(60_000);
+    // Editing the reason (no "days") keeps the end; another editor doesn't take over "by"
+    await call(people.owner, "POST", `/api/lists/${made.id}/change`, { action: "edit", pirate: "Tidewalker", ocean: "Emerald", reason: "Spam and theft", by: "Other" });
+    list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    expect(list.entries.find((e: any) => e.pirate === "Tidewalker")).toMatchObject({ reason: "Spam and theft", by: "Pengybr", expiresAt: tide.expiresAt });
+    // Re-adding with days: null makes it permanent
+    await call(people.owner, "POST", `/api/lists/${made.id}/change`, { action: "add", pirate: "Tidewalker", ocean: "Emerald", reason: "Spam", days: null });
+    list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    expect(list.entries.find((e: any) => e.pirate === "Tidewalker").expiresAt).toBeNull();
+    // Bad days are refused
+    for (const days of [0, 366, 2.5, "x"]) {
+      r = await call(people.owner, "POST", `/api/lists/${made.id}/change`, { action: "add", pirate: "Bad", ocean: "Emerald", reason: "x", days });
+      expect(r.status).toBe(400);
+    }
+    // Once it ends it isn't sent, and the next change deletes it
+    raw.prepare("UPDATE shared_list_entries SET expires_at = ? WHERE pirate = 'Later'").run(Date.now() - 1);
+    list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
+    expect(list.entries.map((e: any) => e.pirate)).not.toContain("Later");
+    await call(people.owner, "POST", `/api/lists/${made.id}/change`, { action: "add", pirate: "Another", ocean: "Emerald", reason: "x" });
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM shared_list_entries WHERE pirate = 'Later'").get()).toEqual({ n: 0 });
+  });
+
+  it("owners and members by pirate name only: Discord names never reach the app or the invitation page", async () => {
+    const { call, raw, env } = setup();
+    // A list made before 1.5.1 (no pirate names yet), owned by Discord user "Primer", with Ann as a member
+    const D = { id: "100000000000000009", name: "Primer" };
+    const made = (await call(D, "POST", "/api/lists", { name: "IC blocklist", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite });
+    let ann = (await call(people.ann, "GET", "/api/lists")).data.lists[0];
+    expect(ann.owner).toBeNull(); // not known yet: nothing rather than a Discord name
+    let page = await (await worker.fetch(new Request(made.invite), env as never)).text();
+    expect(page).toContain("IC blocklist");
+    expect(page).not.toContain("Primer");
+    // The owner's app says which pirate they play: everyone now sees it
+    expect((await call(D, "POST", "/api/lists/me", { pirate: "pengybr" })).data).toEqual({ ok: true, pirate: "Pengybr" });
+    ann = (await call(people.ann, "GET", "/api/lists")).data.lists[0];
+    expect(ann.owner).toBe("Pengybr");
+    expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).data.owner).toBe("Pengybr");
+    page = await (await worker.fetch(new Request(made.invite), env as never)).text();
+    expect(page).toContain("shared by Pengybr");
+    // The first pirate given stays (playing an alt doesn't rename you)
+    await call(D, "POST", "/api/lists/me", { pirate: "Altpirate" });
+    expect((await call(people.ann, "GET", "/api/lists")).data.lists[0].owner).toBe("Pengybr");
+    // Members: unknown until their app says, then by pirate name; joining from 1.5.1 sends it straight away
+    let members = (await call(D, "GET", `/api/lists/${made.id}/members`)).data.members;
+    expect(members).toEqual([expect.objectContaining({ id: people.ann.id, name: null })]);
+    await call(people.ann, "POST", "/api/lists/me", { pirate: "Mollellie" });
+    await call(people.bob, "POST", "/api/lists/join", { invite: made.invite, pirate: "starryskye" });
+    members = (await call(D, "GET", `/api/lists/${made.id}/members`)).data.members;
+    expect(members.map((m: any) => m.name)).toEqual(["Mollellie", "Starryskye"]);
+    expect(JSON.stringify(members)).not.toMatch(/"Ann"|"Bob"/);
+    expect((await call(D, "POST", "/api/lists/me", { pirate: "not a pirate!" })).status).toBe(400);
+    expect(raw.prepare("SELECT owner_name FROM shared_lists").get()).toEqual({ owner_name: "Primer" }); // kept on the server only
+  });
+
+  it("members get the end date even when reasons and names are hidden", async () => {
+    const { call } = setup();
+    const made = (await call(people.owner, "POST", "/api/lists", { name: "Hidden", showReasons: false, entries: [
+      { pirate: "Later", ocean: "Emerald", reason: "soon", by: "Pengybr", expiresAt: Date.now() + 86_400_000 }] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite });
+    const e = (await call(people.ann, "GET", `/api/lists/${made.id}`)).data.entries[0];
+    expect(e.reason).toBeUndefined();
+    expect(e.by).toBeUndefined();
+    expect(e.expiresAt).toBeGreaterThan(Date.now());
   });
 });

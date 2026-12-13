@@ -264,10 +264,13 @@ async function handleLists(request: Request, env: Env, url: URL): Promise<Respon
       if (request.method === "GET") return json({ viewer: me.name, lists: await lists.myLists(env.DB, me, url.origin) });
       if (request.method === "POST") return json(await lists.createList(env.DB, me, await body(), url.origin, now));
     } else if (id === "join" && request.method === "POST") {
-      return json(await lists.joinList(env.DB, me, (await body()).invite, now));
+      const b = await body();
+      return json(await lists.joinList(env.DB, me, b.invite, now, b.pirate));
+    } else if (id === "me" && !what && request.method === "POST") {
+      return json(await lists.setMyPirate(env.DB, me, await body()));
     } else if (!what) {
       if (request.method === "GET") {
-        const list = await lists.getList(env.DB, me, id);
+        const list = await lists.getList(env.DB, me, id, now);
         const etag = `"${list.version}-${list.role}"`;
         if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
         return json(list, { headers: { ETag: etag } });
@@ -296,7 +299,7 @@ async function handleInvitePage(env: Env, invite: string): Promise<Response> {
   const info = /^[A-Za-z0-9_-]{10,40}$/.test(invite) ? await lists.inviteInfo(env.DB, invite) : null;
   const body = info
     ? `<h1>You're invited to a blocklist</h1>
-       <p><b>${escapeHtml(info.name)}</b>, shared by ${escapeHtml(info.owner)} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
+       <p><b>${escapeHtml(info.name)}</b>${info.owner ? `, shared by ${escapeHtml(info.owner)}` : ""} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
        <p>To join it, open <b>IC's Voyage Tools</b>, go to the <b>Warnings</b> tab, choose <b>Join a list</b>, and paste this page's address.</p>
        <p class="small">Only people with this link can join. The list's contents are only shown inside the app, to its members.</p>`
     : `<h1>This invitation doesn't work</h1><p>It may have been replaced by a new link, or the list deleted. Ask the person who shared it for a new one.</p>`;
