@@ -68,6 +68,14 @@ export async function fakeNative(page: Page, world: World) {
             });
             return list.sort((x: any, y: any) => Math.max(y.started_ms ?? 0, y.modified_ms) - Math.max(x.started_ms ?? 0, x.modified_ms));
           }
+          case "search_chat_logs": {
+            // Like the real search: files named "<pirate>_<ocean>_…" in the usual folders, newest first
+            const prefix = `${a.pirate}_${a.ocean}_`.toLowerCase();
+            (g.__searches ??= []).push(a);
+            return Object.keys(g.__files)
+              .filter((p) => (p.split("\\").pop() ?? "").toLowerCase().startsWith(prefix))
+              .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length }));
+          }
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {

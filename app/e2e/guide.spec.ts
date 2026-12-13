@@ -12,16 +12,17 @@ test("a new officer is walked through setup, each step working as it goes", asyn
   await expect(page.locator("#guide")).toBeVisible();
   await expect(page.locator("#guide-title")).toHaveText("Welcome aboard");
   await page.click("#guide-next");
-  await expect(page.locator("#guide-title")).toHaveText("Turn on chat logging in the game");
-  await page.click("#guide-next");
-  // Choosing the chat log: the game's .exe is refused, the real file is accepted
-  await expect(page.locator("#guide-body")).toContainText("Not chosen yet");
+  // The chat log is found by itself (the game is open, and the file is in Documents)
+  await expect(page.locator("#guide-title")).toHaveText("Your chat log");
+  await expect(page.locator("#guide-body")).toContainText("✓ Found: Pengybr_emerald_chat.txt (in Documents)");
+  // Choosing another by hand still works: the game's .exe is refused, a real file is accepted
   await page.evaluate(() => { (window as any).__pick = "C:\\Program Files\\Puzzle Pirates\\PuzzlePirates.exe"; });
-  await page.locator("#guide-body button", { hasText: "Choose the chat log" }).click();
+  await page.locator("#guide-body button", { hasText: "Not this one? Choose another" }).click();
   await expect(page.locator("#guide-body")).toContainText("isn't a chat log");
+  await expect(page.locator("#guide-body")).toContainText("Pengybr_emerald_chat.txt"); // unchanged
   await page.evaluate((p) => { (window as any).__pick = p; }, CHAT);
-  await page.locator("#guide-body button", { hasText: "Choose the chat log" }).click();
-  await expect(page.locator("#guide-body")).toContainText("✓ Chosen: Pengybr_emerald_chat.txt");
+  await page.locator("#guide-body button", { hasText: "Not this one? Choose another" }).click();
+  await expect(page.locator("#guide-body")).toContainText("✓ Using: Pengybr_emerald_chat.txt");
   await page.click("#guide-next");
   // The game log is found by itself
   await expect(page.locator("#guide-title")).toHaveText("The game's own log");

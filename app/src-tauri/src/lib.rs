@@ -362,6 +362,76 @@ fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> 
         .map(|e| e.path().to_string_lossy().into_owned())
 }
 
+#[derive(Serialize)]
+struct FoundChatLog {
+    path: String,
+    place: String,
+    modified_ms: u64,
+    size: u64,
+}
+
+/// Looks for a pirate's chat log where people usually save it, so nobody has to hunt for the file.
+/// The game names chat logs "<Pirate>_<ocean>_<anything the player typed>", saved wherever they
+/// chose: this looks (one level only, file names only) in the folder of a chat log chosen before,
+/// the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), and the
+/// game's own folders. Newest first; the app then checks each one really is a chat log.
+#[tauri::command]
+fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
+    if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Vec::new();
+    }
+    let prefix = format!("{}_{}_", pirate.to_lowercase(), ocean.to_lowercase());
+    let mut folders: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
+    if let Some(parent) = near.as_deref().and_then(|n| std::path::Path::new(n).parent()) {
+        folders.push((parent.to_path_buf(), "the folder of your other chat log"));
+    }
+    if let Ok(home) = std::env::var("USERPROFILE") {
+        let home = std::path::PathBuf::from(home);
+        folders.push((home.clone(), "your user folder"));
+        folders.push((home.join("Documents"), "Documents"));
+        folders.push((home.join("Desktop"), "Desktop"));
+        folders.push((home.join("Downloads"), "Downloads"));
+    }
+    for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        if let Ok(od) = std::env::var(var) {
+            let od = std::path::PathBuf::from(od);
+            folders.push((od.join("Documents"), "OneDrive Documents"));
+            folders.push((od.join("Desktop"), "OneDrive Desktop"));
+            folders.push((od, "OneDrive"));
+        }
+    }
+    for (dir, _) in client_log_folders(None) {
+        folders.push((dir, "the game's folder"));
+    }
+    let mut found: Vec<FoundChatLog> = Vec::new();
+    for (folder, place) in folders {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for e in entries.filter_map(Result::ok) {
+            if !e.file_name().to_string_lossy().to_lowercase().starts_with(&prefix) {
+                continue;
+            }
+            let Ok(meta) = e.metadata() else { continue };
+            if !meta.is_file() {
+                continue;
+            }
+            let path = e.path().to_string_lossy().into_owned();
+            if found.iter().any(|f| f.path.eq_ignore_ascii_case(&path)) {
+                continue;
+            }
+            let modified_ms = meta
+                .modified()
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            found.push(FoundChatLog { path, place: place.to_string(), modified_ms, size: meta.len() });
+        }
+    }
+    found.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
+    found.truncate(10);
+    found
+}
+
 /// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
 /// you're aboard. Used only for that; warnings and pillage tracking start from the end of the file.
 #[tauri::command]
@@ -869,6 +939,7 @@ pub fn run() {
             close_enemy_window,
             fetch_blocklist,
             find_chat_log,
+            search_chat_logs,
             read_log_tail,
             set_damage_state,
             get_damage_state,

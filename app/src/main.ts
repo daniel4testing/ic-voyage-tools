@@ -969,7 +969,9 @@ function renderChecklist() {
     { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
     { done: !!getToken(), text: "Sign in with Discord (optional)", how: "To share your blocklist or join others', and for Discord DMs.", page: "sign-in" },
-    { done: !!settings.logPath, text: client ? `Choose ${client.pirate}'s chat log` : "Choose your chat log", how: "", action: "Choose", run: () => void chooseLog(), page: "chat-log" },
+    { done: !!settings.logPath, text: client ? `Find ${client.pirate}'s chat log` : "Find your chat log",
+      how: client ? "Found by itself once chat logging is on. Saved somewhere unusual? Choose it." : "Found by itself once the game is open and chat logging is on.",
+      action: "Choose", run: () => void chooseLog(), page: "chat-log" },
     { done: !!client, text: "Open Puzzle Pirates", how: "The app finds the game window by itself." },
     { done: settings.dock !== "off", text: "Dock the app beside the game (optional)", how: "", action: "Settings", run: () => showTab("settings"), page: "setup" },
   ] as { done: boolean; text: string; how: string; action?: string; run?: () => void; page?: string }[];
@@ -1669,6 +1671,8 @@ async function followClient(next: { pirate: string; ocean: string }) {
     const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: next.pirate, ocean: next.ocean }).catch(() => null) : null;
     if (guess) settings.logPath = guess;
   }
+  chatLogSearch = { state: "idle" };
+  if (!settings.logPath) void findChatLog(); // not chosen yet: look in the usual places
   logError = null;
   restartLog(); // carry on from where this pirate's log was last read
   resetClientLog();
@@ -1904,12 +1908,48 @@ async function chooseLog() {
     noteError("chat log", problem);
     return;
   }
-  box.hidden = true;
+  useChatLog(picked);
+  chatLogSearch = { state: "idle" }; // chosen by hand, not found by the app
+}
+
+/** Starts reading this chat log (picked by hand or found by the app). */
+function useChatLog(path: string) {
+  $("log-error").hidden = true;
   rememberOffset(true);
-  settings.logPath = picked;
+  settings.logPath = path;
   restartLog();
   logError = null;
   renderStatus();
+}
+
+// ---------- Finding the chat log by itself ----------
+// The game names chat logs "<Pirate>_<ocean>_<anything>", saved where the player chose. Once the game
+// is open (so the pirate and ocean are known), the app looks in the usual places and uses the newest
+// real chat log it finds. Choosing the file by hand stays as the fallback.
+
+type ChatLogSearch = { state: "idle" | "searching" | "found" | "none"; pirate?: string; place?: string };
+let chatLogSearch: ChatLogSearch = { state: "idle" };
+
+/** Looks for the followed pirate's chat log, and uses it if found. True if one was found. */
+async function findChatLog(): Promise<boolean> {
+  if (!client || chatLogSearch.state === "searching") return false;
+  const pirate = client.pirate;
+  chatLogSearch = { state: "searching", pirate };
+  renderGuide();
+  const found = await invoke<{ path: string; place: string }[]>("search_chat_logs",
+    { pirate, ocean: client.ocean, near: localStorage.getItem("ivt_log_path") }).catch(() => []);
+  for (const f of found) {
+    if (await notAChatLog(f.path)) continue; // named like one, but isn't
+    if (client?.pirate !== pirate) break; // switched pirates meanwhile
+    useChatLog(f.path);
+    chatLogSearch = { state: "found", pirate, place: f.place };
+    renderGuide();
+    toast(`Found ${pirate}'s chat log: ${f.path.split(/[\\/]/).pop()} (in ${f.place}).`);
+    return true;
+  }
+  chatLogSearch = { state: "none", pirate };
+  renderGuide();
+  return false;
 }
 
 // ---------- Game client log (yohoho_*.log) ----------
@@ -2435,6 +2475,17 @@ $("signout-btn").addEventListener("click", () => {
 });
 
 $("log-btn").addEventListener("click", () => void chooseLog());
+$("log-find").addEventListener("click", async () => {
+  const msg = $("log-find-msg");
+  msg.hidden = false;
+  if (!client) { msg.textContent = "Open Puzzle Pirates and log in first: the app looks for that pirate's chat log."; return; }
+  msg.textContent = `Looking for ${client.pirate}'s chat log…`;
+  msg.textContent = (await findChatLog())
+    ? `Found it in ${chatLogSearch.place}.`
+    : `No chat log for ${chatLogSearch.pirate} in your user folder, Documents, Desktop, Downloads or the game's folders. Turn on chat logging in the game (Ye › Options › Chat), or use Choose.`;
+});
+// No chat log yet while the game is open: keep looking, so it's picked up as soon as logging is turned on
+setInterval(() => { if (client && !settings.logPath && chatLogSearch.state !== "searching") void findChatLog(); }, 10_000);
 $<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => { settings.manualOcean = (e.target as HTMLSelectElement).value; renderStatus(); });
 
 const dockSelect = $<HTMLSelectElement>("dock");
@@ -2756,7 +2807,7 @@ renderForward();
 // ---------- First-run setup guide ----------
 // Walks a new officer through the setup, doing each step with the app's own controls.
 let guideStep = 0;
-const GUIDE_STEPS = ["welcome", "logging", "chatlog", "gamelog", "signin", "dock", "done"] as const;
+const GUIDE_STEPS = ["welcome", "chatlog", "gamelog", "signin", "dock", "done"] as const;
 
 function guideState(ok: boolean, text: string) {
   return el("p", { className: `state ${ok ? "ok" : "bad"}`, textContent: `${ok ? "✓" : "–"} ${text}` });
@@ -2787,21 +2838,41 @@ function renderGuide() {
         el("p", { textContent: "IC's Voyage Tools helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about two minutes." }));
       break;
-    case "logging":
-      $("guide-title").textContent = "Turn on chat logging in the game";
-      body.replaceChildren(
-        el("p", { textContent: "Puzzle Pirates can save your chat to a file. The app reads that file, so turn it on first:" }),
-        el("p", { textContent: "In the game: Ye › Options › Chat, turn on chat logging, and save it somewhere easy to find, like your Documents folder. Each pirate gets its own file." }),
-        el("div", { className: "choices" }, helpLink("chat-log", "Show me how")));
+    case "chatlog": {
+      $("guide-title").textContent = "Your chat log";
+      const choose = (label: string, primary = false) => guideButton(label, () => void chooseLog().then(renderGuide), primary);
+      const intro = el("p", { textContent: "The app works by reading your chat log: the file Puzzle Pirates writes your chat to." });
+      const errorLine = $("log-error").hidden ? [] : [el("p", { className: "state bad", textContent: $("log-error").textContent ?? "" })];
+      if (settings.logPath) {
+        body.replaceChildren(intro,
+          guideState(true, `${chatLogSearch.state === "found" ? "Found" : "Using"}: ${fileName(settings.logPath)}${chatLogSearch.state === "found" && chatLogSearch.place ? ` (in ${chatLogSearch.place})` : ""}`),
+          ...errorLine,
+          el("div", { className: "choices" }, choose("Not this one? Choose another")));
+      } else if (!client) {
+        body.replaceChildren(intro,
+          el("p", { textContent: "Open Puzzle Pirates and log in with your pirate: the app then looks for the chat log by itself." }),
+          guideState(false, "Waiting for the game"),
+          ...errorLine,
+          el("div", { className: "choices" }, choose("Choose the file myself"), helpLink("chat-log")));
+      } else if (chatLogSearch.state !== "none") {
+        body.replaceChildren(intro, guideState(false, `Looking for ${client.pirate}'s chat log…`), ...errorLine);
+      } else {
+        const steps = el("ol", { className: "steps" },
+          el("li", { textContent: "In Puzzle Pirates, open Ye › Options › Chat." }),
+          el("li", { textContent: "Turn on chat logging and save the file in your user folder or Documents (the app looks there). Any name works: the game starts it with your pirate's name." }),
+          el("li", { textContent: "Come back here: the app checks again every few seconds, or press Check again." }));
+        body.replaceChildren(intro,
+          guideState(false, `No chat log found for ${client.pirate} yet`),
+          el("p", { textContent: "Chat logging is probably off. To turn it on:" }),
+          steps,
+          ...errorLine,
+          el("div", { className: "choices" },
+            guideButton("Check again", () => void findChatLog(), true),
+            choose("Choose the file myself"),
+            helpLink("chat-log", "Show me how")));
+      }
       break;
-    case "chatlog":
-      $("guide-title").textContent = "Choose your chat log";
-      body.replaceChildren(
-        el("p", { textContent: "Pick the file you just named in the game (not the game itself, the .exe)." }),
-        settings.logPath ? guideState(true, `Chosen: ${fileName(settings.logPath)}`) : guideState(false, "Not chosen yet"),
-        ...($("log-error").hidden ? [] : [el("p", { className: "state bad", textContent: $("log-error").textContent ?? "" })]),
-        el("div", { className: "choices" }, guideButton(settings.logPath ? "Choose a different file" : "Choose the chat log", () => void chooseLog().then(renderGuide), !settings.logPath), helpLink("chat-log")));
-      break;
+    }
     case "gamelog":
       $("guide-title").textContent = "The game's own log";
       body.replaceChildren(
