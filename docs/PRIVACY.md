@@ -16,8 +16,9 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 
 ## What uses the internet, and why
 
-- **Signing in with Discord** (optional, for the blocklist). Discord tells our service your Discord user ID and name, and whether you can see your flag's blocklist channel. Our service is a small program on Cloudflare run by the app's maintainer. It keeps a sign-in token on your computer for 30 days, and keeps nothing else about you.
-- **The blocklist.** When signed in, the app downloads your flag's blocklist, a list of pirate names and reasons kept by your flag's officers. If you add, edit or remove an entry, that change (the pirate, the reason, and who made the change) is saved in the blocklist and posted in your flag's blocklist channel on Discord. Officers who can see that channel see it.
+- **Signing in with Discord** (optional). Discord tells our service your Discord user ID and name. Our service is a small program on Cloudflare run by the app's maintainer. The app keeps a sign-in token on your computer for 30 days.
+- **Your blocklist.** "My list" is kept **only on your computer** unless you share it. If you **share** a list, our service stores it (the pirates, oceans, reasons and who added them), its name, your Discord name and ID as its owner, and the Discord names and IDs of the people who join it, so they can be warned too. Only people with its invitation link can join, and there's no way to search or browse lists. You choose whether members see the reasons. You can delete a shared list at any time, which deletes everything about it; members can leave at any time.
+- **Lists you join.** A copy is kept on your computer so warnings work offline, and refreshed every 15 minutes.
 - **Chat sent to your Discord DMs** (optional, off unless you turn it on and agree). Only the lines you chose (tells, alerts, chosen chat, chat with your words) are sent, only while you're idle or in a puzzle, as you set. Our service passes them to Discord as a private DM to you and **stores nothing, not even in its logs**. Discord keeps the DMs in your DM history.
 - **Crew skills** (optional). The app looks up public Yoweb pages (Grey Havens' website) for the pirates you hire, at most once a day per pirate.
 - **Ship pictures** come from YPPedia, the game's public wiki.
@@ -25,7 +26,7 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 
 ## Your choices
 
-All internet features are optional: the app works without signing in. You can sign out, turn off Discord DMs, or uninstall at any time. To have a blocklist entry about you reviewed, contact the flag that keeps that list.
+All internet features are optional: the app works without signing in. You can sign out, stop sharing or delete a list, leave a list, turn off Discord DMs, or uninstall at any time. If you believe you're on someone's shared list unfairly, contact the maintainer (below): shared lists can be reviewed and removed.
 
 ## Contact
 

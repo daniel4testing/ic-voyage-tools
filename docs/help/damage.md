@@ -7,7 +7,7 @@ The **Damage** tab counts damage in the other ship's cannonballs, like "8 / 15 t
 - Pick both ship types at the top. The enemy's type fills in by itself when a battle starts.
 - Click **+1**, **+2**, **Rock** or **Ram** for each side as hits land. **Undo** takes back the last click for that side.
 - A **ram** hurts both ships, so one click on either ship counts it on both: each takes the other ship's ram damage (a big ship ramming a small one hurts the small one more). Undo on either ship takes back the whole ram.
-- **Wins** and **Losses** count from the log. Use − and + to correct them.
+- **Wins** and **Losses** count this pillage's battles from the log, each battle once, and start again from 0–0 when a new pillage begins (after the booty is divided, or when you board another ship, take a ferry or log in again). Use − and + to correct them for this pillage.
 - **Post to vessel** types the score into vessel chat. Settings can post it automatically once per battle turn.
 
 ## Layouts (Settings › Damage layout)
