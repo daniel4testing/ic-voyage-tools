@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IC's Voyage Tools: security and file guide · IC's Voyage Tools help</title>
+<link rel="stylesheet" href="/help.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<main>
+<p class="crumb"><a href="/">← All help</a></p>
+<article>
+<h1>IC&#39;s Voyage Tools: security and file guide</h1>
+<p>This document explains, in plain terms, what IC&#39;s Voyage Tools can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
+<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel &lt;damage score&gt;</code>. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
+<li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
+<li>From 1.0 the app can also <strong>change the blocklist</strong> (add, remove, restore, change a reason), with exactly the same rules as the Discord <code>/block</code> commands. Only people who can see the blocklist channel can do it (checked with Discord on every change), every change is recorded in the history and <strong>posted in the blocklist channel</strong>, and removals can be undone. <em>(The old flag list, before 1.5.)</em></li>
+<li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
+<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, to download and change the blocklist, plus this repository&#39;s GitHub releases to check for updates. It also shows ship pictures loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki. The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
+<li><strong>Keyboard shortcuts</strong> (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.</li>
+<li><strong>Only one copy</strong> of the app runs at a time; starting it again brings the open one to the front.</li>
+<li><strong>Updates</strong> come only from this repository&#39;s GitHub releases, and the app installs one only if it&#39;s signed with the maintainer&#39;s private key (checked against a public key built into the app). By default it asks before installing.</li>
+<li><strong>Sending chat to Discord is off unless you turn it on</strong>, and asks you to agree first. When on, only the lines you chose (tells, alerts, trade or global chat, chat with your watched words) are sent, only while you&#39;re idle or in a puzzle (as you set), and only to <strong>your own</strong> Discord DMs. Our server passes them straight to Discord and <strong>stores nothing, not even in its logs</strong>.</li>
+<li>There&#39;s <strong>no telemetry, analytics or ads</strong>. The installer needs <strong>no administrator rights</strong>.</li>
+<li>Your <strong>Puzzle Pirates password is never involved</strong>. The app doesn&#39;t log into the game, connect to the game&#39;s servers, or modify any game files.</li>
+</ul>
+<h2 id="how-the-pieces-fit-together">How the pieces fit together</h2>
+<pre><code>Your PC                                  Cloudflare (our Worker)             Discord
+┌──────────────────────────┐   HTTPS    ┌──────────────────────────┐        ┌─────────┐
+│ IC&#39;s Voyage Tools app    │──────────▶│ /api/blocklist           │        │ /block  │
+│  • reads your chat log   │  blocklist │ blocklist database (D1)  │◀──────│ commands│
+│  • shows warnings        │  download  │ web page + sign-in       │        └─────────┘
+│  • types /plank /pay     │            └──────────────────────────┘
+│    /vessel into the game │
+└──────────────────────────┘
+   chat log never leaves your PC
+</code></pre>
+<p>There are two parts:</p>
+<ol>
+<li><strong>The Worker</strong> (<code>worker/</code>) runs on Cloudflare. It stores the blocklist, answers the Discord <code>/block</code> commands, serves the read-only blocklist web page, and hands the list to signed-in officers&#39; apps.</li>
+<li><strong>The desktop app</strong> (<code>app/</code>) runs on your Windows PC. It&#39;s built with <a href="https://tauri.app" rel="noopener">Tauri</a>: the window is a web page (HTML, CSS and TypeScript in <code>app/src/</code>), and a small native part written in Rust (<code>app/src-tauri/src/lib.rs</code>) does the few things a web page can&#39;t: read the chat log, find the game window, type into it, and dock beside it.</li>
+</ol>
+<h2 id="what-data-goes-where">What data goes where</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Where it lives</th>
+<th>Who can see it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The game&#39;s client log (<code>yohoho_*.log</code>)</td>
+<td>Only on your PC. The app only uses battle-turn lines, puzzle start/end lines and &quot;Vessel change&quot; lines from it. The file also contains your <strong>account login name</strong> and technical details; the app ignores them and never stores or sends them.</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>Your chat log</td>
+<td>Only on your PC. The app reads new lines and keeps nothing from it except the pillage counts below.</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>Blocklist entries: pirate name, ocean, reason, who added or removed it (Discord name and ID), dates</td>
+<td>The Worker&#39;s database on Cloudflare</td>
+<td>Anyone who can see the blocklist channel on Discord, through the commands, the web page or the app. Changes made in the app are posted in that channel too.</td>
+</tr>
+<tr>
+<td>Shared lists (1.5): their name, owner (Discord name and ID; from 1.5.1 also their pirate name, the only name shown), invitation code, whether reasons are shown; their pirates (name, ocean, reason, when a temporary entry ends, who added them: their pirate name, plus their Discord name kept on the server and never sent to the app, from 1.5.1, <code>0005_list_extras.sql</code>); members (Discord name and ID, from 1.5.1 their pirate name, editor or not)</td>
+<td>The Worker&#39;s database on Cloudflare (<code>migrations/0004_shared_lists.sql</code>)</td>
+<td>The owner and the members who joined with the invitation link (reasons only if the owner allows). Deleted entirely when the owner deletes the list.</td>
+</tr>
+<tr>
+<td>Your own list (&quot;My list&quot;), and copies of lists you joined</td>
+<td>Only on your PC (the app&#39;s storage)</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>Change history (every add, remove, restore and reason edit)</td>
+<td>The Worker&#39;s database. Nothing is ever deleted.</td>
+<td>Server admins with Cloudflare access</td>
+</tr>
+<tr>
+<td>Your Discord sign-in</td>
+<td>A signed token in the app&#39;s local storage on your PC (lasts 30 days), or a browser cookie for the web page (12 hours)</td>
+<td>Only you. It can&#39;t be used to read your Discord account; it only proves to the Worker who you are.</td>
+</tr>
+<tr>
+<td>Settings, pay rules, pillage and greedy counts, damage counter, which ship type each vessel is, which chat log belongs to which pirate</td>
+<td>The app&#39;s local storage on your PC</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>Chat you chose to forward to Discord (only if you turned it on and agreed)</td>
+<td>Never stored by the app or our server. Lines wait a few seconds in the app&#39;s memory, go to the Worker, which DMs them to you and keeps nothing (not the messages, not a log of them). Discord keeps the DMs in your DM history.</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>History of your pillages and hunts; the current hunt (segments, gunners, pay); &quot;While you were away&quot; notes; looked-up Yoweb standings</td>
+<td>The app&#39;s local storage on your PC</td>
+<td>Only you. &quot;While you were away&quot; includes tells you received; it&#39;s only shown on your screen and never sent anywhere.</td>
+</tr>
+<tr>
+<td>Diagnostics (Settings → Copy diagnostics)</td>
+<td>Copied to your clipboard only when you click</td>
+<td>Whoever you paste it to. It has versions, settings, whether things are working, and recent error messages: no chat log contents, blocklist names or sign-in details.</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.</p>
+<p><strong>Sign-in scope:</strong> the Discord sign-in uses only the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. Whether you may see the list is checked by the Worker&#39;s own bot: it asks Discord whether your account can view the blocklist channel (<code>worker/src/access.ts</code>). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.</p>
+<p><strong>Who can sign in (1.5):</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). The flag&#39;s old list still requires access to its channel: a token for someone without that access is marked unchecked at sign-in, so the old list&#39;s endpoint checks with Discord again and refuses them (<code>worker/src/auth.ts</code>, tested in <code>worker/test/lists.test.ts</code>). Shared lists check membership on every request instead (<code>getAppUser</code>).</p>
+<h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
+<p>The native part only exposes these functions to the app window (<code>app/src-tauri/src/lib.rs</code>):</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>read_log</code></td>
+<td>Reads new lines from the chat log file</td>
+<td>Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+</tr>
+<tr>
+<td><code>read_log_tail</code></td>
+<td>Reads the last part of the same chat log when the app starts or you switch pirates</td>
+<td>Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
+</tr>
+<tr>
+<td><code>find_client_logs</code></td>
+<td>Lists the game&#39;s own log files (<code>yohoho*.log</code>) in the folders the game can be installed in: <code>%LOCALAPPDATA%\Puzzle Pirates\app</code> (standard), <code>%APPDATA%\Three Rings Design\Puzzle Pirates</code> (older installs), the Puzzle Pirates folders of your Steam libraries, and a folder you chose yourself</td>
+<td>Only file names, sizes and dates in those folders. To find Steam, it reads where Steam is installed from Windows&#39; registry (<code>Software\Valve\Steam</code>), and Steam&#39;s own list of library folders (<code>steamapps\libraryfolders.vdf</code>); it changes nothing. The app then reads the newest logs (with <code>read_log</code> / <code>read_log_tail</code>) to find the one belonging to the pirate you follow.</td>
+</tr>
+<tr>
+<td><code>find_client_windows</code></td>
+<td>Lists the titles of open windows starting with &quot;Puzzle Pirates - &quot;</td>
+<td>Titles only, e.g. &quot;Puzzle Pirates - Pengybr on the Emerald ocean&quot;. No screenshots or window contents.</td>
+</tr>
+<tr>
+<td><code>client_in_front</code></td>
+<td>Checks whether the game window is the active window</td>
+<td>Yes or no only</td>
+</tr>
+<tr>
+<td><code>front_client</code></td>
+<td>The title of the game window in front, if it&#39;s a game window</td>
+<td>Reads one window title. Lets the app follow the pirate being played.</td>
+</tr>
+<tr>
+<td><code>idle_seconds</code></td>
+<td>How long since the last keyboard or mouse input on the PC</td>
+<td>A number of seconds only. It doesn&#39;t record what was typed. This is how auto-actions pause when you&#39;re away.</td>
+</tr>
+<tr>
+<td><code>game_command</code></td>
+<td>Types one chat command and Enter into the game</td>
+<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, or <code>/vessel</code> with up to 120 plain characters. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
+</tr>
+<tr>
+<td><code>dock_to_client</code></td>
+<td>Moves the app&#39;s own window beside the followed pirate&#39;s game window, and says whether there was room</td>
+<td>Moves only its own window</td>
+</tr>
+<tr>
+<td><code>open_enemy_window</code>, <code>close_enemy_window</code></td>
+<td>Opens or closes the second window used by the Split damage layout</td>
+<td>It&#39;s the same app, with the same permissions. Never more than one at a time.</td>
+</tr>
+<tr>
+<td><code>set_damage_state</code>, <code>get_damage_state</code>, <code>enemy_action</code></td>
+<td>Pass the damage counter between the main window and the enemy window</td>
+<td>Held in the app&#39;s memory only (not saved, not sent anywhere). The enemy window holds no data of its own; its clicks are applied by the main window.</td>
+</tr>
+<tr>
+<td><code>fetch_blocklist</code></td>
+<td>Downloads the blocklist from the Worker</td>
+<td>Only an <code>https://</code> address ending in <code>/api/blocklist</code>. Sends your app sign-in token, and nothing else about you.</td>
+</tr>
+<tr>
+<td><code>blocklist_change</code></td>
+<td>Sends a blocklist change you make in the app (add, remove, restore, reason) to the Worker</td>
+<td>Only an <code>https://…/api/blocklist/change</code> address. Sends your app sign-in token and the change itself. The Worker checks with Discord that you can see the blocklist channel before applying it, applies the same rules as <code>/block</code>, records it in the history and posts it in the channel.</td>
+</tr>
+<tr>
+<td><code>lists_api</code></td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit</td>
+<td>Only <code>https://</code> addresses whose path is <code>/api/lists</code> or starts with <code>/api/lists/</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; sends your app sign-in token.</td>
+</tr>
+<tr>
+<td><code>fetch_pirate_page</code></td>
+<td>Downloads one pirate&#39;s public Yoweb page</td>
+<td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm?target=&lt;pirate&gt;</code>, for the four oceans and a valid pirate name. The app only asks for pirates on your crew list or who applied, only if you&#39;ve ticked skills to show, at most once a day each, one every few seconds. Nothing about you is sent.</td>
+</tr>
+<tr>
+<td><code>discord_notify</code></td>
+<td>Sends a batch of chat lines you chose to forward, to the Worker&#39;s <code>/api/notify</code>, which DMs them to you</td>
+<td>Only an <code>https://…/api/notify</code> address, at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
+</tr>
+<tr>
+<td><code>find_chat_log</code></td>
+<td>When you switch to another pirate, looks for that pirate&#39;s chat log next to the log you chose before</td>
+<td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
+</tr>
+<tr>
+<td><code>search_chat_logs</code></td>
+<td>Finds the chat log of the pirate you&#39;re playing by itself (1.5.2), so you don&#39;t have to look for it</td>
+<td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
+</tr>
+<tr>
+<td><code>start_login_listener</code></td>
+<td>Opens a temporary address on your PC (<code>127.0.0.1</code> only, not reachable from the internet) for Discord sign-in to return to</td>
+<td>Accepts one sign-in reply, then closes. Gives up after 5 minutes.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell, process or clipboard-reading access.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all; it may only load images from YPPedia (<code>yppedia.puzzlepirates.com</code>) for the ship pictures. The two downloads the app makes are done by its native code: the blocklist (<code>fetch_blocklist</code>, which only accepts an <code>https://…/api/blocklist</code> address, the Worker address in <code>app/src/config.ts</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<h2 id="updates">Updates</h2>
+<ul>
+<li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
+<li><strong>What it installs:</strong> only an installer whose signature matches the public key in <code>app/src-tauri/tauri.conf.json</code> (<code>plugins.updater.pubkey</code>). Releases are signed during the GitHub build with a private key stored as an encrypted repository secret; it isn&#39;t in this repository and isn&#39;t on anyone&#39;s PC. A tampered or unsigned file is refused.</li>
+<li><strong>When:</strong> by default the app shows &quot;Version X is available&quot; and only installs when you click <strong>Install and restart</strong>. In Settings you can choose to install automatically when the app starts instead (never mid-session).</li>
+<li><strong>How:</strong> the same per-user installer as a manual install, run in passive mode (a progress window, no questions), then the app reopens. Settings, sign-in and counts are kept.</li>
+<li><strong>Turning it off:</strong> there&#39;s no setting to stop the check itself, but the app never installs anything without your click unless you turn on automatic installs.</li>
+</ul>
+<h2 id="puzzle-pirates-rules">Puzzle Pirates rules</h2>
+<p>Grey Havens publishes a list of what third-party software may do (<a href="https://yppedia.puzzlepirates.com/Official:Third_Party_Software" rel="noopener">Official:Third Party Software</a>). The app was designed against that list:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Grey Havens allows</th>
+<th>How the app uses it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reading the chat log as saved to file</td>
+<td>All warnings, pillage tracking, greedy counts and payment confirmations come from the chat log</td>
+</tr>
+<tr>
+<td>Reading <code>yohoho.log</code></td>
+<td>Battle turns (for the damage counter&#39;s turn line and once-per-turn posts), whether you&#39;re in a puzzle (automatic actions wait until you&#39;re out), and leaving a ship</td>
+</tr>
+<tr>
+<td>Entering chat commands from an allowed list, with no unattended use and normal chat rules</td>
+<td>Only <code>/plank</code>, <code>/pay</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. Automatic damage posts happen at most once every 30 seconds.</td>
+</tr>
+<tr>
+<td>Reading public ocean websites at normal manual rates</td>
+<td>Not used</td>
+</tr>
+<tr>
+<td>Modifying game files (not allowed)</td>
+<td>Never done. The app never writes to the game&#39;s files or folder.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Grey Havens doesn&#39;t approve specific programs, so, as with any tool, each player is responsible for how they use it.</p>
+<h2 id="building-and-trusting-the-installer">Building and trusting the installer</h2>
+<ul>
+<li>The installer is built by <strong>GitHub Actions</strong> from the code in this repository (<code>.github/workflows/build-app.yml</code>). Nobody builds it on their own PC, and anyone can read the workflow and the build logs on the repository&#39;s Actions tab.</li>
+<li>The installer is <strong>not code-signed</strong> for Windows, which is why Windows shows an &quot;unknown publisher&quot; warning on a first install. Code-signing certificates cost money each year and wouldn&#39;t change what the program does. (In-app updates use a separate, free signature that the app itself checks; see Updates above.)</li>
+<li>It installs <strong>for your Windows user only</strong>, with no administrator rights, and can be uninstalled from Windows Settings → Apps like any program.</li>
+<li>To build it yourself instead, install Node.js and Rust, then run <code>npm install</code> and <code>npm run tauri build</code> in the <code>app</code> folder.</li>
+</ul>
+<h2 id="honest-limits-and-risks">Honest limits and risks</h2>
+<ul>
+<li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only allows downloading the blocklist, and it expires after 30 days.</li>
+<li><strong>Anyone who can see the blocklist channel can edit the list.</strong> That&#39;s by design. Every change is posted in the channel and recorded in the history, and removals can be undone with <code>/block restore</code>.</li>
+<li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
+<li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed.</li>
+<li><strong>Server secrets</strong> (the Discord bot token, the sign-in signing key and the command registration key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
+<li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
+</ul>
+<h2 id="file-by-file">File by file</h2>
+<h3 id="repository-root">Repository root</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>README.md</code></td>
+<td>Overview of the features and how to use them</td>
+</tr>
+<tr>
+<td><code>SETUP.md</code></td>
+<td>Step-by-step setup of Discord, Cloudflare and GitHub, using only the browser</td>
+</tr>
+<tr>
+<td><code>.gitignore</code></td>
+<td>Tells Git which generated folders not to store (downloaded packages, build output)</td>
+</tr>
+<tr>
+<td><code>.github/workflows/build-app.yml</code></td>
+<td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes</td>
+</tr>
+<tr>
+<td><code>docs/SECURITY.md</code></td>
+<td>This document</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="worker-worker-the-cloudflare-server">Worker (<code>worker/</code>), the Cloudflare server</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>wrangler.toml</code></td>
+<td>Cloudflare settings: the Worker&#39;s name, the Discord app, server and channel IDs (not secret), the database link, and the help site&#39;s folder (<code>[assets]</code>). Secrets are not stored here.</td>
+</tr>
+<tr>
+<td><code>src/help.ts</code></td>
+<td>The help site on <strong>helpme.ostras.net</strong>: serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all). None of the blocklist&#39;s addresses answer on the help address.</td>
+</tr>
+<tr>
+<td><code>help-site/</code></td>
+<td>The help pages as plain HTML, built from <code>docs/help/</code>, <code>docs/PRIVACY.md</code> and <code>docs/SECURITY.md</code>. Don&#39;t edit by hand.</td>
+</tr>
+<tr>
+<td><code>scripts/build-help.mjs</code></td>
+<td>Builds <code>help-site/</code> from those files (<code>npm run help</code>).</td>
+</tr>
+<tr>
+<td><code>package.json</code></td>
+<td>The development tools the Worker uses (Cloudflare&#39;s Wrangler, TypeScript, test tools). None of these are shipped to anyone&#39;s PC.</td>
+</tr>
+<tr>
+<td><code>tsconfig.json</code></td>
+<td>TypeScript compiler settings</td>
+</tr>
+<tr>
+<td><code>migrations/0001_blocklist.sql</code></td>
+<td>Creates the database tables: blocklist entries and their change history</td>
+</tr>
+<tr>
+<td><code>migrations/0002_audit_detail.sql</code></td>
+<td>Lets the history record reason edits, keeping the old reason</td>
+</tr>
+<tr>
+<td><code>migrations/0003_list_version.sql</code></td>
+<td>Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list</td>
+</tr>
+<tr>
+<td><code>migrations/0004_shared_lists.sql</code></td>
+<td>The shared lists, their pirates and their members (1.5)</td>
+</tr>
+<tr>
+<td><code>src/lists.ts</code></td>
+<td>Shared lists: create, view, change, settings, members, join by invitation, leave, delete; the invitation page&#39;s details (never the pirates); the one-time move of the flag&#39;s old list. Every request checks the person&#39;s role in that list.</td>
+</tr>
+<tr>
+<td><code>src/index.ts</code></td>
+<td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines) and the one-time admin link that moves the old flag list (<code>/admin/import-flag-list</code>, needs <code>APP_API_KEY</code>). Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
+</tr>
+<tr>
+<td><code>src/discord.ts</code></td>
+<td>Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+</tr>
+<tr>
+<td><code>src/commands.ts</code></td>
+<td>The <code>/block add</code>, <code>remove</code>, <code>restore</code>, <code>reason</code>, <code>info</code> and <code>list</code> commands. The add/remove/restore/reason rules live in one function shared with the app&#39;s changes. Only works in the blocklist channel, and checks names, reasons and expiry days.</td>
+</tr>
+<tr>
+<td><code>src/command-definitions.ts</code></td>
+<td>The <code>/block</code> command&#39;s options as shown in Discord</td>
+</tr>
+<tr>
+<td><code>src/blocklist.ts</code></td>
+<td>All database reads and writes for the blocklist. Removals are reversible, and every change is written to the history.</td>
+</tr>
+<tr>
+<td><code>src/names.ts</code></td>
+<td>Checks and tidies pirate names (one word, optional -East/-West) and the list of oceans</td>
+</tr>
+<tr>
+<td><code>src/access.ts</code></td>
+<td>Works out whether a Discord user can see the blocklist channel, following Discord&#39;s own permission rules</td>
+</tr>
+<tr>
+<td><code>src/auth.ts</code></td>
+<td>Discord sign-in for the web page and the app (<code>identify</code> scope only), plus the 15-minute access re-check</td>
+</tr>
+<tr>
+<td><code>src/session.ts</code></td>
+<td>Creates and checks signed sign-in tokens and cookies (HMAC-SHA256). A tampered or expired token is rejected.</td>
+</tr>
+<tr>
+<td><code>src/page.ts</code></td>
+<td>The read-only blocklist web page and its script. Shows names using plain text only (no HTML injection) under a strict content policy.</td>
+</tr>
+<tr>
+<td><code>test/lists.test.ts</code></td>
+<td>6 automated tests for shared lists: invitations, roles, hidden reasons, new links, leaving, deleting (everything is removed), the invitation page, sign-in for people outside the flag, and moving the old list</td>
+</tr>
+<tr>
+<td><code>test/blocklist.test.ts</code></td>
+<td>37 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download</td>
+</tr>
+</tbody></table>
+</div>
+<h3 id="desktop-app-app-what-officers-install">Desktop app (<code>app/</code>), what officers install</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>package.json</code>, <code>package-lock.json</code></td>
+<td>The web libraries the app uses (Tauri&#39;s API, its dialog and link-opener plugins) and development tools, with exact versions locked</td>
+</tr>
+<tr>
+<td><code>tsconfig.json</code>, <code>vite.config.ts</code></td>
+<td>TypeScript and build settings (the build has two pages: the main window and the enemy window)</td>
+</tr>
+<tr>
+<td><code>index.html</code></td>
+<td>The layout of the app window: the four tabs and their controls</td>
+</tr>
+<tr>
+<td><code>enemy.html</code>, <code>src/enemy.ts</code></td>
+<td>The enemy window used by the Split damage layout. It shows the enemy card, docks on the other side of the game, and sends its clicks to the main window.</td>
+</tr>
+<tr>
+<td><code>app-icon.png</code></td>
+<td>The source image for the app&#39;s icon</td>
+</tr>
+<tr>
+<td><code>src/config.ts</code></td>
+<td>The Worker&#39;s address, the only server the app contacts</td>
+</tr>
+<tr>
+<td><code>src/main.ts</code></td>
+<td>The app&#39;s main logic: tabs, the once-a-second chat log check, the once-a-minute blocklist download, warnings, auto-plank, greedy pay, damage counter, docking and settings</td>
+</tr>
+<tr>
+<td><code>src/auth.ts</code></td>
+<td>Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address</td>
+</tr>
+<tr>
+<td><code>src/logparse.ts</code></td>
+<td>Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can&#39;t fake them.</td>
+</tr>
+<tr>
+<td><code>src/hunt.ts</code></td>
+<td>The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game&#39;s segment-end lines</td>
+</tr>
+<tr>
+<td><code>src/history.ts</code></td>
+<td>History of finished pillages and hunts, weekly totals, and the copy-as-a-table text</td>
+</tr>
+<tr>
+<td><code>src/skills.ts</code></td>
+<td>Reads duty-puzzle standings from a Yoweb pirate page (on Yoweb, each skill is named by its icon&#39;s label; the ocean-wide standing is used, and the archipelago one kept alongside)</td>
+</tr>
+<tr>
+<td><code>test/fixtures/yoweb-piracy-skills.html</code></td>
+<td>The skills table from a real Yoweb page (layout only, no name or other details), so the reader is tested against the real format</td>
+</tr>
+<tr>
+<td><code>src/lists.ts</code></td>
+<td>Your own list and the lists you joined: adding, removing, combining them for warnings (each warning says which list)</td>
+</tr>
+<tr>
+<td><code>src/handoff.ts</code></td>
+<td>Officer hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code officers send each other. No network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
+</tr>
+<tr>
+<td><code>src/forward.ts</code></td>
+<td>Which chat lines are forwarded to your Discord DMs (if you turned it on): tells, alerts, chosen channels, watched words; never your own lines; floods cut short</td>
+</tr>
+<tr>
+<td><code>src/clientlog.ts</code></td>
+<td>Reads the game&#39;s client log: battle turns, which puzzle you&#39;re in, and boarding/leaving a ship. Only plain-text messages are used, since the game&#39;s internal names change between versions.</td>
+</tr>
+<tr>
+<td><code>src/crew.ts</code></td>
+<td>The Crew tab: who&#39;s aboard (crew or jobber, since when), who left or was planked, from the chat log</td>
+</tr>
+<tr>
+<td><code>src/matcher.ts</code></td>
+<td>Matches boardings and applications against the blocklist (same ocean only, never yourself, at most once every two minutes per pirate)</td>
+</tr>
+<tr>
+<td><code>src/pillage.ts</code></td>
+<td>Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary</td>
+</tr>
+<tr>
+<td><code>src/damage.ts</code></td>
+<td>The damage counter&#39;s calculations, in the other ship&#39;s cannonballs, and the actions shared by both windows and the shortcuts</td>
+</tr>
+<tr>
+<td><code>src/card.ts</code></td>
+<td>The ship card, the ship dropdown and the compact scoreboard, shared by both windows</td>
+</tr>
+<tr>
+<td><code>src/shortcuts.ts</code></td>
+<td>The keyboard shortcuts: their defaults, which key combinations are allowed, and clash checks</td>
+</tr>
+<tr>
+<td><code>src/edition.ts</code></td>
+<td>Whether this is the Microsoft Store edition (built with <code>VITE_STORE=1</code>). The Store edition never checks GitHub for updates: the Store updates it.</td>
+</tr>
+<tr>
+<td><code>src/links.ts</code></td>
+<td>The address of the help pages (helpme.ostras.net) and which help page each <strong>?</strong> opens. Help links open in your web browser; the app window itself still has no internet access.</td>
+</tr>
+<tr>
+<td><code>.github/store/</code></td>
+<td>How the Microsoft Store package is made: its manifest (the app&#39;s identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script</td>
+</tr>
+<tr>
+<td><code>docs/PRIVACY.md</code></td>
+<td>The privacy policy (also the Store&#39;s privacy policy link)</td>
+</tr>
+<tr>
+<td><code>docs/help/</code></td>
+<td>Plain-language help pages with screenshots, for officers</td>
+</tr>
+<tr>
+<td><code>src/util.ts</code></td>
+<td>Small helpers for building the page and saving settings</td>
+</tr>
+<tr>
+<td><code>src/ships.ts</code></td>
+<td>Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), the address of each ship&#39;s YPPedia picture, and the fallback ship drawings</td>
+</tr>
+<tr>
+<td><code>src/sound.ts</code></td>
+<td>Generates the warning sound and shortcut tick (no sound files)</td>
+</tr>
+<tr>
+<td><code>src/updates.ts</code></td>
+<td>Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs)</td>
+</tr>
+<tr>
+<td><code>src/styles.css</code></td>
+<td>The app&#39;s look</td>
+</tr>
+<tr>
+<td><code>e2e/*.spec.ts</code>, <code>e2e/fake-native.ts</code>, <code>playwright.config.ts</code></td>
+<td>Click-through tests of the app&#39;s interface, run on every build before the installer is made: every Damage button in every layout, two clients, restarts, the enemy window, the Crew tab, blocklist changes, battle turns, holding automatic actions in a puzzle, that automatic posts never repeat, SMH mode (segment clock, Purser Pete, gunner pay), crew skills, History, &quot;While you were away&quot; and Tabs to show. <code>fake-native.ts</code> stands in for the native side.</td>
+</tr>
+<tr>
+<td><code>test/*.test.ts</code></td>
+<td>79 automated tests: log patterns, warnings, pillage tracking, greedy pay, damage maths, shortcut recording</td>
+</tr>
+<tr>
+<td><code>src-tauri/Cargo.toml</code>, <code>src-tauri/Cargo.lock</code></td>
+<td>The Rust libraries the native part uses (Tauri, its global shortcut, updater, process and single-instance plugins, Microsoft&#39;s <code>windows</code> library), with exact versions locked</td>
+</tr>
+<tr>
+<td><code>src-tauri/build.rs</code></td>
+<td>Standard Tauri build step</td>
+</tr>
+<tr>
+<td><code>src-tauri/tauri.conf.json</code></td>
+<td>App name, version, window settings (always on top, size), content security policy, installer settings (per-user install), and the updater&#39;s public key and update address</td>
+</tr>
+<tr>
+<td><code>src-tauri/capabilities/default.json</code></td>
+<td>The exact list of permissions the app window has (see above)</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/main.rs</code></td>
+<td>Starts the app</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/lib.rs</code></td>
+<td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/icons/</code></td>
+<td>The app&#39;s icons at different sizes</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="reporting-a-problem">Reporting a problem</h2>
+<p>If you think something in the app or Worker is unsafe, contact the maintainer privately on Discord rather than posting details publicly, so it can be fixed first.</p>
+</article>
+</main>
+<footer><a href="/">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">Source code</a></footer>
+</body>
+</html>

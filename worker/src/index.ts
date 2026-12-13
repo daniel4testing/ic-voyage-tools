@@ -6,6 +6,7 @@ import { applyChange, handleBlockCommand } from "./commands";
 import { userCanViewChannel } from "./access";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { APP_JS, PAGE_HTML } from "./page";
+import { handleHelp, isHelpHost } from "./help";
 
 export interface Env {
   DB: Db;
@@ -18,6 +19,8 @@ export interface Env {
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
   SESSION_SECRET: string;
+  /** The help site's pages (wrangler.toml [assets]); only used on helpme.ostras.net. */
+  ASSETS?: Fetcher;
 }
 
 const PAGE_HEADERS = {
@@ -371,7 +374,9 @@ export default {
 };
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  if (isHelpHost(url)) return handleHelp(request, env.ASSETS); // helpme.ostras.net: only the help pages
+  const { pathname } = url;
   if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
   if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
   if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });

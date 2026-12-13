@@ -1,0 +1,98 @@
+// The help site on helpme.ostras.net (1.5.3)
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import worker from "../src/index";
+// @ts-expect-error plain JavaScript build script
+import { OUT, anchors, buildSite, siteLink, slug } from "../scripts/build-help.mjs";
+
+const files: Record<string, string | Buffer> = buildSite();
+
+// A stand-in for Cloudflare's assets: serves help-site/ the way it does (/x → x.html)
+const assets = {
+  async fetch(req: Request) {
+    const p = new URL(req.url).pathname;
+    const name = p === "/" ? "index.html" : p.slice(1).includes(".") ? p.slice(1) : `${p.slice(1)}.html`;
+    const f = join(OUT, name);
+    if (!existsSync(f)) return new Response("", { status: 404 });
+    return new Response(readFileSync(f), { headers: { "content-type": name.endsWith(".html") ? "text/html" : "application/octet-stream" } });
+  },
+} as unknown as Fetcher;
+const env = { DB: null as never, DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "k", DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "s", DISCORD_BOT_TOKEN: "b", SESSION_SECRET: "x", ASSETS: assets };
+const get = (url: string, e: object = env, method = "GET") => worker.fetch(new Request(url, { method }), e as never);
+
+describe("help site build", () => {
+  it("help-site/ is up to date with the help files (run `npm run help` in worker/ after editing docs)", () => {
+    for (const [name, content] of Object.entries(files)) {
+      const f = join(OUT, name);
+      expect(existsSync(f), name).toBe(true);
+      expect(Buffer.compare(readFileSync(f), Buffer.from(content as string)), name).toBe(0);
+    }
+  });
+
+  it("every help page, privacy and security are there; links between them are clean", () => {
+    for (const p of ["index", "install", "chat-log", "sign-in", "setup", "warnings", "pillage", "damage", "smh", "crew", "discord-dms", "troubleshooting", "privacy", "security"]) expect(files[`${p}.html`], p).toBeTruthy();
+    const all = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([, c]) => String(c)).join("\n");
+    expect(all).not.toMatch(/href="[^"]*\.md/); // no links to the raw files
+    expect(all).not.toContain("github.com/YOUR-NAME");
+    for (const [, path] of all.matchAll(/href="\/([\w-]*)(?:#[\w-]+)?"/g)) expect(files[`${path || "index"}.html`] ?? files[path], path).toBeTruthy();
+    for (const [, path] of all.matchAll(/src="\/([^"]+)"/g)) expect(files[path], path).toBeTruthy();
+  });
+
+  it("turns help file links into site links", () => {
+    expect(siteLink("chat-log.md", "help")).toBe("/chat-log");
+    expect(siteLink("README.md", "help")).toBe("/");
+    expect(siteLink("pillage.md#pay-rules", "help")).toBe("/pillage#pay-rules");
+    expect(siteLink("../PRIVACY.md", "help")).toBe("/privacy");
+    expect(siteLink("SECURITY.md", "root")).toBe("/security");
+    expect(siteLink("help/warnings.md", "root")).toBe("/warnings");
+    expect(siteLink("img/warning.png", "help")).toBe("/img/warning.png");
+    expect(siteLink("../../app/src/links.ts", "help")).toContain("github.com/");
+    expect(slug("Greedies: this battle or the whole pillage")).toBe("greedies-this-battle-or-the-whole-pillage");
+    expect(anchors(files).pillage).toContain("paying");
+  });
+});
+
+describe("helpme.ostras.net", () => {
+  it("serves the help home, pages, pictures and the stylesheet with a strict page policy", async () => {
+    const home = await get("https://helpme.ostras.net/");
+    expect(home.status).toBe(200);
+    expect(await home.text()).toContain("IC's Voyage Tools help");
+    expect(home.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const page = await get("https://helpme.ostras.net/pillage");
+    expect(await page.text()).toContain('id="paying"');
+    expect((await get("https://helpme.ostras.net/img/warning.png")).status).toBe(200);
+    expect((await get("https://helpme.ostras.net/help.css")).status).toBe(200);
+  });
+
+  it("an unknown page gets a friendly 404 that links back home", async () => {
+    const res = await get("https://helpme.ostras.net/nothing-here");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("See all help pages");
+  });
+
+  it("old links to the Markdown files go to the page", async () => {
+    const res = await get("https://helpme.ostras.net/chat-log.md");
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe("https://helpme.ostras.net/chat-log");
+    expect((await get("https://helpme.ostras.net/README.md")).headers.get("location")).toBe("https://helpme.ostras.net/");
+  });
+
+  it("only reading: no posting to the help site, and none of the blocklist's addresses work there", async () => {
+    expect((await get("https://helpme.ostras.net/", env, "POST")).status).toBe(405);
+    expect((await get("https://helpme.ostras.net/api/blocklist")).status).toBe(404);
+    expect((await get("https://helpme.ostras.net/health")).status).toBe(404);
+  });
+
+  it("without the [assets] lines in wrangler.toml it says what's missing instead of failing", async () => {
+    const res = await get("https://helpme.ostras.net/", { ...env, ASSETS: undefined });
+    expect(res.status).toBe(503);
+    expect(await res.text()).toContain("wrangler.toml");
+  });
+
+  it("the blocklist address is unchanged", async () => {
+    expect((await get("https://blocklist.ostras.net/health")).status).toBe(200);
+    expect(await (await get("https://blocklist.ostras.net/")).text()).toContain("Blocklist");
+    expect((await get("https://blocklist.ostras.net/pillage")).status).toBe(404);
+  });
+});

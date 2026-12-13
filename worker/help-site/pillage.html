@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pillages and greedy pay · IC's Voyage Tools help</title>
+<link rel="stylesheet" href="/help.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<main>
+<p class="crumb"><a href="/">← All help</a></p>
+<article>
+<h1>Pillages and greedy pay</h1>
+<p>The <strong>Pillage</strong> tab follows your pillage from the chat log: every battle, its result, and every greedy hit.</p>
+<h2 id="greedies-this-battle-or-the-whole-pillage">Greedies: this battle or the whole pillage</h2>
+<p>The switch above the greedy list chooses what you see.</p>
+<p><strong>This battle</strong> counts live as greedies happen in the battle being fought:</p>
+<p><img src="/img/greedies-this-battle.png" alt="This battle" loading="lazy"></p>
+<p><strong>Whole pillage</strong> shows the totals and the pay. Greedies from the battle being fought show as <strong>+N now</strong>. They count for pay once the battle is won, or once it&#39;s over if your rules count all battles.</p>
+<p><img src="/img/greedies-whole-pillage.png" alt="Whole pillage" loading="lazy"></p>
+<h2 id="pay-rules">Pay rules</h2>
+<p>Open <strong>Pay rules</strong> under the list.</p>
+<p><img src="/img/pay-rules.png" alt="Pay rules" loading="lazy"></p>
+<ul>
+<li><strong>How to pay</strong>: a set amount per greedy, or a total shared by greedies.</li>
+<li><strong>Minimum greedies</strong> and <strong>most per pirate</strong>.</li>
+<li><strong>Count greedies from</strong>: won battles only, or all battles.</li>
+<li><strong>Skip</strong> pirates who were planked or left the ship.</li>
+<li><strong>Top basher bonus</strong>: extra pay for whoever has the most greedy hits, for <strong>the whole pillage</strong> or <strong>each battle</strong>. In a tie, everyone tied gets the full bonus, or they share it. The bonus is added on top of greedy pay.</li>
+</ul>
+<p>You (the officer) are never paid.</p>
+<h2 id="paying">Paying</h2>
+<p><strong>Pay N pirates</strong> types <code>/pay Name amount</code> into the game for each pirate, one at a time, and waits for the game&#39;s &quot;Success&quot; line before the next. If the game asks you to confirm a payment, confirm it there.</p>
+<p>If the game says a pirate <strong>isn&#39;t online</strong>, they&#39;re marked <strong>Offline: not paid</strong> and left out of the next payments, so the button stops asking for them. When they&#39;re back, click <strong>Try again</strong> next to their name: they&#39;re included again with everything they&#39;re owed.</p>
+<p>You can pay after every battle: the app remembers how much each pirate has been paid. If they land more greedies later, the list shows <strong>&quot;200 more owed&quot;</strong> (for example) and the next payment sends only the difference.</p>
+<h2 id="greedy-count-in-vessel-chat">Greedy count in vessel chat</h2>
+<p><strong>When a battle ends › Post the greedy count to vessel chat</strong> posts that battle&#39;s greedies and the running total. <strong>Post greedy count now</strong> posts it on demand.</p>
+<h2 id="handing-over-to-another-officer">Handing over to another officer</h2>
+<p>When another officer takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.</p>
+<ol>
+<li>You: <strong>Hand off this pillage</strong> (under the greedy list), then <strong>Copy the code</strong> and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who&#39;s been paid, and your pay rules. No chat.</li>
+<li>Them: <strong>Take over a pillage</strong>, paste the code, check the preview, and click <strong>Take over</strong>.</li>
+</ol>
+<p><img src="/img/handoff-give.png" alt="Handing off a pillage" loading="lazy"></p>
+<p>From then on their app carries on counting from their own chat log. Pirates you already paid show as <strong>Paid</strong>, and <strong>Pay</strong> only pays what&#39;s still owed. It works mid-battle too.</p>
+<h2 id="after-the-pillage">After the pillage</h2>
+<p>When the booty is divided, a <strong>Pillage summary</strong> appears (battles, plunder, greedies, time, pay sent), with <strong>Copy</strong> and <strong>Post to vessel</strong>. Its greedies and top greedier follow your pay rules: with &quot;won battles only&quot;, greedies from lost battles aren&#39;t counted there either. <strong>History</strong> (top of the tab) keeps finished pillages and hunts, with weekly totals and <strong>Copy as a table</strong> for spreadsheets.</p>
+</article>
+</main>
+<footer><a href="/">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">Source code</a></footer>
+</body>
+</html>

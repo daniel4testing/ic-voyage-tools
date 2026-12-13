@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the app · IC's Voyage Tools help</title>
+<link rel="stylesheet" href="/help.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<main>
+<p class="crumb"><a href="/">← All help</a></p>
+<article>
+<h1>Install the app</h1>
+<h2 id="the-easy-way-microsoft-store">The easy way: Microsoft Store</h2>
+<p>Install <strong>IC&#39;s Voyage Tools</strong> from the Microsoft Store (your flag will share the link). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.</p>
+<h2 id="from-github">From GitHub</h2>
+<p>For testers, or PCs without the Store:</p>
+<ol>
+<li>Open the app&#39;s <a href="https://github.com/daniel4testing/ic-voyage-tools/releases" rel="noopener">Releases page on GitHub</a>.</li>
+<li>Under the newest version, click the file ending in <strong><code>-setup.exe</code></strong> to download it.</li>
+<li>Open the downloaded file and follow the installer. It installs just for you, so it never asks for an administrator password.</li>
+</ol>
+<p>After that, the app updates itself: when a new version is out, it offers <strong>Install and restart</strong>.</p>
+<h2 id="if-windows-warns-you-github-download">If Windows warns you (GitHub download)</h2>
+<p>The GitHub installer isn&#39;t &quot;signed&quot; with a paid Microsoft certificate, so Windows sometimes treats it with suspicion. The Microsoft Store version doesn&#39;t have this problem. You may see one of these.</p>
+<h3 id="windows-protected-your-pc-a-blue-window">&quot;Windows protected your PC&quot; (a blue window)</h3>
+<p>Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+<h3 id="couldnt-download-virus-detected-in-edge-or-chrome">&quot;Couldn&#39;t download – Virus detected&quot; (in Edge or Chrome)</h3>
+<p>This is a known false alarm. Microsoft Defender&#39;s automatic check flags many new, unsigned programs, usually as <code>Trojan:Win32/Wacatac.B!ml</code>. The <strong><code>!ml</code></strong> means &quot;machine-learning guess&quot;, not a match with any known virus. The app&#39;s code is public on GitHub, and every installer is built there automatically, not on anyone&#39;s computer.</p>
+<ol>
+<li>Open <strong>Windows Security</strong> (search for it in the Start menu) › <strong>Virus &amp; threat protection</strong> › <strong>Protection history</strong>.</li>
+<li>Click the entry for the app&#39;s installer, then <strong>Actions</strong> › <strong>Allow on device</strong>.</li>
+<li>Download the installer again from the Releases page.</li>
+</ol>
+<p>Only do this for the installer from your flag&#39;s official Releases page.</p>
+<p><strong>Want to be sure the file is the real one?</strong> Each release lists <code>SHA256SUMS.txt</code>, the file&#39;s fingerprint. In the Start menu, open <strong>Windows PowerShell</strong> and type (with your file&#39;s name):</p>
+<pre><code>Get-FileHash &quot;$HOME\Downloads\IC.Voyage.Tools_1.2.1_x64-setup.exe&quot;
+</code></pre>
+<p>The long code it shows should match the one in <code>SHA256SUMS.txt</code>.</p>
+</article>
+</main>
+<footer><a href="/">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">Source code</a></footer>
+</body>
+</html>

@@ -1,0 +1,29 @@
+:root { --harbor: #0f2129; --deck: #16303a; --deck-2: #1c3a46; --parchment: #eadfc4; --salt: #9db0b2;
+  --brass: #c8a14b; --rule: #2a4652; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--brass); }
+.bar { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.7rem 1.1rem; background: var(--deck); border-bottom: 2px solid var(--brass); }
+.brand { font: 1.15rem Georgia, "Times New Roman", serif; color: var(--parchment); text-decoration: none; }
+.sub { color: var(--salt); font-size: 0.9rem; }
+main { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2.5rem; }
+.crumb { margin: 0 0 0.5rem; font-size: 0.9rem; }
+h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; line-height: 1.25; }
+h1 { font-size: 1.8rem; margin: 0.4rem 0 0.8rem; }
+h2 { font-size: 1.35rem; margin: 2rem 0 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.1rem; margin: 1.4rem 0 0.4rem; color: var(--brass); }
+:target { scroll-margin-top: 1rem; animation: flash 2s ease-out; }
+@keyframes flash { from { background: rgba(200, 161, 75, 0.25); } to { background: transparent; } }
+img { display: block; max-width: 100%; height: auto; margin: 0.8rem 0; border: 1px solid var(--rule); border-radius: 6px; }
+code { background: var(--deck); padding: 0.05em 0.3em; border-radius: 3px; font-size: 0.92em; }
+pre { background: var(--deck); padding: 0.7rem 0.9rem; border-radius: 6px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+blockquote { margin: 1rem 0; padding: 0.3rem 1rem; border-left: 3px solid var(--brass); background: var(--deck); border-radius: 0 6px 6px 0; }
+li { margin: 0.2rem 0; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; font-size: 0.92rem; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--rule); }
+th { color: var(--salt); font-weight: 600; }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+footer { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2rem; border-top: 1px solid var(--rule); color: var(--salt); font-size: 0.9rem; }
+@media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.5rem; } }
