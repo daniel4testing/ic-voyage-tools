@@ -320,7 +320,7 @@
 </thead>
 <tbody><tr>
 <td><code>wrangler.toml</code></td>
-<td>Cloudflare settings: the Worker&#39;s name, the Discord app, server and channel IDs (not secret), the database link, and the help site&#39;s folder (<code>[assets]</code>). Secrets are not stored here.</td>
+<td>Cloudflare settings: the Worker&#39;s name, the Discord app, server and channel IDs (not secret), the database link, the help site&#39;s folder (<code>[assets]</code>), and logging. Logs keep only the Worker&#39;s own error messages and warnings, for 3 days: the record of each request (with the caller&#39;s IP address and location) is turned off (<code>invocation_logs = false</code>). The Worker only answers on its own addresses (<code>workers_dev = false</code>). Secrets are not stored here.</td>
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
@@ -364,7 +364,7 @@
 </tr>
 <tr>
 <td><code>src/index.ts</code></td>
-<td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines) and the one-time admin link that moves the old flag list (<code>/admin/import-flag-list</code>, needs <code>APP_API_KEY</code>). Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
+<td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
 </tr>
 <tr>
 <td><code>src/discord.ts</code></td>

@@ -262,23 +262,3 @@ export async function inviteInfo(db: Db, invite: string) {
   const n = await db.prepare("SELECT COUNT(*) AS n FROM shared_list_entries WHERE list_id = ?").bind(list.id).first<{ n: number }>();
   return { name: list.name, owner: list.owner_pirate ?? null, entries: n?.n ?? 0 };
 }
-
-/**
- * One-time move of the flag's old Discord-based blocklist into a shared list owned by `owner`
- * (active entries only). Running it again returns the same list.
- */
-export async function importLegacy(db: Db, owner: ListUser, name: string, origin: string, now: number) {
-  const done = await db.prepare("SELECT value FROM meta WHERE key = 'legacy_list'").first<{ value: string }>();
-  if (done) {
-    const l = await db.prepare("SELECT * FROM shared_lists WHERE id = ?").bind(String(done.value)).first<ListRow>();
-    if (l) return { id: l.id, invite: inviteLink(origin, l.invite), moved: 0, again: true };
-  }
-  const rows = (await db.prepare(
-    "SELECT pirate, ocean, reason, expires_at FROM blocklist_entries WHERE removed_at IS NULL AND (expires_at IS NULL OR expires_at > ?)"
-  ).bind(Math.floor(now / 1000)).all<{ pirate: string; ocean: string; reason: string; expires_at: number | null }>()).results;
-  // Temporary blocks (/block add … days) stay temporary. The old list only knows Discord names, so no "by".
-  const entries = rows.slice(0, LIMITS.entries).map((r) => ({ pirate: r.pirate, ocean: r.ocean, reason: r.reason, expiresAt: r.expires_at === null ? null : r.expires_at * 1000 }));
-  const made = await createList(db, owner, { name, entries }, origin, now);
-  await db.prepare("INSERT INTO meta (key, value) VALUES ('legacy_list', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(made.id).run();
-  return { ...made, moved: rows.length, again: false };
-}

@@ -1,6 +1,9 @@
 name = "ic-voyage-tools"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-12-13"
+# Only blocklist.ostras.net and helpme.ostras.net: no ….workers.dev address (see SETUP.md › Worker settings)
+workers_dev = false
+preview_urls = false
 
 [vars]
 # Right-click the server and the #blocklist channel in Discord (Developer Mode on) → Copy ID.
@@ -21,3 +24,12 @@ migrations_dir = "migrations"
 directory = "./help-site"
 binding = "ASSETS"
 run_worker_first = true
+
+# Logs: the Worker's own error messages and warnings, kept 3 days. No record of each request,
+# so officers' IP addresses and locations are never stored (see docs/SECURITY.md).
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
