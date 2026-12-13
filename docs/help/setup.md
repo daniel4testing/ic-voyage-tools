@@ -2,7 +2,7 @@
 
 ## The setup guide
 
-The first time you open the app, a short guide walks you through it: turning on chat logging, choosing your chat log, the game's own log, signing in, and docking. Each step shows ✓ once it works. Open it again any time from **Settings › Help › Setup guide**.
+The first time you open the app, a short guide walks you through it: your chat log (found by itself once the game is open, or how to turn chat logging on if there isn't one yet), the game's own log, signing in, and docking. Each step shows ✓ once it works. Open it again any time from **Settings › Help › Setup guide**.
 
 ![The setup guide](img/guide-welcome.png)
 

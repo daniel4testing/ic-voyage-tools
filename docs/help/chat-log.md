@@ -1,14 +1,22 @@
-# Find your chat log
+# Your chat log
 
 The app works by reading your **chat log**: a text file Puzzle Pirates writes everything in your chat window to. The game only writes it if **chat logging** is turned on, and you choose where it's saved.
 
-## 1. Turn on chat logging in the game
+## The app finds it by itself
 
-In Puzzle Pirates, open **Ye › Options › Chat**, turn on chat logging, and choose where to save it. Somewhere easy to find, like your **Documents** folder, is best. Give each pirate its own file (for example `Pengybr_emerald_chat.txt`).
+Open Puzzle Pirates and log in. The app looks for that pirate's chat log in the usual places: your **user folder** (for example `C:\Users\YourName`), **Documents**, **Desktop**, **Downloads** (and their OneDrive versions), and the game's own folders. The game always starts the file's name with your pirate and ocean, like `Pengybr_emerald_…`, so the app knows which file is yours whatever you named it.
 
-## 2. Choose it in the app
+When it finds it, the setup guide shows **✓ Found**, and it's used straight away. To look again later: **Settings › Chat log › Find it for me**.
 
-Go to **Settings › Chat log › Choose** and pick that file.
+## No chat log yet? Turn on chat logging
+
+1. In Puzzle Pirates, open **Ye › Options › Chat**.
+2. Turn on chat logging and choose where to save it. Your **user folder** or **Documents** is best: the app looks there. Any name works.
+3. That's it: while the game is open, the app checks every few seconds and picks it up by itself (or press **Check again** in the setup guide).
+
+## Saved somewhere else? Choose it yourself
+
+If your chat log is in another folder, go to **Settings › Chat log › Choose** and pick the file.
 
 ![The chat log setting](img/settings-chat-log.png)
 
@@ -26,4 +34,4 @@ The chat log is the file you named when turning on chat logging, and its lines s
 
 ## More than one pirate?
 
-Each pirate has its own chat log. When you switch to another pirate, the app looks for that pirate's log in the same folder by itself. If it can't find it, the Getting started list asks you to choose it.
+Each pirate has its own chat log. When you switch to another pirate, the app looks for that pirate's log by itself: in the same folder as your other log first, then in the usual places. If it can't find it, the Getting started list asks you to choose it.

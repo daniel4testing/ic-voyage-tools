@@ -12,7 +12,7 @@ IC's Voyage Tools is a free, open-source helper app for officers in the game Puz
 
 ## What stays on your computer
 
-The app reads the game's **chat log** and the game's **own log** (files the game writes on your computer) to follow pillages, battles and who's aboard. Your settings, pillage and hunt history, and the app's state are saved on your computer only. You can delete them by uninstalling the app.
+The app reads the game's **chat log** and the game's **own log** (files the game writes on your computer) to follow pillages, battles and who's aboard. To find your chat log by itself, it looks at the **file names** in a few folders (your user folder, Documents, Desktop, Downloads and the game's folders) for files named after the pirate you're playing; it opens only those, to check they're chat logs. Your settings, pillage and hunt history, and the app's state are saved on your computer only. You can delete them by uninstalling the app.
 
 ## What uses the internet, and why
 
