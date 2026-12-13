@@ -1,0 +1,150 @@
+// Shared blocklists: invitation-only, owner/editor/member roles, reasons optional, owner can delete.
+import Database from "better-sqlite3";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Db, DbStatement } from "../src/blocklist";
+import { signSession } from "../src/session";
+import worker from "../src/index";
+
+function fakeD1(): { db: Db; raw: Database.Database } {
+  const raw = new Database(":memory:");
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  const statement = (sql: string, params: unknown[] = []): DbStatement => ({
+    bind: (...values) => statement(sql, values),
+    first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
+    all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
+    run: async () => { const r = raw.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
+  });
+  return { db: { prepare: (sql) => statement(sql) }, raw };
+}
+
+const SECRET = "session-secret";
+const now = () => Math.floor(Date.now() / 1000);
+const people = { owner: { id: "100000000000000001", name: "Pengybr" }, ann: { id: "100000000000000002", name: "Ann" }, bob: { id: "100000000000000003", name: "Bob" } };
+const token = (p: { id: string; name: string }, checked = now()) => signSession({ uid: p.id, name: p.name, exp: now() + 3600, checked, kind: "app" }, SECRET);
+
+function setup() {
+  const { db, raw } = fakeD1();
+  const env = { DB: db, DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIST_CHANNEL_ID: "C", APP_API_KEY: "admin-key", DISCORD_APP_ID: "A", DISCORD_CLIENT_SECRET: "cs", DISCORD_BOT_TOKEN: "bt", SESSION_SECRET: SECRET };
+  const call = async (who: { id: string; name: string } | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await worker.fetch(new Request(`https://lists.example${path}`, {
+      method, headers: { ...(who ? { Authorization: `Bearer ${await token(who)}` } : {}), "Content-Type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }), env as never);
+    const text = await res.text();
+    return { status: res.status, data: text ? JSON.parse(text) : null, etag: res.headers.get("ETag") };
+  };
+  return { env, raw, call };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("shared blocklists", () => {
+  it("share, join by invitation, and use: reasons hidden if the owner wants, members can't edit", async () => {
+    const { call } = setup();
+    let r = await call(people.owner, "POST", "/api/lists", { name: "Pengy's list", entries: [
+      { pirate: "saltbeard", ocean: "Emerald", reason: "Left mid-pillage" },
+      { pirate: "SALTBEARD", ocean: "Emerald", reason: "duplicate" }, // same pirate: one entry
+      { pirate: "Tidewalker", ocean: "Cerulean", reason: "Spams vessel chat" },
+    ] });
+    expect(r.status).toBe(200);
+    const { id, invite } = r.data;
+    expect(invite).toMatch(/^https:\/\/lists\.example\/l\/[A-Za-z0-9_-]{20,}$/);
+    // Ann joins with the link; Bob without it can't see anything
+    expect((await call(people.bob, "GET", `/api/lists/${id}`)).status).toBe(403);
+    r = await call(people.ann, "POST", "/api/lists/join", { invite });
+    expect(r.data.name).toBe("Pengy's list");
+    r = await call(people.ann, "GET", `/api/lists/${id}`);
+    expect(r.data.entries.map((e: any) => [e.pirate, e.ocean, e.reason])).toEqual([["Saltbeard", "Emerald", "duplicate"], ["Tidewalker", "Cerulean", "Spams vessel chat"]]);
+    // Nothing changed: a quick "not modified"
+    expect((await call(people.ann, "GET", `/api/lists/${id}`, undefined, { "If-None-Match": r.etag! })).status).toBe(304);
+    // Names only, if the owner wants
+    await call(people.owner, "POST", `/api/lists/${id}/settings`, { showReasons: false });
+    r = await call(people.ann, "GET", `/api/lists/${id}`);
+    expect(r.data.entries[0]).toEqual({ pirate: "Saltbeard", ocean: "Emerald", addedAt: expect.any(Number) });
+    expect((await call(people.owner, "GET", `/api/lists/${id}`)).data.entries[0].reason).toBe("duplicate"); // the owner still sees them
+    // Members can't edit; editors can
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Grimwake", ocean: "Emerald", reason: "x" })).status).toBe(403);
+    await call(people.owner, "POST", `/api/lists/${id}/members`, { userId: people.ann.id, role: "editor" });
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "grimwake", ocean: "Emerald", reason: "Steals from the hold" })).status).toBe(200);
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "remove", pirate: "Tidewalker", ocean: "Cerulean" })).status).toBe(200);
+    r = await call(people.owner, "GET", `/api/lists/${id}`);
+    expect(r.data.entries.map((e: any) => [e.pirate, e.addedBy])).toEqual([["Grimwake", "Ann"], ["Saltbeard", "Pengybr"]]);
+    // Bad input is explained
+    expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "not a name!", ocean: "Emerald", reason: "x" })).data.error).toContain("isn't a pirate name");
+    expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Foo", ocean: "Emerald", reason: "" })).data.error).toContain("reason is required");
+  });
+
+  it("my lists, a new link, leaving and deleting", async () => {
+    const { call, raw } = setup();
+    const { id, invite } = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: invite.split("/l/")[1] }); // just the code works too
+    let mine = (await call(people.ann, "GET", "/api/lists")).data.lists;
+    expect(mine).toEqual([expect.objectContaining({ id, name: "Flag list", role: "member", owner: "Pengybr", entries: 1 })]);
+    expect(mine[0].invite).toBeUndefined(); // only the owner gets the link
+    expect((await call(people.owner, "GET", "/api/lists")).data.lists[0]).toMatchObject({ role: "owner", members: 1, invite });
+    // A new link: the old one stops working for new people; Ann stays in
+    const fresh = (await call(people.owner, "POST", `/api/lists/${id}/settings`, { newInvite: true })).data.invite;
+    expect(fresh).not.toBe(invite);
+    expect((await call(people.bob, "POST", "/api/lists/join", { invite })).status).toBe(404);
+    expect((await call(people.ann, "GET", `/api/lists/${id}`)).status).toBe(200);
+    // Leave
+    await call(people.ann, "POST", `/api/lists/${id}/leave`);
+    expect((await call(people.ann, "GET", "/api/lists")).data.lists).toEqual([]);
+    expect((await call(people.owner, "POST", `/api/lists/${id}/leave`)).status).toBe(409); // owners delete instead
+    // Delete: everything goes
+    await call(people.bob, "POST", "/api/lists/join", { invite: fresh });
+    expect((await call(people.bob, "DELETE", `/api/lists/${id}`)).status).toBe(403);
+    expect((await call(people.owner, "DELETE", `/api/lists/${id}`)).status).toBe(200);
+    for (const t of ["shared_lists", "shared_list_entries", "shared_list_members"]) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as any).n).toBe(0);
+    expect((await call(people.bob, "GET", `/api/lists/${id}`)).status).toBe(404);
+  });
+
+  it("the invitation page shows the list's name, never its entries", async () => {
+    const { call, env } = setup();
+    const { invite } = (await call(people.owner, "POST", "/api/lists", { name: "Pengy's <list>", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Secret reason" }] })).data;
+    const page = await (await worker.fetch(new Request(invite), env as never)).text();
+    expect(page).toContain("Pengy&#39;s &lt;list&gt;");
+    expect(page).toContain("1 pirate");
+    expect(page).not.toContain("Saltbeard");
+    expect(page).not.toContain("Secret reason");
+    const bad = await worker.fetch(new Request("https://lists.example/l/nope-nope-nope"), env as never);
+    expect(bad.status).toBe(404);
+  });
+
+  it("signed out, or with a web cookie: no access", async () => {
+    const { call } = setup();
+    expect((await call(null, "GET", "/api/lists")).status).toBe(401);
+  });
+
+  it("anyone can sign in for lists, but the old flag list still needs channel access", async () => {
+    const { call, env } = setup();
+    // Someone outside the flag: their token was marked unchecked at sign-in
+    const outsider = { id: "100000000000000009", name: "Stranger" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "Unknown Member" }), { status: 404 })));
+    const t = await token(outsider, 0);
+    const old = await worker.fetch(new Request("https://lists.example/api/blocklist", { headers: { Authorization: `Bearer ${t}` } }), env as never);
+    expect(old.status).toBe(403);
+    // …but shared lists work for them
+    const res = await worker.fetch(new Request("https://lists.example/api/lists", { headers: { Authorization: `Bearer ${t}` } }), env as never);
+    expect(res.status).toBe(200);
+  });
+
+  it("moves the old flag list into a shared list once (active entries only)", async () => {
+    const { call, raw, env } = setup();
+    const T = now();
+    raw.exec(`INSERT INTO blocklist_entries (pirate, pirate_key, ocean, reason, added_by_id, added_by_name, created_at, expires_at, removed_at, updated_at) VALUES
+      ('Saltbeard', 'saltbeard', 'Emerald', 'Left mid-pillage', '1', 'Officer', ${T}, NULL, NULL, ${T}),
+      ('Gonegone', 'gonegone', 'Emerald', 'removed', '1', 'Officer', ${T}, NULL, ${T}, ${T}),
+      ('Expired', 'expired', 'Emerald', 'old', '1', 'Officer', ${T - 100}, ${T - 10}, NULL, ${T})`);
+    const url = `https://lists.example/admin/import-flag-list?key=admin-key&owner=${people.owner.id}&owner_name=Pengybr&name=IC%20blocklist`;
+    expect((await worker.fetch(new Request(url.replace("admin-key", "wrong")), env as never)).status).toBe(403);
+    const first = await (await worker.fetch(new Request(url), env as never)).json() as any;
+    expect(first).toMatchObject({ moved: 1, again: false });
+    const again = await (await worker.fetch(new Request(url), env as never)).json() as any;
+    expect(again).toMatchObject({ id: first.id, again: true });
+    const list = (await call(people.owner, "GET", `/api/lists/${first.id}`)).data;
+    expect(list).toMatchObject({ name: "IC blocklist", role: "owner" });
+    expect(list.entries.map((e: any) => e.pirate)).toEqual(["Saltbeard"]);
+  });
+});

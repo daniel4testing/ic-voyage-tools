@@ -1,4 +1,5 @@
-import { finishLogin, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
+import { finishLogin, getAppUser, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
+import * as lists from "./lists";
 import { listActive, listVersion, type Db } from "./blocklist";
 import { COMMANDS } from "./command-definitions";
 import { applyChange, handleBlockCommand } from "./commands";
@@ -207,9 +208,9 @@ const NOTIFY_MAX_LINE = 300;
  * go straight from the request into one Discord DM.
  */
 async function handleNotify(request: Request, env: Env): Promise<Response> {
-  const viewer = await getAppViewer(request, env, nowSeconds()).catch(() => null);
-  if (!viewer) return json({ ok: false, reason: "discord" }, { status: 502 });
-  if (!viewer.ok) return json({ ok: false, reason: "signin" }, { status: viewer.status });
+  const user = await getAppUser(request, env, nowSeconds());
+  if (!user) return json({ ok: false, reason: "signin" }, { status: 401 });
+  const viewer = { session: { uid: user.uid } };
 
   let body: { lines?: unknown };
   try {
@@ -244,6 +245,74 @@ async function handleNotify(request: Request, env: Env): Promise<Response> {
     return json({ ok: false, reason: "discord" }, { status: 502 });
   }
   return json({ ok: true, sent: text.length });
+}
+
+// ---------- Shared lists ----------
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+async function handleLists(request: Request, env: Env, url: URL): Promise<Response> {
+  const user = await getAppUser(request, env, nowSeconds());
+  if (!user) return json({ error: "Sign in with Discord first." }, { status: 401 });
+  const me = { id: user.uid, name: user.name };
+  const now = Date.now();
+  const body = async () => ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+  const parts = url.pathname.split("/").filter(Boolean); // api, lists, [id], [what]
+  const [, , id, what] = parts;
+  try {
+    if (!id) {
+      if (request.method === "GET") return json({ viewer: me.name, lists: await lists.myLists(env.DB, me, url.origin) });
+      if (request.method === "POST") return json(await lists.createList(env.DB, me, await body(), url.origin, now));
+    } else if (id === "join" && request.method === "POST") {
+      return json(await lists.joinList(env.DB, me, (await body()).invite, now));
+    } else if (!what) {
+      if (request.method === "GET") {
+        const list = await lists.getList(env.DB, me, id);
+        const etag = `"${list.version}-${list.role}"`;
+        if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
+        return json(list, { headers: { ETag: etag } });
+      }
+      if (request.method === "DELETE") return json(await lists.deleteList(env.DB, me, id));
+    } else if (what === "change" && request.method === "POST") {
+      return json(await lists.changeEntry(env.DB, me, id, await body(), now));
+    } else if (what === "settings" && request.method === "POST") {
+      return json(await lists.updateSettings(env.DB, me, id, await body(), url.origin, now));
+    } else if (what === "members") {
+      if (request.method === "GET") return json({ members: await lists.members(env.DB, me, id) });
+      if (request.method === "POST") return json(await lists.setMember(env.DB, me, id, await body(), now));
+    } else if (what === "leave" && request.method === "POST") {
+      return json(await lists.leaveList(env.DB, me, id));
+    }
+    return json({ error: "Not found." }, { status: 404 });
+  } catch (err) {
+    if (err instanceof lists.ListError) return json({ error: err.message }, { status: err.status });
+    console.error("Shared list request failed:", err instanceof Error ? err.message : err);
+    return json({ error: "Something went wrong. Please try again." }, { status: 500 });
+  }
+}
+
+/** The page an invitation link opens: the list's name and how to join it in the app. Never its entries. */
+async function handleInvitePage(env: Env, invite: string): Promise<Response> {
+  const info = /^[A-Za-z0-9_-]{10,40}$/.test(invite) ? await lists.inviteInfo(env.DB, invite) : null;
+  const body = info
+    ? `<h1>You're invited to a blocklist</h1>
+       <p><b>${escapeHtml(info.name)}</b>, shared by ${escapeHtml(info.owner)} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
+       <p>To join it, open <b>IC's Voyage Tools</b>, go to the <b>Warnings</b> tab, choose <b>Join a list</b>, and paste this page's address.</p>
+       <p class="small">Only people with this link can join. The list's contents are only shown inside the app, to its members.</p>`
+    : `<h1>This invitation doesn't work</h1><p>It may have been replaced by a new link, or the list deleted. Ask the person who shared it for a new one.</p>`;
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blocklist invitation · IC's Voyage Tools</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1f2a2e;background:#f4f1e8}h1{font-size:1.4rem}.small{font-size:.9rem;color:#5b6a6f}</style></head><body>${body}</body></html>`,
+    { status: info ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } });
+}
+
+/** One-time: moves the old flag blocklist into a shared list owned by the given person. */
+async function handleImportFlagList(request: Request, env: Env, url: URL): Promise<Response> {
+  if (url.searchParams.get("key") !== env.APP_API_KEY) return json({ error: "Wrong key." }, { status: 403 });
+  const owner = url.searchParams.get("owner") ?? "";
+  const ownerName = url.searchParams.get("owner_name") ?? "";
+  if (!/^\d{17,20}$/.test(owner) || !ownerName) return json({ error: "Add owner (your Discord user ID) and owner_name." }, { status: 400 });
+  const result = await lists.importLegacy(env.DB, { id: owner, name: ownerName }, url.searchParams.get("name") || "IC blocklist", url.origin, Date.now());
+  return json(result);
 }
 
 const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
@@ -305,6 +374,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });
   if (request.method === "POST" && pathname === "/api/blocklist/change") return handleBlocklistChange(request, env);
   if (request.method === "POST" && pathname === "/api/notify") return handleNotify(request, env);
+  if (pathname === "/api/lists" || pathname.startsWith("/api/lists/")) return handleLists(request, env, new URL(request.url));
+  if (request.method === "GET" && pathname.startsWith("/l/")) return handleInvitePage(env, pathname.slice(3));
+  if (request.method === "GET" && pathname === "/admin/import-flag-list") return handleImportFlagList(request, env, new URL(request.url));
   if (request.method === "GET" && pathname === "/health") return json({ ok: true });
   if (request.method === "GET" && pathname === "/") {
     return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });

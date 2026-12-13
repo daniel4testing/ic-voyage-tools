@@ -12,7 +12,7 @@ import { normalizePirateName } from "../src/names";
 /** Wraps better-sqlite3 in the same shape as Cloudflare D1. */
 function fakeD1(): Db {
   const sqlite = new Database(":memory:");
-  for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql"]) {
+  for (const file of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   }
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({

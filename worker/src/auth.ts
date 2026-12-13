@@ -94,12 +94,15 @@ export async function finishLogin(request: Request, env: AuthEnv): Promise<Respo
     const user = (await userRes.json()) as { id: string; username: string; global_name?: string | null };
 
     const allowed = await userCanViewChannel(user.id, env.GUILD_ID, env.BLOCKLIST_CHANNEL_ID, env.DISCORD_BOT_TOKEN);
-    if (!allowed) return fail("no_access");
+    // The web page shows the old flag list: only for people who can see its channel. The app can be
+    // used by anyone (shared lists are checked per list); for someone without channel access the
+    // token is marked unchecked, so the old flag list endpoint checks again and refuses them.
+    if (!allowed && !appReturn) return fail("no_access");
 
     const now = nowSeconds();
     const name = user.global_name || user.username;
     if (appReturn) {
-      const token = await signSession({ uid: user.id, name, exp: now + APP_TOKEN_TTL, checked: now, kind: "app" }, env.SESSION_SECRET);
+      const token = await signSession({ uid: user.id, name, exp: now + APP_TOKEN_TTL, checked: allowed ? now : 0, kind: "app" }, env.SESSION_SECRET);
       const back = new URLSearchParams({ token, state: appReturn[2] });
       return redirect(`http://127.0.0.1:${appReturn[1]}/callback?${back}`, clear);
     }
@@ -136,6 +139,17 @@ export async function getViewer(request: Request, env: AuthEnv, now = nowSeconds
 }
 
 /** Desktop app, from "Authorization: Bearer <token>". */
+/**
+ * Anyone signed in to the app (for shared lists, which check membership themselves). Unlike
+ * getAppViewer, this doesn't require access to the old flag blocklist channel.
+ */
+export async function getAppUser(request: Request, env: AuthEnv, now = nowSeconds()): Promise<{ uid: string; name: string } | null> {
+  const auth = request.headers.get("Authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : undefined;
+  const session = await readSession(token, env.SESSION_SECRET, now);
+  return session && session.kind === "app" ? { uid: session.uid, name: session.name } : null;
+}
+
 export async function getAppViewer(request: Request, env: AuthEnv, now = nowSeconds()): Promise<ViewerResult> {
   const auth = request.headers.get("Authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : undefined;
