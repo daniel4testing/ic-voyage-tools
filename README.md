@@ -62,7 +62,7 @@ In **SMH mode** the Pillage and Damage tabs make way for **Hunt**, and greedy fe
 
 ### History
 
-In the Pillage tab, **This pillage | History** shows finished pillages and hunts: the week's totals (pillages, battles won, plunder, average length), the best pillage, and each entry with plunder or treasure, top greedier or gunner pay. **Copy as a table** pastes into a spreadsheet. History stays on your PC.
+In the Pillage tab, **This pillage | History** shows finished pillages and hunts: the week's totals (pillages, battles won, plunder, average length), the best pillage, and each entry with plunder or treasure, top greedier or gunner pay. **Copy as a table** pastes into a spreadsheet. History stays on your PC. The top greedier is counted like the pay rules at the time (won battles only, by default); entries saved before 1.4.6 counted every battle and say "all battles".
 
 ### While you were away
 
@@ -95,6 +95,14 @@ The game also writes its own technical log (`yohoho_*.log`, a new file each time
 - **Leaving a ship.** The chat log never says when you step off a ship; the client log does, so "Not aboard a vessel" is exact.
 
 The client log doesn't record damage, so hits are still entered by hand. Everything works without it, just less precisely; Settings shows "Game log: linked" when it's found.
+
+### Warnings
+
+Each warning has a **✕** to close it, and **Clear all** appears when there are two or more. Warnings also close by themselves: 1 minute after the game confirms the plank, when the pirate is removed from the list, and after the time set in **Settings › Old warnings** (15 or 30 minutes, 1 hour, or never; 30 minutes by default). "Listed by" always shows the **pirate** who added them (the one being played), never a Discord name; entries added before 1.5.1 show no "listed by". The same goes for list owners ("by Starryskye") and the members of your shared list: the app shows pirate names only, never Discord names. Lists made before 1.5.1 show no owner name until the owner opens 1.5.1 with the game running.
+
+### Temporary entries
+
+The Add form has an optional **Days** field (1 to 365). Leave it empty to keep the pirate until removed. A temporary entry says "Temporary, until …" on warnings and in Manage lists, and stops warning when it ends, on every list, shared ones included. Editing the reason keeps the end date.
 
 ### Changing the blocklist from the app
 

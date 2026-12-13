@@ -35,7 +35,7 @@ Write these down in a private note. The last two are secret, so never post them 
 
 1. On the database page, open the **Console** tab.
 2. In GitHub, open `worker/migrations/0001_blocklist.sql`, copy all of it, paste it into the console and click **Execute**.
-3. Do the same with `worker/migrations/0002_audit_detail.sql`, then `worker/migrations/0003_list_version.sql`.
+3. Do the same with `worker/migrations/0002_audit_detail.sql`, then `worker/migrations/0003_list_version.sql`, then `worker/migrations/0004_shared_lists.sql`.
 4. Check: the database now lists the tables `blocklist_entries` and `blocklist_audit`.
 
 ## 4. Fill in your IDs
@@ -125,6 +125,31 @@ Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arriv
 
 In the blocklist channel's permissions, also allow the app's role **Send Messages** (step 7.4), so changes made in the app are posted there. Without it, changes still work, and the app says they couldn't be posted.
 
+## Updating to 1.5.1 (temporary entries, closing warnings)
+
+1.5.1 adds **Days** to the Add form (temporary entries), shows pirate names only (never Discord names: "listed by", list owners and members, the name at the top right), lets officers close warnings, and labels old History entries. Lists made before 1.5.1 get their owner's and members' pirate names the next time each of them opens 1.5.1 with the game running; until then they show no name. Do these in order:
+
+1. **Database:** open Cloudflare › D1 › `ic-voyage-tools` › Console, paste all of `worker/migrations/0005_list_extras.sql`, and click **Execute** (once). It only adds two empty columns, so 1.5.0 keeps working while you do the rest.
+2. **Upload** the new files to GitHub as usual, and check the Worker finished redeploying (Workers & Pages › your Worker › Deployments). The Worker must be updated before anyone uses 1.5.1's Days field on a shared list.
+3. **Run Build app** (stable). Then send the Store package to Partner Center as usual.
+
+Older apps keep working: they can't set Days, and editing a reason from an older app keeps an entry's end date.
+
+## Updating to 1.5 (personal and shared blocklists)
+
+1.5 replaces the flag's Discord-based blocklist with personal lists that people share by invitation. Do these in order:
+
+1. **Database:** open Cloudflare › D1 › `ic-voyage-tools` › Console, paste all of `worker/migrations/0004_shared_lists.sql`, and click **Execute** (once).
+2. **Upload** the new files to GitHub as usual. The Worker redeploys by itself; check it finished (Workers & Pages › your Worker › Deployments). The new app needs it.
+3. **Move the flag's list into a shared list you own.** You need your Discord user ID (Discord › Settings › Advanced › Developer Mode on, then right-click your name › Copy User ID). Open this address in your browser, filling in your Worker address, your `APP_API_KEY`, your ID and your name:
+
+   `https://YOUR-WORKER/admin/import-flag-list?key=APP_API_KEY&owner=YOUR_DISCORD_ID&owner_name=YOUR_NAME&name=IC%20blocklist`
+
+   It answers with the list's `invite` link and how many pirates it moved (active entries only). Opening it again doesn't duplicate anything: it returns the same list.
+4. **Run Build app** (stable) and release as usual.
+5. **Post the invitation link** in the flag's officer channel: in the app, **Warnings › Join a list**, paste it. In the app you'll see it under **Manage lists** as a list you own, where you can let other officers edit it.
+6. **Later, once everyone has updated:** switch off the old system. Remove `/block` from Discord (Server Settings › Integrations › your app) and stop using the blocklist channel. Older app versions keep reading the old list until then, so there's no rush.
+
 ## Testing a beta before releasing it
 
 Betas are built from a separate **`beta` branch**, so the stable version (`main`) is never touched, and they're published as **pre-releases**, which installed apps never update to. Stable users never get a beta.
@@ -138,7 +163,7 @@ Betas are built from a separate **`beta` branch**, so the stable version (`main`
 
 ## Database updates
 
-When a new zip adds a file in `worker/migrations/`, paste it into the D1 console as in step 3. Run each one only once, in order. (For 0.9.0: run `0003_list_version.sql`; that one is harmless if run twice.)
+When a new zip adds a file in `worker/migrations/`, paste it into the D1 console as in step 3. Run each one only once, in order (0001 to 0005 so far). (For 0.9.0: run `0003_list_version.sql`; that one is harmless if run twice.)
 
 ## Installing updates from a new zip
 
