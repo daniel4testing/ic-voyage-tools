@@ -37,8 +37,9 @@ test("block a pirate from the crew panel, then edit and remove from the warning"
   await page.fill("#bf-reason", "Left mid-pillage");
   await page.click("#bf-save");
   await expect(page.locator("#toast")).toContainText("Sicksf is on My list.");
-  // My list is on this PC: the change isn't sent anywhere (only the usual read-only sync of shared lists)
-  expect((await calls(page, "lists_api")).filter((c: any) => c.method !== "GET")).toHaveLength(0);
+  // My list is on this PC: the change isn't sent anywhere (only the usual read-only sync of shared lists,
+  // and, from 1.5.1, which pirate we play)
+  expect((await calls(page, "lists_api")).filter((c: any) => c.method !== "GET" && c.path !== "/api/lists/me")).toHaveLength(0);
   await expect(page.locator("#crew-rows tr.listed")).toContainText("Sicksf");
 
   // Sicksf boards again: the warning names the list, and offers Edit reason and Remove.

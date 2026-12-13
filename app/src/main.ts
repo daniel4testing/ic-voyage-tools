@@ -10,20 +10,20 @@ import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
-import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
+import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
 import { help } from "./links";
-import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList } from "./lists";
+import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
 import { huntView, mmss, parseCounter, peteEnd, peteStart, snapToEnd, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
-import { historyTable, weekStats, type HistoryEntry } from "./history";
+import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -77,6 +77,9 @@ const settings = {
   get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
   set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
   get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
+  /** Warnings close by themselves after this many minutes (0: only by hand). */
+  get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
+  set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
 };
 
@@ -216,8 +219,8 @@ function renderStatus() {
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
-  $("account").textContent = signedIn ? `Signed in${viewerName ? ` as ${viewerName}` : ""}` : "Not signed in";
-  $("who").textContent = client?.pirate ?? viewerName ?? "";
+  $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
+  $("who").textContent = client?.pirate ?? ""; // pirate names only: nothing when no game is open
 
   const clientEl = $("client");
   clientEl.textContent = client
@@ -311,6 +314,10 @@ function openBlockForm(m: FormMode) {
   ocean.value = m.mode === "reason" ? m.ocean : currentOcean() ?? "Emerald";
   ocean.disabled = m.mode === "reason";
   $<HTMLInputElement>("bf-reason").value = m.mode === "reason" ? m.reason : "";
+  // How long: only when adding (editing a reason keeps the entry's end)
+  $<HTMLInputElement>("bf-days").value = "";
+  $("bf-days-row").hidden = m.mode === "reason";
+  $("bf-days-hint").hidden = m.mode === "reason";
   // Which list: yours, or a shared list you own or edit
   const choices = editableLists(joined);
   const sel = $<HTMLSelectElement>("bf-list");
@@ -349,7 +356,14 @@ function toast(text: string, bad = false, undo?: () => void) {
 
 const saveLists = () => { save("ivt_mylist", myList); save("ivt_joined", joined); };
 function rebuildBlocklist() {
-  blocklist = combine(myList, joined);
+  // Temporary entries that have ended: gone from this PC's copies (the server stops sending them too)
+  const now = Date.now();
+  if (myList.entries.some((e) => ended(e, now)) || joined.some((j) => j.entries.some((e) => ended(e, now)))) {
+    myList = { ...myList, entries: withoutEnded(myList.entries, now) };
+    joined = joined.map((j) => ({ ...j, entries: withoutEnded(j.entries, now) }));
+    saveLists();
+  }
+  blocklist = combine(myList, joined, now);
   renderCrew();
   renderAlerts();
   renderLists();
@@ -390,10 +404,30 @@ async function refreshList(id: string, rebuild = true) {
   if (rebuild) rebuildBlocklist();
 }
 
+/** The pirate the server last heard we play (so owners and members show by pirate name). */
+let pirateSent: string | null = null;
+
+/**
+ * Tells the server which pirate we play, once per pirate: lists made before 1.5.1 get our pirate
+ * name as owner or member. Returns true if it was just sent.
+ */
+async function tellPirate(): Promise<boolean> {
+  if (!getToken() || !client || pirateSent === client.pirate) return false;
+  try {
+    const me = await listsApi("POST", "/api/lists/me", { pirate: client.pirate });
+    if (me.status !== 200) return false;
+    pirateSent = client.pirate;
+    return true;
+  } catch {
+    return false; // tried again at the next sync
+  }
+}
+
 /** Brings your lists up to date: which you own or have joined, and their entries. */
 async function syncLists() {
   if (!getToken()) { listsError = null; renderLists(); return; }
   try {
+    await tellPirate(); // lists made before 1.5.1 have no pirate names yet
     const r = await listsApi("GET", "/api/lists");
     if (r.status === 401) { clearToken(); viewerName = null; renderStatus(); renderLists(); return; }
     if (r.status !== 200) throw new Error(`server answered ${r.status}`);
@@ -422,17 +456,25 @@ async function syncLists() {
   }
 }
 
-/** Adds a pirate to a list, or changes their reason. "my" is your own list. Returns an error, or null. */
-async function setOnList(target: string, e: { pirate: string; ocean: string; reason: string }): Promise<string | null> {
+/**
+ * Adds a pirate to a list, or changes their reason. "my" is your own list. Returns an error, or null.
+ * `opts.expiresAt` (ms, or null for "until removed") sets how long they stay; left out (editing a
+ * reason), an entry already there keeps its end. Who added them is the pirate being played, never
+ * a Discord name.
+ */
+async function setOnList(target: string, e: { pirate: string; ocean: string; reason: string }, opts: { expiresAt?: number | null; edit?: boolean } = {}): Promise<string | null> {
   const online = target === "my" ? myList.sharedId : target;
+  const by = client?.pirate;
+  const setsEnd = "expiresAt" in opts;
   if (!online) {
-    myList = { ...myList, entries: upsert(myList.entries, { ...e, addedBy: viewerName ?? "", addedAt: Date.now() }) };
+    myList = { ...myList, entries: upsert(myList.entries, { ...e, ...(by ? { by } : {}), addedAt: Date.now(), ...(setsEnd ? { expiresAt: opts.expiresAt ?? null } : {}) }) };
     saveLists();
     rebuildBlocklist();
     return null;
   }
   try {
-    const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "add", ...e });
+    const days = setsEnd ? (opts.expiresAt == null ? null : Math.min(MAX_DAYS, Math.max(1, Math.ceil((opts.expiresAt - Date.now()) / DAY_MS)))) : undefined;
+    const r = await listsApi("POST", `/api/lists/${online}/change`, { action: opts.edit ? "edit" : "add", ...e, ...(by ? { by } : {}), ...(days !== undefined ? { days } : {}) });
     if (r.status !== 200) return errorOf(r);
     await refreshList(online);
     return null;
@@ -479,15 +521,19 @@ async function saveBlockForm() {
   if (!raw && formMode.mode === "add") { $("bf-error").textContent = "Enter the pirate's name."; return; }
   if (!pirate) { $("bf-error").textContent = "That isn't a pirate name (one word, letters only)."; return; }
   if (!reason) { $("bf-error").textContent = "Add a short reason, so you (and anyone you share with) remember why."; return; }
+  const daysRaw = formMode.mode === "add" ? $<HTMLInputElement>("bf-days").value.trim() : "";
+  const days = daysRaw ? Number(daysRaw) : null;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) { $("bf-error").textContent = `Days is a whole number from 1 to ${MAX_DAYS}, or empty to keep them until you remove them.`; return; }
   const btn = $<HTMLButtonElement>("bf-save");
   btn.disabled = true;
-  const error = await setOnList(target, { pirate, ocean, reason });
+  const error = await setOnList(target, { pirate, ocean, reason },
+    formMode.mode === "add" ? { expiresAt: days === null ? null : Date.now() + days * DAY_MS } : { edit: true });
   btn.disabled = false;
   if (error) { $("bf-error").textContent = error; return; }
   const wasAdd = formMode.mode === "add";
   if (wasAdd) localStorage.setItem("ivt_add_to", target);
   closeBlockForm();
-  toast(wasAdd ? `${pirate} is on ${listName(target)}.` : `Reason updated for ${pirate}.`);
+  toast(wasAdd ? `${pirate} is on ${listName(target)}${days ? ` for ${days} ${days === 1 ? "day" : "days"}` : ""}.` : `Reason updated for ${pirate}.`);
 }
 
 async function removeFromBlocklist(target: string, pirate: string, ocean: string) {
@@ -496,8 +542,9 @@ async function removeFromBlocklist(target: string, pirate: string, ocean: string
   if (!(await confirm(`Remove ${pirate} from ${listName(target)}?${shared ? " Everyone in this shared list stops being warned about them." : ""}`, { title: "Remove from a blocklist", kind: "warning" }))) return;
   const error = await removeFromList(target, pirate, ocean);
   if (error) { toast(error, true); return; }
+  if (!blocklist.find(ocean, pirate)) closeAlerts((a) => a.pirate.toLowerCase() === pirate.toLowerCase() && a.ocean === ocean);
   toast(`${pirate} was removed from ${listName(target)}.`, false, entry?.reason ? async () => {
-    const back = await setOnList(target, { pirate, ocean, reason: entry.reason! });
+    const back = await setOnList(target, { pirate, ocean, reason: entry.reason! }, { expiresAt: entry.expiresAt ?? null });
     toast(back ?? `${pirate} is back on ${listName(target)}.`, !!back);
   } : undefined);
 }
@@ -780,7 +827,8 @@ function recordPillage() {
   localStorage.setItem(keyed("ivt_history_last"), key);
   const sum = summarize(p, paid, rules.battles);
   addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
-    plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid });
+    plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid,
+    counted: rules.battles });
 }
 
 let historyView = false;
@@ -804,7 +852,7 @@ function renderHistory() {
   const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   $("history-list").replaceChildren(...historyEntries.slice(0, 50).map((e) => e.kind === "pillage"
     ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small", textContent: `${e.battles} battles, ${e.won} won${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
-        el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: e.top ? `top greedy ${e.top} (${e.topGreedies})` : "" })))
+        el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: topText(e) })))
     : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
   $("history-empty").hidden = historyEntries.length > 0;
@@ -971,14 +1019,20 @@ function plankLine(a: Alert): HTMLElement {
 
 function renderAlerts() {
   $("alerts").replaceChildren(...alerts.map((a, i) => {
+    const entry = a.id !== 0 ? blocklist.find(a.ocean, a.pirate) : null;
+    const close = el("button", { className: "close", textContent: "✕", title: "Close this warning" });
+    close.setAttribute("aria-label", `Close the warning about ${a.pirate}`);
+    close.addEventListener("click", () => closeAlerts((x) => x === a));
+    const until = untilText(entry?.expiresAt == null ? null : entry.expiresAt * 1000);
     const li = el("li", { className: i === 0 && Date.now() - a.at < 10_000 ? "fresh" : "" },
+      close,
       el("div", { className: "pirate", textContent: a.pirate }),
       el("div", { className: `what ${a.kind}`, textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job" }),
       el("div", { className: "reason", textContent: a.reason || "The list's owner shares names only." }),
-      el("div", { className: "meta", textContent: `${a.time} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.` }),
+      el("div", { className: "meta" }, `${a.time} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.`,
+        ...(until ? [" ", el("span", { className: "temp", textContent: `Temporary, ${until}.` })] : [])),
     );
     if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
-    const entry = a.id !== 0 ? blocklist.find(a.ocean, a.pirate) : null;
     const target = entry ? editableListFor(entry.pirate, entry.ocean) : null;
     if (entry && target) {
       const edit = el("button", { className: "link small", textContent: "Edit reason" });
@@ -990,7 +1044,27 @@ function renderAlerts() {
     return li;
   }));
   $("no-alerts").hidden = alerts.length > 0;
+  $("alerts-head").hidden = alerts.length < 2;
+  $("alerts-count").textContent = `${alerts.length} warnings`;
 }
+
+/** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
+function closeAlerts(which: (a: Alert) => boolean) {
+  let closed = false;
+  for (let i = alerts.length - 1; i >= 0; i--) {
+    const a = alerts[i];
+    if (!which(a)) continue;
+    // An automatic plank still waiting for the end of a puzzle goes with it
+    for (let j = held.length - 1; j >= 0; j--) if (held[j].key === `plank:${a.id}`) held.splice(j, 1);
+    alerts.splice(i, 1);
+    closed = true;
+  }
+  if (!closed) return;
+  if (!alerts.length && unseenAlerts) { unseenAlerts = 0; renderBadge(); }
+  renderAlerts();
+}
+
+const tidyAlerts = () => closeAlerts((a) => alertExpired(a, Date.now(), settings.alertClearMinutes));
 
 /** True while reading lines written while this pirate wasn't followed (or the app was closed). */
 let catchingUp = false;
@@ -1583,6 +1657,8 @@ async function followClient(next: { pirate: string; ocean: string }) {
   save(keyed("ivt_damage"), damage);
   client = next;
   localStorage.setItem("ivt_follow", keyOf(next));
+  // Now we know the pirate: owners still shown without a name may get one
+  void tellPirate().then((sent) => { if (sent && joined.some((j) => !j.owner)) void syncLists(); });
   loadProfile();
   loadHunt();
   loadHistory();
@@ -2137,7 +2213,7 @@ function renderLists() {
     box.addEventListener("change", () => { l.enabled = box.checked; saveLists(); rebuildBlocklist(); });
     rows.push(el("li", {}, box,
       el("span", { className: "lname" }, el("b", { textContent: l.name }),
-        el("small", { textContent: `${l.entries.length} ${l.entries.length === 1 ? "pirate" : "pirates"} · ${l.role === "owner" ? "yours" : `by ${l.owner}`}${l.role === "editor" ? " · you can edit" : ""}${l.enabled ? "" : " · off"}` }))));
+        el("small", { textContent: `${l.entries.length} ${l.entries.length === 1 ? "pirate" : "pirates"} · ${l.role === "owner" ? "yours" : l.owner ? `by ${l.owner}` : "shared with you"}${l.role === "editor" ? " · you can edit" : ""}${l.enabled ? "" : " · off"}` }))));
   }
   $("lists-rows").replaceChildren(...rows);
   if (!$("lists-manage").hidden) renderManage();
@@ -2155,7 +2231,7 @@ function checkbox(checked: boolean): HTMLInputElement {
 }
 
 let manageId = "my";
-let membersCache: { id: string; name: string; role: string }[] | null = null;
+let membersCache: { id: string; name: string | null; role: string }[] | null = null; // by pirate name
 
 function renderManage() {
   const sel = $<HTMLSelectElement>("lm-list");
@@ -2194,7 +2270,7 @@ function renderManage() {
       for (const [value, text] of [["member", "Member"], ["editor", "Can edit"]]) { const o = document.createElement("option"); o.value = value; o.textContent = text; role.append(o); }
       role.value = m.role;
       role.addEventListener("change", () => void setMember(m.id, role.value));
-      return el("li", {}, el("span", { className: "lname", textContent: m.name }), role, btn("Remove", () => void setMember(m.id, "remove")));
+      return el("li", {}, el("span", { className: `lname${m.name ? "" : " quiet"}`, textContent: m.name ?? "Pirate not known yet" }), role, btn("Remove", () => void setMember(m.id, "remove")));
     }));
     if (membersCache === null) void loadMembers().then(paintMembers);
     paintMembers();
@@ -2212,7 +2288,7 @@ function renderManage() {
   } else {
     $("lm-about").textContent = list.role === "owner"
       ? `A shared list you own: ${list.members ?? 0} ${list.members === 1 ? "person" : "people"} in it.`
-      : `Shared by ${list.owner}.${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
+      : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
     box.replaceChildren(
@@ -2231,8 +2307,9 @@ function renderManage() {
       actions.append(btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
         " ", btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean)));
     }
+    const until = untilText(e.expiresAt);
     return el("tr", {},
-      el("td", {}, e.pirate, el("div", { className: "quiet small", textContent: e.ocean })),
+      el("td", {}, e.pirate, el("div", { className: "quiet small", textContent: until ? `${e.ocean} · ${until}` : e.ocean })),
       el("td", { className: "reason", textContent: e.reason ?? "(hidden by the owner)" }),
       actions);
   }));
@@ -2243,8 +2320,9 @@ const listsMsg = (text: string, bad = false) => { $("lists-msg").textContent = t
 
 async function shareMyList(name: string, showReasons: boolean) {
   const r = await listsApi("POST", "/api/lists", {
-    name: name.trim() || MY_LIST, showReasons,
-    entries: myList.entries.map((e) => ({ pirate: e.pirate, ocean: e.ocean, reason: e.reason || "No reason given" })),
+    name: name.trim() || MY_LIST, showReasons, ...(client ? { ownerPirate: client.pirate } : {}),
+    entries: withoutEnded(myList.entries).map((e) => ({ pirate: e.pirate, ocean: e.ocean, reason: e.reason || "No reason given",
+      ...(e.by ? { by: e.by } : {}), expiresAt: e.expiresAt ?? null })),
   }).catch(() => null);
   if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
   myList = { ...myList, sharedId: r.data.id, name: name.trim() || MY_LIST, showReasons };
@@ -2308,7 +2386,7 @@ async function joinByLink() {
   const link = $<HTMLInputElement>("join-link").value.trim();
   if (!link) return;
   if (!getToken()) { listsMsg("Sign in with Discord first (below).", true); return; }
-  const r = await listsApi("POST", "/api/lists/join", { invite: link }).catch(() => null);
+  const r = await listsApi("POST", "/api/lists/join", { invite: link, ...(client ? { pirate: client.pirate } : {}) }).catch(() => null);
   if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
   $<HTMLInputElement>("join-link").value = "";
   $("join-row").hidden = true;
@@ -2348,7 +2426,7 @@ $("signin-btn").addEventListener("click", async () => {
 $("signout-btn").addEventListener("click", () => {
   clearToken();
   // Lists joined with this account are forgotten on this PC; your own list stays
-  joined = []; viewerName = null; myListInvite = null; membersCache = null;
+  joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
   saveLists();
   rebuildBlocklist();
   $("signin-text").textContent = "Sign in with Discord to share your list or join other people's. Your own list works without signing in.";
@@ -2372,6 +2450,16 @@ plankBox.addEventListener("change", () => { settings.autoPlank = plankBox.checke
 const holdBox = $<HTMLInputElement>("hold-puzzle");
 holdBox.checked = settings.holdInPuzzle;
 holdBox.addEventListener("change", () => { settings.holdInPuzzle = holdBox.checked; if (!holdBox.checked) releaseHeld("setting off"); });
+
+const clearSelect = $<HTMLSelectElement>("alert-clear");
+clearSelect.value = String(settings.alertClearMinutes);
+clearSelect.addEventListener("change", () => { settings.alertClearMinutes = Number(clearSelect.value); tidyAlerts(); });
+$("alerts-clear").addEventListener("click", () => closeAlerts(() => true));
+// Every 15 s: close old warnings, and drop temporary blocklist entries that have just ended
+setInterval(() => {
+  tidyAlerts();
+  if (myList.entries.some((e) => ended(e)) || joined.some((j) => j.entries.some((e) => ended(e)))) rebuildBlocklist();
+}, 15_000);
 
 const soundBox = $<HTMLInputElement>("sound");
 soundBox.checked = settings.sound;

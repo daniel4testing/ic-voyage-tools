@@ -93,6 +93,15 @@ export class AlertMaker {
   }
 }
 
+/**
+ * Old warnings close by themselves: 1 minute after the game confirms the plank, or after the time
+ * chosen in Settings. A plank still being typed or waiting for the game's answer keeps its warning.
+ */
+export function alertExpired(a: Alert, now: number, clearMinutes: number): boolean {
+  if (a.plank?.state === "done") return now - a.plank.at >= 60_000;
+  if (a.plank?.state === "sending" || a.plank?.state === "sent") return false;
+  return clearMinutes > 0 && now - a.at >= clearMinutes * 60_000;
+}
 /** Splits streamed text into whole lines. */
 export function splitLines(text: string): string[] {
   return text.split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l.length > 0);

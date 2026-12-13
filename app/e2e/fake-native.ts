@@ -88,12 +88,19 @@ export async function fakeNative(page: Page, world: World) {
             if (!id && a.method === "GET") return reply(200, { viewer: "Tester", lists: L.filter((l) => l.joined).map(meta) });
             if (!id && a.method === "POST") {
               const n = L.length + 1;
-              const l: FakeList = { id: `L${n}`, name: body.name, owner: "Tester", role: "owner", showReasons: body.showReasons !== false, invite: `https://lists.example/l/INVITE${n}xxxxxxxx`, joined: true, version: 1,
-                entries: body.entries.map((e: any) => ({ ...e, addedBy: "Tester", addedAt: 1 })), members: [] };
+              (g.__shares ??= []).push(body);
+              const l: FakeList = { id: `L${n}`, name: body.name, owner: body.ownerPirate ?? null, role: "owner", showReasons: body.showReasons !== false, invite: `https://lists.example/l/INVITE${n}xxxxxxxx`, joined: true, version: 1,
+                entries: body.entries.map((e: any) => ({ ...e, addedAt: 1 })), members: [] };
               L.push(l);
               return reply(200, { id: l.id, invite: l.invite });
             }
+            if (id === "me" && a.method === "POST") {
+              (g.__me ??= []).push(body.pirate);
+              for (const l of L) if (l.joined && l.role === "owner" && !l.owner) l.owner = body.pirate;
+              return reply(200, { ok: true, pirate: body.pirate });
+            }
             if (id === "join") {
+              (g.__joins ??= []).push(body);
               const code = String(body.invite).split("/l/").pop();
               const l = L.find((x) => x.invite.endsWith(`/l/${code}`));
               if (!l) return reply(404, { error: "That invitation link doesn't work." });
@@ -107,13 +114,19 @@ export async function fakeNative(page: Page, world: World) {
               if (a.etag === etag) return reply(304, undefined, etag);
               const reasons = l.role !== "member" || l.showReasons;
               return reply(200, { id: l.id, name: l.name, role: l.role, owner: l.owner, showReasons: l.showReasons, version: l.version,
-                entries: l.entries.map((e) => ({ pirate: e.pirate, ocean: e.ocean, addedAt: 1, ...(reasons ? { reason: e.reason, addedBy: e.addedBy } : {}) })) }, etag);
+                entries: l.entries.filter((e) => !e.expiresAt || e.expiresAt > Date.now())
+                  .map((e) => ({ pirate: e.pirate, ocean: e.ocean, addedAt: 1, expiresAt: e.expiresAt ?? null, ...(reasons ? { reason: e.reason, ...(e.by ? { by: e.by } : {}) } : {}) })) }, etag);
             }
             if (!what && a.method === "DELETE") { if (l.role !== "owner") return reply(403, { error: "Only the owner." }); L.splice(L.indexOf(l), 1); return reply(200, { ok: true }); }
             if (what === "change") {
               if (l.role === "member") return reply(403, { error: "Only the list's owner and editors can change it." });
-              l.entries = l.entries.filter((e) => !(e.pirate.toLowerCase() === String(body.pirate).toLowerCase() && e.ocean === body.ocean));
-              if (body.action !== "remove") l.entries.push({ pirate: body.pirate, ocean: body.ocean, reason: body.reason, addedBy: "Tester" });
+              const old = l.entries.find((e) => e.pirate.toLowerCase() === String(body.pirate).toLowerCase() && e.ocean === body.ocean);
+              l.entries = l.entries.filter((e) => e !== old);
+              (g.__changes ??= []).push(body);
+              if (body.action !== "remove") {
+                const expiresAt = "days" in body ? (body.days ? Date.now() + body.days * 86_400_000 : null) : old?.expiresAt ?? null;
+                l.entries.push({ pirate: body.pirate, ocean: body.ocean, reason: body.reason, by: old?.by ?? body.by, expiresAt });
+              }
               l.version++;
               return reply(200, { ok: true });
             }
@@ -184,12 +197,12 @@ export const append = (page: Page, path: string, text: string) =>
 export interface FakeList {
   id: string;
   name: string;
-  owner: string;
+  owner: string | null; // pirate name
   role: "owner" | "editor" | "member";
   showReasons: boolean;
   invite: string;
   joined: boolean;
   version: number;
-  entries: { pirate: string; ocean: string; reason: string; addedBy: string }[];
-  members: { id: string; name: string; role: string }[];
+  entries: { pirate: string; ocean: string; reason: string; by?: string; expiresAt?: number | null }[];
+  members: { id: string; name: string | null; role: string }[];
 }

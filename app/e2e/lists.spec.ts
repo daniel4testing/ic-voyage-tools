@@ -61,7 +61,7 @@ test("share your list: invitation link, a new link, names only, and stop sharing
 
 const icList = (role: FakeList["role"], joined: boolean): FakeList => ({
   id: "S1", name: "IC blocklist", owner: "Pengy", role, showReasons: false, invite: "https://lists.example/l/ICINVITE123456", joined, version: 1,
-  entries: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Secret reason", addedBy: "Ann" }], members: [],
+  entries: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Secret reason", by: "Annabelle" }], members: [],
 });
 
 test("join a list by invitation: warned about its pirates, names only, can't edit; switch off and leave", async ({ page }) => {

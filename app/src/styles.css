@@ -66,7 +66,12 @@ select, input[type="number"] { color: var(--parchment); background: var(--deck);
 .cards { list-style: none; margin: 0; padding: 0; }
 .cards li { padding: 0.6rem 0.7rem; margin-bottom: 0.5rem; background: var(--deck); border-left: 3px solid var(--rule); }
 .cards li.fresh { border-left-color: var(--alarm); animation: flash 1.2s ease-out 2; }
-.cards .pirate { font: 1.25rem Georgia, serif; }
+.cards li { position: relative; }
+.cards .pirate { font: 1.25rem Georgia, serif; padding-right: 2rem; }
+.cards .close { position: absolute; top: 0.3rem; right: 0.3rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; background: none; color: var(--salt); font-size: 1.05rem; line-height: 1; cursor: pointer; border-radius: 4px; }
+.cards .close:hover, .cards .close:focus-visible { color: var(--ink, inherit); background: rgba(127, 127, 127, 0.18); }
+.cards .temp { color: var(--brass); }
+.alerts-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0.2rem 0 0.35rem; }
 .cards .what { color: var(--alarm); font-weight: 600; }
 .cards .what.applied { color: var(--brass); }
 .cards .meta, .cards .reason { font-size: 0.88rem; }
