@@ -8,12 +8,16 @@ A segment lasts **10:30**, then there's the duty report and a **1:00** break. On
 
 ![Syncing the timer](img/hunt-sync.png)
 
-From then on the app counts every segment and break by itself. It waits while **Purser Pete** checks, and lines itself up with the game at each segment end. **Resync** if it ever looks off.
+From then on the app counts every segment and break by itself. It waits while **Purser Pete** checks, and lines itself up with the game at each segment end, using the time the game wrote on the line, so it stays right even if the app was slow to read it.
+
+If it ever looks off, click **Segment started now** the moment the game's next segment begins, or **Resync** and type the counter again.
 
 ## Gunner pay
 
-Tick who's gunning (anyone aboard, or add a name), and choose the pay per segment (5,000, 7,000, 10,000 or another amount). At each break, a card offers to pay them:
+Tick who's gunning, and choose the pay per segment (5,000, 7,000, 10,000 or another amount). At each break, a card offers to pay them:
 
 ![Paying gunners at a break](img/hunt-pay.png)
+
+The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests names from your chat log.
 
 Or tick **Pay automatically at every break**. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle. **End this hunt** adds it to History.

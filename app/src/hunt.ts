@@ -65,6 +65,31 @@ export function snapToEnd(c: HuntClock, at: number): { clock: HuntClock; ended?:
   return { clock: c };
 }
 
+/**
+ * The time written on a log line ("20:17:46") as a timestamp, so the clock lines up with when the
+ * game wrote the line, not when the app got round to reading it (Windows slows down the timers of
+ * windows that aren't in front, which made the break run up to ~20 s late). Falls back to `now`
+ * if the line's time isn't within `maxSkewMs` of now (handles midnight either way).
+ */
+export function lineTime(time: string, now: number, maxSkewMs = 5 * 60_000): number {
+  const m = /^(\d{2}):(\d{2}):(\d{2})$/.exec(time);
+  if (!m) return now;
+  const d = new Date(now);
+  d.setHours(Number(m[1]), Number(m[2]), Number(m[3]), 0);
+  const t = d.getTime();
+  for (const c of [t, t - 86_400_000, t + 86_400_000]) if (Math.abs(now - c) <= maxSkewMs) return c;
+  return now;
+}
+
+/**
+ * "Segment started now": the officer saw the game's next segment begin. During the duty report or
+ * break that's the next segment; while the app thinks a segment is running, it's that one.
+ */
+export function startedNow(c: HuntClock, now: number): HuntClock {
+  const segment = c.breakEndAt === null && c.peteSince === null ? c.segment : c.segment + 1;
+  return { segment, segEndAt: now + SEGMENT_MS, breakEndAt: null, lastEndAt: c.lastEndAt, peteSince: null };
+}
+
 export const peteStart = (c: HuntClock, at: number): HuntClock => (c.peteSince === null ? { ...c, peteSince: at } : c);
 export function peteEnd(c: HuntClock, at: number): HuntClock {
   if (c.peteSince === null) return c;

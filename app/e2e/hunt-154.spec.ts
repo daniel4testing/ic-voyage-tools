@@ -1,0 +1,57 @@
+// 1.5.4: the Hunt tab keeps time from the log lines' own times, lists gunners seen on a gun,
+// suggests names, and has "Segment started now".
+import { expect, test } from "@playwright/test";
+import { PENGYBR, append, fakeNative } from "./fake-native";
+
+const CHAT = "C:\\logs\\Pengybr_emerald_x";
+const world = {
+  windows: [PENGYBR],
+  files: { [CHAT]: "[20:00:00] Going aboard the Hot Carp...\n" },
+  settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_mode: "smh" },
+};
+
+test("a segment end read late still times the break from the line; seen gunners and Segment started now", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-13T20:20:00") });
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.clock.runFor(1500);
+  await page.click('.tabs [data-tab="hunt"]');
+  await page.fill("#sync-time", "0:10");
+  await page.click("#sync-go");
+  await expect(page.locator("#hunt-seg")).toHaveText("Segment 1");
+
+  // The game ends the segment at 20:20:12, but the app only reads the line at about 20:20:35.
+  await page.clock.runFor(33_000);
+  await append(page, CHAT, "[20:20:12] Ye received 619 pieces of eight from treasure recently hauled aboard!\n");
+  await page.clock.runFor(1500);
+  // Break ends 74 s after 20:20:12 = 20:21:26; it's about 20:20:37 now.
+  await expect(page.locator("#hunt-phase")).toContainText("break");
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:(48|49|50)$/);
+
+  // Gravee was aboard before us (no "has come aboard"), but leaves a gun: listed as a gunner.
+  await append(page, CHAT, "[20:20:40] Gravee abandoned a Gunning station.\n[20:20:41] Gunnerhoe abandoned a Gunning station.\n" +
+    "[20:20:42] Pengybr abandoned a Gunning station.\n[20:20:43] Marrowind says, \"hello\"\n[20:20:44] Saltmarsh abandoned a Carpentry station.\n");
+  await page.clock.runFor(1500);
+  await expect(page.locator("#gunner-list")).toContainText("Gravee");
+  await expect(page.locator("#gunner-list")).toContainText("Gunnerhoe");
+  await expect(page.locator("#gunner-list")).not.toContainText("Pengybr");
+  await expect(page.locator("#gunner-list")).not.toContainText("Saltmarsh"); // carpenter, not a gunner
+  // Names seen in the log are offered in the "Add a pirate" box.
+  await page.focus("#gunner-add");
+  const options = await page.locator("#gunner-names option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(options).toEqual(expect.arrayContaining(["Marrowind", "Saltmarsh"]));
+  expect(options).not.toContain("Gravee"); // already listed above
+  await page.fill("#gunner-add", "Marrowind");
+  await page.click("#gunner-add-btn");
+  await expect(page.locator("#gunner-list")).toContainText("Marrowind");
+
+  // A gunner who leaves the ship drops off the list.
+  await append(page, CHAT, "[20:20:50] Gunnerhoe has left the vessel.\n");
+  await page.clock.runFor(1500);
+  await expect(page.locator("#gunner-list")).not.toContainText("Gunnerhoe");
+
+  // The officer sees the next segment start: one click lines the clock up.
+  await page.click("#hunt-started");
+  await expect(page.locator("#hunt-seg")).toHaveText("Segment 2");
+  await expect(page.locator("#hunt-left")).toHaveText("10:30");
+});
