@@ -311,16 +311,6 @@ async function handleInvitePage(env: Env, invite: string): Promise<Response> {
     { status: info ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } });
 }
 
-/** One-time: moves the old flag blocklist into a shared list owned by the given person. */
-async function handleImportFlagList(request: Request, env: Env, url: URL): Promise<Response> {
-  if (url.searchParams.get("key") !== env.APP_API_KEY) return json({ error: "Wrong key." }, { status: 403 });
-  const owner = url.searchParams.get("owner") ?? "";
-  const ownerName = url.searchParams.get("owner_name") ?? "";
-  if (!/^\d{17,20}$/.test(owner) || !ownerName) return json({ error: "Add owner (your Discord user ID) and owner_name." }, { status: 400 });
-  const result = await lists.importLegacy(env.DB, { id: owner, name: ownerName }, url.searchParams.get("name") || "IC blocklist", url.origin, Date.now());
-  return json(result);
-}
-
 const toPublic = (e: Awaited<ReturnType<typeof listActive>>[number]) => ({
   pirate: e.pirate,
   ocean: e.ocean,
@@ -384,7 +374,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && pathname === "/api/notify") return handleNotify(request, env);
   if (pathname === "/api/lists" || pathname.startsWith("/api/lists/")) return handleLists(request, env, new URL(request.url));
   if (request.method === "GET" && pathname.startsWith("/l/")) return handleInvitePage(env, pathname.slice(3));
-  if (request.method === "GET" && pathname === "/admin/import-flag-list") return handleImportFlagList(request, env, new URL(request.url));
   if (request.method === "GET" && pathname === "/health") return json({ ok: true });
   if (request.method === "GET" && pathname === "/") {
     return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", ...PAGE_HEADERS } });

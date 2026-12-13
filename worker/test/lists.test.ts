@@ -131,38 +131,10 @@ describe("shared blocklists", () => {
     expect(res.status).toBe(200);
   });
 
-  it("moves the old flag list into a shared list once (active entries only)", async () => {
-    const { call, raw, env } = setup();
-    const T = now();
-    raw.exec(`INSERT INTO blocklist_entries (pirate, pirate_key, ocean, reason, added_by_id, added_by_name, created_at, expires_at, removed_at, updated_at) VALUES
-      ('Saltbeard', 'saltbeard', 'Emerald', 'Left mid-pillage', '1', 'Officer', ${T}, NULL, NULL, ${T}),
-      ('Gonegone', 'gonegone', 'Emerald', 'removed', '1', 'Officer', ${T}, NULL, ${T}, ${T}),
-      ('Expired', 'expired', 'Emerald', 'old', '1', 'Officer', ${T - 100}, ${T - 10}, NULL, ${T})`);
-    const url = `https://lists.example/admin/import-flag-list?key=admin-key&owner=${people.owner.id}&owner_name=Pengybr&name=IC%20blocklist`;
-    expect((await worker.fetch(new Request(url.replace("admin-key", "wrong")), env as never)).status).toBe(403);
-    const first = await (await worker.fetch(new Request(url), env as never)).json() as any;
-    expect(first).toMatchObject({ moved: 1, again: false });
-    const again = await (await worker.fetch(new Request(url), env as never)).json() as any;
-    expect(again).toMatchObject({ id: first.id, again: true });
-    const list = (await call(people.owner, "GET", `/api/lists/${first.id}`)).data;
-    expect(list).toMatchObject({ name: "IC blocklist", role: "owner" });
-    expect(list.entries.map((e: any) => e.pirate)).toEqual(["Saltbeard"]);
-  });
-
-  it("the import keeps temporary blocks temporary, and never sends Discord names as 'by'", async () => {
-    const { call, raw, env } = setup();
-    const T = now();
-    raw.exec(`INSERT INTO blocklist_entries (pirate, pirate_key, ocean, reason, added_by_id, added_by_name, created_at, expires_at, removed_at, updated_at) VALUES
-      ('Forever', 'forever', 'Emerald', 'permanent', '1', 'Primer', ${T}, NULL, NULL, ${T}),
-      ('Shortstay', 'shortstay', 'Emerald', 'a week', '1', 'Primer', ${T}, ${T + 7 * 86400}, NULL, ${T})`);
-    const url = `https://lists.example/admin/import-flag-list?key=admin-key&owner=${people.owner.id}&owner_name=Primer&name=IC`;
-    const made = await (await worker.fetch(new Request(url), env as never)).json() as any;
-    const list = (await call(people.owner, "GET", `/api/lists/${made.id}`)).data;
-    const short = list.entries.find((e: any) => e.pirate === "Shortstay");
-    expect(short.expiresAt).toBe((T + 7 * 86400) * 1000);
-    expect(list.entries.find((e: any) => e.pirate === "Forever").expiresAt).toBeNull();
-    expect(JSON.stringify(list)).not.toContain("Primer\",\"pirate"); // owner name may show as the owner, never on entries
-    for (const e of list.entries) expect(e.by).toBeUndefined();
+  it("the one-time import address from 1.5 is gone (it took the app key in the web address)", async () => {
+    const { env } = setup();
+    const res = await worker.fetch(new Request("https://lists.example/admin/import-flag-list?key=admin-key&owner=123456789012345678&owner_name=X"), env as never);
+    expect(res.status).toBe(404);
   });
 
   it("temporary entries: days on add, kept when the reason is edited, gone once they end", async () => {
