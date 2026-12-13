@@ -7,6 +7,7 @@ export interface BlockEntry {
   addedBy: string;
   addedAt: number;
   expiresAt: number | null;
+  list?: string; // which list(s) it's on, e.g. "My list" or "My list, IC blocklist"
 }
 
 export type PlankState = "sending" | "sent" | "done" | "skipped" | "failed";
@@ -18,6 +19,7 @@ export interface Alert {
   ocean: string;
   reason: string;
   addedBy: string;
+  list?: string; // which list(s) flagged them
   time: string; // game time from the log line
   at: number; // when the app saw it (ms)
   plank?: { state: PlankState; note: string; at: number };
@@ -84,6 +86,7 @@ export class AlertMaker {
       ocean: entry.ocean,
       reason: entry.reason,
       addedBy: entry.addedBy,
+      list: entry.list,
       time: event.time,
       at: now,
     };

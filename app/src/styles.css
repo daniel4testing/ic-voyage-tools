@@ -443,3 +443,19 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .st.owed { color: var(--brass); }
 
 .st.offline { color: var(--salt); }
+
+/* Blocklists */
+.lists-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.lists-head h1 { margin: 0; }
+.lists-rows { list-style: none; margin: 0.4rem 0; padding: 0; }
+.lists-rows li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-size: 0.88rem; }
+.lists-rows li:last-child { border-bottom: 0; }
+.lists-rows .lname { flex: 1; min-width: 0; }
+.lists-rows .lname small { display: block; color: var(--salt); }
+.join-row { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+.join-row input, .lm-share input[type="text"], #lists-manage select { flex: 1; min-width: 0; font: inherit; font-size: 0.85rem; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; }
+#lists-manage label { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+.lm-share { display: grid; gap: 0.4rem; margin: 0.5rem 0; padding: 0.5rem; border: 1px solid var(--rule); border-radius: 6px; }
+.lm-share .row { flex-wrap: wrap; }
+.lm-entries td { font-size: 0.85rem; vertical-align: top; }
+.lm-entries td.reason { color: var(--salt); }

@@ -7,7 +7,8 @@ export interface World {
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
   showGuide?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
-  blocklist?: { pirate: string; ocean: string; reason: string }[];
+  blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
+  sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
@@ -24,6 +25,10 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
+      if (w.blocklist?.length && !w.settings?.ivt_mylist) {
+        localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
+          entries: w.blocklist.map((e) => ({ ...e, addedBy: "Tester", addedAt: 0 })) }));
+      }
       for (const [k, v] of Object.entries(w.settings ?? {})) localStorage.setItem(k, v);
       if (w.signedIn) localStorage.setItem("ivt_token", "test-token");
       sessionStorage.setItem("__seeded", "1");
@@ -70,6 +75,62 @@ export async function fakeNative(page: Page, world: World) {
             const f: string = g.__files[a.path] ?? "";
             const off = a.offset ?? f.length;
             return { text: f.slice(off), offset: f.length, size: f.length };
+          }
+          case "lists_api": {
+            // A small stand-in for the Worker's shared lists
+            const L: FakeList[] = (g.__lists ??= JSON.parse(JSON.stringify(w.sharedLists ?? [])));
+            const body = a.json ? JSON.parse(a.json) : {};
+            const reply = (status: number, data?: unknown, etag: string | null = null) => ({ status, body: data === undefined ? "" : JSON.stringify(data), etag });
+            const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
+            const [, , id, what] = parts;
+            const meta = (l: FakeList) => ({ id: l.id, name: l.name, owner: l.owner, role: l.role, showReasons: l.showReasons, entries: l.entries.length, members: l.members.length, version: l.version, ...(l.role === "owner" ? { invite: l.invite } : {}) });
+            const find = (i: string) => L.find((l) => l.id === i && l.joined);
+            if (!id && a.method === "GET") return reply(200, { viewer: "Tester", lists: L.filter((l) => l.joined).map(meta) });
+            if (!id && a.method === "POST") {
+              const n = L.length + 1;
+              const l: FakeList = { id: `L${n}`, name: body.name, owner: "Tester", role: "owner", showReasons: body.showReasons !== false, invite: `https://lists.example/l/INVITE${n}xxxxxxxx`, joined: true, version: 1,
+                entries: body.entries.map((e: any) => ({ ...e, addedBy: "Tester", addedAt: 1 })), members: [] };
+              L.push(l);
+              return reply(200, { id: l.id, invite: l.invite });
+            }
+            if (id === "join") {
+              const code = String(body.invite).split("/l/").pop();
+              const l = L.find((x) => x.invite.endsWith(`/l/${code}`));
+              if (!l) return reply(404, { error: "That invitation link doesn't work." });
+              l.joined = true;
+              return reply(200, { id: l.id, name: l.name });
+            }
+            const l = find(id);
+            if (!l) return reply(404, { error: "That list doesn't exist." });
+            if (!what && a.method === "GET") {
+              const etag = `"v${l.version}"`;
+              if (a.etag === etag) return reply(304, undefined, etag);
+              const reasons = l.role !== "member" || l.showReasons;
+              return reply(200, { id: l.id, name: l.name, role: l.role, owner: l.owner, showReasons: l.showReasons, version: l.version,
+                entries: l.entries.map((e) => ({ pirate: e.pirate, ocean: e.ocean, addedAt: 1, ...(reasons ? { reason: e.reason, addedBy: e.addedBy } : {}) })) }, etag);
+            }
+            if (!what && a.method === "DELETE") { if (l.role !== "owner") return reply(403, { error: "Only the owner." }); L.splice(L.indexOf(l), 1); return reply(200, { ok: true }); }
+            if (what === "change") {
+              if (l.role === "member") return reply(403, { error: "Only the list's owner and editors can change it." });
+              l.entries = l.entries.filter((e) => !(e.pirate.toLowerCase() === String(body.pirate).toLowerCase() && e.ocean === body.ocean));
+              if (body.action !== "remove") l.entries.push({ pirate: body.pirate, ocean: body.ocean, reason: body.reason, addedBy: "Tester" });
+              l.version++;
+              return reply(200, { ok: true });
+            }
+            if (what === "settings") {
+              if (body.showReasons !== undefined) l.showReasons = body.showReasons;
+              if (body.newInvite) l.invite = `${l.invite}N`;
+              l.version++;
+              return reply(200, { ok: true, invite: l.invite });
+            }
+            if (what === "members" && a.method === "GET") return reply(200, { members: l.members });
+            if (what === "members") {
+              if (body.role === "remove") l.members = l.members.filter((m) => m.id !== body.userId);
+              else l.members.forEach((m) => { if (m.id === body.userId) m.role = body.role; });
+              return reply(200, { ok: true });
+            }
+            if (what === "leave") { l.joined = false; return reply(200, { ok: true }); }
+            return reply(404, { error: "Not found." });
           }
           case "fetch_blocklist":
             return { status: 200, etag: `"${g.__blocklist.length}-${JSON.stringify(g.__blocklist).length}"`, refreshed_token: null,
@@ -119,3 +180,16 @@ export const calls = (page: Page, cmd: string) =>
 
 export const append = (page: Page, path: string, text: string) =>
   page.evaluate(([p, t]) => (window as any).__append(p, t), [path, text]);
+
+export interface FakeList {
+  id: string;
+  name: string;
+  owner: string;
+  role: "owner" | "editor" | "member";
+  showReasons: boolean;
+  invite: string;
+  joined: boolean;
+  version: number;
+  entries: { pirate: string; ocean: string; reason: string; addedBy: string }[];
+  members: { id: string; name: string; role: string }[];
+}

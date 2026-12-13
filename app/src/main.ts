@@ -11,11 +11,12 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, greedyCountLines, owedOf, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
 import { help } from "./links";
+import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -98,10 +99,13 @@ let client: { pirate: string; ocean: string } | null = null;
 const clientKey = () => (client ? `${client.pirate}@${client.ocean}`.toLowerCase() : null);
 const logPaths: Record<string, string> = load("ivt_log_paths", {});
 let viewerName: string | null = null;
-let blocklist = new Blocklist();
-let listEtag: string | null = null;
-let listLoadedAt: number | null = null;
-let listError: string | null = null;
+// Blocklists: your own (on this PC, or shared online) and the lists you've joined by invitation
+let myList: MyList = { ...DEFAULT_MY_LIST, ...load<MyList>("ivt_mylist", DEFAULT_MY_LIST) };
+let joined: JoinedList[] = load<JoinedList[]>("ivt_joined", []);
+let blocklist = combine(myList, joined);
+let listsSyncedAt: number | null = null;
+let listsError: string | null = null;
+let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
 const alertMaker = new AlertMaker();
@@ -134,7 +138,8 @@ function loadProfile() {
   if (legacy) localStorage.setItem("ivt_legacy_moved", "1");
 }
 loadProfile();
-let score = load("ivt_score", { wins: 0, losses: 0 });
+/** Wins and losses come from this pillage's battles (see pillageScore): never a separate running tally. */
+const score = () => pillageScore(tracker.pillage);
 const statsHidden: Record<Side, boolean> = load("ivt_stats_hidden", { us: false, them: false });
 /** Which ship type each of your vessels is, remembered when you pick "Our ship". */
 const vesselTypes: Record<string, string> = load("ivt_vessels", {});
@@ -190,7 +195,7 @@ function renderStatusLine() {
   const items: [string, boolean][] = [
     [client ? (clientOpen ? `Game: ${client.pirate}` : `Game closed (${client.pirate})`) : "Game not found", !!client && clientOpen],
     [logError ? "Chat log error" : settings.logPath ? (lastLineReadAt ? "Chat log: reading" : "Chat log: waiting for lines") : "No chat log", !!settings.logPath && !logError],
-    [getToken() ? (listError ? "Blocklist offline" : `Blocklist: ${blocklist.size}`) : "Not signed in", !!getToken() && !listError],
+    [listsError ? "Blocklists: offline copy" : `Blocklists: ${blocklist.size}`, !listsError],
   ];
   const clientItem = clientLogPath
     ? (clientState.puzzle ? `Game log: in a puzzle${held.length ? `, ${held.length} waiting` : ""}` : "Game log: linked")
@@ -208,7 +213,6 @@ function renderStatusLine() {
 function renderStatus() {
   renderChecklist();
   renderStatusLine();
-  $("add-block-btn").hidden = !getToken();
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
@@ -230,15 +234,9 @@ function renderStatus() {
 
   const listEl = $("list");
   const ocean = currentOcean();
-  if (!signedIn) listEl.textContent = "Sign in to load the blocklist.";
-  else if (listError) listEl.textContent = listError;
-  else if (listLoadedAt === null) listEl.textContent = "Loading the blocklist…";
-  else {
-    const n = blocklist.countForOcean(ocean);
-    const mins = Math.round((Date.now() - listLoadedAt) / 60_000);
-    listEl.textContent = `${n} ${n === 1 ? "pirate" : "pirates"} listed${ocean ? ` on ${ocean}` : ""}, updated ${mins < 1 ? "just now" : `${mins} min ago`}.`;
-  }
-  listEl.classList.toggle("warn", !!listError);
+  const n = blocklist.countForOcean(ocean);
+  listEl.textContent = listsError ?? `${n} ${n === 1 ? "pirate" : "pirates"}${ocean ? ` on ${ocean}` : ""}`;
+  listEl.classList.toggle("warn", !!listsError);
 
   const hint = $("setup-hint");
   const missing = [!settings.logPath && "choose your chat log", !ocean && "open Puzzle Pirates or pick your ocean"].filter(Boolean);
@@ -267,7 +265,7 @@ function renderCrew() {
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
     const action = el("td", { className: "num" });
-    if (!listed && getToken()) {
+    if (!listed) {
       const b = el("button", { className: "link small", textContent: "Block" });
       b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
       action.append(b);
@@ -299,7 +297,7 @@ function renderCrew() {
 
 // ---------- Changing the blocklist from the app ----------
 
-type FormMode = { mode: "add"; pirate?: string } | { mode: "reason"; pirate: string; ocean: string; reason: string };
+type FormMode = { mode: "add"; pirate?: string } | { mode: "reason"; pirate: string; ocean: string; reason: string; list: string };
 let formMode: FormMode | null = null;
 
 function openBlockForm(m: FormMode) {
@@ -313,8 +311,14 @@ function openBlockForm(m: FormMode) {
   ocean.value = m.mode === "reason" ? m.ocean : currentOcean() ?? "Emerald";
   ocean.disabled = m.mode === "reason";
   $<HTMLInputElement>("bf-reason").value = m.mode === "reason" ? m.reason : "";
-  $<HTMLInputElement>("bf-days").value = "";
-  $("bf-days-row").hidden = m.mode === "reason";
+  // Which list: yours, or a shared list you own or edit
+  const choices = editableLists(joined);
+  const sel = $<HTMLSelectElement>("bf-list");
+  sel.replaceChildren(...choices.map((c) => el("option", { value: c.id, textContent: c.name })));
+  sel.value = m.mode === "reason" ? m.list : localStorage.getItem("ivt_add_to") && choices.some((c) => c.id === localStorage.getItem("ivt_add_to")) ? localStorage.getItem("ivt_add_to")! : "my";
+  sel.disabled = m.mode === "reason";
+  $("bf-list-row").hidden = choices.length < 2;
+  $("bf-title").textContent = m.mode === "add" ? "Add to a blocklist" : `Change the reason for ${m.pirate}`;
   $("bf-save").textContent = m.mode === "add" ? "Add" : "Save reason";
   $("bf-error").textContent = "";
   (m.pirate ? $("bf-reason") : pirate).focus();
@@ -341,59 +345,161 @@ function toast(text: string, bad = false, undo?: () => void) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 12_000);
 }
 
-/** Sends a change to the Worker, which checks your access and posts it in the blocklist channel. */
-async function changeBlocklist(body: Record<string, unknown>): Promise<{ ok: boolean; message: string; pirate?: string }> {
+// ---------- Blocklists: your list, shared lists, and changes ----------
+
+const saveLists = () => { save("ivt_mylist", myList); save("ivt_joined", joined); };
+function rebuildBlocklist() {
+  blocklist = combine(myList, joined);
+  renderCrew();
+  renderAlerts();
+  renderLists();
+  renderStatus();
+}
+
+/** The Worker's shared-list endpoints (through the app's native side: the window has no internet). */
+async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, etag?: string | null) {
   const token = getToken();
-  if (!token) return { ok: false, message: "Sign in first." };
-  try {
-    const res = await invoke<{ status: number; body: string }>("blocklist_change", {
-      url: `${WORKER_URL}/api/blocklist/change`, token, json: JSON.stringify(body),
-    });
-    let data: { ok?: boolean; message?: string; pirate?: string; posted?: boolean } = {};
-    try { data = JSON.parse(res.body); } catch { /* not JSON */ }
-    if (res.status === 200 && data.ok) {
-      listEtag = null;
-      void syncBlocklist();
-      return { ok: true, message: data.posted === false ? "Done, but it couldn't be posted in the Discord channel." : "", pirate: data.pirate };
-    }
-    // Discord-style formatting isn't wanted here.
-    const msg = (data.message ?? `The server answered ${res.status}.`).replace(/\*\*/g, "").replace(/<@\d+>/g, "someone").split("\n")[0];
-    return { ok: false, message: msg };
-  } catch (e) {
-    noteError("blocklist change", String(e));
-    return { ok: false, message: "Couldn't reach the server. Try again." };
+  if (!token) return { status: 401, data: { error: "Sign in with Discord first." } as any, etag: null as string | null };
+  const res = await invoke<{ status: number; body: string; etag: string | null }>("lists_api", {
+    base: WORKER_URL, path, method, token, json: body === undefined ? null : JSON.stringify(body), etag: etag ?? null,
+  });
+  let data: any = null;
+  try { data = res.body ? JSON.parse(res.body) : null; } catch { /* not JSON */ }
+  return { status: res.status, data, etag: res.etag };
+}
+const errorOf = (r: { status: number; data: any }) => r.data?.error ?? `The server answered ${r.status}.`;
+
+/** Fetches one shared list's entries (a quick "nothing changed" if they're the same). */
+async function refreshList(id: string, rebuild = true) {
+  const target = id === myList.sharedId ? null : joined.find((j) => j.id === id);
+  const r = await listsApi("GET", `/api/lists/${id}`, undefined, target ? target.etag : myList.etag);
+  if (r.status === 304) return;
+  if (r.status === 404 || r.status === 403) {
+    // Deleted, or you were removed: your own list stays on this PC
+    if (target) joined = joined.filter((j) => j.id !== id);
+    else myList = { ...myList, sharedId: null, etag: null };
+    saveLists();
+    if (rebuild) rebuildBlocklist();
+    return;
   }
+  if (r.status !== 200) throw new Error(`server answered ${r.status}`);
+  const entries: ListEntry[] = r.data.entries;
+  if (target) Object.assign(target, { entries, etag: r.etag, role: r.data.role, showReasons: r.data.showReasons, name: r.data.name });
+  else myList = { ...myList, entries, etag: r.etag, showReasons: r.data.showReasons, name: r.data.name };
+  saveLists();
+  if (rebuild) rebuildBlocklist();
+}
+
+/** Brings your lists up to date: which you own or have joined, and their entries. */
+async function syncLists() {
+  if (!getToken()) { listsError = null; renderLists(); return; }
+  try {
+    const r = await listsApi("GET", "/api/lists");
+    if (r.status === 401) { clearToken(); viewerName = null; renderStatus(); renderLists(); return; }
+    if (r.status !== 200) throw new Error(`server answered ${r.status}`);
+    viewerName = r.data.viewer ?? viewerName;
+    const metas = r.data.lists as { id: string; name: string; owner: string; role: JoinedList["role"]; showReasons: boolean; invite?: string; members?: number }[];
+    if (myList.sharedId) {
+      const meta = metas.find((m) => m.id === myList.sharedId);
+      if (!meta) { myList = { ...myList, sharedId: null, etag: null }; myListInvite = null; }
+      else myListInvite = meta.invite ?? null;
+    }
+    joined = metas.filter((m) => m.id !== myList.sharedId).map((m) => {
+      const prev = joined.find((j) => j.id === m.id);
+      return { id: m.id, name: m.name, owner: m.owner, role: m.role, showReasons: m.showReasons, enabled: prev?.enabled ?? true,
+        entries: prev?.entries ?? [], etag: prev?.etag ?? null, invite: m.invite, members: m.members };
+    });
+    for (const id of [myList.sharedId, ...joined.map((j) => j.id)]) if (id) await refreshList(id, false);
+    listsSyncedAt = Date.now();
+    listsError = null;
+    saveLists();
+    rebuildBlocklist();
+  } catch (e) {
+    noteError("blocklists", String(e));
+    listsError = "Can't reach the server: using the last copy of your lists.";
+    renderStatus();
+    renderLists();
+  }
+}
+
+/** Adds a pirate to a list, or changes their reason. "my" is your own list. Returns an error, or null. */
+async function setOnList(target: string, e: { pirate: string; ocean: string; reason: string }): Promise<string | null> {
+  const online = target === "my" ? myList.sharedId : target;
+  if (!online) {
+    myList = { ...myList, entries: upsert(myList.entries, { ...e, addedBy: viewerName ?? "", addedAt: Date.now() }) };
+    saveLists();
+    rebuildBlocklist();
+    return null;
+  }
+  try {
+    const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "add", ...e });
+    if (r.status !== 200) return errorOf(r);
+    await refreshList(online);
+    return null;
+  } catch (err) {
+    noteError("blocklist change", String(err));
+    return "Couldn't reach the server. Try again.";
+  }
+}
+
+async function removeFromList(target: string, pirate: string, ocean: string): Promise<string | null> {
+  const online = target === "my" ? myList.sharedId : target;
+  if (!online) {
+    myList = { ...myList, entries: without(myList.entries, pirate, ocean) };
+    saveLists();
+    rebuildBlocklist();
+    return null;
+  }
+  try {
+    const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "remove", pirate, ocean });
+    if (r.status !== 200) return errorOf(r);
+    await refreshList(online);
+    return null;
+  } catch (err) {
+    noteError("blocklist change", String(err));
+    return "Couldn't reach the server. Try again.";
+  }
+}
+
+const listName = (target: string) => (target === "my" ? MY_LIST : joined.find((j) => j.id === target)?.name ?? "the list");
+
+/** The list a warned-about pirate can be changed on: yours first, then one you own or edit. */
+function editableListFor(pirate: string, ocean: string): string | null {
+  if (has(myList.entries, pirate, ocean)) return "my";
+  return joined.find((j) => j.role !== "member" && has(j.entries, pirate, ocean))?.id ?? null;
 }
 
 async function saveBlockForm() {
   if (!formMode) return;
-  const pirate = $<HTMLInputElement>("bf-pirate").value.trim();
+  const raw = $<HTMLInputElement>("bf-pirate").value.trim();
   const ocean = $<HTMLSelectElement>("bf-ocean").value;
   const reason = $<HTMLInputElement>("bf-reason").value.trim();
-  const daysText = $<HTMLInputElement>("bf-days").value.trim();
-  if (!pirate) { $("bf-error").textContent = "Enter the pirate's name."; return; }
-  if (!reason) { $("bf-error").textContent = "Add a short reason so other officers know why."; return; }
+  const target = formMode.mode === "reason" ? formMode.list : $<HTMLSelectElement>("bf-list").value || "my";
+  const pirate = cleanPirate(formMode.mode === "reason" ? formMode.pirate : raw);
+  if (!raw && formMode.mode === "add") { $("bf-error").textContent = "Enter the pirate's name."; return; }
+  if (!pirate) { $("bf-error").textContent = "That isn't a pirate name (one word, letters only)."; return; }
+  if (!reason) { $("bf-error").textContent = "Add a short reason, so you (and anyone you share with) remember why."; return; }
   const btn = $<HTMLButtonElement>("bf-save");
   btn.disabled = true;
-  const result = formMode.mode === "add"
-    ? await changeBlocklist({ action: "add", pirate, ocean, reason, days: daysText ? Number(daysText) : undefined })
-    : await changeBlocklist({ action: "reason", pirate: formMode.pirate, ocean: formMode.ocean, reason });
+  const error = await setOnList(target, { pirate, ocean, reason });
   btn.disabled = false;
-  if (!result.ok) { $("bf-error").textContent = result.message; return; }
-  const name = result.pirate ?? pirate;
+  if (error) { $("bf-error").textContent = error; return; }
   const wasAdd = formMode.mode === "add";
+  if (wasAdd) localStorage.setItem("ivt_add_to", target);
   closeBlockForm();
-  toast(result.message || (wasAdd ? `${name} is on the blocklist.` : `Reason updated for ${name}.`), !!result.message);
+  toast(wasAdd ? `${pirate} is on ${listName(target)}.` : `Reason updated for ${pirate}.`);
 }
 
-async function removeFromBlocklist(pirate: string, ocean: string) {
-  if (!(await confirm(`Remove ${pirate} from the blocklist? It's posted in the Discord channel and can be undone.`, { title: "Remove from the blocklist", kind: "warning" }))) return;
-  const result = await changeBlocklist({ action: "remove", pirate, ocean });
-  if (!result.ok) { toast(result.message, true); return; }
-  toast(result.message || `${pirate} was removed from the blocklist.`, !!result.message, async () => {
-    const back = await changeBlocklist({ action: "restore", pirate, ocean });
-    toast(back.ok ? (back.message || `${pirate} is back on the blocklist.`) : back.message, !back.ok || !!back.message);
-  });
+async function removeFromBlocklist(target: string, pirate: string, ocean: string) {
+  const entry = (target === "my" ? myList.entries : joined.find((j) => j.id === target)?.entries ?? []).find((e) => e.pirate.toLowerCase() === pirate.toLowerCase() && e.ocean === ocean);
+  const shared = target !== "my" || !!myList.sharedId;
+  if (!(await confirm(`Remove ${pirate} from ${listName(target)}?${shared ? " Everyone in this shared list stops being warned about them." : ""}`, { title: "Remove from a blocklist", kind: "warning" }))) return;
+  const error = await removeFromList(target, pirate, ocean);
+  if (error) { toast(error, true); return; }
+  toast(`${pirate} was removed from ${listName(target)}.`, false, entry?.reason ? async () => {
+    const back = await setOnList(target, { pirate, ocean, reason: entry.reason! });
+    toast(back ?? `${pirate} is back on ${listName(target)}.`, !!back);
+  } : undefined);
 }
 
 /** A <label> holding a checkbox and its text. */
@@ -814,7 +920,7 @@ function renderChecklist() {
   const items = [
     { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
-    { done: !!getToken(), text: "Sign in with Discord", how: "Use the Sign in button below.", page: "sign-in" },
+    { done: !!getToken(), text: "Sign in with Discord (optional)", how: "To share your blocklist or join others', and for Discord DMs.", page: "sign-in" },
     { done: !!settings.logPath, text: client ? `Choose ${client.pirate}'s chat log` : "Choose your chat log", how: "", action: "Choose", run: () => void chooseLog(), page: "chat-log" },
     { done: !!client, text: "Open Puzzle Pirates", how: "The app finds the game window by itself." },
     { done: settings.dock !== "off", text: "Dock the app beside the game (optional)", how: "", action: "Settings", run: () => showTab("settings"), page: "setup" },
@@ -868,16 +974,17 @@ function renderAlerts() {
     const li = el("li", { className: i === 0 && Date.now() - a.at < 10_000 ? "fresh" : "" },
       el("div", { className: "pirate", textContent: a.pirate }),
       el("div", { className: `what ${a.kind}`, textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job" }),
-      el("div", { className: "reason", textContent: a.reason }),
-      el("div", { className: "meta", textContent: `${a.time} in game. Listed by ${a.addedBy}.` }),
+      el("div", { className: "reason", textContent: a.reason || "The list's owner shares names only." }),
+      el("div", { className: "meta", textContent: `${a.time} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.` }),
     );
     if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
-    const entry = a.id !== 0 && getToken() ? blocklist.find(a.ocean, a.pirate) : null;
-    if (entry) {
+    const entry = a.id !== 0 ? blocklist.find(a.ocean, a.pirate) : null;
+    const target = entry ? editableListFor(entry.pirate, entry.ocean) : null;
+    if (entry && target) {
       const edit = el("button", { className: "link small", textContent: "Edit reason" });
-      edit.addEventListener("click", () => openBlockForm({ mode: "reason", pirate: entry.pirate, ocean: entry.ocean, reason: entry.reason }));
-      const remove = el("button", { className: "link small", textContent: "Remove from blocklist" });
-      remove.addEventListener("click", () => void removeFromBlocklist(entry.pirate, entry.ocean));
+      edit.addEventListener("click", () => openBlockForm({ mode: "reason", pirate: entry.pirate, ocean: entry.ocean, reason: entry.reason, list: target }));
+      const remove = el("button", { className: "link small", textContent: `Remove from ${listName(target)}` });
+      remove.addEventListener("click", () => void removeFromBlocklist(target, entry.pirate, entry.ocean));
       li.append(el("div", { className: "card-actions" }, edit, remove));
     }
     return li;
@@ -1292,8 +1399,9 @@ function renderDamage() {
   if (mode === "compact") compact.render(ctx);
   else { cardUs.render(ctx); if (mode === "wide") cardThem.render(ctx); }
 
-  $("wins").textContent = String(score.wins);
-  $("losses").textContent = String(score.losses);
+  const sc = score();
+  $("wins").textContent = String(sc.wins);
+  $("losses").textContent = String(sc.losses);
   const turnEl = $("turn-line");
   const showTurn = !!clientLogPath && clientState.inBattle;
   turnEl.hidden = !showTurn;
@@ -1411,12 +1519,9 @@ function battleEnded(battle: Battle) {
 let countedSinceSave = false;
 
 function countResult(result: string) {
-  countedSinceSave = result === "won" || result === "lost" || result === "sunk" || countedSinceSave;
-  if (result === "won") score.wins++;
-  else if (result === "lost" || result === "sunk") score.losses++;
-  else return;
-  save("ivt_score", score);
-  renderDamage();
+  if (result !== "won" && result !== "lost" && result !== "sunk") return;
+  countedSinceSave = true; // save the log position right after a result
+  renderDamage(); // the score itself comes from the pillage's battles
 }
 
 // ---------- Client window and docking ----------
@@ -2018,39 +2123,197 @@ function askConsent(): Promise<boolean> {
 
 // ---------- Blocklist ----------
 
-async function syncBlocklist() {
-  const token = getToken();
-  if (!token) return;
-  try {
-    const res = await invoke<{ status: number; etag: string | null; refreshed_token: string | null; body: string | null }>(
-      "fetch_blocklist", { url: `${WORKER_URL}/api/blocklist`, token, etag: listEtag },
-    );
-    if (res.refreshed_token) setToken(res.refreshed_token);
+// ---------- Blocklists panel (Warnings tab) and Manage lists ----------
 
-    if (res.status === 401 || res.status === 403) {
-      clearToken();
-      listEtag = null; blocklist = new Blocklist(); listLoadedAt = null; listError = null; viewerName = null;
-      $("signin-text").textContent = res.status === 403
-        ? "This Discord account can no longer see the blocklist channel. Ask an officer, or sign in with another account."
-        : "Your sign-in expired. Sign in again to keep the blocklist up to date.";
-      return;
-    }
-    if (res.status === 304) { listLoadedAt = Date.now(); listError = null; return; }
-    if (res.status !== 200 || !res.body) throw new Error(`server answered ${res.status}`);
-    const data = JSON.parse(res.body) as { viewer: string; entries: BlockEntry[] };
-    blocklist = new Blocklist(data.entries);
-    renderCrew();
-    renderAlerts();
-    viewerName = data.viewer;
-    listEtag = res.etag;
-    listLoadedAt = Date.now();
-    listError = null;
-  } catch (e) {
-    noteError("blocklist", String(e));
-    listError = listLoadedAt ? "Offline, using the last copy of the blocklist." : "Can't reach the server.";
-  } finally {
-    renderStatus();
+function renderLists() {
+  const rows: HTMLElement[] = [];
+  const mine = myList.entries.length;
+  rows.push(el("li", {},
+    el("span", { className: "lname" }, el("b", { textContent: MY_LIST }),
+      el("small", { textContent: `${mine} ${mine === 1 ? "pirate" : "pirates"} · ${myList.sharedId ? "shared by invitation" : "only on this PC"}` }))));
+  for (const l of joined) {
+    const box = checkbox(l.enabled);
+    box.title = "Warn me about pirates on this list";
+    box.addEventListener("change", () => { l.enabled = box.checked; saveLists(); rebuildBlocklist(); });
+    rows.push(el("li", {}, box,
+      el("span", { className: "lname" }, el("b", { textContent: l.name }),
+        el("small", { textContent: `${l.entries.length} ${l.entries.length === 1 ? "pirate" : "pirates"} · ${l.role === "owner" ? "yours" : `by ${l.owner}`}${l.role === "editor" ? " · you can edit" : ""}${l.enabled ? "" : " · off"}` }))));
   }
+  $("lists-rows").replaceChildren(...rows);
+  if (!$("lists-manage").hidden) renderManage();
+}
+
+function textInput(value: string, maxLength: number, readOnly = false): HTMLInputElement {
+  const i = document.createElement("input");
+  i.type = "text"; i.value = value; i.maxLength = maxLength; i.readOnly = readOnly; i.spellcheck = false;
+  return i;
+}
+function checkbox(checked: boolean): HTMLInputElement {
+  const i = document.createElement("input");
+  i.type = "checkbox"; i.checked = checked;
+  return i;
+}
+
+let manageId = "my";
+let membersCache: { id: string; name: string; role: string }[] | null = null;
+
+function renderManage() {
+  const sel = $<HTMLSelectElement>("lm-list");
+  const choices = [{ id: "my", name: MY_LIST }, ...joined.map((j) => ({ id: j.id, name: j.name }))];
+  if (!choices.some((c) => c.id === manageId)) manageId = "my";
+  sel.replaceChildren(...choices.map((c) => el("option", { value: c.id, textContent: c.name })));
+  sel.value = manageId;
+  const list = manageId === "my" ? null : joined.find((j) => j.id === manageId)!;
+  const entries = list ? list.entries : myList.entries;
+  const canEdit = !list || list.role !== "member";
+  const signedIn = !!getToken();
+
+  // About this list, and its sharing controls
+  const box = $("lm-share");
+  const btn = (label: string, run: () => void, cls = "link small") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
+  if (!list && !myList.sharedId) {
+    $("lm-about").textContent = "Your own list, kept only on this PC. Share it to let people you invite be warned about the same pirates.";
+    const name = textInput(myList.name === MY_LIST && client ? `${client.pirate}'s list` : myList.name, 40);
+    const reasons = checkbox(true);
+    box.replaceChildren(
+      el("label", {}, "Name", name),
+      labelWith("check", reasons, " Show the reasons to people who join"),
+      el("div", { className: "row" }, signedIn
+        ? btn("Share this list", () => void shareMyList(name.value, reasons.checked), "primary")
+        : el("span", { className: "hint", textContent: "Sign in with Discord (Warnings tab) to share it." })),
+      el("p", { className: "hint", textContent: "Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this PC)." }));
+    box.hidden = false;
+  } else if (!list) {
+    $("lm-about").textContent = `Your list, shared as "${myList.name}". Changes reach everyone in it.`;
+    const link = textInput(myListInvite ?? "", 200, true);
+    const reasons = checkbox(myList.showReasons !== false);
+    reasons.addEventListener("change", () => void listSettings({ showReasons: reasons.checked }));
+    const members = el("ul", { className: "lists-rows" });
+    const paintMembers = () => members.replaceChildren(...(membersCache ?? []).map((m) => {
+      const role = document.createElement("select");
+      for (const [value, text] of [["member", "Member"], ["editor", "Can edit"]]) { const o = document.createElement("option"); o.value = value; o.textContent = text; role.append(o); }
+      role.value = m.role;
+      role.addEventListener("change", () => void setMember(m.id, role.value));
+      return el("li", {}, el("span", { className: "lname", textContent: m.name }), role, btn("Remove", () => void setMember(m.id, "remove")));
+    }));
+    if (membersCache === null) void loadMembers().then(paintMembers);
+    paintMembers();
+    box.replaceChildren(
+      el("label", {}, "Invitation link", link),
+      el("div", { className: "row" },
+        btn("Copy the link", async () => { try { await navigator.clipboard.writeText(link.value); listsMsg("Link copied."); } catch { link.select(); } }, "secondary"),
+        btn("Make a new link", () => void listSettings({ newInvite: true }))),
+      labelWith("check", reasons, " Show the reasons to people who joined"),
+      el("b", { textContent: "People in this list" }),
+      members,
+      el("p", { className: "hint", textContent: "People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
+      el("div", { className: "row" }, btn("Stop sharing", () => void stopSharing())));
+    box.hidden = false;
+  } else {
+    $("lm-about").textContent = list.role === "owner"
+      ? `A shared list you own: ${list.members ?? 0} ${list.members === 1 ? "person" : "people"} in it.`
+      : `Shared by ${list.owner}.${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
+    const on = checkbox(list.enabled);
+    on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
+    box.replaceChildren(
+      labelWith("check", on, " Warn me about pirates on this list"),
+      ...(list.invite ? [el("label", {}, "Invitation link", textInput(list.invite, 200, true))] : []),
+      el("div", { className: "row" }, list.role === "owner"
+        ? btn("Delete this list", () => void leaveOrDelete(list))
+        : btn("Leave this list", () => void leaveOrDelete(list))));
+    box.hidden = false;
+  }
+
+  // Its pirates
+  $("lm-rows").replaceChildren(...entries.map((e) => {
+    const actions = el("td", {});
+    if (canEdit) {
+      actions.append(btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
+        " ", btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean)));
+    }
+    return el("tr", {},
+      el("td", {}, e.pirate, el("div", { className: "quiet small", textContent: e.ocean })),
+      el("td", { className: "reason", textContent: e.reason ?? "(hidden by the owner)" }),
+      actions);
+  }));
+  $("lm-empty").hidden = entries.length > 0;
+}
+
+const listsMsg = (text: string, bad = false) => { $("lists-msg").textContent = text; $("lists-msg").classList.toggle("warn", bad); };
+
+async function shareMyList(name: string, showReasons: boolean) {
+  const r = await listsApi("POST", "/api/lists", {
+    name: name.trim() || MY_LIST, showReasons,
+    entries: myList.entries.map((e) => ({ pirate: e.pirate, ocean: e.ocean, reason: e.reason || "No reason given" })),
+  }).catch(() => null);
+  if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
+  myList = { ...myList, sharedId: r.data.id, name: name.trim() || MY_LIST, showReasons };
+  myListInvite = r.data.invite;
+  membersCache = [];
+  saveLists();
+  await refreshList(r.data.id);
+  listsMsg("Shared. Copy the invitation link and send it to the people you want in.");
+}
+
+async function stopSharing() {
+  if (!myList.sharedId) return;
+  if (!(await confirm("Stop sharing your list? The online copy is deleted, and everyone in it stops being warned about these pirates. Your list stays on this PC.", { title: "Stop sharing", kind: "warning" }))) return;
+  const r = await listsApi("DELETE", `/api/lists/${myList.sharedId}`).catch(() => null);
+  if (r && r.status !== 200 && r.status !== 404) { listsMsg(errorOf(r), true); return; }
+  myList = { ...myList, sharedId: null, etag: null };
+  myListInvite = null;
+  membersCache = null;
+  saveLists();
+  rebuildBlocklist();
+  listsMsg("Your list is only on this PC now.");
+}
+
+async function listSettings(change: { showReasons?: boolean; newInvite?: boolean }) {
+  if (!myList.sharedId) return;
+  const r = await listsApi("POST", `/api/lists/${myList.sharedId}/settings`, change).catch(() => null);
+  if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
+  if (change.newInvite) { myListInvite = r.data.invite; listsMsg("New link made. The old one no longer works for new people."); }
+  if (change.showReasons !== undefined) myList = { ...myList, showReasons: change.showReasons };
+  saveLists();
+  renderManage();
+}
+
+async function loadMembers() {
+  if (!myList.sharedId) return;
+  const r = await listsApi("GET", `/api/lists/${myList.sharedId}/members`).catch(() => null);
+  membersCache = r && r.status === 200 ? r.data.members : [];
+}
+
+async function setMember(userId: string, role: string) {
+  if (!myList.sharedId) return;
+  const r = await listsApi("POST", `/api/lists/${myList.sharedId}/members`, { userId, role }).catch(() => null);
+  if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
+  await loadMembers();
+  renderManage();
+}
+
+async function leaveOrDelete(list: JoinedList) {
+  const owner = list.role === "owner";
+  if (!(await confirm(owner ? `Delete "${list.name}" for everyone in it?` : `Leave "${list.name}"? You'll stop being warned about its pirates.`, { title: owner ? "Delete a list" : "Leave a list", kind: "warning" }))) return;
+  const r = await (owner ? listsApi("DELETE", `/api/lists/${list.id}`) : listsApi("POST", `/api/lists/${list.id}/leave`)).catch(() => null);
+  if (r && r.status !== 200 && r.status !== 404) { listsMsg(errorOf(r), true); return; }
+  joined = joined.filter((j) => j.id !== list.id);
+  manageId = "my";
+  saveLists();
+  rebuildBlocklist();
+  listsMsg(owner ? `"${list.name}" was deleted.` : `You left "${list.name}".`);
+}
+
+async function joinByLink() {
+  const link = $<HTMLInputElement>("join-link").value.trim();
+  if (!link) return;
+  if (!getToken()) { listsMsg("Sign in with Discord first (below).", true); return; }
+  const r = await listsApi("POST", "/api/lists/join", { invite: link }).catch(() => null);
+  if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
+  $<HTMLInputElement>("join-link").value = "";
+  $("join-row").hidden = true;
+  await syncLists();
+  listsMsg(`You joined "${r.data.name}". You'll be warned about its pirates too.`);
 }
 
 // ---------- Wiring ----------
@@ -2065,10 +2328,10 @@ $("signin-btn").addEventListener("click", async () => {
   btn.textContent = "Waiting for Discord…";
   try {
     const result = await signIn();
-    if (result.ok) { listEtag = null; await syncBlocklist(); }
+    if (result.ok) await syncLists();
     else {
       $("signin-text").textContent = {
-        no_access: "That Discord account can't see the blocklist channel. Ask an officer for access, or use another account.",
+        no_access: "Sign-in didn't finish. Try again.",
         login_failed: "Sign-in didn't finish. Try again.",
         timeout: "Sign-in took too long. Try again.",
       }[result.error];
@@ -2084,8 +2347,11 @@ $("signin-btn").addEventListener("click", async () => {
 
 $("signout-btn").addEventListener("click", () => {
   clearToken();
-  blocklist = new Blocklist(); listEtag = null; listLoadedAt = null; viewerName = null;
-  $("signin-text").textContent = "Sign in with the Discord account that can see the blocklist channel.";
+  // Lists joined with this account are forgotten on this PC; your own list stays
+  joined = []; viewerName = null; myListInvite = null; membersCache = null;
+  saveLists();
+  rebuildBlocklist();
+  $("signin-text").textContent = "Sign in with Discord to share your list or join other people's. Your own list works without signing in.";
   renderStatus();
   showTab("warnings");
 });
@@ -2215,8 +2481,8 @@ $("reverse-btn").addEventListener("click", () => {
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-score]")) {
   btn.addEventListener("click", () => {
     const key = btn.dataset.score as "wins" | "losses";
-    score[key] = Math.max(0, score[key] + Number(btn.dataset.delta));
-    save("ivt_score", score);
+    fixScore(tracker.pillage, key, Number(btn.dataset.delta));
+    savePillage();
     renderDamage();
   });
 }
@@ -2248,9 +2514,16 @@ layoutSelect.addEventListener("change", () => {
   renderDamage();
 });
 $("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
-$("reset-score-btn").addEventListener("click", () => { score = { wins: 0, losses: 0 }; save("ivt_score", score); renderDamage(); });
+$("reset-score-btn").addEventListener("click", () => {
+  const sc = score();
+  fixScore(tracker.pillage, "wins", -sc.wins);
+  fixScore(tracker.pillage, "losses", -sc.losses);
+  savePillage();
+  renderDamage();
+});
 $("copy-btn").addEventListener("click", async () => {
-  const text = `${damageMessage(damage)}. Wins ${score.wins}, losses ${score.losses}.`;
+  const sc = score();
+  const text = `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
   try { await navigator.clipboard.writeText(text); $("post-status").textContent = "Score copied."; }
   catch { $("post-status").textContent = text; }
 });
@@ -2261,9 +2534,19 @@ $("post-btn").addEventListener("click", () => void postDamage(true));
 
 // Blocklist form
 $("add-block-btn").addEventListener("click", () => openBlockForm({ mode: "add" }));
+$("lists-manage-btn").addEventListener("click", () => {
+  const panel = $("lists-manage");
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) { membersCache = null; renderManage(); }
+});
+$("lm-close").addEventListener("click", () => { $("lists-manage").hidden = true; });
+$("lm-list").addEventListener("change", (e) => { manageId = (e.target as HTMLSelectElement).value; renderManage(); });
+$("lists-join-btn").addEventListener("click", () => { $("join-row").hidden = !$("join-row").hidden; if (!$("join-row").hidden) $<HTMLInputElement>("join-link").focus(); });
+$("join-go").addEventListener("click", () => void joinByLink());
+$("join-link").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void joinByLink(); });
 $("bf-cancel").addEventListener("click", closeBlockForm);
 $("bf-save").addEventListener("click", () => void saveBlockForm());
-for (const id of ["bf-pirate", "bf-reason", "bf-days"]) {
+for (const id of ["bf-pirate", "bf-reason"]) {
   $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void saveBlockForm(); });
 }
 
@@ -2442,7 +2725,7 @@ function renderGuide() {
     case "signin":
       $("guide-title").textContent = "Sign in with Discord";
       body.replaceChildren(
-        el("p", { textContent: "Signing in loads your flag's blocklist, so the app can warn you about listed pirates. It's also needed for Discord DMs." }),
+        el("p", { textContent: "Your own blocklist works without an account. Signing in lets you share it with people you invite, join lists others share with you, and get Discord DMs." }),
         getToken() ? guideState(true, "Signed in") : guideState(false, "Not signed in (optional)"),
         el("div", { className: "choices" }, ...(getToken() ? [] : [guideButton("Sign in with Discord", () => { $("signin-btn").click(); }, true)])),
         el("p", { className: "hint", textContent: "Your browser opens Discord; come back here afterwards. You can skip this and sign in later on the Warnings tab." }));
@@ -2523,7 +2806,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,
     `Aboard: ${currentVessel ? "named vessel" : currentCrew ? "jobbing, name not known yet" : "no"}; catching up: ${catchingUp ? "yes" : "no"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
-    `Signed in: ${getToken() ? "yes" : "no"}; blocklist: ${listLoadedAt ? `${blocklist.size} entries, updated ${ago(listLoadedAt)}` : "not loaded"}${listError ? `, ${listError}` : ""}`,
+    `Signed in: ${getToken() ? "yes" : "no"}; blocklists: my list ${myList.entries.length} (${myList.sharedId ? "shared" : "on this PC"}), ${joined.length} joined (${joined.filter((j) => j.enabled).length} on), ${blocklist.size} pirates in all${listsSyncedAt ? `, synced ${ago(listsSyncedAt)}` : ""}${listsError ? `, ${listsError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
     `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.channels.length ? ` + ${fw.channels.join("/")}` : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}${fw.logoffWarning ? " + logoff warning" : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
@@ -2623,12 +2906,13 @@ renderHistory();
 renderPillage();
 renderDamage();
 void detectClient();
-void syncBlocklist();
+void syncLists();
+rebuildBlocklist();
 setInterval(() => void readLog(), 1000);
 setInterval(() => void readClientLog(), 1000);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
-setInterval(() => void syncBlocklist(), 60_000);
+setInterval(() => void syncLists(), 15 * 60_000); // shared lists: every 15 minutes (a quick "no change" most times)
 setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
 void registerShortcuts();

@@ -524,3 +524,72 @@ describe("the pillage summary counts greedies like the pay rules", () => {
     expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 27 greedies, top greedy: Starryskye (15).");
   });
 });
+
+import { DEFAULT_MY_LIST, cleanPirate, combine, editableLists, has, upsert, without } from "../src/lists";
+describe("personal and shared blocklists", () => {
+  const e = (pirate: string, ocean = "Emerald", reason = "x") => ({ pirate, ocean, reason, addedAt: 1 });
+  it("cleans pirate names like the game", () => {
+    expect(cleanPirate(" saltbeard ")).toBe("Saltbeard");
+    expect(cleanPirate("yassenn-west")).toBe("Yassenn-West");
+    expect(cleanPirate("two words")).toBeNull();
+    expect(cleanPirate("<script>")).toBeNull();
+  });
+  it("adds, updates and removes on your own list", () => {
+    let list = upsert([], e("Tidewalker"));
+    list = upsert(list, e("Saltbeard", "Emerald", "first"));
+    list = upsert(list, e("saltbeard", "Emerald", "second")); // same pirate: reason updated
+    expect(list.map((x) => [x.pirate, x.reason])).toEqual([["saltbeard", "second"], ["Tidewalker", "x"]]);
+    expect(has(list, "SALTBEARD", "Emerald")).toBe(true);
+    expect(has(list, "Saltbeard", "Cerulean")).toBe(false); // oceans are separate
+    expect(without(list, "Saltbeard", "Emerald").map((x) => x.pirate)).toEqual(["Tidewalker"]);
+  });
+  it("warns from your list and every joined list that's switched on, naming each list", () => {
+    const my = { ...DEFAULT_MY_LIST, entries: [e("Saltbeard", "Emerald", "Mine")] };
+    const joined = [
+      { id: "a", name: "IC blocklist", owner: "Pengybr", role: "member" as const, showReasons: true, enabled: true, etag: null, entries: [e("Saltbeard", "Emerald", "Theirs"), e("Grimwake")] },
+      { id: "b", name: "Off list", owner: "Ann", role: "editor" as const, showReasons: false, enabled: false, etag: null, entries: [{ pirate: "Quietone", ocean: "Emerald", addedAt: 1 }] },
+    ];
+    const b = combine(my, joined);
+    expect(b.find("Emerald", "saltbeard")).toMatchObject({ reason: "Mine", list: "My list, IC blocklist" });
+    expect(b.find("Emerald", "Grimwake")).toMatchObject({ list: "IC blocklist" });
+    expect(b.find("Emerald", "Quietone")).toBeNull(); // switched off
+    expect(editableLists(joined).map((l) => l.name)).toEqual(["My list", "Off list"]);
+  });
+});
+
+import { fixScore, pillageScore } from "../src/pillage";
+describe("wins and losses come from the pillage's battles", () => {
+  const b = (id: number, result: string) => ({ id, enemy: "Hot Mummichog", startedAt: "", result, melee: false, greedies: {} });
+  it("counts each battle once; corrections by hand stay with the pillage", () => {
+    const p: any = { startedAt: "21:00:00", ended: false, crew: {}, battles: [b(1, "won"), b(2, "won"), b(3, "lost"), b(4, "ongoing")] };
+    expect(pillageScore(p)).toEqual({ wins: 2, losses: 1 });
+    fixScore(p, "wins", 1);
+    expect(pillageScore(p)).toEqual({ wins: 3, losses: 1 });
+    fixScore(p, "losses", -5); // never below 0
+    expect(pillageScore(p)).toEqual({ wins: 3, losses: 0 });
+    p.battles.push(b(5, "lost")); // a later loss still counts after correcting to 0
+    expect(pillageScore(p)).toEqual({ wins: 3, losses: 1 });
+    expect(pillageScore({ startedAt: null, ended: false, crew: {}, battles: [] })).toEqual({ wins: 0, losses: 0 }); // a new pillage
+  });
+});
+
+import { PillageTracker as Tracker2 } from "../src/pillage";
+import { parseLine as parse3 } from "../src/logparse";
+describe("when a new pillage starts", () => {
+  const run = (lines: string[]) => { const t = new Tracker2(); for (const l of lines) t.line(parse3(l)); return t.pillage; };
+  const won = ["[19:05:00] You intercepted the Xebec 'Hot Mummichog'!", "[19:06:00] The victors plundered 50,000 pieces of eight and 3 units of goods from the defeated vessel.", "[19:06:00] Ye received 100 pieces of eight as your initial cut of the booty!"];
+  const start = (ship: string) => [`[19:00:00] Going aboard the ${ship}...`, "[19:00:05] This vessel is now Pillaging, Average to Hard Brigands and Barbarians."];
+  it("after the booty is divided (as before)", () => {
+    expect(run([...start("Hot Carp"), ...won, "[20:00:00] The booty has been divided!", ...start("Hot Carp")]).battles).toHaveLength(0);
+  });
+  it("without a division: on another ship, after logging in again, or after a ferry", () => {
+    expect(run([...start("Hot Carp"), ...won, ...start("Lunar Mummichog")]).battles).toHaveLength(0);
+    expect(run([...start("Hot Carp"), ...won, "====== 2026/12/12 ======", ...start("Hot Carp")]).battles).toHaveLength(0);
+    expect(run([...start("Hot Carp"), ...won, "[19:30:00] Ye hop on the ferry and are whisked away to Admiral Island.", ...start("Hot Carp")]).battles).toHaveLength(0);
+  });
+  it("but re-boarding the same ship mid-pillage carries on", () => {
+    const p = run([...start("Hot Carp"), ...won, ...start("Hot Carp")]);
+    expect(p.battles).toHaveLength(1);
+    expect(p.vessel).toBe("Hot Carp");
+  });
+});

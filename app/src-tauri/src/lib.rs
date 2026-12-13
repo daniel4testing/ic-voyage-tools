@@ -297,6 +297,53 @@ async fn discord_notify(url: String, token: String, json: String) -> Result<Chan
     Ok(ChangeResponse { status, body })
 }
 
+#[derive(Serialize)]
+struct ListsResponse {
+    status: u16,
+    body: String,
+    etag: Option<String>,
+}
+
+/// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
+/// and changes to lists you own or edit. Only https addresses whose path starts with /api/lists.
+#[tauri::command]
+async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
+    if !base.starts_with("https://") || base.contains('?') || base.ends_with('/') {
+        return Err("That isn't the lists address.".into());
+    }
+    let path_ok = path == "/api/lists"
+        || (path.starts_with("/api/lists/") && path.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c)));
+    if !path_ok {
+        return Err("That isn't a lists address.".into());
+    }
+    if json.as_ref().is_some_and(|j| j.len() > 400_000) {
+        return Err("That's too much to send at once.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let url = format!("{base}{path}");
+    let mut req = match method.as_str() {
+        "GET" => client.get(&url),
+        "POST" => client.post(&url),
+        "DELETE" => client.delete(&url),
+        _ => return Err("GET, POST or DELETE only.".into()),
+    }
+    .bearer_auth(token);
+    if let Some(tag) = etag {
+        req = req.header("If-None-Match", tag);
+    }
+    if let Some(body) = json {
+        req = req.header("Content-Type", "application/json").body(body);
+    }
+    let res = req.send().await.map_err(|e| e.to_string())?;
+    let status = res.status().as_u16();
+    let etag = res.headers().get("ETag").and_then(|v| v.to_str().ok()).map(str::to_string);
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(ListsResponse { status, body, etag })
+}
+
 /// Finds another pirate's chat log in the same folder as the log you chose before.
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
 #[tauri::command]
@@ -829,7 +876,8 @@ pub fn run() {
             blocklist_change,
             find_client_logs,
             fetch_pirate_page,
-            discord_notify
+            discord_notify,
+            lists_api
         ])
         .run(tauri::generate_context!())
         .expect("error while running IC's Voyage Tools");

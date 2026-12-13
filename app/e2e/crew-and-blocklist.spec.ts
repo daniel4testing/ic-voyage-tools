@@ -36,28 +36,29 @@ test("block a pirate from the crew panel, then edit and remove from the warning"
   await expect(page.locator("#bf-error")).toContainText("reason");
   await page.fill("#bf-reason", "Left mid-pillage");
   await page.click("#bf-save");
-  await expect(page.locator("#toast")).toContainText("Sicksf is on the blocklist.");
-  const sent = (await calls(page, "blocklist_change")).map((a: any) => JSON.parse(a.json));
-  expect(sent.at(-1)).toMatchObject({ action: "add", pirate: "Sicksf", ocean: "Emerald", reason: "Left mid-pillage" });
+  await expect(page.locator("#toast")).toContainText("Sicksf is on My list.");
+  // My list is on this PC: the change isn't sent anywhere (only the usual read-only sync of shared lists)
+  expect((await calls(page, "lists_api")).filter((c: any) => c.method !== "GET")).toHaveLength(0);
   await expect(page.locator("#crew-rows tr.listed")).toContainText("Sicksf");
 
-  // Sicksf boards again: the warning offers Edit reason and Remove.
+  // Sicksf boards again: the warning names the list, and offers Edit reason and Remove.
   await append(page, P, "[19:10:00] Sicksf has left the vessel.\n");
   await page.waitForTimeout(1200);
   await append(page, P, "[19:12:00] Sicksf has come aboard.\n");
   await page.click("[data-tab=warnings]");
   const card = page.locator("#alerts li").first();
   await expect(card).toContainText("Sicksf");
+  await expect(card).toContainText("On My list");
   await card.getByRole("button", { name: "Edit reason" }).click();
   await page.fill("#bf-reason", "Left mid-pillage twice");
   await page.click("#bf-save");
   await expect(page.locator("#toast")).toContainText("Reason updated");
-  await card.getByRole("button", { name: "Remove from blocklist" }).click();
-  await expect(page.locator("#toast")).toContainText("removed");
+  await card.getByRole("button", { name: "Remove from My list" }).click();
+  await expect(page.locator("#toast")).toContainText("removed from My list");
   await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("#toast")).toContainText("back on the blocklist");
-  const actions = (await calls(page, "blocklist_change")).map((a: any) => JSON.parse(a.json).action);
-  expect(actions).toEqual(["add", "reason", "remove", "restore"]);
+  await expect(page.locator("#toast")).toContainText("back on My list");
+  const mine = await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_mylist")!).entries);
+  expect(mine.find((e: any) => e.pirate === "Sicksf")).toMatchObject({ ocean: "Emerald", reason: "Left mid-pillage twice" });
 });
 
 test("Settings is grouped and shows a status line", async ({ page }) => {

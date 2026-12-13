@@ -13,7 +13,8 @@ test("wins and greedies don't grow across restarts", async ({ page, context }) =
     "[19:09:00] Marrowind swings a devious blow against Wild Dagger, jarring some treasure loose!\n" +
     "[19:12:45] The victors plundered 86,727 pieces of eight and 28 units of goods from the defeated vessel.\n" +
     "[19:12:45] Ye received 2065 pieces of eight as your initial cut of the booty!\n");
-  const score = () => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_score") || "{}"));
+  // The score as shown on the Damage tab
+  const score = () => page.evaluate(() => ({ wins: Number(document.getElementById("wins")!.textContent), losses: Number(document.getElementById("losses")!.textContent) }));
   await expect.poll(score).toEqual({ wins: 1, losses: 0 });
   const file = await page.evaluate((p) => (window as any).__files[p], P);
 

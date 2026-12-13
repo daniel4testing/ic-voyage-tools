@@ -19,6 +19,28 @@ export interface Pillage {
   battles: Battle[];
   /** Who was planked or left during the pillage (last status wins). */
   crew: Record<string, "aboard" | "left" | "planked">;
+  /** Corrections made by hand to the damage counter's wins and losses (− and +). */
+  scoreFix?: { wins: number; losses: number };
+  /** The ship the pillage is on, from "Going aboard the X...". */
+  vessel?: string;
+}
+
+/**
+ * Wins and losses for the damage counter: this pillage's battles, each counted once, plus any
+ * corrections made by hand. A new pillage starts from 0–0.
+ */
+export function pillageScore(p: Pillage): { wins: number; losses: number } {
+  const won = p.battles.filter((b) => b.result === "won").length;
+  const lost = p.battles.filter((b) => b.result === "lost" || b.result === "sunk").length;
+  return { wins: Math.max(0, won + (p.scoreFix?.wins ?? 0)), losses: Math.max(0, lost + (p.scoreFix?.losses ?? 0)) };
+}
+
+/** A − or + click: changes the correction so the shown number moves by `delta` (never below 0). */
+export function fixScore(p: Pillage, key: "wins" | "losses", delta: number) {
+  const now = pillageScore(p)[key];
+  const target = Math.max(0, now + delta);
+  const fix = p.scoreFix ?? { wins: 0, losses: 0 };
+  p.scoreFix = { ...fix, [key]: fix[key] + (target - now) };
 }
 
 const emptyPillage = (): Pillage => ({ startedAt: null, ended: false, battles: [], crew: {} });
@@ -32,6 +54,13 @@ export class PillageTracker {
   pillage: Pillage;
   private nextId: number;
   private linesSincePlunder = 0;
+  /** The ship you're aboard now. */
+  private vessel: string | undefined;
+  /**
+   * Since the last pillage started, you logged in again, took a ferry or boarded another ship: the
+   * next "This vessel is now Pillaging" is a new pillage, even if the last one's booty division was missed.
+   */
+  private fresh = false;
 
   constructor(saved?: Pillage) {
     this.pillage = saved ?? emptyPillage();
@@ -78,11 +107,23 @@ export class PillageTracker {
 
     switch (event.kind) {
       case "pillageStart":
-        if (this.pillage.ended || this.pillage.battles.length === 0) {
+        if (this.pillage.ended || this.pillage.battles.length === 0 || this.fresh) {
           this.reset();
           this.pillage.startedAt = event.time;
+          if (this.vessel) this.pillage.vessel = this.vessel;
+          this.fresh = false;
           return true;
         }
+        return false;
+      case "session":
+      case "ferry":
+        if (this.pillage.battles.length) this.fresh = true;
+        return false;
+      case "goingAboard":
+        // Another ship, or a ship after battles on an unknown one (the app started mid-pillage)
+        if (this.pillage.battles.length && this.pillage.vessel !== event.vessel) this.fresh = true;
+        this.vessel = event.vessel;
+        if (!this.pillage.vessel && this.pillage.battles.length === 0) this.pillage.vessel = event.vessel;
         return false;
       case "battleStart":
         this.startBattle(event.enemy, event.time);
