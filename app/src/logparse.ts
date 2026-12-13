@@ -26,6 +26,8 @@ export type LogEvent =
   | { kind: "treasure"; amount: number; time: string }
   | { kind: "peteStart"; time: string }
   | { kind: "peteEnd"; time: string }
+  | { kind: "segmentEnd"; time: string }
+  | { kind: "stationLeft"; pirate: string; station: string; time: string }
   | { kind: "tell"; pirate: string; text: string; time: string }
   | { kind: "chat"; channel: ChatChannel; pirate: string; text: string; time: string }
   | { kind: "session"; time: string };
@@ -76,6 +78,13 @@ const rules: Rule[] = [
   // Purser Pete (the game's check) pauses the break for ~16 s.
   [/^The purser is checking a manifest\. Stand by\.$/, (_m, time) => ({ kind: "peteStart", time })],
   [/^Manifest checked\.$/, (_m, time) => ({ kind: "peteEnd", time })],
+  // Also written at a segment end, when the ship has mercenaries (and a segment with no treasure has
+  // no "Ye received" line).
+  [/^The mercenaries have taken .+ as their share last round\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
+  [/^Yer mercenaries contributed [\d,]+ PoE towards restocking\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
+  // "Gravee abandoned a Gunning station." Logged for everyone aboard, including pirates who were
+  // aboard before you (who never get a "has come aboard" line).
+  [new RegExp(`^${NAME} abandoned a ([A-Za-z ]+) station\\.$`), (m, time) => ({ kind: "stationLeft", pirate: m[1], station: m[2], time })],
   [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],
   // Public chat channels (only read for forwarding to Discord, if the officer turns that on)
   [new RegExp(`^${NAME} (${CHANNEL_RE}), "(.*)"$`), (m, time) => ({ kind: "chat", channel: CHANNEL_BY_TEXT[m[2]], pirate: m[1], text: m[3], time })],

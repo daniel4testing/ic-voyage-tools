@@ -22,7 +22,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { huntView, mmss, parseCounter, peteEnd, peteStart, snapToEnd, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { huntView, lineTime, mmss, parseCounter, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -608,9 +608,10 @@ interface HuntState {
   log: SegmentLog[];
   pending: number | null; // segment waiting to be paid
   treasure: number;
+  seenGunners: string[]; // left a gun this hunt (so they're aboard, even if they boarded before us)
 }
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
-  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0 });
+  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [] });
 let hunt: HuntState = newHunt();
 let syncKind: "segment" | "break" = "segment";
 let syncSegmentNo = 1;
@@ -618,10 +619,20 @@ let payingGunners = false;
 const saveHunt = () => save(keyed("ivt_hunt"), hunt);
 function loadHunt() { hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) }; }
 
-function onTreasure(amount: number) {
+/** Names seen in the log (boarding, guns and other stations, vessel chat): suggestions for "Add a pirate". */
+const namesSeen = new Map<string, number>();
+function sawName(pirate: string) {
+  if (pirate.toLowerCase() === client?.pirate.toLowerCase()) return;
+  namesSeen.delete(pirate);
+  namesSeen.set(pirate, Date.now());
+  if (namesSeen.size > 300) namesSeen.delete(namesSeen.keys().next().value!);
+}
+
+/** A line the game writes at a segment end: the treasure payout, or the mercenaries' share. */
+function onSegmentEndLine(at: number, amount = 0) {
   hunt.treasure += amount;
   if (hunt.clock && !catchingUp) {
-    const r = snapToEnd(hunt.clock, Date.now());
+    const r = snapToEnd(hunt.clock, at);
     hunt.clock = r.clock;
     if (r.ended) { segmentEnded(r.ended); return; }
   }
@@ -639,6 +650,20 @@ function huntTick() {
     r = next;
   }
   renderHuntClock();
+}
+
+function dropSeenGunner(pirate: string) {
+  if (!hunt.seenGunners.includes(pirate)) return;
+  hunt.seenGunners = hunt.seenGunners.filter((g) => g !== pirate);
+  saveHunt();
+  renderHunt();
+}
+
+/** Suggestions for "Add a pirate": names seen in the log that aren't in the gunner list yet, newest first. */
+function renderGunnerNames(listedNames?: string[]) {
+  const listed = new Set((listedNames ?? [...hunt.gunners, ...hunt.seenGunners, ...aboardNow(crew).map((m) => m.pirate)]).map((n) => n.toLowerCase()));
+  $("gunner-names").replaceChildren(...[...namesSeen.keys()].reverse().filter((n) => !listed.has(n.toLowerCase()))
+    .map((n) => el("option", { value: n })));
 }
 
 const payableGunners = () => hunt.gunners.filter((g) => g.toLowerCase() !== client?.pirate.toLowerCase());
@@ -737,12 +762,13 @@ function renderHunt() {
   renderHuntClock();
   $("hunt-sync").hidden = !!hunt.clock && !resyncOpen;
   $("hunt-resync").hidden = !hunt.clock || resyncOpen;
+  $("hunt-started").hidden = !hunt.clock || resyncOpen;
   $("sync-seg").classList.toggle("on", syncKind === "segment");
   $("sync-break").classList.toggle("on", syncKind === "break");
   $("sync-seg-no").textContent = String(syncSegmentNo);
 
-  // Gunners: whoever is aboard, plus anyone added by hand.
-  const names = [...new Set([...hunt.gunners, ...aboardNow(crew).map((m) => m.pirate)])]
+  // Gunners: anyone seen leaving a gun this hunt, whoever came aboard after us, and anyone added by hand.
+  const names = [...new Set([...hunt.gunners, ...hunt.seenGunners, ...aboardNow(crew).map((m) => m.pirate)])]
     .filter((n) => n.toLowerCase() !== client?.pirate.toLowerCase()).sort((a, b) => a.localeCompare(b));
   $("gunner-list").replaceChildren(...names.map((n): HTMLLIElement => {
     const box = document.createElement("input");
@@ -755,7 +781,8 @@ function renderHunt() {
     });
     return el("li", {}, labelWith("check", box, ` ${n}`));
   }));
-  if (!names.length) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "Nobody aboard yet. Add gunners by name below." }));
+  if (!names.length) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
+  renderGunnerNames(names);
 
   const amountSel = $<HTMLSelectElement>("gunner-amount");
   const preset = ["5000", "7000", "10000"].includes(String(hunt.amount));
@@ -1785,6 +1812,7 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
+      if ("pirate" in event && event.kind !== "tell" && (event.kind !== "chat" || event.channel === "say")) sawName(event.pirate);
       switch (event.kind) {
         case "applied":
         case "boarded": {
@@ -1798,12 +1826,14 @@ async function readLog() {
           if (!catchingUp) autoTab("pillage", 5000);
           break;
         case "planked":
+          dropSeenGunner(event.pirate);
           confirmPlank(event.pirate, event.by);
           alertMaker.forget(event.pirate);
           pillageChanged = true;
           break;
         case "left":
           alertMaker.forget(event.pirate);
+          dropSeenGunner(event.pirate);
           break;
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
@@ -1821,18 +1851,32 @@ async function readLog() {
         case "pillageStart":
           if (!catchingUp && settings.mode === "smh") offerMode("pillage");
           break;
+        // Hunt clock: timed by the time written on the line, not when we read it.
         case "treasure":
-          if (settings.mode === "smh") onTreasure(event.amount);
+          if (settings.mode === "smh") onSegmentEndLine(lineTime(event.time, Date.now()), event.amount);
+          break;
+        case "segmentEnd":
+          if (settings.mode === "smh") onSegmentEndLine(lineTime(event.time, Date.now()));
           break;
         case "peteStart":
           if (settings.mode === "smh" && hunt.clock && !catchingUp) {
-            const r = snapToEnd(hunt.clock, Date.now()); // Pete appears right at the segment end
-            hunt.clock = peteStart(r.clock, Date.now());
+            const at = lineTime(event.time, Date.now());
+            const r = snapToEnd(hunt.clock, at); // Pete appears right at the segment end
+            hunt.clock = peteStart(r.clock, at);
             if (r.ended) segmentEnded(r.ended); else saveHunt();
           }
           break;
         case "peteEnd":
-          if (settings.mode === "smh" && hunt.clock && !catchingUp) { hunt.clock = peteEnd(hunt.clock, Date.now()); saveHunt(); }
+          if (settings.mode === "smh" && hunt.clock && !catchingUp) { hunt.clock = peteEnd(hunt.clock, lineTime(event.time, Date.now())); saveHunt(); }
+          break;
+        case "stationLeft":
+          sawName(event.pirate);
+          if (settings.mode === "smh" && !catchingUp && event.station === "Gunning" && !hunt.seenGunners.includes(event.pirate)
+            && event.pirate.toLowerCase() !== client?.pirate.toLowerCase()) {
+            hunt.seenGunners = [...hunt.seenGunners, event.pirate];
+            saveHunt();
+            renderHunt();
+          }
           break;
         case "tell":
           noteAway("tell", `${event.pirate}: ${event.text}`);
@@ -2704,6 +2748,12 @@ $("sync-seg-plus").addEventListener("click", () => { syncSegmentNo++; renderHunt
 $("sync-go").addEventListener("click", syncHunt);
 $("sync-time").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") syncHunt(); });
 $("hunt-resync").addEventListener("click", () => { resyncOpen = true; renderHunt(); $("sync-time").focus(); });
+$("hunt-started").addEventListener("click", () => {
+  if (!hunt.clock) return;
+  hunt.clock = startedNow(hunt.clock, Date.now());
+  saveHunt();
+  renderHunt();
+});
 $("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending, true); });
 $("paycard-skip").addEventListener("click", () => { if (hunt.pending !== null) skipSegment(hunt.pending); });
 const addGunner = () => {
@@ -2716,6 +2766,7 @@ const addGunner = () => {
   renderHunt();
 };
 $("gunner-add-btn").addEventListener("click", addGunner);
+$("gunner-add").addEventListener("focus", () => renderGunnerNames()); // names seen since the list was drawn
 $("gunner-add").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") addGunner(); });
 $<HTMLSelectElement>("gunner-amount").addEventListener("change", (e) => {
   const v = (e.target as HTMLSelectElement).value;

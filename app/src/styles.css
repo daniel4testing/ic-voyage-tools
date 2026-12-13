@@ -483,3 +483,4 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 .head-q.right { justify-content: flex-end; margin: 0.3rem 0 0; }
 p > .qhelp:first-child { margin: 0 0.25rem 0 0; }
 .qhelp::before { content: "?"; }
+.hunt-fix { margin: 0 0 0.6rem; display: flex; gap: 0.9rem; justify-content: center; }
