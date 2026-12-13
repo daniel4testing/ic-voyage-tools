@@ -12,7 +12,7 @@ Puzzle Pirates logs you off after 15 minutes without activity, and it's easy to 
 - **When**: **when I've been idle for 3 minutes or more** and/or **while I'm in a puzzle**. Nothing is sent while you're at the keyboard and not puzzling.
 - **Warn me before the game logs me off**: Puzzle Pirates logs you off after 15 minutes without using the game, even if you're busy in another program. With this on, you get a DM after 12 minutes, about 3 minutes before it happens. Once per idle stretch. It only warns: the app never keeps you logged in.
 
-The first time you turn anything on, the app explains what's sent and asks you to agree:
+Whenever you pick something new (a kind of chat, a channel, a word, or one of the When boxes), the app explains what's sent and asks you to agree. Once you've agreed, it doesn't ask again until the app is updated to a new version:
 
 ![The privacy note](img/discord-dms-agree.png)
 
