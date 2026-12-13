@@ -16,3 +16,8 @@ binding = "DB"
 database_name = "ic-voyage-tools"
 database_id = "f5c3bc05-6e1f-4588-8c3b-948ca241dbad"
 migrations_dir = "migrations"
+
+[assets]
+directory = "./help-site"
+binding = "ASSETS"
+run_worker_first = true
