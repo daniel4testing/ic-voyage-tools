@@ -1,0 +1,61 @@
+# Runs every test on each pull request (and on main after a merge), so a pull request shows
+# "All checks have passed" before it's merged. The same tests also run before every app build
+# (build-app.yml). Nothing is deployed or released from here.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Worker tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: worker
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        working-directory: worker
+        run: npx tsc --noEmit
+      - name: Tests (includes "help pages match docs/")
+        working-directory: worker
+        run: npm test
+
+  app:
+    name: App tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        working-directory: app
+        run: npx tsc --noEmit -p .
+      - name: Unit tests
+        working-directory: app
+        run: npm test
+      - name: Click-through tests
+        working-directory: app
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Keep the test report if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: click-through-report
+          path: app/test-results
+          retention-days: 7
