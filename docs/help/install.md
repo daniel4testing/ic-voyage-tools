@@ -8,7 +8,7 @@ Install **IC's Voyage Tools** from the Microsoft Store (your flag will share the
 
 For testers, or PCs without the Store:
 
-1. Open the app's **Releases** page on GitHub (your flag will share the link).
+1. Open the app's [Releases page on GitHub](https://github.com/daniel4testing/ic-voyage-tools/releases).
 2. Under the newest version, click the file ending in **`-setup.exe`** to download it.
 3. Open the downloaded file and follow the installer. It installs just for you, so it never asks for an administrator password.
 

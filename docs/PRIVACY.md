@@ -2,7 +2,7 @@
 
 *Last updated: December 2026*
 
-IC's Voyage Tools is a free, open-source helper app for officers in the game Puzzle Pirates. This page explains what it does with your information. The full technical details are in [SECURITY.md](SECURITY.md), and all the code is public in this repository.
+IC's Voyage Tools is a free, open-source helper app for officers in the game Puzzle Pirates. This page explains what it does with your information. The full technical details are in the [security guide](SECURITY.md), and all the code is [public on GitHub](https://github.com/daniel4testing/ic-voyage-tools).
 
 ## In short
 
@@ -30,4 +30,4 @@ All internet features are optional: the app works without signing in. You can si
 
 ## Contact
 
-Questions or requests: open an issue on this repository's GitHub page, or contact the maintainer through the Imperial Coalition flag in Puzzle Pirates.
+Questions or requests: [open an issue on GitHub](https://github.com/daniel4testing/ic-voyage-tools/issues), or contact the maintainer through the Imperial Coalition flag in Puzzle Pirates.

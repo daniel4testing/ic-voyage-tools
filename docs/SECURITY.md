@@ -1,6 +1,6 @@
 # IC's Voyage Tools: security and file guide
 
-This document explains, in plain terms, what IC's Voyage Tools can and can't do, what data goes where, and what every file in this repository is for. Everything here can be checked against the source code in this repository; file names are given so you can look.
+This document explains, in plain terms, what IC's Voyage Tools can and can't do, what data goes where, and what every file in the [app's GitHub repository](https://github.com/daniel4testing/ic-voyage-tools) is for. Everything here can be checked against that source code; file names are given so you can look.
 
 ## The short version
 
@@ -143,7 +143,10 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 
 | File | Purpose |
 |---|---|
-| `wrangler.toml` | Cloudflare settings: the Worker's name, the Discord app, server and channel IDs (not secret), and the database link. Secrets are not stored here. |
+| `wrangler.toml` | Cloudflare settings: the Worker's name, the Discord app, server and channel IDs (not secret), the database link, and the help site's folder (`[assets]`). Secrets are not stored here. |
+| `src/help.ts` | The help site on **helpme.ostras.net**: serves only the pages in `help-site/`, read-only, with a strict page policy (no scripts at all). None of the blocklist's addresses answer on the help address. |
+| `help-site/` | The help pages as plain HTML, built from `docs/help/`, `docs/PRIVACY.md` and `docs/SECURITY.md`. Don't edit by hand. |
+| `scripts/build-help.mjs` | Builds `help-site/` from those files (`npm run help`). |
 | `package.json` | The development tools the Worker uses (Cloudflare's Wrangler, TypeScript, test tools). None of these are shipped to anyone's PC. |
 | `tsconfig.json` | TypeScript compiler settings |
 | `migrations/0001_blocklist.sql` | Creates the database tables: blocklist entries and their change history |
@@ -192,7 +195,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/card.ts` | The ship card, the ship dropdown and the compact scoreboard, shared by both windows |
 | `src/shortcuts.ts` | The keyboard shortcuts: their defaults, which key combinations are allowed, and clash checks |
 | `src/edition.ts` | Whether this is the Microsoft Store edition (built with `VITE_STORE=1`). The Store edition never checks GitHub for updates: the Store updates it. |
-| `src/links.ts` | The address of the help pages (in this repository). Help links open in your web browser; the app window itself still has no internet access. |
+| `src/links.ts` | The address of the help pages (helpme.ostras.net) and which help page each **?** opens. Help links open in your web browser; the app window itself still has no internet access. |
 | `.github/store/` | How the Microsoft Store package is made: its manifest (the app's identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script |
 | `docs/PRIVACY.md` | The privacy policy (also the Store's privacy policy link) |
 | `docs/help/` | Plain-language help pages with screenshots, for officers |

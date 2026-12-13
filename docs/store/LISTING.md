@@ -18,8 +18,8 @@ IC's Voyage Tools sits beside Puzzle Pirates and takes care of an officer's busy
 It works by reading the game's own log files on your computer, and types only the chat commands Puzzle Pirates allows third-party tools to use. Free and open source.
 
 **Category:** Utilities & tools
-**Privacy policy URL:** https://github.com/YOUR-NAME/ic-voyage-tools/blob/main/docs/PRIVACY.md
-**Website:** https://github.com/YOUR-NAME/ic-voyage-tools
+**Privacy policy URL:** https://helpme.ostras.net/privacy
+**Website:** https://helpme.ostras.net
 **Support contact:** https://github.com/YOUR-NAME/ic-voyage-tools/issues
 
 **Screenshots:** the four images in this folder (screenshot-*.png, 1366×768).
