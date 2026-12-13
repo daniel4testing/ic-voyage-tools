@@ -2938,8 +2938,16 @@ setInterval(() => { if (!$("guide").hidden) renderGuide(); }, 2000); // shows th
 if (!localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();
 
 // Help pages (hidden in a local build, where the repository isn't known)
-$("help-btn").hidden = !help();
-$("help-btn").addEventListener("click", () => { const url = help(); if (url) void openUrl(url); });
+$("help-btn").addEventListener("click", () => void openUrl(help()));
+$("top-help").addEventListener("click", () => void openUrl(help()));
+// The little ? next to a feature: opens its help page, at the right section
+for (const b of document.querySelectorAll<HTMLElement>("[data-help]")) {
+  b.addEventListener("click", (e) => {
+    e.preventDefault(); // inside a <summary>, don't open or close it
+    e.stopPropagation();
+    void openUrl(help(b.dataset.help));
+  });
+}
 
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {

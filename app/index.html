@@ -13,6 +13,7 @@
       <button id="mode-pillage" data-mode="pillage">Pillage</button><button id="mode-smh" data-mode="smh">SMH</button>
     </span>
     <span id="who" class="who"></span>
+    <button id="top-help" class="top-help" aria-label="Help" title="Help: opens the help pages in your browser">?</button>
   </header>
   <div id="mode-banner" class="mode-banner" hidden>
     <span id="mode-banner-text"></span>
@@ -70,7 +71,7 @@
   <main id="main-area">
     <!-- Blocklist form: shared by Warnings and Crew -->
     <section id="block-form" class="panel block-form" hidden>
-      <h1 id="bf-title">Add to a blocklist</h1>
+      <div class="head-q"><h1 id="bf-title">Add to a blocklist</h1><button class="qhelp" data-help="warnings#your-blocklists" aria-label="Help: adding pirates" title="How does this work?"></button></div>
       <div class="form">
         <label id="bf-list-row">List <select id="bf-list"></select></label>
         <label>Pirate <input id="bf-pirate" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
@@ -98,12 +99,12 @@
         <div class="row"><button id="away-ok" class="secondary">Got it</button><span class="quiet small">Tells stay in your chat log too.</span></div>
       </section>
       <section id="checklist" class="panel checklist" hidden>
-        <h1>Getting started</h1>
+        <div class="head-q"><h1>Getting started</h1><button class="qhelp" data-help="setup#getting-started-list" aria-label="Help: getting started" title="How does this work?"></button></div>
         <ol id="checklist-items"></ol>
         <button id="checklist-hide" class="link small">Hide this</button>
       </section>
       <section id="lists" class="panel lists">
-        <div class="lists-head"><h1>Blocklists</h1><span id="list" class="quiet small"></span></div>
+        <div class="lists-head"><div class="head-q"><h1>Blocklists</h1><button class="qhelp" data-help="warnings#your-blocklists" aria-label="Help: blocklists" title="How does this work?"></button></div><span id="list" class="quiet small"></span></div>
         <ul id="lists-rows" class="lists-rows"></ul>
         <div class="row">
           <button id="add-block-btn" class="secondary">Add a pirate</button>
@@ -117,12 +118,12 @@
         <p id="lists-msg" class="hint"></p>
       </section>
       <section id="signin" class="panel" hidden>
-        <h1>Sign in</h1>
+        <div class="head-q"><h1>Sign in</h1><button class="qhelp" data-help="sign-in" aria-label="Help: signing in" title="How does this work?"></button></div>
         <p id="signin-text">Sign in with Discord to share your list or join other people's. Your own list works without signing in.</p>
         <button id="signin-btn" class="primary">Sign in with Discord</button>
       </section>
       <section id="lists-manage" class="panel" hidden>
-        <div class="lists-head"><h1>Manage lists</h1><button id="lm-close" class="link small">Close</button></div>
+        <div class="lists-head"><div class="head-q"><h1>Manage lists</h1><button class="qhelp" data-help="warnings#sharing-your-list" aria-label="Help: sharing and managing lists" title="How does this work?"></button></div><button id="lm-close" class="link small">Close</button></div>
         <label>List <select id="lm-list"></select></label>
         <p id="lm-about" class="hint"></p>
         <div id="lm-share" class="lm-share"></div>
@@ -130,7 +131,7 @@
         <p id="lm-empty" class="quiet small" hidden>No pirates on this list yet.</p>
       </section>
       <p id="setup-hint" class="summary warn" hidden></p>
-      <div id="alerts-head" class="alerts-head" hidden><span id="alerts-count" class="quiet small"></span><button id="alerts-clear" class="link small">Clear all</button></div>
+      <div id="alerts-head" class="alerts-head" hidden><span class="head-q"><span id="alerts-count" class="quiet small"></span><button class="qhelp" data-help="warnings#closing-warnings" aria-label="Help: warnings" title="How does this work?"></button></span><button id="alerts-clear" class="link small">Clear all</button></div>
       <ol id="alerts" class="cards"></ol>
       <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
     </section>
@@ -141,6 +142,7 @@
         <button id="view-now" class="on">This pillage</button><button id="view-history">History</button>
       </div>
       <section id="history" hidden>
+        <div class="head-q right"><button class="qhelp" data-help="pillage#after-the-pillage" aria-label="Help: history" title="How does this work?"></button></div>
         <div id="history-stats" class="stats"></div>
         <p id="history-best" class="summary"></p>
         <ol id="history-list" class="hist"></ol>
@@ -151,7 +153,7 @@
       <div id="pillage-now">
       <p id="pillage-summary" class="summary"></p>
       <section id="summary-card" class="panel summary-card" hidden>
-        <h1>Pillage summary</h1>
+        <div class="head-q"><h1>Pillage summary</h1><button class="qhelp" data-help="pillage#after-the-pillage" aria-label="Help: the pillage summary" title="How does this work?"></button></div>
         <dl id="summary-list" class="summary-list"></dl>
         <div class="row">
           <button id="summary-copy" class="secondary">Copy</button>
@@ -162,7 +164,7 @@
       <ol id="battles" class="battles"></ol>
 
       <div class="greedy-head">
-        <h2>Greedies</h2>
+        <div class="head-q"><h2>Greedies</h2><button class="qhelp" data-help="pillage#greedies-this-battle-or-the-whole-pillage" aria-label="Help: greedies" title="How does this work?"></button></div>
         <span class="seg mini" role="group" aria-label="Show greedies for">
           <button id="gv-battle">This battle</button><button id="gv-pillage">Whole pillage</button>
         </span>
@@ -188,7 +190,7 @@
       </div>
 
       <details id="rules" class="rules">
-        <summary>Pay rules</summary>
+        <summary>Pay rules <button class="qhelp" data-help="pillage#pay-rules" aria-label="Help: pay rules" title="How does this work?"></button></summary>
         <div class="form">
           <label>How to pay
             <select id="r-mode"><option value="perGreedy">A set amount per greedy</option><option value="pot">Share a total by greedies</option></select>
@@ -223,13 +225,13 @@
       </div>
       <p class="small handoff-links"><button id="handoff-give" class="link">Hand off this pillage</button> · <button id="handoff-take" class="link">Take over a pillage</button></p>
       <div id="handoff-give-panel" class="panel small" hidden>
-        <p>Send this code to the officer taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
+        <p><button class="qhelp" data-help="pillage#handing-over-to-another-officer" aria-label="Help: handing over" title="How does this work?"></button> Send this code to the officer taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
         <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
         <span class="row"><button id="handoff-copy" class="primary">Copy the code</button> <button id="handoff-give-close" class="link">Close</button></span>
         <p id="handoff-give-status" class="hint"></p>
       </div>
       <div id="handoff-take-panel" class="panel small" hidden>
-        <p>Paste the code the other officer sent you. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
+        <p><button class="qhelp" data-help="pillage#handing-over-to-another-officer" aria-label="Help: taking over" title="How does this work?"></button> Paste the code the other officer sent you. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
         <textarea id="handoff-paste" rows="3" spellcheck="false" placeholder="IVT1-…"></textarea>
         <p id="handoff-preview" class="hint"></p>
         <label class="check"><input id="handoff-rules" type="checkbox" checked> Use their pay rules too</label>
@@ -237,7 +239,7 @@
       </div>
       <p id="pay-confirm" class="panel small" hidden>
         This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
-        a payment, confirm it there; the app waits for the game's "Success" line before the next one.
+        a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
         <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
       </p>
       <p id="pay-status" class="summary"></p>
@@ -260,7 +262,7 @@
           <button id="sync-go" class="primary small-btn">Sync</button>
         </div>
         <p id="sync-error" class="hint warn"></p>
-        <p class="hint">Type what the game's counter shows now. Segment <span id="sync-seg-no">1</span>.
+        <p class="hint"><button class="qhelp" data-help="smh#the-segment-timer" aria-label="Help: the segment timer" title="How does this work?"></button> Type what the game's counter shows now. Segment <span id="sync-seg-no">1</span>.
           <button id="sync-seg-minus" class="link small">−</button> <button id="sync-seg-plus" class="link small">+</button></p>
       </div>
       <button id="hunt-resync" class="link small" hidden>Resync with the game's counter</button>
@@ -272,7 +274,7 @@
         <p id="paycard-status" class="quiet small"></p>
       </section>
 
-      <h2>Gunners</h2>
+      <div class="head-q"><h2>Gunners</h2><button class="qhelp" data-help="smh#gunner-pay" aria-label="Help: gunner pay" title="How does this work?"></button></div>
       <ul id="gunner-list" class="gunners"></ul>
       <div class="row add-gunner"><input id="gunner-add" type="text" placeholder="Add a pirate" maxlength="40" aria-label="Add a gunner"><button id="gunner-add-btn" class="secondary small-btn">Add</button></div>
       <div class="form">
@@ -322,6 +324,7 @@
           </select>
         </label>
         <p id="post-status" class="quiet small"></p>
+        <p class="head-q right"><button class="qhelp" data-help="damage" aria-label="Help: the damage counter" title="How does this work?"></button></p>
       </section>
       <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
     </section>
@@ -331,7 +334,7 @@
       <details id="skillpick" class="skillpick">
         <summary>Skills shown: <b id="skill-summary">none</b></summary>
         <div id="skill-chips" class="chips"></div>
-        <p class="hint">From each pirate's public Yoweb page, looked up at most once a day. Only the skills you tick are shown.</p>
+        <p class="hint">From each pirate's public Yoweb page, looked up at most once a day. Only the skills you tick are shown. <button class="qhelp" data-help="crew#jobbers-skills" aria-label="Help: jobbers' skills" title="How does this work?"></button></p>
       </details>
       <section id="applicants-wrap" hidden>
         <h2 class="sec">Applied for the job</h2>
@@ -347,17 +350,17 @@
         <summary id="crew-gone-title">Left or planked</summary>
         <table class="grid crew"><tbody id="crew-gone"></tbody></table>
       </details>
-      <p class="hint">The game only logs pirates coming aboard after you did, so this lists everyone since you boarded, not necessarily the whole ship.</p>
+      <p class="hint">The game only logs pirates coming aboard after you did, so this lists everyone since you boarded, not necessarily the whole ship. <button class="qhelp" data-help="crew" aria-label="Help: the Crew tab" title="How does this work?"></button></p>
     </section>
 
     <!-- Settings -->
     <section id="tab-settings" class="tab" hidden>
       <ul id="status-line" class="status-line" aria-label="Status"></ul>
-      <h2 class="group-title">Game &amp; chat log</h2>
+      <h2 class="group-title">Game &amp; chat log <button class="qhelp" data-help="chat-log" aria-label="Help: your chat log" title="How does this work?"></button></h2>
       <dl class="status">
         <div><dt>Client</dt><dd id="client">Looking for Puzzle Pirates…</dd></div>
         <div id="follow-row" hidden>
-          <dt><label for="follow">Following</label></dt>
+          <dt><label for="follow">Following</label> <button class="qhelp" data-help="setup#more-than-one-game-open" aria-label="Help: more than one game open" title="How does this work?"></button></dt>
           <dd>
             <select id="follow"></select>
             <select id="follow-mode" aria-label="How the app picks the pirate">
@@ -385,7 +388,7 @@
           <p id="log-find-msg" class="hint" hidden></p>
           <p id="log-error" class="hint warn" hidden></p></dd></div>
         <div>
-          <dt><label for="dock">Dock</label></dt>
+          <dt><label for="dock">Dock</label> <button class="qhelp" data-help="setup#dock-it-beside-the-game" aria-label="Help: docking" title="How does this work?"></button></dt>
           <dd>
             <select id="dock">
               <option value="off">Don't dock</option>
@@ -396,7 +399,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Tabs</h2>
+      <h2 class="group-title">Tabs <button class="qhelp" data-help="setup#tabs" aria-label="Help: tabs" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
           <dt>Tabs to show</dt>
@@ -408,7 +411,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Damage counter</h2>
+      <h2 class="group-title">Damage counter <button class="qhelp" data-help="damage" aria-label="Help: the damage counter" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
           <dt>Battles</dt>
@@ -443,7 +446,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Warnings</h2>
+      <h2 class="group-title">Warnings <button class="qhelp" data-help="warnings" aria-label="Help: warnings" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
           <dt>Auto-plank</dt>
@@ -479,7 +482,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Discord DMs</h2>
+      <h2 class="group-title">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
           <dt><label for="fw-what">Send to Discord</label></dt>
@@ -518,7 +521,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Updates &amp; help</h2>
+      <h2 class="group-title">Updates &amp; help <button class="qhelp" data-help="install" aria-label="Help: installing and updating" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
           <dt>Updates</dt>
@@ -537,7 +540,7 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title">Account</h2>
+      <h2 class="group-title">Account <button class="qhelp" data-help="sign-in" aria-label="Help: your account" title="How does this work?"></button></h2>
       <dl class="status">
         <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="link" hidden>Sign out</button></dd></div>
       </dl>
