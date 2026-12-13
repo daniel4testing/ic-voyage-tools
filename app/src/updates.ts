@@ -76,6 +76,7 @@ export async function setupUpdates() {
     // Installed from the Microsoft Store: the Store keeps it up to date
     $("update-check").hidden = true;
     $<HTMLInputElement>("auto-update").closest("label")!.hidden = true;
+    $("update-hint").hidden = true; // that note is about the GitHub edition's own updater
     $("update-status").textContent = "Updates come from the Microsoft Store.";
     return;
   }

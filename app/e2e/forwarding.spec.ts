@@ -95,7 +95,7 @@ test("closed DMs are explained; the test DM works; Turn it all off", async ({ pa
 
 test("chat channel chips: only the picked channels are sent", async ({ page }) => {
   await page.clock.install();
-  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_forward: JSON.stringify({ consent: 1, what: "off", trade: true, global: false, words: [], whenIdle: true, whenPuzzle: false }) } });
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_forward: JSON.stringify({ consent: 1, consentVersion: "1.0.0", what: "off", trade: true, global: false, words: [], whenIdle: true, whenPuzzle: false }) } });
   await page.goto("/");
   await page.clock.runFor(2000);
   await page.click('.tabs [data-tab="settings"]');

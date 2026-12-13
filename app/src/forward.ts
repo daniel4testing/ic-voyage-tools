@@ -4,6 +4,7 @@ import type { ChatChannel, LogEvent } from "./logparse";
 
 export interface ForwardSettings {
   consent: number | null; // when the officer agreed to the privacy note (nothing is sent without it)
+  consentVersion?: string | null; // the app version they agreed in: a new version asks again on the next new choice
   what: "off" | "tells" | "alerts"; // tells; or tells plus alerts (job applications, attacks, blocklist)
   channels: ChatChannel[]; // chat channels sent in full
   logoffWarning: boolean; // a DM shortly before the game's idle logoff
@@ -39,6 +40,16 @@ export function migrateForward(s: ForwardSettings & { trade?: boolean; global?: 
 export const IDLE_SECONDS = 180;
 /** Puzzle Pirates logs you off after 15 minutes without using the game: warn at 12. */
 export const LOGOFF_WARN_SECONDS = 12 * 60;
+
+/** Does this change pick something new (a box ticked, a channel, a word, a kind of chat)? */
+export function picksSomethingNew(before: ForwardSettings, after: ForwardSettings): boolean {
+  return (after.what !== before.what && after.what !== "off")
+    || after.channels.some((c) => !before.channels.includes(c))
+    || after.words.some((w) => !before.words.includes(w))
+    || (after.whenIdle && !before.whenIdle)
+    || (after.whenPuzzle && !before.whenPuzzle)
+    || (after.logoffWarning && !before.logoffWarning);
+}
 
 /** Is anything turned on? */
 export const forwardingOn = (s: ForwardSettings) => s.what !== "off" || s.channels.length > 0 || s.words.length > 0 || s.logoffWarning;

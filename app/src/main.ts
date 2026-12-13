@@ -18,7 +18,7 @@ import { $, el, load, save } from "./util";
 import { help } from "./links";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
-import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, takeBatch, type ForwardSettings } from "./forward";
+import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
@@ -2212,13 +2212,15 @@ function renderForward() {
   $("fw-status").classList.toggle("warn", /didn't|Couldn't|expired|Sign in|nothing is sent/.test(status));
 }
 
-/** Changing a setting: the first time anything is turned on, ask for agreement first. */
+/** Changing a setting: picking anything new asks for agreement first, once per app version. */
 async function changeForward(update: Partial<ForwardSettings>) {
   const next = { ...fw, ...update };
-  if (forwardingOn(next) && fw.consent === null) {
+  const version = await getVersion().catch(() => "?");
+  if (picksSomethingNew(fw, next) && (fw.consent === null || fw.consentVersion !== version)) {
     const agreed = await askConsent();
     if (!agreed) { renderForward(); return; } // back to how it was
     next.consent = Date.now();
+    next.consentVersion = version;
   }
   fw = next;
   saveFw();
