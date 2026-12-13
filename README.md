@@ -41,7 +41,7 @@ Everything is done in the browser: GitHub, the Cloudflare dashboard and the Disc
 Officers download the installer from the repository's **Releases** page. On first run:
 
 1. Click **Sign in with Discord**. The browser opens; after signing in, come back to the app.
-2. Click **Choose** next to Chat log and pick your Puzzle Pirates chat log file.
+2. Open Puzzle Pirates: the app finds that pirate's chat log by itself (files named `<Pirate>_<ocean>_…` in your user folder, Documents, Desktop, Downloads or the game's folders). If it's somewhere else, click **Choose** next to Chat log and pick it.
 3. Keep Puzzle Pirates open. The app reads your pirate and ocean from the client window title.
 
 The app only warns about pirates listed for the ocean you're on, and never about you. The same pirate and event warns at most once every two minutes.

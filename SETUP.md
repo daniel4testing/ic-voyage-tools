@@ -125,6 +125,12 @@ Officers on 0.7.0 or older install 0.8.0 by hand once; after that, updates arriv
 
 In the blocklist channel's permissions, also allow the app's role **Send Messages** (step 7.4), so changes made in the app are posted there. Without it, changes still work, and the app says they couldn't be posted.
 
+## Updating to 1.5.2 (the chat log is found by itself)
+
+1.5.2 finds the chat log by itself once the game is open, and the setup guide shows how to turn chat logging on when there's none yet. Nothing to do on Cloudflare: upload the files and run **Build app** (stable).
+
+If you never released 1.5.1, release 1.5.2 instead, doing the 1.5.1 steps below first (the database step, then the upload).
+
 ## Updating to 1.5.1 (temporary entries, closing warnings)
 
 1.5.1 adds **Days** to the Add form (temporary entries), shows pirate names only (never Discord names: "listed by", list owners and members, the name at the top right), lets officers close warnings, and labels old History entries. Lists made before 1.5.1 get their owner's and members' pirate names the next time each of them opens 1.5.1 with the game running; until then they show no name. Do these in order:
