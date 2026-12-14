@@ -188,7 +188,9 @@ export async function fakeNative(page: Page, world: World) {
             return page;
           }
           case "plugin:app|version": return "1.0.0";
-          case "plugin:dialog|message": return "Ok"; // the person clicks OK on confirm dialogs
+          case "plugin:dialog|message": // the person clicks OK on confirm dialogs (or Cancel when __dialog says so)
+            { const custom = a?.buttons?.OkCancelCustom ?? (a?.buttons?.ok ? [a.buttons.ok, a.buttons.cancel] : null);
+              return g.__dialog === "cancel" ? (custom?.[1] ?? "Cancel") : (custom?.[0] ?? "Ok"); }
           case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
           default: return null;
         }

@@ -2752,8 +2752,16 @@ $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
 $("new-pillage-btn").addEventListener("click", async () => {
-  const unpaid = computePayouts(tracker.pillage, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
-  if (unpaid && !(await confirm("Some greedies haven't been paid yet. Start a new pillage anyway?", { title: "Start a new pillage", kind: "warning" }))) return;
+  // Always ask when there's anything to lose: this wipes the current pillage (it used to ask only about unpaid greedies).
+  const p = tracker.pillage;
+  if (p.battles.length || Object.keys(paid).length) {
+    const unpaid = computePayouts(p, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
+    const n = p.battles.length;
+    const msg = `This clears the current pillage: ${n} ${n === 1 ? "battle" : "battles"}, the greedy counts and who's been paid.`
+      + (unpaid ? "\n\nSome greedies haven't been paid yet." : "")
+      + (p.ended ? "\n\nIt's already saved in History." : "\n\nIt isn't in History yet (that happens when the booty is divided), so it will be lost.");
+    if (!(await confirm(msg, { title: "Start a new pillage?", kind: "warning", okLabel: "Clear and start new", cancelLabel: "Keep this pillage" }))) return;
+  }
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
   $("pay-status").textContent = "";

@@ -432,3 +432,12 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 #lists .list-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
 #lists .list-actions button.small-btn { font-size: 0.82rem; padding: 0.3rem 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding-left: 0.2rem; padding-right: 0.2rem; }
 @media (max-width: 335px) { #lists .list-actions { grid-template-columns: 1fr 1fr; } .list-actions button:first-child { grid-column: 1 / -1; } }
+
+/* beta.8: the pillage tab's bottom. Hand-off buttons share one even row; "Start a new pillage" wipes data,
+   so it sits apart below a divider, in red, and always asks first. */
+#tab-pillage .handoff-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+#tab-pillage .handoff-links .small-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 0.3rem; }
+.new-pillage-row { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f4b5a; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.new-pillage-row .hint { margin: 0; font-size: 0.8rem; }
+.secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
+.secondary.small-btn.danger:hover { background: #4a2a26 !important; color: #ffd0c4 !important; }
