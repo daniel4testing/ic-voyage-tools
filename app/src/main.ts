@@ -260,7 +260,9 @@ function renderCrew() {
   const ocean = currentOcean();
   const jobbers = here.filter((m) => m.role === "jobber").length;
   const where = currentVessel ? ` on the ${currentVessel}` : currentCrew ? ` (jobbing for ${currentCrew})` : "";
-  $("crew-summary").textContent = here.length
+  $("crew-summary").textContent = crew.leftAt && (here.length || left.length)
+    ? `You're off the ship. This list${crew.vessel ? ` for the ${crew.vessel}` : ""} is kept: it carries on if you go back aboard within 30 minutes (anyone who left meanwhile still shows), and starts over on another ship.`
+    : here.length
     ? `${here.length} aboard${where}: ${here.length - jobbers} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}.`
     : `Nobody listed yet${where}.`;
   $("crew-empty").hidden = here.length > 0;
@@ -2060,7 +2062,9 @@ async function readLog() {
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
       if (!catchingUp) forwardEvent(event);
-      const nc = nextCrew(crew, event);
+      // Back aboard the same ship after more than 30 minutes away: the old list is stale, start over
+      const stale = event.kind === "goingAboard" && !catchingUp && crew.leftAt && Date.now() - crew.leftAt > 30 * 60_000;
+      const nc = nextCrew(stale ? { ...crew, vessel: undefined } : crew, event);
       if (nc !== crew) { crew = nc; crewChanged = true; }
     }
     if (chunk.offset >= chunk.size) catchingUp = false; // caught up
@@ -2297,7 +2301,8 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
         // restock, or a crash, used to wipe it. The division, a voyage change or 30 minutes away end it.
         setAboard(NOT_ABOARD);
         if (huntActive() && !hunt.leftAt) { hunt.leftAt = Date.now(); saveHunt(); renderHunt(); }
-        if (aboardNow(crew).length || gone(crew).length) { crew = emptyCrew(); save(keyed("ivt_crew"), crew); renderCrew(); }
+        // The crew list is kept too: going back aboard the same ship carries on (it used to be wiped)
+        if (!crew.leftAt) { crew = { ...crew, leftAt: Date.now() }; save(keyed("ivt_crew"), crew); renderCrew(); }
         if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
       }
       releaseHeld("ship changed");
