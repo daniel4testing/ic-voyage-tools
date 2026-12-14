@@ -3006,6 +3006,14 @@ $("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] ===
 $("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
 $("guide-skip").addEventListener("click", closeGuide);
 $("guide-btn").addEventListener("click", () => openGuide());
+// Settings tips: hidden by default to keep the cards short (safety notes and status messages always show).
+{
+  const tips = $<HTMLInputElement>("show-tips");
+  const apply = () => document.body.classList.toggle("show-tips", tips.checked);
+  tips.checked = localStorage.getItem("ivt_show_tips") === "1";
+  apply();
+  tips.addEventListener("change", () => { localStorage.setItem("ivt_show_tips", tips.checked ? "1" : "0"); apply(); });
+}
 setInterval(() => { if (!$("guide").hidden) renderGuide(); }, 2000); // shows things working as they happen
 // New users only: never set up, and the guide not seen before
 if (!localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();

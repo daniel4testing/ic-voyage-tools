@@ -299,3 +299,46 @@ main, .panel, .score-panel, .ship-card, .cmp-col, dl.status, .cards li { min-wid
 #tab-damage:not(.mode-wide) .tools .tool { padding: 0.3rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
 /* "Ship details" is a table, not the History tiles that share its class name */
 table.stats { display: table; }
+
+/* ---- 1.6.0-beta.3 ---- */
+/* Room to breathe: a gap below the tabs, and between every block on a tab */
+main { padding-top: 1.05rem; }
+.tab:not([hidden]), #pillage-now, #history:not([hidden]) { display: flex; flex-direction: column; gap: 0.75rem; }
+.tab > *, #pillage-now > *, #history > * { margin-top: 0; margin-bottom: 0; }
+.tab > [hidden], #pillage-now > [hidden] { display: none !important; }
+.status-line { margin: 0; }
+.group-title { margin: 0.5rem 0 -0.35rem; }
+.seg { align-self: stretch; }
+.seg.mini { align-self: auto; }
+
+/* Yellow only for numbers, the active tab and the main gold buttons */
+h1, h2, .group-title, .sec, .hunt-seg, .ship-card .role, .cmp-col .role { color: var(--parchment); }
+.ship-card.us .role, .cmp-col.us .role { color: var(--us); }
+.ship-card.them .role, .cmp-col.them .role { color: var(--them); }
+.link { color: #a9c9e6; text-decoration-color: #a9c9e680; }
+.link:hover { color: var(--parchment); }
+.rules summary, .crew-gone summary, .cmp-details summary, .gunners details.others summary { color: #a9c9e6; }
+.cards li:has(.what.applied) .pirate { color: var(--parchment); }
+.secondary, .tool, .act, .cmp-btn, .cmp-btn.us, .cmp-btn.them, .hunt-fix .link { color: var(--parchment); }
+.act.ram, .cmp-btn.ram { color: var(--navy); }
+.tool.danger { color: var(--alarm); }
+
+/* The pirate font for headings, tabs and numbers; buttons and labels in the plain font */
+.secondary, .tool, .act, .cmp-btn, .primary, .plank-btn, .seg button, .counter .lbl, .hunt-fix .link {
+  font-family: Tahoma, Verdana, "Segoe UI", sans-serif; font-weight: 700; }
+.cmp-name, .hero .vessel { font-family: Tahoma, Verdana, "Segoe UI", sans-serif; }
+
+/* Compact: the single Ram button spans both columns */
+.cmp-btn.ram.both { grid-column: 1 / -1; }
+
+/* Wins / losses: the − and + sit dead centre in their boxes */
+.counter button { display: inline-grid; place-items: center; padding: 0; line-height: 1;
+  font-family: Tahoma, Verdana, sans-serif; font-size: 1rem; font-weight: 700; }
+
+/* Pillage: battles and greedies in framed cards */
+#battles:not(:empty), #greedy-table { background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px; padding: 0.5rem; }
+#greedy-table { border-collapse: separate; border-spacing: 0; }
+
+/* Settings tips: hidden unless "Show tips" is on; safety notes (.keep) and status messages (with an id) always show */
+body:not(.show-tips) .status .hint:not(.keep):not([id]) { display: none; }
+.tips-switch { font-size: 0.85rem; color: var(--salt); }

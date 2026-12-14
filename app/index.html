@@ -358,6 +358,7 @@
     <!-- Settings -->
     <section id="tab-settings" class="tab" hidden>
       <ul id="status-line" class="status-line" aria-label="Status"></ul>
+      <label class="check tips-switch"><input type="checkbox" id="show-tips"> Show tips under each setting</label>
       <h2 class="group-title" data-icon="compass">Game &amp; chat log <button class="qhelp" data-help="chat-log" aria-label="Help: your chat log" title="How does this work?"></button></h2>
       <dl class="status">
         <div><dt>Client</dt><dd id="client">Looking for Puzzle Pirates…</dd></div>
@@ -454,14 +455,14 @@
           <dt>Auto-plank</dt>
           <dd>
             <label class="check"><input id="autoplank" type="checkbox"> <span id="autoplank-label">Off</span></label>
-            <p class="hint">When on, listed pirates who come aboard are planked right away, but only while the game or this app is the window in front and you're at the keyboard.</p>
+            <p class="hint keep">When on, listed pirates who come aboard are planked right away, but only while the game or this app is the window in front and you're at the keyboard.</p>
           </dd>
         </div>
         <div>
           <dt>In a puzzle</dt>
           <dd>
             <label class="check"><input id="hold-puzzle" type="checkbox" checked> Wait until I'm out of a puzzle before typing automatically</label>
-            <p class="hint">Auto-plank and automatic posts wait while you're navigating, gunning, swordfighting or in any other puzzle, then go through as soon as you finish, so nothing gets typed into your chat box mid-puzzle. Needs the game's own log, which the app finds by itself. Plank now and Post now always work straight away.</p>
+            <p class="hint keep">Auto-plank and automatic posts wait while you're navigating, gunning, swordfighting or in any other puzzle, then go through as soon as you finish, so nothing gets typed into your chat box mid-puzzle. Needs the game's own log, which the app finds by itself. Plank now and Post now always work straight away.</p>
           </dd>
         </div>
         <div>
@@ -501,7 +502,7 @@
           <dt>Chat channels</dt>
           <dd>
             <div id="fw-channels" class="chan-chips" role="group" aria-label="Chat channels to send in full"></div>
-            <p class="hint">Everything said in the channels you pick is sent. Global and local chat are busy (hundreds of lines an hour), so the words below are usually the better choice there. Crew and flag chat haven't been checked against a real chat log yet.</p>
+            <p class="hint keep">Everything said in the channels you pick is sent. Global and local chat are busy (hundreds of lines an hour), so the words below are usually the better choice there. Crew and flag chat haven't been checked against a real chat log yet.</p>
           </dd>
         </div>
         <div>

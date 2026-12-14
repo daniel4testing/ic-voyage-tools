@@ -222,9 +222,15 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
       x.addEventListener("click", () => handlers.dispatch({ type: "hit", side, kind: b.kind, count: b.count }));
       return x;
     };
-    // Two columns, ours and theirs; only the ram row has a caption across both (it counts on both ships).
-    if (b.kind === "ram") grid.append(el("span", { className: "cmp-label", textContent: "Ram (both)", title: "A ram hurts both ships: one click counts it on both" }));
-    grid.append(btn("us"), btn("them"));
+    // Two columns, ours and theirs. A ram hurts both ships and one click counts it on both, so it's
+    // a single button across both columns.
+    if (b.kind === "ram") {
+      const ram = btn("us");
+      ram.classList.add("both");
+      ram.textContent = "Ram · counts on both ships";
+      ram.title = "A ram hurts both ships: one click counts it on both";
+      grid.append(ram);
+    } else grid.append(btn("us"), btn("them"));
   }
   const undo = (side: Side) => {
     const x = el("button", { className: `cmp-undo ${side}`, textContent: "↶ Undo" });
