@@ -769,9 +769,16 @@ function renderHunt() {
   $("sync-seg-no").textContent = String(syncSegmentNo);
 
   // Gunners: anyone seen leaving a gun this hunt, whoever came aboard after us, and anyone added by hand.
-  const names = [...new Set([...hunt.gunners, ...hunt.seenGunners, ...aboardNow(crew).map((m) => m.pirate)])]
-    .filter((n) => n.toLowerCase() !== client?.pirate.toLowerCase()).sort((a, b) => a.localeCompare(b));
-  $("gunner-list").replaceChildren(...names.map((n): HTMLLIElement => {
+  // Ticked gunners first, then pirates seen on a gun; everyone else aboard is folded away when there
+  // are many (an SMH ship can carry 50+ jobbers).
+  const me = client?.pirate.toLowerCase();
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const ticked = [...new Set(hunt.gunners)].filter((n) => n.toLowerCase() !== me).sort(byName);
+  const onGun = hunt.seenGunners.filter((n) => !ticked.includes(n) && n.toLowerCase() !== me).sort(byName);
+  const others = aboardNow(crew).map((m) => m.pirate).filter((n) => !ticked.includes(n) && !onGun.includes(n) && n.toLowerCase() !== me).sort(byName);
+  const fold = others.length > 8;
+  const names = [...ticked, ...onGun, ...(fold ? [] : others)];
+  const gunnerItem = (n: string): HTMLLIElement => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = hunt.gunners.includes(n);
@@ -781,8 +788,17 @@ function renderHunt() {
       renderHunt();
     });
     return el("li", {}, labelWith("check", box, ` ${n}`));
-  }));
-  if (!names.length) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
+  };
+  const items: HTMLElement[] = names.map(gunnerItem);
+  if (fold) {
+    const wasOpen = ($("gunner-list").querySelector("details.others") as HTMLDetailsElement | null)?.open ?? false;
+    const det = el("details", { className: "others" }, el("summary", { textContent: `Others aboard (${others.length})` }),
+      el("ul", { className: "gunners" }, ...others.map(gunnerItem)));
+    det.open = wasOpen;
+    items.push(el("li", { className: "others-wrap" }, det));
+  }
+  $("gunner-list").replaceChildren(...items);
+  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
   renderGunnerNames(names);
 
   const amountSel = $<HTMLSelectElement>("gunner-amount");

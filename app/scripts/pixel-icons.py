@@ -37,12 +37,13 @@ ICONS = {
             "...eekee....", "..bbbbbbb...", ".bbbbbbbbb..", "............", "............", "............"],
  'hourglass': ["kkkkkkkk....", ".keeeeek....", "..keyyk.....", "...kyk......", "...kek......", "..keyek.....",
                ".keyyyek....", "kkkkkkkk....", "............", "............", "............", "............"],
- 'compass': ["....kkkk....", "..kkeeeekk..", ".keeeyeeeek.", ".keeeyeeeek.", "keeeyyyeeeek", "keeeekeeeeek",
-             "keeeerreeeek", ".keeeereeek.", ".keeeeeeeek.", "..kkeeeekk..", "....kkkk....", "............"],
+ 'compass': [".....oo.....", "...ooeeoo...", "..oeerreeo..", ".oeeerreeeo.", ".oeeerreeeo.", "oeeeerreeeeo",
+             "oeeeekkeeeeo", ".oeeekkeeeo.", ".oeeekkeeeo.", "..oeekkeeo..", "...ooeeoo...", ".....oo....."],
  'bell': [".....yy.....", "....yyyy....", "...yyyyyy...", "...yyyyyy...", "...yyyyyy...", "..yyyyyyyy..",
           ".yyyyyyyyyy.", ".oooooooooo.", ".....oo.....", "............", "............", "............"],
- 'ball': ["............", "....kkkk....", "...kmmmgk...", "..kmllmmgk..", "..kmlmmmgk..", "..kmmmmggk..",
-          "..kgmmgggk..", "...kgggggk..", "....kkkk....", "............", "............", "............"],
+ # lighter than the shot icon, so it shows on the dark background behind headings
+ 'ball': ["............", "....mmmm....", "...mlllsm...", "..mlwwllsm..", "..mlwlllsm..", "..mllllssm..",
+          "..msllsssm..", "...mssssm...", "....mmmm....", "............", "............", "............"],
 }
 
 def svg(rows):
