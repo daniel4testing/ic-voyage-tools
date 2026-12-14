@@ -524,7 +524,7 @@ static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn dock_to_client(window: tauri::WebviewWindow, side: String, pirate: Option<String>) -> Result<String, String> {
     let own = window.hwnd().map_err(|e| e.to_string())?;
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    win::dock(own.0 as isize, side == "left", pirate.as_deref()).map(|s| s.to_string())
+    win::dock(own.0 as isize, side == "left", pirate.as_deref())
 }
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
@@ -606,6 +606,7 @@ mod win {
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
@@ -717,12 +718,15 @@ mod win {
         Some(r)
     }
 
-    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<&'static str, String> {
+    /// Narrowest a docked window may get when squeezing it into the space beside the game (logical px).
+    const MIN_DOCK_WIDTH: f64 = 280.0;
+
+    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<String, String> {
         let own = HWND(own_raw as *mut _);
-        let Some(client) = client_for(pirate) else { return Ok("none") };
+        let Some(client) = client_for(pirate) else { return Ok("none".into()) };
         unsafe {
             if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
-                return Ok("none");
+                return Ok("none".into());
             }
             let c = visible_rect(client).ok_or("Can't read the game window's position.")?;
             let mut full = RECT::default();
@@ -737,22 +741,32 @@ mod win {
             let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
             let _ = GetMonitorInfoW(MonitorFromWindow(client, MONITOR_DEFAULTTONEAREST), &mut info);
             let work = info.rcWork;
-            let fits_right = c.right + width <= work.right;
-            let fits_left = c.left - width >= work.left;
-            let (x, status) = match (left, fits_left, fits_right) {
-                (true, true, _) => (c.left - width, "docked"),
-                (false, _, true) => (c.right, "docked"),
-                (false, true, false) => (c.left - width, "flipped"),
-                (true, false, true) => (c.right, "flipped"),
-                (true, false, false) => (c.left, "overlap"),
-                (false, false, false) => (c.right - width, "overlap"),
+            // If the space beside the game is a little narrower than the window, narrow the window
+            // (down to MIN_DOCK_WIDTH) rather than giving up on that side.
+            let dpi = GetDpiForWindow(own);
+            let min_w = (MIN_DOCK_WIDTH * if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 }).round() as i32;
+            let room_left = c.left - work.left;
+            let room_right = work.right - c.right;
+            let fit = |room: i32| if room >= width { Some(width) } else if room >= min_w { Some(room) } else { None };
+            let (x, w, status) = match (left, fit(room_left), fit(room_right)) {
+                (true, Some(w), _) => (c.left - w, w, "docked"),
+                (false, _, Some(w)) => (c.right, w, "docked"),
+                (false, Some(w), None) => (c.left - w, w, "flipped"),
+                (true, None, Some(w)) => (c.right, w, "flipped"),
+                (true, None, None) => (c.left, width, "overlap"),
+                (false, None, None) => (c.right - width, width, "overlap"),
             };
 
-            let (nx, ny, nw, nh) = (x - bl, c.top - bt, width + bl + br, (c.bottom - c.top) + bt + bb);
+            let (nx, ny, nw, nh) = (x - bl, c.top - bt, w + bl + br, (c.bottom - c.top) + bt + bb);
             if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
                 SetWindowPos(own, HWND::default(), nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
             }
-            Ok(status)
+            if status == "docked" {
+                Ok(status.into())
+            } else {
+                // The numbers go into Copy diagnostics, to tell why a side didn't fit.
+                Ok(format!("{status} (room left {room_left}, right {room_right}, window {width}, smallest {min_w}, dpi {dpi})"))
+            }
         }
     }
 
@@ -812,8 +826,8 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<&'static str, String> {
-        Ok("none")
+    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<String, String> {
+        Ok("none".into())
     }
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()

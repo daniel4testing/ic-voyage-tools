@@ -2692,9 +2692,14 @@ window.addEventListener("resize", () => { if (settings.layout === "auto") render
 
 // Clicks from the enemy window (Split layout), passed on by the native side.
 void listen<string>("damage-action-json", (e) => {
-  let msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom" };
+  let msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom"; detail?: unknown };
   try { msg = JSON.parse(e.payload); } catch { return; }
-  if (msg.type === "noRoom") { splitNoRoom = true; renderDamage(); return; }
+  if (msg.type === "noRoom") {
+    noteError("enemy window", `no room beside the game: ${typeof msg.detail === "string" ? msg.detail.slice(0, 160) : "?"}`);
+    splitNoRoom = true;
+    renderDamage();
+    return;
+  }
   if (msg.type === "hello") {
     if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
     broadcast();

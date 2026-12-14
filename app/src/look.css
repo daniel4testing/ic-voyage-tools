@@ -297,3 +297,5 @@ main, .panel, .score-panel, .ship-card, .cmp-col, dl.status, .cards li { min-wid
 .lm-share { background: var(--deck-2); border: 1px solid var(--steel); border-radius: 8px; }
 #tab-damage:not(.mode-wide) .tools { flex-wrap: nowrap; gap: 0.35rem; }
 #tab-damage:not(.mode-wide) .tools .tool { padding: 0.3rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+/* "Ship details" is a table, not the History tiles that share its class name */
+table.stats { display: table; }

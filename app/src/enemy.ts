@@ -19,8 +19,10 @@ interface SharedState {
 
 let state: SharedState | null = null;
 let reportedNoRoom = false;
+/** Checks in a row that found no room; a single one can be a moment where a window is still settling. */
+let noRoomChecks = 0;
 
-const send = (msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom" }) =>
+const send = (msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom"; detail?: string }) =>
   void invoke("enemy_action", { json: JSON.stringify(msg) }).catch(() => {});
 
 const card = createCard($("card-them"), "them", {
@@ -32,7 +34,7 @@ function apply(json: string | null) {
   if (!json) return;
   let next: SharedState;
   try { next = JSON.parse(json); } catch { return; }
-  if (state && state.enemySide !== next.enemySide) reportedNoRoom = false; // moved sides: check room again
+  if (state && state.enemySide !== next.enemySide) { reportedNoRoom = false; noRoomChecks = 0; } // moved sides: check room again
   state = next;
   card.render({ ...state, shortStats: true });
   $("enemy-title").textContent = state.damage.enemyName ?? "No battle in progress";
@@ -50,9 +52,13 @@ setInterval(async () => {
   if (!state || reportedNoRoom) return;
   try {
     const status = await invoke<string>("dock_to_client", { side: state.enemySide, pirate: state.pirate });
-    if (status === "flipped" || status === "overlap") {
-      reportedNoRoom = true;
-      send({ type: "noRoom" });
-    }
+    if (status.startsWith("flipped") || status.startsWith("overlap")) {
+      // Only give up after ~3 seconds without room: right after opening, Windows can still be
+      // sizing this window for the screen (that made Split fall back to compact in 1.6.0-beta.1).
+      if (++noRoomChecks >= 8) {
+        reportedNoRoom = true;
+        send({ type: "noRoom", detail: status });
+      }
+    } else noRoomChecks = 0;
   } catch { /* try again next time */ }
 }, 400);
