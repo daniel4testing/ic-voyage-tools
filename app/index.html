@@ -192,11 +192,7 @@
       <details id="rules" class="rules">
         <summary>Pay rules <button class="qhelp" data-help="pillage#pay-rules" aria-label="Help: pay rules" title="How does this work?"></button></summary>
         <div class="form">
-          <label>How to pay
-            <select id="r-mode"><option value="perGreedy">A set amount per greedy</option><option value="pot">Share a total by greedies</option></select>
-          </label>
           <label id="r-rate-row">PoE per greedy <input id="r-rate" type="number" min="0" step="500"></label>
-          <label id="r-pot-row">Total to share <input id="r-pot" type="number" min="0" step="1000"></label>
           <label>Minimum greedies <input id="r-min" type="number" min="0" step="1"></label>
           <label>Most per pirate (0 = no limit) <input id="r-cap" type="number" min="0" step="1000"></label>
           <label>Count greedies from
@@ -215,6 +211,8 @@
             </label>
             <p class="hint">The top basher is whoever has the most greedy hits among the pirates being paid. The bonus is added to their greedy pay (the "most per pirate" limit doesn't apply to it).</p>
           </div>
+          <label class="check"><input id="r-allow-higher" type="checkbox"> Allow higher pay</label>
+          <p id="r-limit-note" class="hint keep"></p>
         </div>
       </details>
 
@@ -234,6 +232,7 @@
         <p><button class="qhelp" data-help="pillage#handing-over-to-another-officer" aria-label="Help: taking over" title="How does this work?"></button> Paste the code the other officer sent you. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
         <textarea id="handoff-paste" rows="3" spellcheck="false" placeholder="IVT1-…"></textarea>
         <p id="handoff-preview" class="hint"></p>
+        <p id="handoff-details" class="hint keep" hidden></p>
         <label class="check"><input id="handoff-rules" type="checkbox" checked> Use their pay rules too</label>
         <span class="row"><button id="handoff-go" class="primary" disabled>Take over</button> <button id="handoff-take-close" class="link">Cancel</button></span>
       </div>
