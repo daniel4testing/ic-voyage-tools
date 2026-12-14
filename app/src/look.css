@@ -1,0 +1,250 @@
+/* The 2.0 look (1.6.0 beta): the game's own palette — deep sea blue, gold frames with a dark edge,
+   yellow numbers, sage chat strips — over the same layout and features. Loaded after styles.css,
+   so it only changes how things look. Icons come from icons.css (scripts/pixel-icons.py). */
+@import "./icons.css";
+
+:root {
+  --harbor: #142f3d;   /* background */
+  --deck: #1b3d4f;     /* cards */
+  --deck-2: #0f2633;   /* wells: inputs, picture frames, bars */
+  --parchment: #e6ecee;
+  --salt: #9fb3bb;
+  --brass: #d1b82a;
+  --rule: #2b5670;
+  --alarm: #ef8a72;
+  --good: #8fc79a;
+  --gold: #b4a135;
+  --edge: #3a2f0c;
+  --sun: #f0d64a;
+  --yellow: #fff262;
+  --sage: #d7d7be;
+  --sage-2: #c4c7ac;
+  --navy: #022158;
+  --steel: #68839e;
+  --us: #7fb4e8;
+  --them: #ef8a72;
+  --head: "Bree Serif", Georgia, serif;
+  --frame: 2px solid var(--gold);
+  --frame-edge: 0 0 0 1px var(--edge);
+}
+
+body { font-family: Tahoma, Verdana, "Segoe UI", sans-serif; font-size: 14px; }
+h1, h2, .panel h1, .brand, .hunt-left, .stats b { font-family: var(--head); font-weight: 400; }
+h1, h2 { color: var(--sun); }
+
+/* Icons in front of headings and some buttons */
+[data-icon]::before, .ship-card .role::before, .cmp-col .role::before, .counter .lbl::before,
+#post-btn::before, #copy-btn::before, #pay-btn::before, #summary-post::before, #greedy-post-btn::before {
+  content: ""; display: inline-block; flex: none; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -5px;
+  background: var(--icon) center / contain no-repeat; image-rendering: pixelated;
+}
+[data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
+[data-icon="flag"] { --icon: var(--icon-flag); } [data-icon="pirate"] { --icon: var(--icon-pirate); }
+[data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
+[data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
+[data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
+[data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
+[data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
+[data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
+#post-btn, #summary-post, #greedy-post-btn { --icon: var(--icon-bottle); }
+#copy-btn { --icon: var(--icon-scroll); }
+#pay-btn { --icon: var(--icon-coin); }
+
+/* Top bar, mode switch, tabs */
+header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
+.brand { color: var(--sun); font-size: 1.1rem; }
+.mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
+.mode-switch button { color: var(--sage-2); }
+.mode-switch button.on { background: var(--gold); color: var(--deck-2); }
+.top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
+.top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
+.tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
+.tabs button { font-family: var(--head); font-size: 0.86rem; color: var(--salt); background: var(--deck);
+  border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0; margin-bottom: 0; padding: 0.3rem 0.1rem; }
+.tabs button[aria-selected="true"] { background: var(--brass); color: var(--navy); border-bottom-color: var(--edge); }
+.tabs .badge { font-family: Tahoma, sans-serif; }
+
+/* Cards and panels: gold frame with a dark edge */
+.panel, .score-panel, .ship-card, .cmp-col, .cards li, .hunt-clock, dl.status, .modal-box, .rules, .skillpick {
+  background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px;
+}
+.panel { border-left: var(--frame); padding: 0.75rem 0.8rem; }
+.panel h1 { font-size: 1.15rem; display: flex; align-items: center; }
+.panel p { color: var(--salt); }
+.head-q > h1, .head-q > h2 { display: flex; align-items: center; }
+h2 { font-size: 1.05rem; display: flex; align-items: center; }
+
+/* Buttons and links */
+.primary { background: var(--brass); color: var(--navy); border: 2px solid var(--edge); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.4rem 0.9rem; }
+.primary:hover { background: #e0c73a; }
+.secondary, .tool { background: #2b5670; color: var(--yellow); border: 2px solid var(--gold); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.35rem 0.8rem; display: inline-flex; align-items: center; justify-content: center; }
+.secondary:hover, .tool:hover { background: #336580; border-color: var(--sun); }
+.tool.danger { color: var(--alarm); }
+.link { color: var(--sun); text-decoration: underline dotted; text-underline-offset: 3px; }
+.qhelp { border-color: var(--steel); color: var(--salt); opacity: 1; }
+.qhelp:hover, .qhelp:focus-visible { background: var(--steel); color: var(--parchment); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brass); }
+select, input[type="number"], input[type="text"], textarea { background: var(--deck-2); color: var(--parchment);
+  border: 1px solid var(--gold); border-radius: 8px; padding: 0.3rem 0.5rem; }
+.seg { border: 2px solid var(--gold); border-radius: 14px; }
+.seg button { font-family: var(--head); font-weight: 400; color: var(--salt); }
+.seg button.on { background: var(--brass); color: var(--navy); box-shadow: none; }
+
+/* The game's sage chat strip, for one-line summaries */
+.wl, #pillage-summary:not(:empty) {
+  background: var(--sage); color: var(--navy); box-shadow: inset 0 0 0 1px #8a8c74;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  padding: 0.45rem 1.6rem 0.45rem 0.7rem;
+}
+#pillage-summary:not(:empty) { font-family: var(--head); font-size: 0.95rem; }
+
+/* Warnings */
+.cards li { padding: 0.65rem 0.75rem; margin-bottom: 0.6rem; border-top: 4px solid var(--alarm); }
+.cards li:has(.what.applied) { border-top-color: var(--brass); }
+.cards li.fresh { border-left: var(--frame); }
+.cards .pirate { font-family: var(--head); color: var(--alarm); }
+.cards li:has(.what.applied) .pirate { color: var(--sun); }
+.cards .pirate::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -4px;
+  background: var(--icon-skull) center / contain no-repeat; image-rendering: pixelated; }
+.cards li:has(.what.applied) .pirate::before { background-image: var(--icon-bell); }
+.plank-btn { background: var(--brass); color: var(--navy); border: 2px solid var(--edge); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.3rem 0.9rem; font-size: 0.95rem; }
+@keyframes flash { 0% { background: #5a2a20; } 100% { background: var(--deck); } }
+.lists-rows li { background: var(--deck-2); border: 1px solid var(--rule); border-radius: 8px; padding: 0.4rem 0.6rem; margin-bottom: 0.35rem; }
+.lists-rows li:last-child { border-bottom: 1px solid var(--rule); }
+
+/* Tables */
+.grid th { font-family: var(--head); font-weight: 400; color: var(--sun); font-size: 0.85rem; border-bottom: 2px solid var(--gold); }
+.grid td { border-bottom: 1px solid var(--rule); }
+
+/* Pillage */
+.battles li { background: var(--deck-2); border: 1px solid var(--rule); border-left: 4px solid var(--steel); border-radius: 8px;
+  padding: 0.4rem 0.6rem; margin-bottom: 0.35rem; }
+.battles li:has(.res.won) { border-left-color: var(--good); }
+.battles li:has(.res.lost), .battles li:has(.res.sunk) { border-left-color: var(--alarm); }
+.rules { padding: 0.55rem 0.75rem; }
+.rules summary, .crew-gone summary, .cmp-details summary { color: var(--sun); }
+.stats div { background: var(--deck); border: 1px solid var(--rule); border-radius: 8px; }
+.stats b { color: var(--yellow); }
+.hist .tag { color: var(--sun); }
+
+/* Damage: ship cards */
+.ship-card .top { border-bottom: 0; }
+.ship-card .role, .cmp-col .role { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1rem;
+  text-transform: none; letter-spacing: 0; margin: 0 0 0.3rem; }
+.ship-card.us .role, .cmp-col.us .role { color: var(--us); --icon: var(--icon-anchorlight); }
+.ship-card.them .role, .cmp-col.them .role { color: var(--them); --icon: var(--icon-skull); }
+.pick-btn { background: var(--deck-2); border: 1px solid var(--steel); border-radius: 8px; }
+.pick-btn:hover { border-color: var(--gold); }
+.pick-list { background: var(--deck-2); border-color: var(--gold); }
+.icon-btn { background: var(--deck-2); border-color: var(--steel); border-radius: 8px; }
+.hero { border-bottom: 0; }
+/* Ship pictures: one standard size for every ship, crisp pixels, in a dark frame */
+.hero-pic { width: 96px; height: 66px; background: var(--deck-2); border: 2px solid var(--steel); border-radius: 8px; padding: 4px; }
+.hero-pic .ship-pic.size-small img, .hero-pic .ship-pic.size-medium img, .hero-pic .ship-pic.size-large img,
+.hero-pic .ship-pic.size-grand img, .hero-pic .ship-pic img { max-width: 84px; max-height: 52px; width: 84px; height: 52px; object-fit: contain; }
+.ship-pic img { image-rendering: pixelated; }
+.ship-card.them .hero-pic img, .cmp-col.them .cmp-thumb img { transform: scaleX(-1); }
+.hero .vessel { font-family: var(--head); font-style: italic; }
+.stats { border-color: var(--rule); }
+.stats .key td { background: var(--deck-2); }
+.hits { border-top: 0; }
+.hit-row .undo { background: none; border: 1px dashed var(--steel); border-radius: 14px; color: var(--salt); }
+.act { display: flex; align-items: center; justify-content: center; gap: 0.1rem; background: #2b5670; color: var(--yellow);
+  border: 2px solid var(--gold); border-radius: 14px; font-family: var(--head); font-weight: 400; text-align: center; }
+.act:hover { border-color: var(--sun); }
+.act:active { background: var(--yellow); color: var(--navy); }
+.act.ram { background: var(--brass); color: var(--navy); border-color: var(--edge); }
+.act.ram:active { background: var(--yellow); }
+.act[data-icon]::before, .cmp-btn[data-icon]::before { width: 20px; height: 20px; margin-right: 0.35rem; vertical-align: -4px; }
+.progress { border-top: 0; }
+.progress .bar .fill, .cmp-col .bar .fill { background: var(--us); }
+.ship-card.them .bar .fill, .cmp-col.them .bar .fill { background: var(--them); }
+.bar .fill.warm, .bar .fill.maxed { filter: saturate(1.3); }
+.bar .fill.maxed { box-shadow: inset 0 0 0 2px var(--yellow); }
+.progress .bar, .cmp-col .bar { background: var(--deck-2); border-color: var(--steel); border-radius: 8px; }
+.bar .pct { font-family: var(--head); font-weight: 400; text-shadow: 0 1px 0 #0008; }
+.taken b { color: var(--yellow); font-family: var(--head); font-weight: 400; }
+.taken .box { border-color: var(--steel); }
+
+/* Damage: compact scoreboard */
+.cmp-head { gap: 0.5rem; }
+.cmp-col { padding: 0.55rem; gap: 0.4rem; }
+.cmp-mid { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.cmp-thumb { flex: none; width: 58px; height: 42px; display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 3px; background: var(--deck-2); border: 1px solid var(--steel); border-radius: 6px; overflow: hidden; }
+.cmp-thumb .ship-pic { width: 52px; height: 32px; }
+.cmp-thumb .ship-pic img { width: 52px; height: 32px; object-fit: contain; }
+.cmp-text { min-width: 0; flex: 1; }
+.cmp-name { font-family: var(--head); font-style: italic; color: var(--parchment); }
+.cmp-line { text-align: left; font-family: var(--head); font-weight: 400; font-size: 1.05rem; color: var(--yellow); }
+.cmp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem; }
+.cmp-label { grid-column: 1 / -1; margin-top: 0.1rem; font-size: 0.78rem; color: var(--salt); }
+.cmp-btn { display: flex; align-items: center; justify-content: center; min-height: 2.5rem; background: #2b5670; color: var(--yellow);
+  border: 2px solid var(--gold); border-radius: 14px; font-family: var(--head); font-weight: 400; font-size: 0.95rem; }
+.cmp-btn.us, .cmp-btn.them { color: var(--yellow); }
+.cmp-btn:hover { border-color: var(--sun); }
+.cmp-btn:active { background: var(--yellow); color: var(--navy); }
+.cmp-btn.ram { background: var(--brass); color: var(--navy); border-color: var(--edge); }
+.cmp-undo { border: 1px dashed var(--steel); border-radius: 14px; color: var(--salt); }
+.cmp-details .stats { border-color: var(--rule); }
+
+/* Damage: score panel — wins and losses on a chat strip */
+.score-panel { padding: 0.7rem; }
+.wl { gap: 0.4rem 1rem; }
+.counter { border: 0; border-radius: 0; overflow: visible; gap: 0.25rem; }
+.counter .lbl { display: inline-flex; align-items: center; background: none; color: var(--navy); font-family: var(--head);
+  font-weight: 400; font-size: 0.95rem; text-transform: none; letter-spacing: 0; padding: 0 0.2rem 0 0; }
+.counter.win .lbl, .counter.loss .lbl { color: var(--navy); }
+.counter.win .lbl { --icon: var(--icon-coin); }
+.counter.loss .lbl { --icon: var(--icon-skull); }
+.counter button { width: 1.6rem; height: 1.6rem; background: var(--sage-2); border: 1px solid #6b5a21; border-radius: 4px; color: var(--navy); font-weight: 700; }
+.counter button:hover { background: #d9dcc0; }
+.counter b { color: var(--navy); font-family: var(--head); font-weight: 400; font-size: 1.2rem; }
+.counter.loss b { color: #9a2f1f; }
+.more-items { border-color: var(--gold) !important; background: var(--deck-2) !important; }
+.post-mode { color: var(--salt); }
+.turn-line.nudge { background: var(--brass); color: var(--navy); }
+
+/* Settings */
+.group-title { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1.05rem;
+  color: var(--sun); text-transform: none; letter-spacing: 0; margin: 1rem 0 0.4rem; }
+dl.status { padding: 0.15rem 0.75rem; margin-bottom: 0.4rem; }
+.status > div { border-bottom: 1px solid var(--rule); }
+.status > div:last-child { border-bottom: 0; }
+.status dt { color: var(--salt); }
+.status-line { background: none; padding: 0; gap: 0.35rem; }
+.status-line li { border: 1px solid var(--good); border-radius: 10px; padding: 0.1rem 0.55rem; font-size: 0.8rem; color: var(--good); }
+.status-line li.bad { border-color: var(--alarm); }
+.status-line li.off { border-color: var(--steel); }
+.key-btn { border-color: var(--steel); }
+
+/* Hunt */
+.hunt-clock { border-top: 4px solid var(--brass); padding: 0.7rem; }
+.hunt-seg { font-family: var(--head); font-weight: 400; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--sun); }
+.hunt-left { font-size: 3.2rem; line-height: 1.05; color: var(--yellow); }
+.hunt-clock.break .hunt-left { color: var(--good); } .hunt-clock.pete .hunt-left { color: var(--sun); }
+.gunners li { background: var(--deck-2); border: 1px solid var(--rule); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.3rem; }
+.paycard { border-top: 4px solid var(--good); }
+
+/* Crew */
+.skillpick { padding: 0.5rem 0.7rem; }
+.chip.on { border-color: var(--gold); background: #2a2b1e; }
+.sec { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1rem; text-transform: none;
+  letter-spacing: 0; color: var(--sun); }
+
+/* Pop-ups, banners */
+.modal-box { border: var(--frame); }
+.mode-banner { background: #2b2a1c; border-bottom-color: var(--gold); }
+
+/* Compact: the thumbnail shows the ship, so the picker is just its name */
+.cmp-col .pick-btn .ship-pic { display: none; }
+.cmp-line { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tab-damage:not(.mode-wide) .wl { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; padding-right: 1.4rem; }
+#tab-damage:not(.mode-wide) .counter .lbl { font-size: 0.88rem; }
+#tab-damage:not(.mode-wide) .counter .lbl::before { width: 18px; height: 18px; margin-right: 0.25rem; }
+#tab-damage:not(.mode-wide) .counter button { width: 1.45rem; height: 1.45rem; }
+.cmp-line small { display: block; font-family: Tahoma, Verdana, sans-serif; font-size: 0.72rem; color: var(--salt); line-height: 1.1; }
+.cmp-line { font-size: 1.15rem; }

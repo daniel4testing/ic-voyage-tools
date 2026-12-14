@@ -1,3 +1,4 @@
+import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // The enemy window in the Split layout. It holds no state of its own: the main window keeps the
 // damage state in the app's native side, this window fetches it when it loads and then gets each
 // update; its clicks go back to the main window to apply.

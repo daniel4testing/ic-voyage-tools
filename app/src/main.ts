@@ -1,3 +1,4 @@
+import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";

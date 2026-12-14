@@ -86,6 +86,9 @@ export function shipPicker(host: HTMLElement, getValue: () => string | null, onP
   };
 }
 
+/** Which pixel icon a hit button shows (styles.css, "2.0 look"). */
+const hitIcon = (b: { kind: HitKind; count: number }) => (b.kind === "shot" ? `shot${b.count}` : b.kind);
+
 const HIT_BUTTONS: { kind: HitKind; count: number; label: string }[] = [
   { kind: "shot", count: 1, label: "One shot" },
   { kind: "shot", count: 2, label: "Two shots" },
@@ -127,6 +130,7 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
     undo.addEventListener("click", () => handlers.dispatch({ type: "undo", side, kind: b.kind, count: b.count }));
     const act = el("button", { className: `act${b.kind === "ram" ? " ram" : ""}`, textContent: b.label,
       ...(b.kind === "ram" ? { title: "A ram hurts both ships: one click counts it on both" } : {}) });
+    act.dataset.icon = hitIcon(b);
     act.addEventListener("click", () => handlers.dispatch({ type: "hit", side, kind: b.kind, count: b.count }));
     undos.push(undo);
     return el("div", { className: "hit-row" }, undo, act);
@@ -194,10 +198,12 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
     const pct = el("span", { className: "pct" });
     const line = el("div", { className: "cmp-line" });
     const name = el("div", { className: "cmp-name" });
+    const thumb = el("span", { className: "cmp-thumb" });
     const node = el("div", { className: `cmp-col ${side}` },
       el("span", { className: "role", textContent: side === "us" ? "Our ship" : "Enemy" }),
-      pickHost, name, el("div", { className: "bar" }, fill, pct), line);
-    return { side, node, pickHost, fill, pct, line, name, refresh: () => {} };
+      pickHost, el("div", { className: "cmp-mid" }, thumb, el("div", { className: "cmp-text" }, name, line)),
+      el("div", { className: "bar" }, fill, pct));
+    return { side, node, pickHost, fill, pct, line, name, thumb, refresh: () => {} };
   };
   const cols = [col("us"), col("them")];
   let ctx: CardContext | null = null;
@@ -209,13 +215,16 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
   const grid = el("div", { className: "cmp-grid" });
   for (const b of HIT_BUTTONS) {
     const btn = (side: Side) => {
-      const x = el("button", { className: `cmp-btn ${side}${b.kind === "ram" ? " ram" : ""}`, textContent: b.kind === "shot" ? `+${b.count}` : "+" });
+      // The button says what it is ("One shot"), with a pixel icon; screen readers also hear whose ship.
+      const x = el("button", { className: `cmp-btn ${side}${b.kind === "ram" ? " ram" : ""}`, textContent: b.kind === "rock" ? "Rock / edge" : b.label });
+      x.dataset.icon = hitIcon(b);
       x.setAttribute("aria-label", `${side === "us" ? "Our ship" : "Enemy"}: ${b.label.toLowerCase()}`);
       x.addEventListener("click", () => handlers.dispatch({ type: "hit", side, kind: b.kind, count: b.count }));
       return x;
     };
-    grid.append(btn("us"), el("span", { className: "cmp-label", textContent: b.kind === "ram" ? "Ram (both)" : b.label,
-      ...(b.kind === "ram" ? { title: "A ram hurts both ships: one click counts it on both" } : {}) }), btn("them"));
+    // Two columns, ours and theirs; only the ram row has a caption across both (it counts on both ships).
+    if (b.kind === "ram") grid.append(el("span", { className: "cmp-label", textContent: "Ram (both)", title: "A ram hurts both ships: one click counts it on both" }));
+    grid.append(btn("us"), btn("them"));
   }
   const undo = (side: Side) => {
     const x = el("button", { className: `cmp-undo ${side}`, textContent: "↶ Undo" });
@@ -224,7 +233,7 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
   };
   const undoUs = undo("us");
   const undoThem = undo("them");
-  grid.append(undoUs, el("span"), undoThem);
+  grid.append(undoUs, undoThem);
 
   const details = el("details", { className: "cmp-details" });
   const detailsTable = el("table", { className: "stats" });
@@ -238,13 +247,20 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
       for (const col of cols) {
         const v = sideView(c.damage, col.side);
         col.refresh();
+        const id = v.ship?.id ?? "";
+        if (col.thumb.dataset.ship !== id) {
+          col.thumb.dataset.ship = id;
+          col.thumb.replaceChildren(shipPicture(v.ship, 64, 28));
+        }
         const nm = col.side === "us" ? c.currentVessel : c.damage.enemyName;
         col.name.textContent = nm ?? (col.side === "us" ? (c.currentCrew ? `Jobbing: ${c.currentCrew}` : "Not aboard") : "No battle");
         col.name.classList.toggle("placeholder", !nm);
         col.fill.style.width = `${Math.min(100, v.percent)}%`;
         col.fill.className = `fill${v.maxed ? " maxed" : v.percent >= 66 ? " warm" : ""}`;
         col.pct.textContent = v.maxed ? "MAXED" : `${v.percent}%`;
-        col.line.textContent = v.maxAt === null ? `${v.shotsTaken} shots` : `${v.shotsTaken} / ${v.maxAt} to max`;
+        // "3 / 10.5" in big numbers, "to max" small (the 2.0 look keeps it on one line in a narrow card)
+        col.line.replaceChildren(...(v.maxAt === null ? [`${v.shotsTaken} shots`]
+          : [`${v.shotsTaken} / ${v.maxAt}`, el("small", { textContent: "to max" })]));
       }
       undoUs.disabled = !c.damage.events.some((e) => e.side === "us");
       undoThem.disabled = !c.damage.events.some((e) => e.side === "them");
