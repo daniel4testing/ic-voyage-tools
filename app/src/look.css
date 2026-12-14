@@ -405,3 +405,14 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .cmp-btn[data-key]::after, .act[data-key]::after { content: attr(data-key); flex-basis: 100%; font-size: 0.68rem; font-weight: 400;
   color: var(--salt); line-height: 1.1; }
 .cmp-btn.ram.both[data-key]::after { flex-basis: auto; margin-left: 0.5rem; }
+
+/* ---- Borrowed from option D ("Helm") ---- */
+/* Bigger damage numbers: the one thing you read mid-fight */
+/* As big as the card allows: up to 1.55rem, smaller only when "10.5 / 18" would not fit */
+.cmp-text { container-type: inline-size; }
+.cmp-text .cmp-line { font-size: clamp(1.1rem, 21cqi, 1.55rem); line-height: 1.1; }
+.cmp-text .cmp-line small { display: block; font-size: 0.7rem; }
+/* Secondary buttons are outlined, so the gold main button is the only filled one that pops */
+.secondary, .tool, .small-btn:not(.primary) { background: transparent !important; border: 1px solid #4a6878 !important; color: var(--sage-2); }
+.secondary:hover, .tool:hover, .small-btn:not(.primary):hover { background: #22465a !important; color: var(--parchment); }
+.secondary.danger, .tool.danger { color: #f4a492; }
