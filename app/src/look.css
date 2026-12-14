@@ -420,3 +420,15 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .secondary, .tool, .small-btn:not(.primary) { background: transparent !important; border: 1px solid #4a6878 !important; color: var(--sage-2); }
 .secondary:hover, .tool:hover, .small-btn:not(.primary):hover { background: #22465a !important; color: var(--parchment); }
 .secondary.danger, .tool.danger { color: #f4a492; }
+
+/* ---- 1.6.0-beta.6 ---- */
+/* Header: the window's own title bar already says "IC's Voyage Tools", so in a narrow docked window the
+   header drops it and keeps what changes: mode, pirate name, status dot, help. */
+@media (max-width: 460px) {
+  header.bar .brand { display: none; }
+  header.bar .who { text-align: left; font-size: 0.9rem; color: var(--parchment); }
+}
+/* Blocklist actions: three equal buttons on one line, labels never wrap inside a button */
+#lists .list-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+#lists .list-actions button.small-btn { font-size: 0.82rem; padding: 0.3rem 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding-left: 0.2rem; padding-right: 0.2rem; }
+@media (max-width: 335px) { #lists .list-actions { grid-template-columns: 1fr 1fr; } .list-actions button:first-child { grid-column: 1 / -1; } }
