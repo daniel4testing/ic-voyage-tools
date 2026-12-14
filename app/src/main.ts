@@ -22,7 +22,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { huntView, lineTime, mmss, parseCounter, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -1859,7 +1859,9 @@ async function readLog() {
           if (settings.mode === "smh") onSegmentEndLine(lineTime(event.time, Date.now()));
           break;
         case "peteStart":
-          if (settings.mode === "smh" && hunt.clock && !catchingUp) {
+          // Only the Pete that comes with a segment end holds the clock; one in the middle of a break
+          // doesn't change the game's timing (it used to push the clock 20 to 50 s late).
+          if (settings.mode === "smh" && hunt.clock && !catchingUp && peteAtSegmentEnd(hunt.clock, lineTime(event.time, Date.now()))) {
             const at = lineTime(event.time, Date.now());
             const r = snapToEnd(hunt.clock, at); // Pete appears right at the segment end
             hunt.clock = peteStart(r.clock, at);

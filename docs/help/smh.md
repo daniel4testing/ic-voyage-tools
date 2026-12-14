@@ -8,7 +8,7 @@ A segment lasts **10:30**, then there's the duty report and a **1:00** break. On
 
 ![Syncing the timer](img/hunt-sync.png)
 
-From then on the app counts every segment and break by itself. It waits while **Purser Pete** checks, and lines itself up with the game at each segment end, using the time the game wrote on the line, so it stays right even if the app was slow to read it.
+From then on the app counts every segment and break by itself. It waits while **Purser Pete** checks at a segment end (the 1:00 break starts as soon as the manifest is checked), and lines itself up with the game at each segment end, using the time the game wrote on the line, so it stays right even if the app was slow to read it.
 
 If it ever looks off, click **Segment started now** the moment the game's next segment begins, or **Resync** and type the counter again.
 
