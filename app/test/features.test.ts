@@ -102,11 +102,11 @@ describe("greedy pay", () => {
     expect(by.Gone.note).toBe("Left the ship");
   });
 
-  it("shares a pot by greedies", () => {
-    const rows = computePayouts(pillage, { ...DEFAULT_RULES, mode: "pot", pot: 100000, excludePlanked: true, excludeLeft: true }, "Me");
+  it("never pays above the highest allowed rate or bonus, whatever the saved rules say", () => {
+    const rows = computePayouts(pillage, { ...DEFAULT_RULES, rate: 50_000_000, excludePlanked: true, excludeLeft: true }, "Me");
     const by = Object.fromEntries(rows.map((r) => [r.pirate, r]));
-    expect(by.Alice.pay).toBe(80000);
-    expect(by.Bob.pay).toBe(20000);
+    expect(by.Bob.pay).toBe(by.Bob.greedies * 15_000);
+    expect(by.Bob.greedies).toBeGreaterThan(0);
   });
 });
 
@@ -439,7 +439,7 @@ describe("officer hand-off codes", () => {
     const back = await readHandoffCode(`  ${code.slice(0, 40)}\n${code.slice(40)}  `); // pasted with a line break
     expect(back.pillage).toEqual(pillage);
     expect(back.paid).toEqual({ Marrowind: 15000 });
-    expect(back.rules.bonusOn).toBe(true);
+    expect(back.rules?.bonusOn).toBe(true);
     expect(describeHandoff(back)).toBe("Pengybr's pillage since 19:05: 2 battles, 6 greedies, 1 pirate already paid.");
   });
 
@@ -591,5 +591,59 @@ describe("when a new pillage starts", () => {
     const p = run([...start("Hot Carp"), ...won, ...start("Hot Carp")]);
     expect(p.battles).toHaveLength(1);
     expect(p.vessel).toBe("Hot Carp");
+  });
+});
+
+
+import { PAY_LIMITS, overLimits, parseRules, withinLimits } from "../src/pillage";
+import { MAX_GREEDIES_PER_BATTLE } from "../src/handoff";
+describe("security audit fixes (1.5.6)", () => {
+  const pillage: PillageT = { startedAt: "19:05:00", ended: false, crew: {}, battles: [{ id: 1, enemy: "Cowardly Lamprey", startedAt: "19:05:00", result: "won", melee: true, greedies: { Marrowind: 3 } }] };
+  const base = { from: "Pengybr", at: 1797000000000, pillage, paid: {} };
+
+  it("M2: Phil's crafted code: huge rules are read but flagged, and can't be used with normal limits", async () => {
+    // His code: 50,000,000 per greedy and a 1,000,000,000,000 bonus
+    const evil = await readHandoffCode(await makeHandoffCode({ ...base, rules: { ...DEFAULT_RULES, rate: 50_000_000, bonusOn: true, bonusAmount: 1_000_000_000_000 } }));
+    expect(overLimits(evil.rules!, false)).toEqual(["50,000,000 per greedy (limit 5,000)", "a 1,000,000,000,000 bonus (limit 100,000)"]);
+    expect(overLimits(evil.rules!, true).length).toBe(2); // even with higher pay on, it's still over
+  });
+
+  it("M2: 9,999 greedies for one pirate in a battle is refused", async () => {
+    const tooMany = await makeHandoffCode({ ...base, rules: DEFAULT_RULES, pillage: { ...pillage, battles: [{ ...pillage.battles[0], greedies: { Marrowind: 9999 } }] } });
+    await expect(readHandoffCode(tooMany)).rejects.toThrow("doesn't contain a valid pillage");
+    const ok = await makeHandoffCode({ ...base, rules: DEFAULT_RULES, pillage: { ...pillage, battles: [{ ...pillage.battles[0], greedies: { Marrowind: MAX_GREEDIES_PER_BATTLE } }] } });
+    await expect(readHandoffCode(ok)).resolves.toBeTruthy();
+  });
+
+  it("M2: rules are checked field by field; odd ones and the old pot mode are dropped, not trusted", async () => {
+    expect(parseRules({ ...DEFAULT_RULES, mode: "pot", pot: 100000 })).toBeNull();
+    expect(parseRules({ ...DEFAULT_RULES, rate: -5 })).toBeNull();
+    expect(parseRules({ ...DEFAULT_RULES, rate: 1.5 })).toBeNull();
+    expect(parseRules({ ...DEFAULT_RULES, battles: "some" })).toBeNull();
+    expect(parseRules({ ...DEFAULT_RULES, excludePlanked: "yes" })).toBeNull();
+    expect(parseRules({ ...DEFAULT_RULES, extra: "ignored" })).toEqual(DEFAULT_RULES);
+    expect(parseRules({ ...DEFAULT_RULES, mode: "perGreedy" })).toEqual(DEFAULT_RULES); // codes from 1.5.5 and before
+    const weird = await readHandoffCode(await makeHandoffCode({ ...base, rules: { ...DEFAULT_RULES, battles: "some" } as never }));
+    expect(weird.rules).toBeNull();
+  });
+
+  it("M2: two levels of limits: 5k / 100k normally, 15k / 500k with higher pay on, never more", () => {
+    expect(PAY_LIMITS).toEqual({ normal: { rate: 5000, bonus: 100000 }, higher: { rate: 15000, bonus: 500000 } });
+    expect(overLimits({ rate: 5000, bonusOn: true, bonusAmount: 100000 }, false)).toEqual([]);
+    expect(overLimits({ rate: 5001, bonusOn: false, bonusAmount: 900000 }, false)).toEqual(["5,001 per greedy (limit 5,000)"]); // bonus off: its amount doesn't matter
+    expect(overLimits({ rate: 15000, bonusOn: true, bonusAmount: 500000 }, true)).toEqual([]);
+    expect(withinLimits({ ...DEFAULT_RULES, rate: 20000, bonusAmount: 900000 }, false)).toMatchObject({ rate: 5000, bonusAmount: 100000 });
+    expect(withinLimits({ ...DEFAULT_RULES, rate: 20000, bonusAmount: 900000 }, true)).toMatchObject({ rate: 15000, bonusAmount: 500000 });
+  });
+
+  it("M2: the 'allow higher pay' switch is never part of a hand-off code", async () => {
+    const code = await makeHandoffCode({ ...base, rules: DEFAULT_RULES, allowHigherPay: true } as never);
+    const back = await readHandoffCode(code);
+    expect(JSON.stringify(back.rules)).not.toMatch(/allowHigher/);
+  });
+
+  it("L2: a tell can't carry a disguised link, bold or a ping to Discord", () => {
+    const line = forwardLine({ kind: "tell", pirate: "Evil", text: "[Official IC page](https://evil.example) @everyone **now**", time: "19:00:00" } as never, { ...DEFAULT_FORWARD, what: "alerts" } as never, "Pengybr");
+    expect(line).toBe("💬 **Evil** tells ye: \\[Official IC page\\](https://evil.example) @\u200beveryone \\*\\*now\\*\\*");
   });
 });

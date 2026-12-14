@@ -210,6 +210,15 @@ const NOTIFY_MAX_LINE = 300;
  * e.g. tells received while they're away. Nothing is stored and the lines are never logged: they
  * go straight from the request into one Discord DM.
  */
+/**
+ * Lines forwarded to the officer's own DM carry text other players typed (tells, chat). Discord turns
+ * "[text](https://…)" into a disguised clickable link from our bot, so that shape is broken up. The app's own
+ * formatting (bold names, icons) stays. Security audit L2.
+ */
+export function noMaskedLinks(line: string): string {
+  return line.replace(/\]\s*\(/g, "]\u200b(").replace(/<(https?:)/gi, "<\u200b$1");
+}
+
 async function handleNotify(request: Request, env: Env): Promise<Response> {
   const user = await getAppUser(request, env, nowSeconds());
   if (!user) return json({ ok: false, reason: "signin" }, { status: 401 });
@@ -223,7 +232,7 @@ async function handleNotify(request: Request, env: Env): Promise<Response> {
   }
   const lines = Array.isArray(body.lines) ? body.lines : [];
   if (!lines.length || lines.length > NOTIFY_MAX_LINES) return json({ ok: false, reason: "bad" }, { status: 400 });
-  const text = lines.map((l) => String(l ?? "").replace(/[\r\n]+/g, " ").slice(0, NOTIFY_MAX_LINE));
+  const text = lines.map((l) => noMaskedLinks(String(l ?? "").replace(/[\r\n]+/g, " ").slice(0, NOTIFY_MAX_LINE)));
 
   // Split into Discord-sized messages (2,000 characters), at most 3
   const messages: string[] = [];
@@ -237,7 +246,8 @@ async function handleNotify(request: Request, env: Env): Promise<Response> {
   try {
     const dm = await discord<{ id: string }>(env, "/users/@me/channels", { method: "POST", body: { recipient_id: viewer.session.uid } });
     for (const content of messages.slice(0, 3)) {
-      await discord(env, `/channels/${dm.id}/messages`, { method: "POST", body: { content, allowed_mentions: { parse: [] } } });
+      // flags 4 = no link previews: a forwarded line never shows another site's card
+      await discord(env, `/channels/${dm.id}/messages`, { method: "POST", body: { content, flags: 4, allowed_mentions: { parse: [] } } });
     }
   } catch (err) {
     // Only the status is logged, never the message lines

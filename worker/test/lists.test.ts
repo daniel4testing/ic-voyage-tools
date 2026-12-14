@@ -8,7 +8,7 @@ import worker from "../src/index";
 
 function fakeD1(): { db: Db; raw: Database.Database } {
   const raw = new Database(":memory:");
-  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
     bind: (...values) => statement(sql, values),
     first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
@@ -217,5 +217,56 @@ describe("shared blocklists", () => {
     expect(e.reason).toBeUndefined();
     expect(e.by).toBeUndefined();
     expect(e.expiresAt).toBeGreaterThan(Date.now());
+  });
+});
+
+describe("security audit fixes (1.5.6)", () => {
+  it("M1: someone the owner removed can't rejoin with the same link until the owner lets them back in", async () => {
+    const { call } = setup();
+    const made = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Leaks" }] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakybr" });
+    expect((await call(people.owner, "POST", `/api/lists/${made.id}/members`, { userId: people.ann.id, role: "remove" })).status).toBe(200);
+    expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).status).toBe(403);
+    // Phil's test: the same invite link straight away
+    const again = await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakybr" });
+    expect(again.status).toBe(403);
+    expect(again.data.error ?? again.data.reason ?? JSON.stringify(again.data)).toMatch(/removed you/);
+    expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).status).toBe(403);
+    // The owner sees them as removed, by pirate name
+    const members = (await call(people.owner, "GET", `/api/lists/${made.id}/members`)).data.members;
+    expect(members).toEqual([expect.objectContaining({ id: people.ann.id, name: "Leakybr", role: "removed" })]);
+    // Others still join fine
+    expect((await call(people.bob, "POST", "/api/lists/join", { invite: made.invite })).status).toBe(200);
+    // Removing someone who isn't in the list is refused (nothing to remember)
+    expect((await call(people.owner, "POST", `/api/lists/${made.id}/members`, { userId: "100000000000000099", role: "remove" })).status).toBe(404);
+    // Only the owner can let someone back in
+    expect((await call(people.bob, "POST", `/api/lists/${made.id}/members`, { userId: people.ann.id, role: "allow" })).status).toBe(403);
+    expect((await call(people.owner, "POST", `/api/lists/${made.id}/members`, { userId: people.ann.id, role: "allow" })).status).toBe(200);
+    expect((await call(people.ann, "POST", "/api/lists/join", { invite: made.invite })).status).toBe(200);
+    expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).status).toBe(200);
+  });
+
+  it("M1: deleting a list also forgets who was removed from it", async () => {
+    const { call, raw } = setup();
+    const made = (await call(people.owner, "POST", "/api/lists", { name: "Gone", entries: [] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite });
+    await call(people.owner, "POST", `/api/lists/${made.id}/members`, { userId: people.ann.id, role: "remove" });
+    await call(people.owner, "DELETE", `/api/lists/${made.id}`);
+    expect((raw.prepare("SELECT COUNT(*) AS n FROM shared_list_removed").get() as any).n).toBe(0);
+  });
+
+  it("L2: forwarded lines can't carry disguised links, and link previews are off", async () => {
+    const { noMaskedLinks } = await import("../src/index");
+    expect(noMaskedLinks("💬 **Evil** tells ye: [Official IC page](https://evil.example/x)")).toBe("💬 **Evil** tells ye: [Official IC page]​(https://evil.example/x)");
+    expect(noMaskedLinks("see <https://evil.example>")).not.toMatch(/<https:/);
+    expect(noMaskedLinks("💬 **Ann** tells ye: hi (back soon)")).toBe("💬 **Ann** tells ye: hi (back soon)");
+  });
+
+  it("L5: a malformed cookie doesn't crash anything", async () => {
+    const { parseCookies } = await import("../src/session");
+    expect(parseCookies("bad=%E0%A4%A; good=yes")).toEqual({ good: "yes" });
+    const { call } = setup();
+    const r = await call(null, "GET", "/auth/callback?code=x&state=y", undefined, { Cookie: "ivt_state=%E0%A4%A" });
+    expect(r.status).not.toBe(500);
   });
 });

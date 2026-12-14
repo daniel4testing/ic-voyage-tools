@@ -191,9 +191,7 @@ export class PillageTracker {
 // ---------- Greedy pay ----------
 
 export interface PayRules {
-  mode: "perGreedy" | "pot";
-  rate: number; // PoE per greedy hit (perGreedy)
-  pot: number; // total PoE to share (pot)
+  rate: number; // PoE per greedy hit
   minGreedies: number; // fewer than this gets nothing
   cap: number; // most one pirate can get; 0 = no cap
   battles: "won" | "all"; // which battles' greedies count
@@ -207,9 +205,7 @@ export interface PayRules {
 }
 
 export const DEFAULT_RULES: PayRules = {
-  mode: "perGreedy",
   rate: 5000,
-  pot: 100000,
   minGreedies: 1,
   cap: 0,
   battles: "won",
@@ -220,6 +216,56 @@ export const DEFAULT_RULES: PayRules = {
   bonusWhen: "pillage",
   bonusTies: "each",
 };
+
+/**
+ * Pay limits (security audit M2). Normal: what any pillage needs. Higher: only when the officer turns on
+ * "Allow higher pay" on their own PC, and never above it. The switch is never part of a hand-off code.
+ */
+export const PAY_LIMITS = {
+  normal: { rate: 5_000, bonus: 100_000 },
+  higher: { rate: 15_000, bonus: 500_000 },
+} as const;
+export const limitsFor = (allowHigher: boolean) => (allowHigher ? PAY_LIMITS.higher : PAY_LIMITS.normal);
+
+/** What in these rules goes over the limits, in words ("15,000 per greedy (limit 5,000)"); empty when fine. */
+export function overLimits(rules: Pick<PayRules, "rate" | "bonusOn" | "bonusAmount">, allowHigher: boolean): string[] {
+  const lim = limitsFor(allowHigher);
+  const out: string[] = [];
+  const n = (x: number) => x.toLocaleString("en-US");
+  if (rules.rate > lim.rate) out.push(`${n(rules.rate)} per greedy (limit ${n(lim.rate)})`);
+  if (rules.bonusOn && (rules.bonusAmount ?? 0) > lim.bonus) out.push(`a ${n(rules.bonusAmount ?? 0)} bonus (limit ${n(lim.bonus)})`);
+  return out;
+}
+
+/** Rules brought within the limits (for the officer's own form and anything saved before the limits). */
+export function withinLimits(rules: PayRules, allowHigher: boolean): PayRules {
+  const lim = limitsFor(allowHigher);
+  return { ...rules, rate: Math.min(rules.rate, lim.rate), bonusAmount: Math.min(rules.bonusAmount ?? 0, lim.bonus) };
+}
+
+/**
+ * Pay rules from outside (a hand-off code, an old save): every field checked, nothing else kept.
+ * Null when they aren't sensible rules at all. Pot mode is gone (1.5.6): rules using it are refused.
+ */
+export function parseRules(x: unknown): PayRules | null {
+  if (typeof x !== "object" || x === null) return null;
+  const r = x as Record<string, unknown>;
+  if (r.mode !== undefined && r.mode !== "perGreedy") return null;
+  const whole = (v: unknown, max: number) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
+  if (!whole(r.rate, 50_000_000) || !whole(r.minGreedies, 1_000) || !whole(r.cap, 50_000_000)) return null;
+  if (r.battles !== "won" && r.battles !== "all") return null;
+  if (typeof r.excludePlanked !== "boolean" || typeof r.excludeLeft !== "boolean") return null;
+  if (r.bonusOn !== undefined && typeof r.bonusOn !== "boolean") return null;
+  if (r.bonusAmount !== undefined && !whole(r.bonusAmount, 1_000_000_000_000)) return null;
+  if (r.bonusWhen !== undefined && r.bonusWhen !== "battle" && r.bonusWhen !== "pillage") return null;
+  if (r.bonusTies !== undefined && r.bonusTies !== "each" && r.bonusTies !== "split") return null;
+  return {
+    rate: r.rate as number, minGreedies: r.minGreedies as number, cap: r.cap as number, battles: r.battles as PayRules["battles"],
+    excludePlanked: r.excludePlanked as boolean, excludeLeft: r.excludeLeft as boolean,
+    bonusOn: (r.bonusOn as boolean | undefined) ?? false, bonusAmount: (r.bonusAmount as number | undefined) ?? DEFAULT_RULES.bonusAmount,
+    bonusWhen: (r.bonusWhen as PayRules["bonusWhen"]) ?? "pillage", bonusTies: (r.bonusTies as PayRules["bonusTies"]) ?? "each",
+  };
+}
 
 export interface Payout {
   pirate: string;
@@ -279,13 +325,14 @@ export function computePayouts(p: Pillage, rules: PayRules, self: string | null)
   const qualifying = rows.filter((r) => !r.note);
   const total = qualifying.reduce((sum, r) => sum + r.greedies, 0);
   for (const r of qualifying) {
-    let pay = rules.mode === "perGreedy" ? r.greedies * rules.rate : total > 0 ? Math.floor((rules.pot * r.greedies) / total) : 0;
+    // Never above the highest allowed rate, whatever was saved or handed over
+    let pay = r.greedies * Math.min(Math.max(0, rules.rate), PAY_LIMITS.higher.rate);
     if (rules.cap > 0) pay = Math.min(pay, rules.cap);
     r.pay = Math.max(0, Math.floor(pay));
   }
 
   // Top basher bonus (on top of greedy pay, not limited by the cap)
-  const amount = Math.max(0, Math.floor(rules.bonusAmount ?? 0));
+  const amount = Math.min(Math.max(0, Math.floor(rules.bonusAmount ?? 0)), PAY_LIMITS.higher.bonus);
   if (rules.bonusOn && amount > 0) {
     const ok = new Set(qualifying.map((r) => r.pirate));
     const award = (tops: string[], label: string) => {

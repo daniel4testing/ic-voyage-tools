@@ -20,13 +20,21 @@ Open **Pay rules** under the list.
 
 ![Pay rules](img/pay-rules.png)
 
-- **How to pay**: a set amount per greedy, or a total shared by greedies.
+- **PoE per greedy**: a set amount for each greedy hit.
 - **Minimum greedies** and **most per pirate**.
 - **Count greedies from**: won battles only, or all battles.
 - **Skip** pirates who were planked or left the ship.
 - **Top basher bonus**: extra pay for whoever has the most greedy hits, for **the whole pillage** or **each battle**. In a tie, everyone tied gets the full bonus, or they share it. The bonus is added on top of greedy pay.
 
 You (the officer) are never paid.
+
+### Pay limits
+
+To stop mistakes (and tricks, see below), pay has limits: **up to 5,000 PoE per greedy** and a **100,000 top basher bonus**. Typing more lowers it to the limit.
+
+For an unusual pillage, tick **Allow higher pay**: the limits go up to **15,000 per greedy** and a **500,000 bonus**. That's the most the app ever pays. The switch is only for your PC: a hand-off code never turns it on for anyone else.
+
+The old "share a total by greedies" way of paying was removed in 1.5.6, because nobody used it. If you had it set, the app goes back to 5,000 per greedy.
 
 ## Paying
 
@@ -46,6 +54,10 @@ When another officer takes over the pillage, they can pick up where you left off
 
 1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
 2. Them: **Take over a pillage**, paste the code, check the preview, and click **Take over**.
+
+The preview shows who the code **says** it's from (anyone can type any name in a code), their pay rules next to yours, and who it marks as already paid. Check those before taking over.
+
+**Use their pay rules too** only works if their rules are within your [pay limits](#pay-limits). If they go over (for example, someone sends a code with a huge rate), your own rules stay and the app tells you why. A code can't change your limits.
 
 ![Handing off a pillage](img/handoff-give.png)
 

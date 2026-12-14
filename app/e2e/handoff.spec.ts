@@ -35,7 +35,9 @@ test("hand off a pillage to another officer, who carries on and never pays twice
   await expect(b.locator("#handoff-preview")).toContainText("damaged or incomplete");
   await expect(b.locator("#handoff-go")).toBeDisabled();
   await b.fill("#handoff-paste", code);
-  await expect(b.locator("#handoff-preview")).toHaveText("Pengybr's pillage since 19:00: 2 battles, 4 greedies, 1 pirate already paid.");
+  await expect(b.locator("#handoff-preview")).toHaveText("Says it's from Pengybr. Pengybr's pillage since 19:00: 2 battles, 4 greedies, 1 pirate already paid.");
+  await expect(b.locator("#handoff-details")).toContainText("Marked as already paid: Marrowind 10,000");
+  await expect(b.locator("#handoff-details")).toContainText("Same as yours");
   await b.click("#handoff-go");
   await expect(b.locator("#pay-status")).toContainText("Took over Pengybr's pillage");
   await b.click("#gv-pillage");
