@@ -16,6 +16,7 @@ export type LogEvent =
   | { kind: "disengaged"; time: string }
   | { kind: "sunk"; time: string }
   | { kind: "bootyDivided"; time: string }
+  | { kind: "voyageChange"; voyage: string; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
   | { kind: "payFailed"; reason: string; time: string }
   | { kind: "goingAboard"; vessel: string; time: string }
@@ -74,6 +75,8 @@ const rules: Rule[] = [
   [/^This vessel is now Pillaging\b/, (_m, time) => ({ kind: "pillageStart", time })],
   // Sea monster hunts are "Exploring the …" voyages.
   [/^This vessel is now Exploring\b/, (_m, time) => ({ kind: "huntStart", time })],
+  // Any other voyage ("This vessel is now Evading."): a hunt in progress is over.
+  [/^This vessel is now ([A-Z][A-Za-z ,'-]{1,60})\.$/, (m, time) => ({ kind: "voyageChange", voyage: m[1], time })],
   [/^Ye received ([\d,]+) pieces of eight from treasure recently hauled aboard!$/, (m, time) => ({ kind: "treasure", amount: Number(m[1].replace(/,/g, "")), time })],
   // Purser Pete (the game's check) pauses the break for ~16 s.
   [/^The purser is checking a manifest\. Stand by\.$/, (_m, time) => ({ kind: "peteStart", time })],

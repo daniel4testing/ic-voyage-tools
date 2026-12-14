@@ -647,3 +647,15 @@ describe("security audit fixes (1.5.6)", () => {
     expect(line).toBe("💬 **Evil** tells ye: \\[Official IC page\\](https://evil.example) @\u200beveryone \\*\\*now\\*\\*");
   });
 });
+
+describe("voyage changes (1.5.7)", () => {
+  it("any voyage other than a hunt or pillage is a voyage change; hunts and pillages keep their own events", () => {
+    expect(parseLine("[15:28:10] This vessel is now Evading.")).toEqual({ kind: "voyageChange", voyage: "Evading", time: "15:28:10" });
+    expect(parseLine("[15:28:10] This vessel is now Swabbie Ship Transporting.")?.kind).toBe("voyageChange");
+    expect(parseLine("[15:28:10] This vessel is now Exploring the Ink-spewing Fiend of the Salty Abyss.")?.kind).toBe("huntStart");
+    expect(parseLine("[15:28:10] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.")?.kind).toBe("pillageStart");
+    expect(parseLine("[15:28:10] This vessel has been designated battle ready. Any officer in the crew may now sail her into sinking blockades, flotillas, and sea monster encounters.")).toBeNull();
+    // Chat can't fake it
+    expect(parseLine('[15:28:10] Asterius says, "This vessel is now Evading."')?.kind).not.toBe("voyageChange");
+  });
+});
