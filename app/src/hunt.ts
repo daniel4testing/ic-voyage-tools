@@ -125,6 +125,9 @@ export function huntView(c: HuntClock, now: number): { phase: HuntPhase; leftMs:
 /** "5:12" → 312000 ms; also "5.12", "512", "0:40". */
 export function parseCounter(text: string): number | null {
   const t = text.trim().replace(".", ":");
+  // "40" or ":40" = 40 seconds; "512" = 5:12; "5:12" and "5.12" as written.
+  const secs = /^:?(\d{1,2})$/.exec(t);
+  if (secs) return Number(secs[1]) < 60 ? Number(secs[1]) * 1000 : null;
   const m = /^(\d{1,2}):(\d{2})$/.exec(t) ?? /^(\d{1,2})(\d{2})$/.exec(t);
   if (!m) return null;
   const s = Number(m[1]) * 60 + Number(m[2]);

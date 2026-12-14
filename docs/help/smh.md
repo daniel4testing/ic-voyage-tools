@@ -4,7 +4,7 @@ Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pilla
 
 ## The segment timer
 
-A segment lasts **10:30**, then there's the duty report and a **1:00** break. Once, when you're on the board, type what the game's counter shows and click **Sync**:
+A segment lasts **10:30**, then there's the duty report and a **1:00** break. Once, when you're on the board, type what the game's counter shows and click **Sync**. Under a minute, the seconds alone are enough (type `40` for 0:40):
 
 ![Syncing the timer](img/hunt-sync.png)
 
