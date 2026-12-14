@@ -249,6 +249,10 @@
 
     <!-- Hunt (SMH mode) -->
     <section id="tab-hunt" class="tab" hidden>
+      <div id="hunt-over" class="panel small hunt-over" hidden role="status">
+        <p id="hunt-over-text"></p>
+        <span class="row"><button id="hunt-over-undo" class="secondary small-btn">Undo</button> <button id="hunt-over-close" class="link">Close</button></span>
+      </div>
       <div id="hunt-clock" class="hunt-clock">
         <p class="hunt-seg" id="hunt-seg">Not synced yet</p>
         <p class="hunt-left" id="hunt-left">–</p>
@@ -272,6 +276,7 @@
       <section id="hunt-paycard" class="panel paycard" hidden>
         <h1 id="paycard-title"></h1>
         <p id="paycard-who" class="small"></p>
+        <p id="paycard-note" class="hint keep"></p>
         <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="link">Skip this segment</button></div>
         <p id="paycard-status" class="quiet small"></p>
       </section>

@@ -23,7 +23,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, REPORT_MS, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -589,7 +589,7 @@ function applyMode() {
 
 function setMode(mode: "pillage" | "smh") {
   if (settings.mode === mode) return;
-  if (mode === "pillage") finishHunt();
+  if (mode === "pillage") finishHunt("Switched to Pillage mode");
   settings.mode = mode;
   $("mode-banner").hidden = true;
   applyMode();
@@ -611,7 +611,9 @@ function offerMode(mode: "pillage" | "smh") {
 
 // ---------- Hunt: segment clock and gunner pay ----------
 
-interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean }
+// confirmed: the game wrote its segment-end line. Only then may gunners be paid automatically (1.5.7):
+// the clock alone kept "ending" segments after a run was over.
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean }
 interface HuntState {
   clock: HuntClock | null;
   startedAt: number | null;
@@ -622,9 +624,13 @@ interface HuntState {
   pending: number | null; // segment waiting to be paid
   treasure: number;
   seenGunners: string[]; // left a gun this hunt (so they're aboard, even if they boarded before us)
+  leftAt?: number | null; // we left the ship: the hunt is paused, not over (1.5.7)
 }
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
-  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [] });
+  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null });
+/** Away from the ship this long and the hunt really is over. */
+const LEFT_SHIP_ENDS_HUNT_MS = 30 * 60_000;
+const huntActive = () => !!hunt.clock || hunt.log.length > 0;
 let hunt: HuntState = newHunt();
 let syncKind: "segment" | "break" = "segment";
 let syncSegmentNo = 1;
@@ -647,17 +653,39 @@ function onSegmentEndLine(at: number, amount = 0) {
   if (hunt.clock && !catchingUp) {
     const r = snapToEnd(hunt.clock, at);
     hunt.clock = r.clock;
-    if (r.ended) { segmentEnded(r.ended); return; }
+    if (r.ended) { segmentEnded(r.ended, true); return; }
+    confirmLastSegment(at);
   }
   saveHunt();
 }
 
+/**
+ * The game's segment-end line came after the clock had already ended the segment by itself (the
+ * line is written a little after the game's counter reaches 0): that segment is confirmed now.
+ */
+function confirmLastSegment(at: number) {
+  const last = hunt.log.at(-1);
+  if (!last || last.confirmed || hunt.clock?.breakEndAt == null) return;
+  if (Math.abs(at - last.at) > REPORT_MS + BREAK_MS + 30_000) return;
+  last.confirmed = true;
+  saveHunt();
+  maybeAutoPay(last.segment);
+  renderHunt();
+}
+
 function huntTick() {
-  if (settings.mode !== "smh" || !hunt.clock) return;
+  if (settings.mode !== "smh") return;
+  // Off the ship: the clock waits (no segments end, nothing is paid); away long enough, the hunt is over.
+  if (hunt.leftAt) {
+    if (Date.now() - hunt.leftAt >= LEFT_SHIP_ENDS_HUNT_MS) finishHunt("You left the ship 30 minutes ago");
+    else renderHuntClock();
+    return;
+  }
+  if (!hunt.clock) return;
   let r = tick(hunt.clock, Date.now());
   while (true) {
     hunt.clock = r.clock;
-    if (r.ended) segmentEnded(r.ended);
+    if (r.ended) segmentEnded(r.ended, false); // by the clock alone: not confirmed by the game
     const next = tick(hunt.clock, Date.now());
     if (next.clock === hunt.clock && !next.ended) break;
     r = next;
@@ -681,16 +709,25 @@ function renderGunnerNames(listedNames?: string[]) {
 
 const payableGunners = () => hunt.gunners.filter((g) => g.toLowerCase() !== client?.pirate.toLowerCase());
 
-function segmentEnded(segment: number) {
-  if (hunt.log.some((l) => l.segment === segment)) return; // counted already (snap and tick both saw it)
-  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [] });
+function segmentEnded(segment: number, confirmed: boolean) {
+  const known = hunt.log.find((l) => l.segment === segment);
+  if (known) { // counted already (snap and tick both saw it)
+    if (confirmed && !known.confirmed) { known.confirmed = true; saveHunt(); maybeAutoPay(segment); }
+    return;
+  }
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed });
   hunt.pending = segment;
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
-  if (hunt.auto && payableGunners().length) {
-    whenFree("gunner pay", () => void payGunners(segment, false));
-  }
+  maybeAutoPay(segment);
   renderHunt();
+}
+
+/** Automatic gunner pay: only for a segment the game itself said had ended. */
+function maybeAutoPay(segment: number) {
+  const entry = hunt.log.find((l) => l.segment === segment);
+  if (!hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
+  whenFree("gunner pay", () => void payGunners(segment, false));
 }
 
 function currentAmount(): number {
@@ -736,24 +773,58 @@ function skipSegment(segment: number) {
   renderHunt();
 }
 
-/** The hunt is over (mode switched back, left the ship, or "End this hunt"): add it to History. */
-function finishHunt() {
-  if (!hunt.startedAt && !hunt.log.length) return;
+/** The last hunt that ended, for a few minutes: Undo puts it back (and takes it out of History). */
+let huntUndo: { hunt: HuntState; entry: HistoryEntry | null; until: number } | null = null;
+const HUNT_UNDO_MS = 10 * 60_000;
+
+/**
+ * The hunt is over: the booty was divided, the voyage changed, a ferry, 30 minutes off the ship, the
+ * mode switched back, or "End this hunt". It goes to History, and a card says so, with Undo.
+ */
+function finishHunt(reason = "Hunt ended") {
+  if (!hunt.startedAt && !hunt.log.length && !hunt.clock) return;
+  let entry: HistoryEntry | null = null;
   if (hunt.log.length) {
-    addHistory({
+    entry = {
       kind: "hunt", endedAt: Date.now(),
       minutes: hunt.startedAt ? Math.round((Date.now() - hunt.startedAt) / 60_000) : null,
       segments: hunt.log.length, treasure: hunt.treasure,
       gunnerPay: hunt.log.reduce((s, l) => s + l.results.filter((r) => r.ok).length * l.amount, 0),
-    });
+    };
+    addHistory(entry);
   }
+  huntUndo = { hunt: structuredClone(hunt), entry, until: Date.now() + HUNT_UNDO_MS };
+  const segs = hunt.log.length;
+  $("hunt-over-text").textContent = `${reason}. Hunt over: ${segs} ${segs === 1 ? "segment" : "segments"}${hunt.treasure ? `, ${poe(hunt.treasure)} PoE treasure` : ""}.${entry ? " Saved to History." : ""}`;
+  $("hunt-over").hidden = false;
+  noteAway("hunt", `Hunt over (${reason.toLowerCase()})`);
   hunt = newHunt(hunt);
+  saveHunt();
+  renderHunt();
+}
+
+/** Undo the hunt that just ended: back as it was, and out of History. */
+function undoFinishHunt() {
+  if (!huntUndo || Date.now() > huntUndo.until) { $("hunt-over").hidden = true; return; }
+  const i = huntUndo.entry ? historyEntries.indexOf(huntUndo.entry) : -1;
+  if (i >= 0) { historyEntries.splice(i, 1); save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  hunt = { ...huntUndo.hunt, leftAt: null, clock: aboard === NOT_ABOARD ? null : huntUndo.hunt.clock };
+  huntUndo = null;
+  $("hunt-over").hidden = true;
   saveHunt();
   renderHunt();
 }
 
 function renderHuntClock() {
   const box = $("hunt-clock");
+  if (hunt.leftAt) {
+    const left = Math.max(0, LEFT_SHIP_ENDS_HUNT_MS - (Date.now() - hunt.leftAt));
+    $("hunt-seg").textContent = "Paused: you left the ship";
+    $("hunt-left").textContent = "–";
+    $("hunt-phase").textContent = `Nothing is paid while you're away. Back aboard, sync the counter again. The hunt ends by itself in ${Math.ceil(left / 60_000)} min.`;
+    box.className = "hunt-clock paused";
+    return;
+  }
   if (!hunt.clock) {
     $("hunt-seg").textContent = "Not synced yet";
     $("hunt-left").textContent = "–";
@@ -831,6 +902,8 @@ function renderHunt() {
       : "No gunners ticked yet. Tick them below, then pay.";
     $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
+    $("paycard-note").textContent = hunt.auto && !pending.confirmed && !pending.results.length
+      ? "Not paid automatically: the game hasn't confirmed this segment ended yet. Pay by hand if it did." : "";
   }
 
   $("hunt-log").replaceChildren(...[...hunt.log].reverse().map((l) => {
@@ -1658,6 +1731,8 @@ function startBattleDamage(shipType: string, enemy: string) {
 function setAboard(next: Aboard) {
   if (next.vessel === aboard.vessel && next.crew === aboard.crew) return;
   aboard = next;
+  // Back on a ship after leaving mid-hunt: carry on, but the clock needs the game's counter again.
+  if (hunt.leftAt && next !== NOT_ABOARD && (next.vessel || next.crew)) { hunt.leftAt = null; hunt.clock = null; saveHunt(); renderHunt(); }
   currentVessel = next.vessel;
   currentCrew = next.crew;
   const known = currentVessel ? vesselTypes[currentVessel] : undefined;
@@ -1904,13 +1979,18 @@ async function readLog() {
         case "ferry":
           // Logged in again, or took a ferry: no battle in progress.
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
-          if (event.kind === "ferry") finishHunt(); // a new log-in alone doesn't end a hunt (e.g. after a crash)
+          if (event.kind === "ferry" && !catchingUp) finishHunt("You took a ferry"); // a new log-in alone doesn't end a hunt (e.g. after a crash)
           break;
         case "huntStart":
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
           break;
         case "pillageStart":
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging");
           if (!catchingUp && settings.mode === "smh") offerMode("pillage");
+          break;
+        case "voyageChange":
+          // "This vessel is now Evading." and the like: the hunt is over (it used to keep counting segments).
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`);
           break;
         // Hunt clock: timed by the time written on the line, not when we read it.
         case "treasure":
@@ -1926,7 +2006,7 @@ async function readLog() {
             const at = lineTime(event.time, Date.now());
             const r = snapToEnd(hunt.clock, at); // Pete appears right at the segment end
             hunt.clock = peteStart(r.clock, at);
-            if (r.ended) segmentEnded(r.ended); else saveHunt();
+            if (r.ended) segmentEnded(r.ended, true); else { confirmLastSegment(at); saveHunt(); }
           }
           break;
         case "peteEnd":
@@ -1948,6 +2028,7 @@ async function readLog() {
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided");
           break;
         case "paid":
         case "payFailed":
@@ -2190,9 +2271,10 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       break;
     case "vesselChange":
       if (e.to < 0) {
-        // You left the ship (the chat log never says so).
+        // You left the ship (the chat log never says so). The hunt waits rather than ending: stepping off to
+        // restock, or a crash, used to wipe it. The division, a voyage change or 30 minutes away end it.
         setAboard(NOT_ABOARD);
-        finishHunt();
+        if (huntActive() && !hunt.leftAt) { hunt.leftAt = Date.now(); saveHunt(); renderHunt(); }
         if (aboardNow(crew).length || gone(crew).length) { crew = emptyCrew(); save(keyed("ivt_crew"), crew); renderCrew(); }
         if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
       }
@@ -2901,8 +2983,10 @@ $<HTMLInputElement>("gunner-custom").addEventListener("change", (e) => {
 $<HTMLInputElement>("gunner-auto").addEventListener("change", (e) => { hunt.auto = (e.target as HTMLInputElement).checked; saveHunt(); });
 $("hunt-end").addEventListener("click", async () => {
   if (!(await confirm("End this hunt? It's added to History and the segment clock stops.", { title: "End hunt", kind: "info" }))) return;
-  finishHunt();
+  finishHunt("You ended it");
 });
+$("hunt-over-undo").addEventListener("click", undoFinishHunt);
+$("hunt-over-close").addEventListener("click", () => { $("hunt-over").hidden = true; });
 $("view-now").addEventListener("click", () => { historyView = false; renderHistory(); });
 $("view-history").addEventListener("click", () => { historyView = true; renderHistory(); });
 $("history-copy").addEventListener("click", async () => {

@@ -112,9 +112,11 @@ test("automatic gunner pay never pays while the officer is away from the keyboar
   await page.click("#sync-go");
   await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
   await page.check("#gunner-auto");
-  // Away for 6 minutes when the segment ends: nothing is typed
+  // Away for 6 minutes when the segment ends (the game confirms it): nothing is typed
   await page.evaluate(() => { (window as any).__idle = 360; });
-  await page.clock.runFor(25_000);
+  await page.clock.runFor(21_000);
+  await append(page, CHAT, `[${await page.evaluate(() => new Date().toTimeString().slice(0, 8))}] Ye received 4,000 pieces of eight from treasure recently hauled aboard!\n`);
+  await page.clock.runFor(4_000);
   expect(await calls(page, "game_command")).toHaveLength(0);
   await expect(page.locator("#paycard-status")).toContainText("away from the keyboard");
   // Back: paying by hand still works

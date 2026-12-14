@@ -20,4 +20,17 @@ Tick who's gunning, and choose the pay per segment (5,000, 7,000, 10,000 or anot
 
 The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests names from your chat log.
 
-Or tick **Pay automatically at every break**. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle. **End this hunt** adds it to History.
+Or tick **Pay automatically at every break**. It only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
+
+## When the hunt ends
+
+The hunt ends by itself, and goes to History, when:
+
+- the booty is divided ("The booty has been divided!"),
+- the ship changes voyage, for example "This vessel is now Evading." or a pillage starts,
+- you take a ferry,
+- or you've been off the ship for 30 minutes.
+
+Leaving the ship only **pauses** the hunt: the clock stops, no segments end and nobody is paid while you're away. Come back aboard and sync the counter again to carry on.
+
+When a hunt ends, a card at the top says why and what was saved. **Undo** (for 10 minutes) puts the hunt back and takes it out of History, in case it ended when it shouldn't have. **End this hunt** ends it yourself.
