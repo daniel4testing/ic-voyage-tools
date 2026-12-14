@@ -207,11 +207,19 @@ function renderStatusLine() {
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   $("game-log").textContent = clientLogPath
     ? `${fileName(clientLogPath)} (${clientLogPlace === "Steam" ? "Steam folder" : clientLogPlace === "chosen folder" ? "your chosen folder" : clientLogPlace === "older install" ? "older install" : "standard folder"})`
-    : `Not linked yet${clientLogWaiting ? `: ${clientLogWaiting}` : ""}`;
+    : `Not linked yet${clientLogWaiting ? ` (${clientLogWaiting})` : ""}`;
   $("game-log").classList.toggle("warn", !clientLogPath);
   $("game-log-auto-wrap").hidden = !chosenLogFolder();
   $("status-line").replaceChildren(...items.map(([t, ok]) => el("li", { className: ok ? "" : "bad", textContent: t })),
     el("li", { className: clientLogPath ? "" : "off", textContent: clientItem }));
+  // The same at a glance in the header, on every tab: green = reading the game, amber = waiting
+  // (game closed, or no lines yet), red = no chat log or an error. Click it for Settings.
+  const dot = $("status-dot");
+  const state = !settings.logPath || logError ? "bad" : !client || !clientOpen || !lastLineReadAt ? "warn" : "ok";
+  dot.className = `status-dot ${state}`;
+  const why = state === "ok" ? `Reading ${client!.pirate}'s chat log` : [items[0][0], items[1][0]].join(" · ");
+  dot.title = `${why}. Click for Settings.`;
+  dot.setAttribute("aria-label", `Status: ${why}`);
 }
 
 function renderStatus() {
@@ -2058,7 +2066,7 @@ async function findClientLog(force = false) {
       if (linkedPirate() && ownerFromLines(tail) === linkedPirate()) { pick = f.path; break; }
     }
     if (!pick && openClients.length <= 1 && candidates.length) pick = candidates[0].path;
-    clientLogWaiting = pick ? "" : !files.length ? "no game log found: use Choose the file yourself" : "do a duty puzzle so the app can tell your games apart";
+    clientLogWaiting = pick ? "" : !files.length ? "no game log found" : "do a duty puzzle so the app can tell your games apart";
     if (gen !== clientLogGen) return;
     clientLogPlace = files.find((f) => f.path === (pick ?? clientLogPath))?.place ?? clientLogPlace;
     if (!pick || pick === clientLogPath) { renderStatus(); return; }
@@ -2722,9 +2730,15 @@ layoutSelect.addEventListener("change", () => {
   enemyClosedByUser = false;
   renderDamage();
 });
-$("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
-$("reset-score-btn").addEventListener("click", () => {
+// Reset can't be undone, so it asks first when there's something to lose (one click in the ⋯ menu
+// used to wipe a whole battle).
+$("reset-btn").addEventListener("click", async () => {
+  if (damage.events.length && !(await confirm(`Reset the damage counter? This clears ${damage.events.length} ${damage.events.length === 1 ? "hit" : "hits"} and can't be undone.`, { title: "Reset damage", kind: "warning" }))) return;
+  damage = newDamage(damage); damageChanged(false);
+});
+$("reset-score-btn").addEventListener("click", async () => {
   const sc = score();
+  if ((sc.wins || sc.losses) && !(await confirm(`Reset the score (${sc.wins} won, ${sc.losses} lost) to 0 – 0? This can't be undone.`, { title: "Reset score", kind: "warning" }))) return;
   fixScore(tracker.pillage, "wins", -sc.wins);
   fixScore(tracker.pillage, "losses", -sc.losses);
   savePillage();
@@ -3008,6 +3022,13 @@ $("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] ===
 $("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
 $("guide-skip").addEventListener("click", closeGuide);
 $("guide-btn").addEventListener("click", () => openGuide());
+$("status-dot").addEventListener("click", () => showTab("settings"));
+// Settings: a row of jump links, one per group, so the long tab is one click from any group.
+$("settings-jump").replaceChildren(...Array.from(document.querySelectorAll<HTMLElement>("#tab-settings h2.group-title")).map((h) => {
+  const b = el("button", { className: "jump", textContent: (h.firstChild?.textContent ?? "").trim() });
+  b.addEventListener("click", () => h.scrollIntoView({ block: "start", behavior: "smooth" }));
+  return b;
+}));
 // Settings tips: hidden by default to keep the cards short (safety notes and status messages always show).
 {
   const tips = $<HTMLInputElement>("show-tips");
@@ -3077,6 +3098,23 @@ let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutM
 const shortcutErrors: Record<string, string> = {};
 let recording: string | null = null;
 
+/** "Ctrl+Alt+Shift+Digit1" → "Ctrl Alt ⇧1", shown on the hit buttons while shortcuts are on. */
+const shortKeys = (keys: string) => keys.split("+").map((k) => k === "Shift" ? "⇧" : k.replace(/^Digit|^Key|^Numpad/, "")).join(" ").replace("⇧ ", "⇧");
+/** Show each hit button's keyboard shortcut on it, so officers learn them by using the app. */
+function markShortcutKeys() {
+  for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-key]"))) b.removeAttribute("data-key");
+  if (!settings.shortcutsOn) return;
+  for (const def of SHORTCUTS) {
+    const keys = shortcutMap[def.id];
+    const a = def.action as { type: string; side?: string; kind?: string; count?: number };
+    if (!keys || a.type !== "hit" || shortcutErrors[def.id]) continue;
+    const icon = a.kind === "shot" ? `shot${a.count}` : a.kind!;
+    const sel = a.kind === "ram" ? `.cmp-btn.ram${a.side === "us" ? "" : ".none"}, #card-${a.side} .act[data-icon="ram"]`
+      : `.cmp-btn.${a.side}[data-icon="${icon}"], #card-${a.side} .act[data-icon="${icon}"]`;
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>(sel))) b.dataset.key = shortKeys(keys);
+  }
+}
+
 async function registerShortcuts() {
   await unregisterAll().catch(() => {});
   for (const k of Object.keys(shortcutErrors)) delete shortcutErrors[k];
@@ -3114,6 +3152,7 @@ function renderShortcuts() {
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
+  markShortcutKeys();
 }
 
 function startRecording(id: string) {

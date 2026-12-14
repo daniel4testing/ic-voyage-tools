@@ -372,3 +372,36 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* Undo is how a mis-click gets fixed mid-battle: make it a real button */
 .cmp-undo, .hit-row .undo { border: 0; background: #22465a; color: var(--parchment); }
 .cmp-undo:disabled, .hit-row .undo:disabled { background: none; color: var(--salt); opacity: 0.6; }
+
+/* ---- 1.6.0-beta.5: design-critique fixes ---- */
+/* Status dot in the header: is the app reading the game right now? */
+.status-dot { width: 14px; height: 14px; min-width: 14px; padding: 0; border-radius: 50%; border: 2px solid var(--deck-2);
+  box-shadow: 0 0 0 1px #4a6878; cursor: pointer; background: var(--steel); position: relative; }
+.status-dot::after { content: ""; position: absolute; inset: -6px; } /* 26 px click area */
+.status-dot.ok { background: var(--good); }
+.status-dot.warn { background: #e6b84a; }
+.status-dot.bad { background: var(--alarm); }
+
+/* Gold means "selected" or "the main action", nothing else: card frames become a muted brass */
+:root { --frame: 2px solid #7f7442; }
+/* Ram is used least: same style as the other hit buttons, set apart by its icon and width */
+.act.ram, .cmp-btn.ram { background: #2b5670; color: var(--parchment); }
+.act.ram:hover, .cmp-btn.ram:hover { background: #356a86; }
+
+/* Actions look like buttons; links are only for help and for moving somewhere */
+.secondary.small-btn { padding: 0.25rem 0.7rem; font-size: 0.85rem; min-height: 28px; }
+.secondary.small-btn.danger { color: #f4a492; background: #2a3a44; }
+.handoff-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#lists-manage-btn, #lists-join-btn { text-decoration: none; }
+
+/* Settings: jump links to each group */
+.settings-jump { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.settings-jump .jump { font-size: 0.78rem; padding: 0.15rem 0.55rem; min-height: 24px; border-radius: 10px; background: #22465a;
+  color: var(--parchment); border: 0; cursor: pointer; }
+.settings-jump .jump:hover { background: #2f5a72; }
+
+/* Keyboard shortcut shown on each hit button while shortcuts are on */
+.cmp-btn[data-key], .act[data-key] { flex-wrap: wrap; row-gap: 0; }
+.cmp-btn[data-key]::after, .act[data-key]::after { content: attr(data-key); flex-basis: 100%; font-size: 0.68rem; font-weight: 400;
+  color: var(--salt); line-height: 1.1; }
+.cmp-btn.ram.both[data-key]::after { flex-basis: auto; margin-left: 0.5rem; }

@@ -92,7 +92,7 @@ const hitIcon = (b: { kind: HitKind; count: number }) => (b.kind === "shot" ? `s
 const HIT_BUTTONS: { kind: HitKind; count: number; label: string }[] = [
   { kind: "shot", count: 1, label: "One shot" },
   { kind: "shot", count: 2, label: "Two shots" },
-  { kind: "rock", count: 1, label: "Rock / edge hit" },
+  { kind: "rock", count: 1, label: "Rock / edge" },
   { kind: "ram", count: 1, label: "Ram" },
 ];
 

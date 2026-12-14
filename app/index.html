@@ -14,6 +14,7 @@
       <button id="mode-pillage" data-mode="pillage">Pillage</button><button id="mode-smh" data-mode="smh">SMH</button>
     </span>
     <span id="who" class="who"></span>
+    <button id="status-dot" class="status-dot warn" aria-label="Status" title="Status"></button>
     <button id="top-help" class="top-help" aria-label="Help" title="Help: opens the help pages in your browser">?</button>
   </header>
   <div id="mode-banner" class="mode-banner" hidden>
@@ -109,8 +110,8 @@
         <ul id="lists-rows" class="lists-rows"></ul>
         <div class="row">
           <button id="add-block-btn" class="secondary">Add a pirate</button>
-          <button id="lists-manage-btn" class="link small">Manage lists</button>
-          <button id="lists-join-btn" class="link small">Join a list</button>
+          <button id="lists-manage-btn" class="secondary small-btn">Manage lists</button>
+          <button id="lists-join-btn" class="secondary small-btn">Join a list</button>
         </div>
         <div id="join-row" class="join-row" hidden>
           <input id="join-link" type="text" placeholder="Paste the invitation link" autocomplete="off" spellcheck="false">
@@ -148,7 +149,7 @@
         <p id="history-best" class="summary"></p>
         <ol id="history-list" class="hist"></ol>
         <p id="history-empty" class="quiet">Finished pillages and hunts show up here.</p>
-        <div class="row"><button id="history-copy" class="link">Copy as a table</button><button id="history-clear" class="link">Clear history</button></div>
+        <div class="row"><button id="history-copy" class="secondary small-btn">Copy as a table</button><button id="history-clear" class="secondary small-btn danger">Clear history</button></div>
         <p id="history-status" class="quiet small"></p>
       </section>
       <div id="pillage-now">
@@ -222,9 +223,9 @@
       <div class="actions">
         <button id="pay-btn" class="primary">Pay greedies</button>
         <button id="stop-btn" class="secondary" hidden>Stop paying</button>
-        <button id="new-pillage-btn" class="link">Start a new pillage</button>
+        <button id="new-pillage-btn" class="secondary small-btn">Start a new pillage</button>
       </div>
-      <p class="small handoff-links"><button id="handoff-give" class="link">Hand off this pillage</button> · <button id="handoff-take" class="link">Take over a pillage</button></p>
+      <p class="small handoff-links"><button id="handoff-give" class="secondary small-btn">Hand off this pillage</button> <button id="handoff-take" class="secondary small-btn">Take over a pillage</button></p>
       <div id="handoff-give-panel" class="panel small" hidden>
         <p><button class="qhelp" data-help="pillage#handing-over-to-another-officer" aria-label="Help: handing over" title="How does this work?"></button> Send this code to the officer taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
         <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
@@ -289,7 +290,7 @@
       <h2 data-icon="hourglass">This hunt</h2>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
-      <div class="actions"><button id="hunt-end" class="link">End this hunt</button></div>
+      <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
     </section>
 
     <!-- Damage -->
@@ -358,6 +359,7 @@
     <!-- Settings -->
     <section id="tab-settings" class="tab" hidden>
       <ul id="status-line" class="status-line" aria-label="Status"></ul>
+      <nav id="settings-jump" class="settings-jump" aria-label="Jump to a group of settings"></nav>
       <label class="check tips-switch"><input type="checkbox" id="show-tips"> Show tips under each setting</label>
       <h2 class="group-title" data-icon="compass">Game &amp; chat log <button class="qhelp" data-help="chat-log" aria-label="Help: your chat log" title="How does this work?"></button></h2>
       <dl class="status">
