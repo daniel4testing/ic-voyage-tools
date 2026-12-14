@@ -179,7 +179,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `enemy.html`, `src/enemy.ts` | The enemy window used by the Split damage layout. It shows the enemy card, docks on the other side of the game, and sends its clicks to the main window. |
 | `app-icon.png` | The source image for the app's icon |
 | `src/config.ts` | The Worker's address, the only server the app contacts |
-| `src/main.ts` | The app's main logic: tabs, the once-a-second chat log check, the once-a-minute blocklist download, warnings, auto-plank, greedy pay, damage counter, docking and settings |
+| `src/main.ts` | The app's main logic: tabs, the once-a-second chat log check, the once-a-minute blocklist download (and shared lists' once-a-minute change check while the game runs), warnings, auto-plank, greedy pay, damage counter, docking and settings |
 | `src/auth.ts` | Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address |
 | `src/logparse.ts` | Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can't fake them. |
 | `src/hunt.ts` | The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game's segment-end lines |
