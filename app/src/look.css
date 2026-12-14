@@ -409,8 +409,12 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* ---- Borrowed from option D ("Helm") ---- */
 /* Bigger damage numbers: the one thing you read mid-fight */
 /* As big as the card allows: up to 1.55rem, smaller only when "10.5 / 18" would not fit */
-.cmp-text { container-type: inline-size; }
-.cmp-text .cmp-line { font-size: clamp(1.1rem, 21cqi, 1.55rem); line-height: 1.1; }
+/* The number gets its own full-width row under the picture and ship name, so even "99.5 / 99.5" fits
+   at the narrowest docked width (beside the picture it had only ~75 px at 362 px). */
+.cmp-mid { flex-wrap: wrap; container-type: inline-size; row-gap: 0.2rem; }
+.cmp-text { display: contents; }
+.cmp-mid > :not(.cmp-thumb):not(.cmp-line) { flex: 1; min-width: 0; align-self: center; }
+.cmp-text .cmp-line { flex-basis: 100%; font-size: clamp(1rem, 20cqi, 1.55rem); line-height: 1.1; overflow: visible; }
 .cmp-text .cmp-line small { display: block; font-size: 0.7rem; }
 /* Secondary buttons are outlined, so the gold main button is the only filled one that pops */
 .secondary, .tool, .small-btn:not(.primary) { background: transparent !important; border: 1px solid #4a6878 !important; color: var(--sage-2); }
