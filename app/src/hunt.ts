@@ -90,11 +90,28 @@ export function startedNow(c: HuntClock, now: number): HuntClock {
   return { segment, segEndAt: now + SEGMENT_MS, breakEndAt: null, lastEndAt: c.lastEndAt, peteSince: null };
 }
 
+/**
+ * Is a Purser Pete line the one that comes with a segment end? Real logs: at a segment end Pete
+ * appears 3 s before to 4 s after the treasure line; Pete also turns up in the middle of a break
+ * (10 to 60 s after the end), and those don't move the game's clock at all.
+ */
+export function peteAtSegmentEnd(c: HuntClock, at: number): boolean {
+  const ref = c.breakEndAt === null ? c.segEndAt : c.lastEndAt;
+  if (ref === null) return false;
+  const off = at - ref;
+  return off >= -25_000 && off <= 8_000;
+}
+
 export const peteStart = (c: HuntClock, at: number): HuntClock => (c.peteSince === null ? { ...c, peteSince: at } : c);
+
+/**
+ * "Manifest checked." The 1:00 break starts right then (no duty report after Pete). The next segment
+ * end stays where the logs put it: about 12:00 after the end before Pete, against 11:44 without.
+ */
 export function peteEnd(c: HuntClock, at: number): HuntClock {
   if (c.peteSince === null) return c;
   const d = Math.max(0, at - c.peteSince);
-  return { ...c, peteSince: null, breakEndAt: c.breakEndAt === null ? null : c.breakEndAt + d, segEndAt: c.segEndAt + d };
+  return { ...c, peteSince: null, breakEndAt: c.breakEndAt === null ? null : at + BREAK_MS, segEndAt: c.segEndAt + d };
 }
 
 export type HuntPhase = "segment" | "report" | "break" | "pete";
