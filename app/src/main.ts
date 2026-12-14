@@ -397,17 +397,18 @@ async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: 
 const errorOf = (r: { status: number; data: any }) => r.data?.error ?? `The server answered ${r.status}.`;
 
 /** Fetches one shared list's entries (a quick "nothing changed" if they're the same). */
-async function refreshList(id: string, rebuild = true) {
+/** Fetches one shared list if it changed (an ETag check: "no change" most times). True if it changed. */
+async function refreshList(id: string, rebuild = true): Promise<boolean> {
   const target = id === myList.sharedId ? null : joined.find((j) => j.id === id);
   const r = await listsApi("GET", `/api/lists/${id}`, undefined, target ? target.etag : myList.etag);
-  if (r.status === 304) return;
+  if (r.status === 304) return false;
   if (r.status === 404 || r.status === 403) {
     // Deleted, or you were removed: your own list stays on this PC
     if (target) joined = joined.filter((j) => j.id !== id);
     else myList = { ...myList, sharedId: null, etag: null };
     saveLists();
     if (rebuild) rebuildBlocklist();
-    return;
+    return true;
   }
   if (r.status !== 200) throw new Error(`server answered ${r.status}`);
   const entries: ListEntry[] = r.data.entries;
@@ -415,6 +416,46 @@ async function refreshList(id: string, rebuild = true) {
   else myList = { ...myList, entries, etag: r.etag, showReasons: r.data.showReasons, name: r.data.name };
   saveLists();
   if (rebuild) rebuildBlocklist();
+  return true;
+}
+
+/**
+ * Shared lists, kept close to live (1.5.8: was every 15 minutes, so a pirate added to a list could board
+ * another officer's ship unwarned). While the game is running: one ETag check per list every minute
+ * (plus a random few seconds, so apps don't all ask at once). Otherwise, and after any server trouble,
+ * every 15 minutes. The full sync (names, members, new lists) stays at 15 minutes.
+ */
+const LIST_POLL_MS = 60_000, LIST_SLOW_MS = 15 * 60_000;
+let listsBusy = false, listPollAt = 0, listTroubleUntil = 0, lastListTick = Date.now();
+async function pollLists(force = false) {
+  const now = Date.now();
+  const asleep = now - lastListTick > 3 * 60_000; // the PC slept (timers stopped): catch up now
+  lastListTick = now;
+  if (!getToken() || listsBusy) return;
+  const ids = [myList.sharedId, ...joined.map((j) => j.id)].filter((x): x is string => !!x);
+  if (!ids.length) return;
+  if (asleep) { void runListSync(); return; }
+  if (now < listTroubleUntil && now < listPollAt) return; // backing off after trouble, even when asked
+  if (!force && now < listPollAt) return;
+  const fast = !!client && now >= listTroubleUntil;
+  listPollAt = now + (fast ? LIST_POLL_MS : LIST_SLOW_MS) + Math.floor(Math.random() * 10_000);
+  listsBusy = true;
+  try {
+    let changed = false;
+    for (const id of ids) if (await refreshList(id, false)) changed = true;
+    if (changed) rebuildBlocklist();
+    listsError = null;
+  } catch (e) {
+    listTroubleUntil = Date.now() + LIST_SLOW_MS; // back off: the last copy keeps warning meanwhile
+    listPollAt = listTroubleUntil;
+    noteError("blocklists", String(e));
+  } finally { listsBusy = false; }
+}
+/** The full sync, never twice at once. */
+async function runListSync() {
+  if (listsBusy) return;
+  listsBusy = true;
+  try { await syncLists(); } finally { listsBusy = false; listPollAt = Date.now() + LIST_POLL_MS; }
 }
 
 /** The pirate the server last heard we play (so owners and members show by pirate name). */
@@ -2614,7 +2655,7 @@ function renderManage() {
       el("p", { className: "hint", textContent: "Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this PC)." }));
     box.hidden = false;
   } else if (!list) {
-    $("lm-about").textContent = `Your list, shared as "${myList.name}". Changes reach everyone in it.`;
+    $("lm-about").textContent = `Your list, shared as "${myList.name}". Changes reach everyone using it within about a minute.`;
     const link = textInput(myListInvite ?? "", 200, true);
     const reasons = checkbox(myList.showReasons !== false);
     reasons.addEventListener("change", () => void listSettings({ showReasons: reasons.checked }));
@@ -2651,7 +2692,7 @@ function renderManage() {
     box.hidden = false;
   } else {
     $("lm-about").textContent = list.role === "owner"
-      ? `A shared list you own: ${list.members ?? 0} ${list.members === 1 ? "person" : "people"} in it.`
+      ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "officer" : "officers"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
       : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
@@ -3054,7 +3095,7 @@ $("add-block-btn").addEventListener("click", () => openBlockForm({ mode: "add" }
 $("lists-manage-btn").addEventListener("click", () => {
   const panel = $("lists-manage");
   panel.hidden = !panel.hidden;
-  if (!panel.hidden) { membersCache = null; renderManage(); }
+  if (!panel.hidden) { membersCache = null; renderManage(); void runListSync().then(renderManage); } // current member counts
 });
 $("lm-close").addEventListener("click", () => { $("lists-manage").hidden = true; });
 $("lm-list").addEventListener("change", (e) => { manageId = (e.target as HTMLSelectElement).value; renderManage(); });
@@ -3510,7 +3551,9 @@ setInterval(() => void readLog(), 1000);
 setInterval(() => void readClientLog(), 1000);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
-setInterval(() => void syncLists(), 15 * 60_000); // shared lists: every 15 minutes (a quick "no change" most times)
+setInterval(() => void runListSync(), LIST_SLOW_MS); // shared lists, full sync: every 15 minutes
+setInterval(() => void pollLists(), 15_000);         // and each list's changes: about every minute while playing
+window.addEventListener("focus", () => { if (Date.now() - (listPollAt - LIST_POLL_MS) > 30_000) void pollLists(true); });
 setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
 void registerShortcuts();

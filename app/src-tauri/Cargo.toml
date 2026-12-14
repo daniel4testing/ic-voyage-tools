@@ -1,6 +1,6 @@
 [package]
 name = "ic-voyage-tools"
-version = "1.6.0-beta.9"
+version = "1.6.0-beta.9.1"
 description = "IC's Voyage Tools: officer helper for Puzzle Pirates"
 edition = "2021"
 
