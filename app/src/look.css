@@ -342,3 +342,33 @@ h1, h2, .group-title, .sec, .hunt-seg, .ship-card .role, .cmp-col .role { color:
 /* Settings tips: hidden unless "Show tips" is on; safety notes (.keep) and status messages (with an id) always show */
 body:not(.show-tips) .status .hint:not(.keep):not([id]) { display: none; }
 .tips-switch { font-size: 0.85rem; color: var(--salt); }
+
+/* ---- 1.6.0-beta.4: "Calm" — gold frames only on top-level cards ---- */
+/* Buttons are filled, no outline; the main gold actions are the only ones that stand out */
+.secondary, .tool, .act, .cmp-btn, .hunt-fix .link { border-color: transparent; background: #2b5670; }
+.secondary:hover, .tool:hover, .act:hover, .cmp-btn:hover { background: #356a86; border-color: transparent; }
+.act.ram, .cmp-btn.ram, .primary, .plank-btn { border-color: transparent; }
+/* Inputs and dropdowns: a quiet steel outline */
+select, input[type="number"], input[type="text"], textarea { border-color: #4a6878; }
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+/* Fold-outs and filters read as text with an arrow, not as buttons */
+.rules, .skillpick { border: 0; box-shadow: none; background: none; padding-left: 0; padding-right: 0; }
+/* Lists: rows separated by a thin line instead of framed tiles */
+#battles:not(:empty) { border: 0; box-shadow: none; background: none; padding: 0; }
+.battles li, .gunners li, .lists-rows li { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.lists-rows li:last-child { border-bottom: 0; }
+.battles li { border-left: 4px solid var(--steel); padding-left: 0.6rem; }
+.battles li:has(.res.won) { border-left-color: var(--good); }
+.battles li:has(.res.lost), .battles li:has(.res.sunk) { border-left-color: var(--alarm); }
+/* Thin steel lines for the view switch and status chips */
+.seg { border-width: 1px; border-color: #4a6878; }
+.status-line li { border-color: #4a6878; }
+
+/* Readability fixes found in the design review */
+.tool.danger { background: var(--deck-2); color: #f4a492; }           /* ⋯ menu Reset items: was 3.2:1 */
+.crew td.num .link { opacity: 1; color: #a3b6be; }                      /* Block links: was 4.28:1 */
+.counter button { width: 1.65rem; height: 1.65rem; border-color: transparent; } /* −/+ were 23 px, now 26 */
+#tab-damage:not(.mode-wide) .counter button { width: 1.65rem; height: 1.65rem; }
+/* Undo is how a mis-click gets fixed mid-battle: make it a real button */
+.cmp-undo, .hit-row .undo { border: 0; background: #22465a; color: var(--parchment); }
+.cmp-undo:disabled, .hit-row .undo:disabled { background: none; color: var(--salt); opacity: 0.6; }
