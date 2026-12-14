@@ -86,8 +86,8 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("${{ inputs.channel }}" -eq "beta" -and $v -notmatch "-beta\.\d+$") {
-            throw "Beta builds need a version like 1.2.0-beta.1 in app/src-tauri/tauri.conf.json (it's $v)."
+          if ("${{ inputs.channel }}" -eq "beta" -and $v -notmatch "-beta\.\d+(\.\d+)?$") {
+            throw "Beta builds need a version like 1.2.0-beta.1 (or 1.2.0-beta.1.1) in app/src-tauri/tauri.conf.json (it's $v)."
           }
           if ("${{ inputs.channel }}" -eq "stable" -and $v -match "-") {
             throw "Stable builds need a plain version like 1.2.0 in app/src-tauri/tauri.conf.json (it's $v)."
