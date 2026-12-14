@@ -76,7 +76,9 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   await page.clock.runFor(16_000);
   await append(page, CHAT, "[21:15:16] Manifest checked.\n");
   await page.clock.runFor(1500);
-  await expect(page.locator("#hunt-phase")).toContainText("duty report");
+  // 1.5.5: the 1:00 break starts as soon as the manifest is checked (no duty report after Pete)
+  await expect(page.locator("#hunt-phase")).toContainText("break");
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:5\d$/);
 
   // End the hunt: it's in History (Pillage tab, back in Pillage mode).
   await page.click("#paycard-skip");
