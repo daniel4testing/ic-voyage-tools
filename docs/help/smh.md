@@ -18,7 +18,7 @@ Tick who's gunning, and choose the pay per segment (5,000, 7,000, 10,000 or anot
 
 ![Paying gunners at a break](img/hunt-pay.png)
 
-The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests names from your chat log.
+The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
 Or tick **Pay automatically at every break**. It only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
 
