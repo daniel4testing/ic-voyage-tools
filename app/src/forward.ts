@@ -76,11 +76,17 @@ const CHANNEL_NAME: Record<ChatChannel, string> = {
  * The Discord line for a chat log event, or null if it isn't forwarded. Your own lines never are.
  * (Blocklist warnings are added separately, from the app's warnings.)
  */
+/**
+ * What another player typed, made safe for a Discord message: no bold, links or code from them, so a tell
+ * can't pose as a link from our bot (security audit L2). The Worker also breaks up masked links.
+ */
+export const discordSafe = (text: string) => text.replace(/([\\`*_~|>\[\]])/g, "\\$1").replace(/@/g, "@\u200b");
+
 export function forwardLine(e: LogEvent, s: ForwardSettings, self: string | null): string | null {
   const me = (p: string) => !!self && p.toLowerCase() === self.toLowerCase();
   switch (e.kind) {
     case "tell":
-      return s.what !== "off" ? `💬 **${e.pirate}** tells ye: ${e.text}` : null;
+      return s.what !== "off" ? `💬 **${e.pirate}** tells ye: ${discordSafe(e.text)}` : null;
     case "applied":
       return s.what === "alerts" ? `📝 **${e.pirate}** applied for the posted job` : null;
     case "battleStart":
@@ -88,7 +94,7 @@ export function forwardLine(e: LogEvent, s: ForwardSettings, self: string | null
     case "chat": {
       if (me(e.pirate)) return null;
       if (!s.channels.includes(e.channel) && !mentions(e.text, s.words)) return null;
-      return `${CHANNEL_ICON[e.channel]} [${CHANNEL_NAME[e.channel]}] **${e.pirate}**: ${e.text}`;
+      return `${CHANNEL_ICON[e.channel]} [${CHANNEL_NAME[e.channel]}] **${e.pirate}**: ${discordSafe(e.text)}`;
     }
     default:
       return null;

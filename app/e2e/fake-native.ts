@@ -146,7 +146,9 @@ export async function fakeNative(page: Page, world: World) {
             }
             if (what === "members" && a.method === "GET") return reply(200, { members: l.members });
             if (what === "members") {
-              if (body.role === "remove") l.members = l.members.filter((m) => m.id !== body.userId);
+              // Like the 1.5.6 Worker: removed people stay listed as "removed" until the owner lets them back in
+              if (body.role === "remove") l.members.forEach((m) => { if (m.id === body.userId) m.role = "removed"; });
+              else if (body.role === "allow") l.members = l.members.filter((m) => m.id !== body.userId);
               else l.members.forEach((m) => { if (m.id === body.userId) m.role = body.role; });
               return reply(200, { ok: true });
             }

@@ -202,7 +202,10 @@ export async function members(db: Db, user: ListUser, id: string) {
   const { role } = await access(db, user, id);
   if (role !== "owner") throw new ListError(403, "Only the list's owner can see who's in it.");
   // By pirate name (null until their app says which pirate they play); never their Discord name
-  return (await db.prepare("SELECT user_id AS id, pirate AS name, role, joined_at AS joinedAt FROM shared_list_members WHERE list_id = ? ORDER BY pirate IS NULL, pirate").bind(id).all()).results;
+  const inList = (await db.prepare("SELECT user_id AS id, pirate AS name, role, joined_at AS joinedAt FROM shared_list_members WHERE list_id = ? ORDER BY pirate IS NULL, pirate").bind(id).all()).results;
+  // People the owner removed: they can't rejoin with the invite link until the owner lets them back in
+  const removed = (await db.prepare("SELECT user_id AS id, pirate AS name, 'removed' AS role, removed_at AS joinedAt FROM shared_list_removed WHERE list_id = ? ORDER BY removed_at DESC").bind(id).all()).results;
+  return [...inList, ...removed];
 }
 
 /** Owner: make someone an editor, a plain member again, or remove them. */
@@ -211,11 +214,18 @@ export async function setMember(db: Db, user: ListUser, id: string, body: { user
   if (role !== "owner") throw new ListError(403, "Only the list's owner can change who's in it.");
   const who = String(body.userId ?? "");
   if (body.role === "remove") {
+    const m = await db.prepare("SELECT pirate FROM shared_list_members WHERE list_id = ? AND user_id = ?").bind(id, who).first<{ pirate: string | null }>();
+    if (!m) throw new ListError(404, "They're not in this list.");
     await db.prepare("DELETE FROM shared_list_members WHERE list_id = ? AND user_id = ?").bind(id, who).run();
+    // Remember them, so the same invite link doesn't let them straight back in
+    await db.prepare("INSERT OR REPLACE INTO shared_list_removed (list_id, user_id, pirate, removed_at) VALUES (?, ?, ?, ?)").bind(id, who, m.pirate, now).run();
+  } else if (body.role === "allow") {
+    // Let a removed person join again (with the invite link, like anyone else)
+    await db.prepare("DELETE FROM shared_list_removed WHERE list_id = ? AND user_id = ?").bind(id, who).run();
   } else if (body.role === "editor" || body.role === "member") {
     const r = await db.prepare("UPDATE shared_list_members SET role = ? WHERE list_id = ? AND user_id = ?").bind(body.role, id, who).run();
     if (!r.meta.changes) throw new ListError(404, "They're not in this list.");
-  } else throw new ListError(400, "Editor, member or remove?");
+  } else throw new ListError(400, "Editor, member, remove or allow?");
   await bump(db, id, now);
   return { ok: true };
 }
@@ -227,6 +237,8 @@ export async function joinList(db: Db, user: ListUser, inviteOrLink: unknown, no
   const list = invite ? await db.prepare("SELECT * FROM shared_lists WHERE invite = ?").bind(invite).first<ListRow>() : null;
   if (!list) throw new ListError(404, "That invitation link doesn't work. It may have been replaced by a new one, or the list deleted.");
   if (list.owner === user.id) throw new ListError(409, "That's your own list.");
+  const removed = await db.prepare("SELECT 1 AS x FROM shared_list_removed WHERE list_id = ? AND user_id = ?").bind(list.id, user.id).first();
+  if (removed) throw new ListError(403, "The list's owner removed you from this list. Ask them if you think it's a mistake.");
   const already = await db.prepare("SELECT 1 AS x FROM shared_list_members WHERE list_id = ? AND user_id = ?").bind(list.id, user.id).first();
   if (!already) {
     const mine = await db.prepare("SELECT COUNT(*) AS n FROM shared_list_members WHERE user_id = ?").bind(user.id).first<{ n: number }>();
@@ -251,6 +263,7 @@ export async function deleteList(db: Db, user: ListUser, id: string) {
   if (role !== "owner") throw new ListError(403, "Only the list's owner can delete it.");
   await db.prepare("DELETE FROM shared_list_entries WHERE list_id = ?").bind(id).run();
   await db.prepare("DELETE FROM shared_list_members WHERE list_id = ?").bind(id).run();
+  await db.prepare("DELETE FROM shared_list_removed WHERE list_id = ?").bind(id).run();
   await db.prepare("DELETE FROM shared_lists WHERE id = ?").bind(id).run();
   return { ok: true };
 }

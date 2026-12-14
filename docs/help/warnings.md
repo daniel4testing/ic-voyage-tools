@@ -29,7 +29,7 @@ In **Manage lists**, choose **Share this list** (you need to be [signed in](sign
 
 - Only people with the link can join. There's no way to search or browse lists.
 - **Show the reasons** or share **names only**.
-- **People in this list**: let someone **edit** it too, or remove them.
+- **People in this list**: let someone **edit** it too, or remove them. Someone you remove **can't rejoin** with the invitation link: they show under **Removed**, with **Let back in** if it was a mistake.
 - **Make a new link** if the old one got around: it stops working for anyone who hasn't joined yet.
 - **Stop sharing** deletes the online copy. Your list stays on your PC.
 

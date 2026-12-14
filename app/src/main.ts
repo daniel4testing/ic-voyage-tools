@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PillageTracker, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playTick, playWarning } from "./sound";
 
 import { $, el, load, save } from "./util";
@@ -122,7 +122,10 @@ const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
 let paid: Record<string, number> = {};
-let rules: PayRules = load("ivt_rules", DEFAULT_RULES);
+// "Allow higher pay": this PC only, never in a hand-off code (security audit M2)
+let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
+// Saved rules are checked like any others; pot mode (removed in 1.5.6) falls back to the defaults
+let rules: PayRules = withinLimits(parseRules({ ...DEFAULT_RULES, ...load<object>("ivt_rules", {}) }) ?? DEFAULT_RULES, allowHigherPay);
 let damage: DamageState = newDamage();
 let crew: Crew = emptyCrew();
 
@@ -1303,8 +1306,6 @@ function renderPillage() {
   payBtn.disabled = paying || toPay.length === 0;
   payBtn.hidden = paying;
   $("stop-btn").hidden = !paying;
-  $("r-rate-row").hidden = rules.mode !== "perGreedy";
-  $("r-pot-row").hidden = rules.mode !== "pot";
   $("r-bonus-rows").hidden = !rules.bonusOn;
 }
 
@@ -1367,10 +1368,23 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" }>) {
 }
 
 const RULE_FIELDS: [string, keyof PayRules, "num" | "sel" | "box"][] = [
-  ["r-mode", "mode", "sel"], ["r-rate", "rate", "num"], ["r-pot", "pot", "num"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "num"],
+  ["r-rate", "rate", "num"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "num"],
   ["r-battles", "battles", "sel"], ["r-planked", "excludePlanked", "box"], ["r-left", "excludeLeft", "box"],
   ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "num"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
 ];
+
+const poeText = (n: number) => n.toLocaleString("en-US");
+/** The limit line under the pay rules, and the inputs' maximums. */
+function showPayLimits(clamped = false) {
+  const lim = limitsFor(allowHigherPay);
+  $<HTMLInputElement>("r-rate").max = String(lim.rate);
+  $<HTMLInputElement>("r-bonus-amount").max = String(lim.bonus);
+  $<HTMLInputElement>("r-allow-higher").checked = allowHigherPay;
+  $("r-limit-note").textContent = (clamped ? "Lowered to the limit. " : "") + (allowHigherPay
+    ? `Higher pay is on: up to ${poeText(lim.rate)} per greedy and a ${poeText(lim.bonus)} bonus. That's the most the app ever pays.`
+    : `Up to ${poeText(lim.rate)} per greedy and a ${poeText(lim.bonus)} bonus. Need more? Tick "Allow higher pay".`);
+  $("r-limit-note").classList.toggle("warn", clamped);
+}
 
 /** Shows the current pay rules in the form. */
 function fillRules() {
@@ -1383,13 +1397,34 @@ function fillRules() {
 /** Fills the pay rules form and listens for changes (once, at start). */
 function bindRules() {
   fillRules();
+  showPayLimits();
+  $<HTMLInputElement>("r-allow-higher").addEventListener("change", async (ev) => {
+    const box = ev.currentTarget as HTMLInputElement;
+    if (box.checked) {
+      const h = PAY_LIMITS.higher;
+      const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus? That's far above a usual pillage, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
+      if (!ok) { box.checked = false; return; }
+    }
+    allowHigherPay = box.checked;
+    save("ivt_allow_higher_pay", allowHigherPay);
+    const clamped = overLimits(rules, allowHigherPay).length > 0;
+    rules = withinLimits(rules, allowHigherPay);
+    save("ivt_rules", rules);
+    fillRules();
+    showPayLimits(clamped);
+    renderPillage();
+  });
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
     input.addEventListener("change", () => {
-      if (kind === "num") { (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0)); input.value = String(rules[key]); }
+      if (kind === "num") (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0));
       else if (kind === "box") (rules as any)[key] = input.checked;
       else (rules as any)[key] = input.value;
+      const clamped = overLimits(rules, allowHigherPay).length > 0;
+      rules = withinLimits(rules, allowHigherPay);
+      if (kind === "num") input.value = String(rules[key]);
       save("ivt_rules", rules);
+      showPayLimits(clamped);
       renderPillage();
     });
   }
@@ -2379,13 +2414,22 @@ function renderManage() {
     const reasons = checkbox(myList.showReasons !== false);
     reasons.addEventListener("change", () => void listSettings({ showReasons: reasons.checked }));
     const members = el("ul", { className: "lists-rows" });
-    const paintMembers = () => members.replaceChildren(...(membersCache ?? []).map((m) => {
+    const removedRows = el("ul", { className: "lists-rows" });
+    const removedHead = el("b", { textContent: "Removed (can't rejoin with the link)" });
+    const paintMembers = () => {
+      const removed = (membersCache ?? []).filter((m) => m.role === "removed");
+      removedHead.hidden = removedRows.hidden = removed.length === 0;
+      removedRows.replaceChildren(...removed.map((m) => el("li", {},
+        el("span", { className: `lname${m.name ? "" : " quiet"}`, textContent: m.name ?? "Pirate not known" }),
+        btn("Let back in", () => void setMember(m.id, "allow", m.name)))));
+      members.replaceChildren(...(membersCache ?? []).filter((m) => m.role !== "removed").map((m) => {
       const role = document.createElement("select");
       for (const [value, text] of [["member", "Member"], ["editor", "Can edit"]]) { const o = document.createElement("option"); o.value = value; o.textContent = text; role.append(o); }
       role.value = m.role;
       role.addEventListener("change", () => void setMember(m.id, role.value));
-      return el("li", {}, el("span", { className: `lname${m.name ? "" : " quiet"}`, textContent: m.name ?? "Pirate not known yet" }), role, btn("Remove", () => void setMember(m.id, "remove")));
+      return el("li", {}, el("span", { className: `lname${m.name ? "" : " quiet"}`, textContent: m.name ?? "Pirate not known yet" }), role, btn("Remove", () => void setMember(m.id, "remove", m.name)));
     }));
+    };
     if (membersCache === null) void loadMembers().then(paintMembers);
     paintMembers();
     box.replaceChildren(
@@ -2396,7 +2440,8 @@ function renderManage() {
       labelWith("check", reasons, " Show the reasons to people who joined"),
       el("b", { textContent: "People in this list" }),
       members,
-      el("p", { className: "hint", textContent: "People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
+      removedHead, removedRows,
+      el("p", { className: "hint", textContent: "Someone you remove can't rejoin with the link until you let them back in. People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
       el("div", { className: "row" }, btn("Stop sharing", () => void stopSharing())));
     box.hidden = false;
   } else {
@@ -2476,10 +2521,14 @@ async function loadMembers() {
   membersCache = r && r.status === 200 ? r.data.members : [];
 }
 
-async function setMember(userId: string, role: string) {
+async function setMember(userId: string, role: string, name: string | null = null) {
   if (!myList.sharedId) return;
+  const who = name ?? "this person";
+  if (role === "remove" && !(await confirm(`Remove ${who} from your list? They stop seeing it and can't rejoin with the invitation link unless you let them back in.`, { title: "Remove from list", kind: "warning" }))) return;
   const r = await listsApi("POST", `/api/lists/${myList.sharedId}/members`, { userId, role }).catch(() => null);
   if (!r || r.status !== 200) { listsMsg(r ? errorOf(r) : "Couldn't reach the server.", true); return; }
+  if (role === "remove") listsMsg(`Removed ${who}. They can't rejoin with the link.`);
+  if (role === "allow") listsMsg(`${who === "this person" ? "They" : who} can join again with the invitation link.`);
   await loadMembers();
   renderManage();
 }
@@ -2643,6 +2692,29 @@ $("handoff-copy").addEventListener("click", async () => {
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
 let handoffIn: Handoff | null = null;
+const rulesText = (r: PayRules) => `${poeText(r.rate)} per greedy${r.bonusOn ? `, ${poeText(r.bonusAmount ?? 0)} top basher bonus` : ""}${r.cap ? `, at most ${poeText(r.cap)} each` : ""}`;
+/** Whether the code's pay rules can be used here: sensible, and within this PC's limits. */
+const handoffRulesProblem = (h: Handoff): string => {
+  if (!h.rules) return "Their pay rules can't be used (they're damaged or from an old version), so yours stay.";
+  const over = overLimits(h.rules, allowHigherPay);
+  return over.length ? `Their pay rules go over your limits (${over.join(", ")}), so yours stay. Turn on "Allow higher pay" first if you really want them.` : "";
+};
+/** Before "Take over": their rules beside yours, and who the code says is already paid. */
+function showHandoffDetails(h: Handoff) {
+  const problem = handoffRulesProblem(h);
+  const box = $<HTMLInputElement>("handoff-rules");
+  box.disabled = Boolean(problem);
+  if (problem) box.checked = false;
+  const paidList = Object.entries(h.paid).filter(([, n]) => n > 0);
+  const same = h.rules && rulesText(h.rules) === rulesText(rules);
+  $("handoff-details").textContent = [
+    h.rules ? `Their pay rules: ${rulesText(h.rules)}.${same ? " Same as yours." : ` Yours: ${rulesText(rules)}.`}` : "",
+    problem,
+    paidList.length ? `Marked as already paid: ${paidList.map(([p, n]) => `${p} ${poeText(n)}`).join(", ")}. These pirates won't be paid again up to that amount.` : "Nobody is marked as already paid.",
+  ].filter(Boolean).join(" ");
+  $("handoff-details").classList.toggle("warn", Boolean(problem) || (!!h.rules && !same));
+  $("handoff-details").hidden = false;
+}
 $("handoff-take").addEventListener("click", () => {
   $("handoff-give-panel").hidden = true;
   $("handoff-take-panel").hidden = false;
@@ -2655,12 +2727,15 @@ $("handoff-paste").addEventListener("input", async () => {
   if (!text.trim()) { $("handoff-preview").textContent = ""; return; }
   try {
     handoffIn = await readHandoffCode(text);
-    $("handoff-preview").textContent = describeHandoff(handoffIn);
+    // The name in a code is whatever its maker typed: say so (security audit M2)
+    $("handoff-preview").textContent = `Says it's from ${handoffIn.from}. ${describeHandoff(handoffIn)}`;
     $("handoff-preview").classList.remove("warn");
+    showHandoffDetails(handoffIn);
     $<HTMLButtonElement>("handoff-go").disabled = false;
   } catch (e) {
     $("handoff-preview").textContent = (e as Error).message;
     $("handoff-preview").classList.add("warn");
+    $("handoff-details").hidden = true;
   }
 });
 $("handoff-go").addEventListener("click", async () => {
@@ -2669,13 +2744,18 @@ $("handoff-go").addEventListener("click", async () => {
   if (mine && !(await confirm(`Replace your current pillage (${mine} ${mine === 1 ? "battle" : "battles"}) with ${handoffIn.from}'s?`, { title: "Take over a pillage", kind: "warning" }))) return;
   tracker.loadPillage(handoffIn.pillage);
   paid = mergePaid(paid, handoffIn.paid);
-  if ($<HTMLInputElement>("handoff-rules").checked) { rules = { ...DEFAULT_RULES, ...handoffIn.rules }; save("ivt_rules", rules); fillRules(); }
+  // Their rules only if they're sensible and within this PC's limits; otherwise yours stay (security audit M2)
+  const rulesProblem = handoffRulesProblem(handoffIn);
+  const tookRules = $<HTMLInputElement>("handoff-rules").checked && !rulesProblem && handoffIn.rules;
+  if (tookRules) { rules = { ...handoffIn.rules! }; save("ivt_rules", rules); fillRules(); showPayLimits(); }
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage();
   renderPillage();
   $("handoff-take-panel").hidden = true;
   $<HTMLTextAreaElement>("handoff-paste").value = "";
-  $("pay-status").textContent = `Took over ${handoffIn.from}'s pillage. Pirates they paid show as Paid.`;
+  $("pay-status").textContent = `Took over ${handoffIn.from}'s pillage. Pirates they paid show as Paid.${rulesProblem ? ` ${rulesProblem}` : ""}`;
+  $<HTMLInputElement>("handoff-rules").disabled = false;
+  $("handoff-details").hidden = true;
   handoffIn = null;
 });
 $("handoff-take-close").addEventListener("click", () => { $("handoff-take-panel").hidden = true; });

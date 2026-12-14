@@ -1,6 +1,6 @@
 // Officer hand-off: one officer passes a pillage (battles, greedies, crew status, who's been paid,
 // pay rules) to the officer taking over, as a code they send each other. No server, no chat.
-import type { PayRules, Pillage } from "./pillage";
+import { parseRules, type PayRules, type Pillage } from "./pillage";
 
 export interface Handoff {
   v: 1;
@@ -8,8 +8,11 @@ export interface Handoff {
   at: number; // when the code was made
   pillage: Pillage;
   paid: Record<string, number>;
-  rules: PayRules;
+  rules: PayRules | null; // null: the code's pay rules weren't sensible (or used the old pot mode), so they're ignored
 }
+
+/** Most greedy hits one pirate can have in one battle for a code to be believed (security audit M2). */
+export const MAX_GREEDIES_PER_BATTLE = 99;
 
 const PREFIX = "IVT1-";
 const NAME = /^[A-Z][a-z]{1,18}(-(East|West))?$/; // a pirate's name
@@ -46,7 +49,7 @@ export async function readHandoffCode(code: string): Promise<Handoff> {
   if (h?.v !== 1 || typeof h.from !== "string" || typeof h.at !== "number") throw bad();
   const p = h.pillage;
   if (!p || !Array.isArray(p.battles) || p.battles.length > 300 || typeof p.crew !== "object" || p.crew === null) throw bad();
-  const count = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 10_000;
+  const count = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_GREEDIES_PER_BATTLE;
   for (const b of p.battles) {
     if (typeof b?.id !== "number" || typeof b.enemy !== "string" || b.enemy.length > 60 || !RESULTS.has(b.result)) throw bad();
     if (typeof b.greedies !== "object" || b.greedies === null) throw bad();
@@ -56,6 +59,9 @@ export async function readHandoffCode(code: string): Promise<Handoff> {
   if (typeof h.paid !== "object" || h.paid === null) throw bad();
   for (const [name, n] of Object.entries(h.paid)) if (!NAME.test(name) || typeof n !== "number" || n < 0 || n > 1e9) throw bad();
   if (typeof h.rules !== "object" || h.rules === null) throw bad();
+  // Pay rules are checked field by field; rules that don't make sense are dropped, not trusted
+  h.rules = parseRules(h.rules);
+  h.from = h.from.slice(0, 40);
   return h;
 }
 

@@ -23,13 +23,17 @@
 <p>Open <strong>Pay rules</strong> under the list.</p>
 <p><img src="/img/pay-rules.png" alt="Pay rules" loading="lazy"></p>
 <ul>
-<li><strong>How to pay</strong>: a set amount per greedy, or a total shared by greedies.</li>
+<li><strong>PoE per greedy</strong>: a set amount for each greedy hit.</li>
 <li><strong>Minimum greedies</strong> and <strong>most per pirate</strong>.</li>
 <li><strong>Count greedies from</strong>: won battles only, or all battles.</li>
 <li><strong>Skip</strong> pirates who were planked or left the ship.</li>
 <li><strong>Top basher bonus</strong>: extra pay for whoever has the most greedy hits, for <strong>the whole pillage</strong> or <strong>each battle</strong>. In a tie, everyone tied gets the full bonus, or they share it. The bonus is added on top of greedy pay.</li>
 </ul>
 <p>You (the officer) are never paid.</p>
+<h3 id="pay-limits">Pay limits</h3>
+<p>To stop mistakes (and tricks, see below), pay has limits: <strong>up to 5,000 PoE per greedy</strong> and a <strong>100,000 top basher bonus</strong>. Typing more lowers it to the limit.</p>
+<p>For an unusual pillage, tick <strong>Allow higher pay</strong>: the limits go up to <strong>15,000 per greedy</strong> and a <strong>500,000 bonus</strong>. That&#39;s the most the app ever pays. The switch is only for your PC: a hand-off code never turns it on for anyone else.</p>
+<p>The old &quot;share a total by greedies&quot; way of paying was removed in 1.5.6, because nobody used it. If you had it set, the app goes back to 5,000 per greedy.</p>
 <h2 id="paying">Paying</h2>
 <p><strong>Pay N pirates</strong> types <code>/pay Name amount</code> into the game for each pirate, one at a time, and waits for the game&#39;s &quot;Success&quot; line before the next. If the game asks you to confirm a payment, confirm it there.</p>
 <p>If the game says a pirate <strong>isn&#39;t online</strong>, they&#39;re marked <strong>Offline: not paid</strong> and left out of the next payments, so the button stops asking for them. When they&#39;re back, click <strong>Try again</strong> next to their name: they&#39;re included again with everything they&#39;re owed.</p>
@@ -42,6 +46,8 @@
 <li>You: <strong>Hand off this pillage</strong> (under the greedy list), then <strong>Copy the code</strong> and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who&#39;s been paid, and your pay rules. No chat.</li>
 <li>Them: <strong>Take over a pillage</strong>, paste the code, check the preview, and click <strong>Take over</strong>.</li>
 </ol>
+<p>The preview shows who the code <strong>says</strong> it&#39;s from (anyone can type any name in a code), their pay rules next to yours, and who it marks as already paid. Check those before taking over.</p>
+<p><strong>Use their pay rules too</strong> only works if their rules are within your <a href="#pay-limits">pay limits</a>. If they go over (for example, someone sends a code with a huge rate), your own rules stay and the app tells you why. A code can&#39;t change your limits.</p>
 <p><img src="/img/handoff-give.png" alt="Handing off a pillage" loading="lazy"></p>
 <p>From then on their app carries on counting from their own chat log. Pirates you already paid show as <strong>Paid</strong>, and <strong>Pay</strong> only pays what&#39;s still owed. It works mid-battle too.</p>
 <h2 id="after-the-pillage">After the pillage</h2>
