@@ -23,7 +23,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { BREAK_MS, REPORT_MS, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -613,7 +613,8 @@ function offerMode(mode: "pillage" | "smh") {
 
 // confirmed: the game wrote its segment-end line. Only then may gunners be paid automatically (1.5.7):
 // the clock alone kept "ending" segments after a run was over.
-interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean }
+// gunners: who was ticked when it ended (fixed pay counts segments from these).
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[] }
 interface HuntState {
   clock: HuntClock | null;
   startedAt: number | null;
@@ -625,9 +626,20 @@ interface HuntState {
   treasure: number;
   seenGunners: string[]; // left a gun this hunt (so they're aboard, even if they boarded before us)
   leftAt?: number | null; // we left the ship: the hunt is paused, not over (1.5.7)
+  payMode?: GunnerPayMode; // per segment (default) or a fixed amount when the hunt ends
+  fixed?: number;          // the fixed amount per gunner
+  minSegments?: number;    // segments gunned to get the fixed amount
 }
+
+/** The fixed gunner pay of a hunt that just ended: paid after it's in History (or by hand from its card). */
+interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
+  results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
+let huntBonus: HuntBonus | null = null;
+const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
-  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null });
+  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
+    payMode: keep?.payMode ?? "segment", fixed: keep?.fixed ?? GUNNER_DEFAULTS.fixed, minSegments: keep?.minSegments ?? GUNNER_DEFAULTS.minSegments });
+const fixedPay = () => hunt.payMode === "fixed";
 /** Away from the ship this long and the hunt really is over. */
 const LEFT_SHIP_ENDS_HUNT_MS = 30 * 60_000;
 const huntActive = () => !!hunt.clock || hunt.log.length > 0;
@@ -636,9 +648,17 @@ let syncKind: "segment" | "break" = "segment";
 let syncSegmentNo = 1;
 let payingGunners = false;
 const saveHunt = () => save(keyed("ivt_hunt"), hunt);
-function loadHunt() { hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) }; }
+function loadHunt() {
+  hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) };
+  huntBonus = load<HuntBonus | null>(keyed("ivt_hunt_bonus"), null);
+  if (huntBonus?.done) huntBonus = null;
+}
 
-/** Names seen in the log (boarding, guns and other stations, vessel chat): suggestions for "Add a pirate". */
+/**
+ * Names seen aboard this ship (boarding, guns and other stations, greedies, chat said aboard): suggestions
+ * for "Add a pirate". Someone who leaves or is planked is forgotten, and boarding another ship starts over:
+ * it used to suggest anyone the log had ever named (applicants, people paid or talking in port, old ships).
+ */
 const namesSeen = new Map<string, number>();
 function sawName(pirate: string) {
   if (pirate.toLowerCase() === client?.pirate.toLowerCase()) return;
@@ -703,6 +723,7 @@ function dropSeenGunner(pirate: string) {
 /** Suggestions for "Add a pirate": names seen in the log that aren't in the gunner list yet, newest first. */
 function renderGunnerNames(listedNames?: string[]) {
   const listed = new Set((listedNames ?? [...hunt.gunners, ...hunt.seenGunners, ...aboardNow(crew).map((m) => m.pirate)]).map((n) => n.toLowerCase()));
+  for (const m of gone(crew)) listed.add(m.pirate.toLowerCase()); // left or planked: not aboard
   $("gunner-names").replaceChildren(...[...namesSeen.keys()].reverse().filter((n) => !listed.has(n.toLowerCase()))
     .map((n) => el("option", { value: n })));
 }
@@ -715,8 +736,8 @@ function segmentEnded(segment: number, confirmed: boolean) {
     if (confirmed && !known.confirmed) { known.confirmed = true; saveHunt(); maybeAutoPay(segment); }
     return;
   }
-  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed });
-  hunt.pending = segment;
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners() });
+  if (!fixedPay()) hunt.pending = segment; // fixed pay: nothing to pay until the hunt ends
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
   maybeAutoPay(segment);
@@ -726,12 +747,54 @@ function segmentEnded(segment: number, confirmed: boolean) {
 /** Automatic gunner pay: only for a segment the game itself said had ended. */
 function maybeAutoPay(segment: number) {
   const entry = hunt.log.find((l) => l.segment === segment);
-  if (!hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
+  if (fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
   whenFree("gunner pay", () => void payGunners(segment, false));
 }
 
 function currentAmount(): number {
-  return hunt.amount > 0 ? hunt.amount : 5000;
+  return Math.min(hunt.amount > 0 ? hunt.amount : GUNNER_DEFAULTS.segment, gunnerLimits(allowHigherPay).segment);
+}
+
+/** Fixed gunner pay, once the hunt is over: one /pay each, checked against the game's "Success" lines. */
+async function payBonus(manual: boolean) {
+  const b = huntBonus;
+  if (!b || b.done || paying || payingGunners) return;
+  const who = b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p));
+  if (!who.length) return;
+  if (!manual && (await isIdle())) { $("paycard-status").textContent = "Not paid automatically: you've been away from the keyboard. Use Pay when you're back."; return; }
+  const amount = Math.min(b.amount, gunnerLimits(allowHigherPay).fixed);
+  const okBefore = b.results.filter((r) => r.ok).length;
+  payingGunners = true;
+  paying = true;
+  $("paycard-status").textContent = "Paying…";
+  renderHunt();
+  for (const pirate of who) {
+    if (huntBonus !== b) break; // Undo or Don't pay meanwhile
+    try {
+      await gameCommand({ kind: "pay", pirate, amount }, false);
+      const result = await waitForPayment(pirate, amount);
+      b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: result.ok, note: result.note }];
+    } catch (e) {
+      b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e) }];
+      noteError("gunner pay", String(e));
+      break;
+    }
+    saveHuntBonus();
+    renderHunt();
+  }
+  payingGunners = false;
+  paying = false;
+  const ok = b.results.filter((r) => r.ok);
+  // History: add what was paid to that hunt's gunner pay
+  const entry = historyEntries.find((h) => h.kind === "hunt" && h.endedAt === b.endedAt);
+  if (entry && entry.kind === "hunt" && ok.length > okBefore) { entry.gunnerPay = (entry.gunnerPay ?? 0) + (ok.length - okBefore) * amount; save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  if (ok.length === b.pirates.length) b.done = true;
+  $("paycard-status").textContent = b.done ? "" : "Not everyone was paid. Pay tries the rest again.";
+  noteAway("hunt", `Hunt pay: paid ${ok.length} ${ok.length === 1 ? "gunner" : "gunners"} ${poe(amount)} each`);
+  if (b.done) $("hunt-over-text").textContent += ` Gunners paid: ${ok.map((r) => r.pirate).join(", ")}, ${poe(amount)} each.`;
+  saveHuntBonus();
+  if (b.done) huntBonus = null;
+  renderHunt();
 }
 
 async function payGunners(segment: number, manual: boolean) {
@@ -781,12 +844,13 @@ const HUNT_UNDO_MS = 10 * 60_000;
  * The hunt is over: the booty was divided, the voyage changed, a ferry, 30 minutes off the ship, the
  * mode switched back, or "End this hunt". It goes to History, and a card says so, with Undo.
  */
-function finishHunt(reason = "Hunt ended") {
+function finishHunt(reason = "Hunt ended", byGame = false) {
   if (!hunt.startedAt && !hunt.log.length && !hunt.clock) return;
+  const endedAt = Date.now();
   let entry: HistoryEntry | null = null;
   if (hunt.log.length) {
     entry = {
-      kind: "hunt", endedAt: Date.now(),
+      kind: "hunt", endedAt,
       minutes: hunt.startedAt ? Math.round((Date.now() - hunt.startedAt) / 60_000) : null,
       segments: hunt.log.length, treasure: hunt.treasure,
       gunnerPay: hunt.log.reduce((s, l) => s + l.results.filter((r) => r.ok).length * l.amount, 0),
@@ -794,6 +858,17 @@ function finishHunt(reason = "Hunt ended") {
     addHistory(entry);
   }
   huntUndo = { hunt: structuredClone(hunt), entry, until: Date.now() + HUNT_UNDO_MS };
+  // Fixed gunner pay: due now, to everyone with the minimum segments. Paid by itself only when the game
+  // ended the hunt (the division or a voyage change), never for a hunt the officer ended or walked away from.
+  if (fixedPay() && hunt.log.length && !huntBonus) {
+    const r = fixedPayout(hunt.log, hunt.minSegments ?? 1);
+    const amount = Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, gunnerLimits(allowHigherPay).fixed);
+    if (r.paid.length) {
+      huntBonus = { amount, pirates: r.paid, short: r.short, min: r.min, results: [], endedAt };
+      saveHuntBonus();
+      if (hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
+    }
+  }
   const segs = hunt.log.length;
   $("hunt-over-text").textContent = `${reason}. Hunt over: ${segs} ${segs === 1 ? "segment" : "segments"}${hunt.treasure ? `, ${poe(hunt.treasure)} PoE treasure` : ""}.${entry ? " Saved to History." : ""}`;
   $("hunt-over").hidden = false;
@@ -808,6 +883,7 @@ function undoFinishHunt() {
   if (!huntUndo || Date.now() > huntUndo.until) { $("hunt-over").hidden = true; return; }
   const i = huntUndo.entry ? historyEntries.indexOf(huntUndo.entry) : -1;
   if (i >= 0) { historyEntries.splice(i, 1); save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  if (huntBonus && !huntBonus.results.length) { huntBonus = null; saveHuntBonus(); } // not paid yet: it waits for the real end
   hunt = { ...huntUndo.hunt, leftAt: null, clock: aboard === NOT_ABOARD ? null : huntUndo.hunt.clock };
   huntUndo = null;
   $("hunt-over").hidden = true;
@@ -884,17 +960,27 @@ function renderHunt() {
   if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
   renderGunnerNames(names);
 
-  const amountSel = $<HTMLSelectElement>("gunner-amount");
-  const preset = ["5000", "7000", "10000"].includes(String(hunt.amount));
-  if (document.activeElement !== amountSel) amountSel.value = preset ? String(hunt.amount) : "custom";
-  $("gunner-custom-row").hidden = preset;
-  $<HTMLInputElement>("gunner-auto").checked = hunt.auto;
+  renderGunnerPayRules();
 
   // Pay card for the segment that just ended.
   const card = $("hunt-paycard");
   const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
-  card.hidden = !pending;
-  if (pending) {
+  card.hidden = !pending && !huntBonus;
+  $("paycard-skip").textContent = huntBonus ? "Don't pay" : "Skip this segment";
+  if (huntBonus) {
+    // The fixed pay of the hunt that just ended
+    const b = huntBonus;
+    const left = b.pirates.filter((p) => !b.results.some((r) => r.ok && r.pirate === p.pirate));
+    const failed = b.results.filter((r) => !r.ok);
+    $("paycard-title").textContent = "Hunt over: gunner pay";
+    $("paycard-who").textContent = `Pay ${left.map((p) => `${p.pirate} (${p.segments})`).join(", ")} ${poe(b.amount)} each (${poe(b.amount * left.length)} PoE). In brackets: segments gunned.`;
+    $("paycard-note").textContent = [
+      b.short.length ? `Not paid, fewer than ${b.min} segments: ${b.short.map((p) => `${p.pirate} (${p.segments})`).join(", ")}.` : "",
+      failed.length ? `Didn't go through: ${failed.map((r) => r.pirate).join(", ")}.` : "",
+    ].filter(Boolean).join(" ");
+    $<HTMLButtonElement>("paycard-pay").disabled = !left.length || payingGunners || paying;
+    $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${left.length} ${left.length === 1 ? "gunner" : "gunners"}`;
+  } else if (pending) {
     const who = payableGunners();
     $("paycard-title").textContent = `Segment ${pending.segment} ended`;
     $("paycard-who").textContent = who.length
@@ -911,7 +997,8 @@ function renderHunt() {
     const bad = l.results.filter((r) => !r.ok);
     const text = l.skipped ? `Segment ${l.segment}: not paid` : l.results.length
       ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}`
-      : `Segment ${l.segment}: waiting to pay`;
+      : hunt.pending === l.segment ? `Segment ${l.segment}: waiting to pay`
+      : `Segment ${l.segment}: ${l.gunners?.length ? `gunned by ${l.gunners.join(", ")}` : "no gunners ticked"}`;
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
@@ -1459,6 +1546,55 @@ function showPayLimits(clamped = false) {
   $("r-limit-note").classList.toggle("warn", clamped);
 }
 
+/**
+ * "Allow higher pay": one switch for greedies and gunners, in the Pillage pay rules and the Hunt tab.
+ * Turning it on asks first; turning it off lowers anything above the normal limits.
+ */
+async function setAllowHigherPay(box: HTMLInputElement) {
+  if (box.checked) {
+    const h = PAY_LIMITS.higher, g = GUNNER_LIMITS.higher;
+    const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus, and gunner pay up to ${poeText(g.segment)} per segment or ${poeText(g.fixed)} for a hunt? That's far above usual, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
+    if (!ok) { box.checked = false; return; }
+  }
+  allowHigherPay = box.checked;
+  save("ivt_allow_higher_pay", allowHigherPay);
+  const clamped = overLimits(rules, allowHigherPay).length > 0;
+  rules = withinLimits(rules, allowHigherPay);
+  save("ivt_rules", rules);
+  fillRules();
+  showPayLimits(clamped);
+  renderPillage();
+  const lim = gunnerLimits(allowHigherPay);
+  const huntClamped = hunt.amount > lim.segment || (hunt.fixed ?? 0) > lim.fixed;
+  hunt.amount = Math.min(hunt.amount, lim.segment);
+  hunt.fixed = Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, lim.fixed);
+  saveHunt();
+  renderGunnerPayRules(huntClamped);
+}
+
+/** The Hunt tab's gunner pay rules: the switch, the typed amounts, the limit line. */
+function renderGunnerPayRules(clamped = false, invalid = false) {
+  const fixed = fixedPay();
+  $("gmode-segment").classList.toggle("on", !fixed);
+  $("gmode-fixed").classList.toggle("on", fixed);
+  $("gunner-amount-row").hidden = fixed;
+  $("gunner-fixed-row").hidden = !fixed;
+  $("gunner-min-row").hidden = !fixed;
+  const amount = $<HTMLInputElement>("gunner-amount"), fixedBox = $<HTMLInputElement>("gunner-fixed"), min = $<HTMLInputElement>("gunner-min");
+  if (document.activeElement !== amount) amount.value = poe(currentAmount());
+  if (document.activeElement !== fixedBox) fixedBox.value = poe(Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, gunnerLimits(allowHigherPay).fixed));
+  if (document.activeElement !== min) min.value = String(hunt.minSegments ?? GUNNER_DEFAULTS.minSegments);
+  $<HTMLInputElement>("g-allow-higher").checked = allowHigherPay;
+  $<HTMLInputElement>("gunner-auto").checked = hunt.auto;
+  $("gunner-auto-text").textContent = fixed ? "Pay automatically when the hunt ends" : "Pay automatically at every break";
+  const lim = gunnerLimits(allowHigherPay);
+  const note = $("gunner-limit-note");
+  note.textContent = (invalid ? "Type an amount in PoE, like 5,000. " : clamped ? "Lowered to the limit. " : "") + (fixed
+    ? `Up to ${poe(lim.fixed)} per gunner.${allowHigherPay ? "" : ` Need more? Tick "Allow higher pay".`} Paid when the booty is divided or the ship changes voyage.`
+    : `Up to ${poe(lim.segment)} per gunner each segment.${allowHigherPay ? "" : ` Need more? Tick "Allow higher pay".`}`);
+  note.classList.toggle("warn", clamped || invalid);
+}
+
 /** Shows the current pay rules in the form. */
 function fillRules() {
   for (const [id, key, kind] of RULE_FIELDS) {
@@ -1471,22 +1607,7 @@ function fillRules() {
 function bindRules() {
   fillRules();
   showPayLimits();
-  $<HTMLInputElement>("r-allow-higher").addEventListener("change", async (ev) => {
-    const box = ev.currentTarget as HTMLInputElement;
-    if (box.checked) {
-      const h = PAY_LIMITS.higher;
-      const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus? That's far above a usual pillage, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
-      if (!ok) { box.checked = false; return; }
-    }
-    allowHigherPay = box.checked;
-    save("ivt_allow_higher_pay", allowHigherPay);
-    const clamped = overLimits(rules, allowHigherPay).length > 0;
-    rules = withinLimits(rules, allowHigherPay);
-    save("ivt_rules", rules);
-    fillRules();
-    showPayLimits(clamped);
-    renderPillage();
-  });
+  $<HTMLInputElement>("r-allow-higher").addEventListener("change", (ev) => void setAllowHigherPay(ev.currentTarget as HTMLInputElement));
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
     input.addEventListener("change", () => {
@@ -1730,6 +1851,7 @@ function startBattleDamage(shipType: string, enemy: string) {
 
 function setAboard(next: Aboard) {
   if (next.vessel === aboard.vessel && next.crew === aboard.crew) return;
+  if (next.vessel !== aboard.vessel) namesSeen.clear(); // another ship (or none): its people aren't here
   aboard = next;
   // Back on a ship after leaving mid-hunt: carry on, but the clock needs the game's counter again.
   if (hunt.leftAt && next !== NOT_ABOARD && (next.vessel || next.crew)) { hunt.leftAt = null; hunt.clock = null; saveHunt(); renderHunt(); }
@@ -1948,7 +2070,8 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
-      if ("pirate" in event && event.kind !== "tell" && (event.kind !== "chat" || event.channel === "say")) sawName(event.pirate);
+      if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);
+      if (event.kind === "left" || event.kind === "planked") namesSeen.delete([...namesSeen.keys()].find((n) => n.toLowerCase() === event.pirate.toLowerCase()) ?? "");
       switch (event.kind) {
         case "applied":
         case "boarded": {
@@ -1985,12 +2108,12 @@ async function readLog() {
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
           break;
         case "pillageStart":
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging");
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging", true);
           if (!catchingUp && settings.mode === "smh") offerMode("pillage");
           break;
         case "voyageChange":
           // "This vessel is now Evading." and the like: the hunt is over (it used to keep counting segments).
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`);
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`, true);
           break;
         // Hunt clock: timed by the time written on the line, not when we read it.
         case "treasure":
@@ -2028,7 +2151,7 @@ async function readLog() {
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided");
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":
         case "payFailed":
@@ -2963,8 +3086,11 @@ $("hunt-started").addEventListener("click", () => {
   saveHunt();
   renderHunt();
 });
-$("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending, true); });
-$("paycard-skip").addEventListener("click", () => { if (hunt.pending !== null) skipSegment(hunt.pending); });
+$("paycard-pay").addEventListener("click", () => { if (huntBonus) void payBonus(true); else if (hunt.pending !== null) void payGunners(hunt.pending, true); });
+$("paycard-skip").addEventListener("click", () => {
+  if (huntBonus) { if (payingGunners) return; huntBonus = null; saveHuntBonus(); $("paycard-status").textContent = ""; renderHunt(); return; }
+  if (hunt.pending !== null) skipSegment(hunt.pending);
+});
 const addGunner = () => {
   const n = $<HTMLInputElement>("gunner-add").value.trim();
   if (!/^[A-Za-z]+(?:-(?:East|West))?$/.test(n)) return;
@@ -2977,17 +3103,25 @@ const addGunner = () => {
 $("gunner-add-btn").addEventListener("click", addGunner);
 $("gunner-add").addEventListener("focus", () => renderGunnerNames()); // names seen since the list was drawn
 $("gunner-add").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") addGunner(); });
-$<HTMLSelectElement>("gunner-amount").addEventListener("change", (e) => {
-  const v = (e.target as HTMLSelectElement).value;
-  if (v !== "custom") hunt.amount = Number(v);
-  $("gunner-custom-row").hidden = v !== "custom";
-  saveHunt();
-  renderHunt();
-});
-$<HTMLInputElement>("gunner-custom").addEventListener("change", (e) => {
+// Gunner pay rules: per segment or fixed, typed amounts within the limits
+for (const mode of ["segment", "fixed"] as const) {
+  $(`gmode-${mode}`).addEventListener("click", () => { hunt.payMode = mode; saveHunt(); renderHunt(); });
+}
+for (const [id, mode] of [["gunner-amount", "segment"], ["gunner-fixed", "fixed"]] as const) {
+  const input = $<HTMLInputElement>(id);
+  input.addEventListener("change", () => {
+    const r = gunnerAmount(input.value, mode, allowHigherPay);
+    if (r) { if (mode === "segment") hunt.amount = r.value; else hunt.fixed = r.value; saveHunt(); }
+    renderGunnerPayRules(r?.clamped ?? false, !r);
+  });
+  input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") input.blur(); });
+}
+$<HTMLInputElement>("gunner-min").addEventListener("change", (e) => {
   const v = Math.floor(Number((e.target as HTMLInputElement).value));
-  if (v > 0) { hunt.amount = v; saveHunt(); renderHunt(); }
+  if (v >= 1 && v <= 99) { hunt.minSegments = v; saveHunt(); }
+  renderGunnerPayRules();
 });
+$<HTMLInputElement>("g-allow-higher").addEventListener("change", (ev) => void setAllowHigherPay(ev.currentTarget as HTMLInputElement));
 $<HTMLInputElement>("gunner-auto").addEventListener("change", (e) => { hunt.auto = (e.target as HTMLInputElement).checked; saveHunt(); });
 $("hunt-end").addEventListener("click", async () => {
   if (!(await confirm("End this hunt? It's added to History and the segment clock stops.", { title: "End hunt", kind: "info" }))) return;

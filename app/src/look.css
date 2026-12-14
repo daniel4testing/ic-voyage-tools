@@ -441,3 +441,10 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .new-pillage-row .hint { margin: 0; font-size: 0.8rem; }
 .secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
 .secondary.small-btn.danger:hover { background: #4a2a26 !important; color: #ffd0c4 !important; }
+
+/* beta.9: gunner pay rules in the Hunt tab */
+.gunner-pay .seg { margin-bottom: 0.5rem; }
+.gunner-pay input[type="text"] { width: 9rem; }
+.gunner-pay .inline { display: flex; align-items: center; gap: 0.4rem; }
+.gunner-pay #gunner-min { width: 4rem; }
+.gunner-pay .hint.warn { color: #f4a492; }

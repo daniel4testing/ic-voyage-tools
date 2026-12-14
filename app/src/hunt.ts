@@ -138,3 +138,39 @@ export const mmss = (ms: number) => {
   const s = Math.ceil(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+// ---------- Gunner pay rules ----------
+
+/** Per segment: each ticked gunner is paid at every break. Fixed: one amount each when the hunt ends. */
+export type GunnerPayMode = "segment" | "fixed";
+export const GUNNER_DEFAULTS = { segment: 5_000, fixed: 50_000, minSegments: 1 };
+/** Soft caps like the greedy pay rules; "Allow higher pay" (the same switch) raises them. */
+export const GUNNER_LIMITS = { normal: { segment: 20_000, fixed: 200_000 }, higher: { segment: 50_000, fixed: 1_000_000 } };
+export const gunnerLimits = (allowHigher: boolean) => (allowHigher ? GUNNER_LIMITS.higher : GUNNER_LIMITS.normal);
+
+/** A typed amount: whole PoE, at least 1, at most the limit. Null when it isn't a number. */
+export function gunnerAmount(text: string | number, mode: GunnerPayMode, allowHigher: boolean): { value: number; clamped: boolean } | null {
+  const n = Math.floor(Number(String(text).replace(/[,\s]/g, "")));
+  if (!Number.isFinite(n) || n < 1) return null;
+  const max = gunnerLimits(allowHigher)[mode];
+  return n > max ? { value: max, clamped: true } : { value: n, clamped: false };
+}
+
+/** How many segments each pirate was ticked as a gunner for, most first. */
+export function segmentsGunned(log: { gunners?: string[]; skipped?: boolean }[]): { pirate: string; segments: number }[] {
+  const count = new Map<string, { pirate: string; segments: number }>();
+  for (const l of log) for (const k of new Set((l.gunners ?? []).map((g) => g.toLowerCase()))) {
+    const g = l.gunners!.find((x) => x.toLowerCase() === k)!;
+    const c = count.get(k) ?? { pirate: g, segments: 0 };
+    c.segments++;
+    count.set(k, c);
+  }
+  return [...count.values()].sort((a, b) => b.segments - a.segments || a.pirate.localeCompare(b.pirate));
+}
+
+/** Fixed pay: who gunned at least `min` segments gets it; the rest are listed as not paid. */
+export function fixedPayout(log: { gunners?: string[] }[], min: number) {
+  const all = segmentsGunned(log);
+  const need = Math.max(1, Math.floor(min) || 1);
+  return { paid: all.filter((g) => g.segments >= need), short: all.filter((g) => g.segments < need), min: need };
+}

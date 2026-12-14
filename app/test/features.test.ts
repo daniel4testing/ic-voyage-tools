@@ -4,6 +4,7 @@ import { addHit, damageMessage, newDamage, sideView, undoHit } from "../src/dama
 import { shipById, shipFromLogType, shipImageUrl } from "../src/ships";
 import { parseLine } from "../src/logparse";
 import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Pillage } from "../src/pillage";
+import { fixedPayout, gunnerAmount, segmentsGunned } from "../src/hunt";
 
 const feed = (t: PillageTracker, lines: string[]) => lines.forEach((l) => t.line(parseLine(l)));
 
@@ -657,5 +658,25 @@ describe("voyage changes (1.5.7)", () => {
     expect(parseLine("[15:28:10] This vessel has been designated battle ready. Any officer in the crew may now sail her into sinking blockades, flotillas, and sea monster encounters.")).toBeNull();
     // Chat can't fake it
     expect(parseLine('[15:28:10] Asterius says, "This vessel is now Evading."')?.kind).not.toBe("voyageChange");
+  });
+});
+
+describe("gunner pay rules", () => {
+  it("typed amounts: commas allowed, at least 1, soft caps per rule", () => {
+    expect(gunnerAmount("7,500", "segment", false)).toEqual({ value: 7500, clamped: false });
+    expect(gunnerAmount("0", "segment", false)).toBeNull();
+    expect(gunnerAmount("abc", "fixed", false)).toBeNull();
+    expect(gunnerAmount("500000", "segment", false)).toEqual({ value: 20000, clamped: true });
+    expect(gunnerAmount("500000", "fixed", false)).toEqual({ value: 200000, clamped: true });
+    expect(gunnerAmount("500000", "fixed", true)).toEqual({ value: 500000, clamped: false });
+    expect(gunnerAmount("5000000", "fixed", true)).toEqual({ value: 1000000, clamped: true });
+  });
+  it("fixed pay goes to gunners with the minimum segments", () => {
+    const log = [{ gunners: ["Freaper", "Ohfroggyone"] }, { gunners: ["Freaper", "freaper"] }, { gunners: ["Freaper", "Late"] }, {}];
+    expect(segmentsGunned(log)).toEqual([{ pirate: "Freaper", segments: 3 }, { pirate: "Late", segments: 1 }, { pirate: "Ohfroggyone", segments: 1 }]);
+    const r = fixedPayout(log, 2);
+    expect(r.paid.map((g) => g.pirate)).toEqual(["Freaper"]);
+    expect(r.short.map((g) => g.pirate)).toEqual(["Late", "Ohfroggyone"]);
+    expect(fixedPayout(log, 0).min).toBe(1);
   });
 });

@@ -44,7 +44,8 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   // Tick two gunners (Gingervitus is only a backup today), 7,000 each.
   await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
   await page.locator("#gunner-list label", { hasText: "Jackley" }).click();
-  await page.selectOption("#gunner-amount", "7000");
+  await page.fill("#gunner-amount", "7,000");
+  await page.locator("#gunner-amount").blur();
 
   // The segment ends: the duty report, then the break; the pay card appears.
   await page.clock.runFor(21_000);

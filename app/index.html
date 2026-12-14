@@ -287,12 +287,22 @@
       <div class="head-q"><h2 data-icon="pirate">Gunners</h2><button class="qhelp" data-help="smh#gunner-pay" aria-label="Help: gunner pay" title="How does this work?"></button></div>
       <ul id="gunner-list" class="gunners"></ul>
       <div class="row add-gunner"><input id="gunner-add" type="text" placeholder="Add a pirate (type to search)" maxlength="40" aria-label="Add a gunner" list="gunner-names" autocomplete="off"><datalist id="gunner-names"></datalist><button id="gunner-add-btn" class="secondary small-btn">Add</button></div>
-      <div class="form">
-        <label>Pay per gunner, each segment
-          <select id="gunner-amount"><option value="5000">5,000</option><option value="7000">7,000</option><option value="10000">10,000</option><option value="custom">Other…</option></select>
+      <div class="form gunner-pay">
+        <div class="seg" role="group" aria-label="How gunners are paid">
+          <button id="gmode-segment" class="on">Per segment</button><button id="gmode-fixed">Fixed for the hunt</button>
+        </div>
+        <label id="gunner-amount-row">Pay per gunner, each segment
+          <input id="gunner-amount" type="text" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false" placeholder="5,000">
         </label>
-        <label id="gunner-custom-row" hidden>Amount <input id="gunner-custom" type="number" min="1" step="500"></label>
-        <label class="check"><input id="gunner-auto" type="checkbox"> Pay automatically at every break</label>
+        <label id="gunner-fixed-row" hidden>Pay per gunner, once when the hunt ends
+          <input id="gunner-fixed" type="text" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false" placeholder="50,000">
+        </label>
+        <label id="gunner-min-row" hidden>Only gunners with at least
+          <span class="inline"><input id="gunner-min" type="number" min="1" max="99" step="1" autocomplete="off"> segments gunned</span>
+        </label>
+        <p id="gunner-limit-note" class="hint keep"></p>
+        <label class="check"><input id="g-allow-higher" type="checkbox"> Allow higher pay</label>
+        <label class="check"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
       </div>
       <h2 data-icon="hourglass">This hunt</h2>
       <ol id="hunt-log" class="hunt-log"></ol>

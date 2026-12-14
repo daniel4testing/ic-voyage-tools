@@ -14,13 +14,20 @@ If it ever looks off, click **Segment started now** the moment the game's next s
 
 ## Gunner pay
 
-Tick who's gunning, and choose the pay per segment (5,000, 7,000, 10,000 or another amount). At each break, a card offers to pay them:
+Tick who's gunning, then choose how they're paid:
+
+- **Per segment**: an amount for each gunner at every break (5,000 to start; type any amount). At each break, a card offers to pay them.
+- **Fixed for the hunt**: one amount for each gunner when the hunt ends (50,000 to start). Set **Only gunners with at least … segments gunned** to leave out anyone who only gunned a segment or two. The app counts, for each pirate, the segments they were ticked when the segment ended.
 
 ![Paying gunners at a break](img/hunt-pay.png)
 
-The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests names from your chat log.
+The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
-Or tick **Pay automatically at every break**. It only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
+### Gunner pay limits
+
+Like greedy pay, gunner pay has limits: **up to 20,000 per segment** or **200,000 for a hunt**. Typing more lowers it to the limit. **Allow higher pay** (the same switch as in the Pillage pay rules) raises them to 50,000 and 1,000,000.
+
+Or tick **Pay automatically** (at every break, or when the hunt ends for a fixed amount). A fixed amount is only paid by itself when the game ends the hunt (the booty division, or the ship changing voyage). If you end the hunt yourself, or it ends after you've been off the ship for 30 minutes, the pay card shows and you click Pay (or Don't pay). Per segment, it only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
 
 ## When the hunt ends
 
