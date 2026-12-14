@@ -659,3 +659,18 @@ describe("voyage changes (1.5.7)", () => {
     expect(parseLine('[15:28:10] Asterius says, "This vessel is now Evading."')?.kind).not.toBe("voyageChange");
   });
 });
+describe("crew list across leaving and boarding (1.5.9)", () => {
+  const at = (s: string) => `[20:00:${s}] `;
+  it("going back aboard the same ship carries on; another ship or a ferry starts over; a log-in keeps it", async () => {
+    const { crewFromLines, aboardNow, nextCrew } = await import("../src/crew");
+    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Freaper has come aboard.", at("02") + "Ohfroggyone has come aboard."]);
+    expect(aboardNow(crew).map((m) => m.pirate)).toEqual(["Freaper", "Ohfroggyone"]);
+    expect(crew.vessel).toBe("Misty Roach");
+    const back = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("10") + "Going aboard the Misty Roach...")!);
+    expect(aboardNow(back)).toHaveLength(2);
+    expect(back.leftAt).toBeUndefined();
+    expect(aboardNow(nextCrew(crew, { kind: "session", time: "" }))).toHaveLength(2);
+    expect(aboardNow(nextCrew(crew, parseLine(at("20") + "Going aboard the Lunar Mummichog...")!))).toHaveLength(0);
+    expect(aboardNow(nextCrew(crew, parseLine(at("30") + "Ye hop on the ferry and are whisked away to Admiral Island.")!))).toHaveLength(0);
+  });
+});

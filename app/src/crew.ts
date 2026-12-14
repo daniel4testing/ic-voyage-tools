@@ -14,6 +14,8 @@ export interface Crew {
   members: Record<string, CrewMember>;
   jobbers: string[]; // took a job this voyage (the job line usually comes just before boarding)
   applicants?: Record<string, string>; // applied for the posted job (pirate → game time), until they board
+  vessel?: string;   // the ship this list is for: going back aboard it carries on
+  leftAt?: number;   // when we stepped off (ms): more than 30 minutes away and the list starts over
 }
 
 export const emptyCrew = (): Crew => ({ members: {}, jobbers: [], applicants: {} });
@@ -21,12 +23,15 @@ export const emptyCrew = (): Crew => ({ members: {}, jobbers: [], applicants: {}
 /** Updates the crew list from one log event. Returns the same object if nothing changed. */
 export function nextCrew(crew: Crew, e: LogEvent): Crew {
   switch (e.kind) {
-    case "goingAboard":
-    case "jobAccepted":
-    case "session":
+    case "goingAboard": {
+      // Back aboard the same ship (stepped off for a minute, or a crash): carry on. Another ship: a fresh list.
+      // (1.5.9: every boarding, log-in or leaving the ship used to wipe it.)
+      if (crew.vessel && crew.vessel.toLowerCase() === e.vessel.toLowerCase()) return crew.leftAt ? { ...crew, leftAt: undefined } : crew;
+      return { ...emptyCrew(), vessel: e.vessel };
+    }
     case "ferry":
-      // A new ship (or none): start a fresh list.
-      return Object.keys(crew.members).length || crew.jobbers.length || Object.keys(crew.applicants ?? {}).length ? emptyCrew() : crew;
+      // Off to another island: a fresh list.
+      return Object.keys(crew.members).length || crew.jobbers.length || Object.keys(crew.applicants ?? {}).length || crew.vessel ? emptyCrew() : crew;
     case "applied":
       return { ...crew, applicants: { ...(crew.applicants ?? {}), [e.pirate]: e.time } };
     case "jobTaken": {
