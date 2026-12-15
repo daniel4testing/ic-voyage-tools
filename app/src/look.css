@@ -545,11 +545,11 @@ label.stack { display: grid; gap: 0.25rem; }
 /* Docked windows can be squeezed to 280 px (and 150% Windows scaling makes that common):
    the tab row must fit, and nothing may make the whole window scroll sideways. */
 html, body { overflow-x: hidden; }
-.tabs button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs button { white-space: nowrap; }
 @media (max-width: 320px) {
   .tabs { gap: 2px; padding-left: 5px; padding-right: 5px; }
   /* smaller text, same row height, so the Split enemy strip still lines up */
-  .tabs button { flex: 1 1 auto; font-size: 0.74rem; line-height: calc(0.86rem * 1.45); padding-left: 3px; padding-right: 3px; }
+  .tabs button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; line-height: calc(0.86rem * 1.45); padding-left: 3px; padding-right: 3px; }
 }
 /* A dropdown is never wider than its box (its longest option set its width before) */
 select { max-width: 100%; min-width: 0; }
@@ -575,3 +575,14 @@ select { max-width: 100%; min-width: 0; }
 .lists-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.6rem; row-gap: 0.1rem; }
 .lists-head .head-q { flex: 0 0 auto; }
 .lists-head #list { flex: 0 1 auto; min-width: 0; text-align: right; }
+/* Narrow windows: the shot buttons stay on one line ("Rock / edge" wrapped to two, making that row taller) */
+@media (max-width: 380px) {
+  .cmp-btn { white-space: nowrap; padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.9rem; }
+  .cmp-btn[data-icon]::before { width: 18px; height: 18px; margin-right: 0.25rem; }
+}
+/* Narrow windows: "Post to vessel chat" sits above its dropdown, so the choice is never cut ("When I press…") */
+@media (max-width: 360px) {
+  #tab-damage:not(.mode-wide) .post-mode { flex-wrap: wrap; row-gap: 0.25rem; white-space: normal; }
+  #tab-damage:not(.mode-wide) .post-mode select { flex: 1 1 100%; max-width: none; }
+  #tab-damage:not(.mode-wide) .post-row { align-items: flex-end; }
+}
