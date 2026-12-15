@@ -448,3 +448,15 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .gunner-pay .inline { display: flex; align-items: center; gap: 0.4rem; }
 .gunner-pay #gunner-min { width: 4rem; }
 .gunner-pay .hint.warn { color: #f4a492; }
+
+/* beta.9.4: the two compact cards are mirror images (Mollellie's feedback). The ship name always has its own
+   row under the picture: it used to sit beside it when short and drop below when long, so the cards differed.
+   And a card's rows keep their own height: the shorter card was being stretched, spacing its rows out. */
+.cmp-col { align-content: start; grid-template-columns: minmax(0, 1fr); }
+.cmp-mid .cmp-name { flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.82rem; line-height: 1.25; }
+/* One small type scale for the compact cards: 16 px headers, 14 px for the ship type, name and percentage,
+   11 px labels, plus the big damage numbers. Names upright; only "Not aboard" / "No battle" in italics. */
+.cmp-col .pick-btn .name, .cmp-mid .cmp-name, .cmp-col .bar .pct { font-size: 0.875rem; }
+.cmp-mid .cmp-name { font-style: normal; color: var(--parchment); }
+.cmp-mid .cmp-name.placeholder { font-style: italic; color: var(--salt); }
+.cmp-text .cmp-line small { font-size: 0.6875rem; }

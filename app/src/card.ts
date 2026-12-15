@@ -260,6 +260,7 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
         }
         const nm = col.side === "us" ? c.currentVessel : c.damage.enemyName;
         col.name.textContent = nm ?? (col.side === "us" ? (c.currentCrew ? `Jobbing: ${c.currentCrew}` : "Not aboard") : "No battle");
+        col.name.title = col.name.textContent; // long names are cut with "…": the full one on hover
         col.name.classList.toggle("placeholder", !nm);
         col.fill.style.width = `${Math.min(100, v.percent)}%`;
         col.fill.className = `fill${v.maxed ? " maxed" : v.percent >= 66 ? " warm" : ""}`;
