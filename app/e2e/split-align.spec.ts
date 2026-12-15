@@ -13,7 +13,7 @@ async function rows(page: Page) {
   });
 }
 
-for (const width of [300, 360, 460, 520])
+for (const width of [280, 300, 360, 460, 520])
   test(`cards line up at ${width} px`, async ({ browser }) => {
     const out: string[][] = [];
     for (const [path, label] of [["/", "main"], ["/enemy.html", "enemy"]] as const) {
@@ -25,6 +25,8 @@ for (const width of [300, 360, 460, 520])
       if (label === "main") await page.click("[data-tab=damage]");
       await page.waitForTimeout(400);
       out.push(await rows(page));
+      // Squeezed to 280 px when docked: neither window may scroll sideways
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       if (label === "enemy") await expect(page.locator("#enemy-title")).toHaveText("This pillage: 2 won · 1 lost");
       await page.close();
     }

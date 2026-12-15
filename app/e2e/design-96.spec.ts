@@ -9,7 +9,7 @@ const world = (layout: string) => ({ windows: [PENGYBR], signedIn: true, sharedL
   settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": C }), ivt_checklist_hidden: "1", ivt_layout: layout } });
 const inside = (outer: DOMRect, inner: DOMRect, slackRight = 0) => inner.left >= outer.left - 0.5 && inner.right <= outer.right - slackRight + 0.5;
 
-for (const width of [300, 360, 420])
+for (const width of [280, 300, 360, 420])
   for (const layout of ["compact", "split"])
     test(`score strip and tools fit at ${width} px (${layout})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

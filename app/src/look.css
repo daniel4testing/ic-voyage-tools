@@ -542,3 +542,36 @@ label.stack { display: grid; gap: 0.25rem; }
 .lm-share > * { min-width: 0; }
 #tab-damage.mode-wide .post-row .post-mode { width: auto; flex: 0 1 auto; justify-content: flex-start; }
 #tab-damage.mode-wide .post-row .post-mode select { max-width: 15rem; }
+/* Docked windows can be squeezed to 280 px (and 150% Windows scaling makes that common):
+   the tab row must fit, and nothing may make the whole window scroll sideways. */
+html, body { overflow-x: hidden; }
+.tabs button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 320px) {
+  .tabs { gap: 2px; padding-left: 5px; padding-right: 5px; }
+  /* smaller text, same row height, so the Split enemy strip still lines up */
+  .tabs button { flex: 1 1 auto; font-size: 0.74rem; line-height: calc(0.86rem * 1.45); padding-left: 3px; padding-right: 3px; }
+}
+/* A dropdown is never wider than its box (its longest option set its width before) */
+select { max-width: 100%; min-width: 0; }
+.form label, label:has(> select) { min-width: 0; max-width: 100%; }
+.add-gunner { display: flex; gap: 0.4rem; min-width: 0; }
+.add-gunner input { flex: 1 1 auto; min-width: 0; }
+.add-gunner button { flex: 0 0 auto; }
+/* Hunt sync row: wraps the Sync button under the switch when there's no room */
+.hunt-sync .row { flex-wrap: wrap; row-gap: 0.4rem; }
+.hunt-sync .row input { flex: 1 1 3.5rem; min-width: 3.5rem; }
+@media (max-width: 300px) {
+  #tab-damage:not(.mode-wide) .wl { padding-left: 0.3rem; padding-right: 1.05rem; column-gap: 0.25rem !important; }
+  #tab-damage:not(.mode-wide) .counter .lbl { font-size: 0.78rem; }
+  #tab-damage:not(.mode-wide) .counter button { width: 1.15rem; height: 1.2rem; font-size: 0.8rem; padding: 0; }
+  #tab-damage:not(.mode-wide) .counter b { min-width: 0.9rem; font-size: 1rem; text-align: center; }
+  #tab-damage:not(.mode-wide) .tools .tool { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.8rem; }
+}
+/* Narrow windows: two-word buttons may wrap rather than being cut, and the Blocklists count
+   moves under its heading instead of running into the "?" */
+@media (max-width: 320px) {
+  #tab-pillage .handoff-links .small-btn, .hunt-fix button { white-space: normal; line-height: 1.2; text-overflow: clip; }
+}
+.lists-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.6rem; row-gap: 0.1rem; }
+.lists-head .head-q { flex: 0 0 auto; }
+.lists-head #list { flex: 0 1 auto; min-width: 0; text-align: right; }
