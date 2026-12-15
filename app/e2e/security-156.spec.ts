@@ -34,7 +34,7 @@ test("M2: Phil's crafted hand-off code can't change pay rules, and the preview s
   await expect(page.locator("#pay-status")).toContainText("so yours stay");
   // Still our own 5,000 per greedy: Marrowind's 3 greedies are 15,000, not 150,000,000
   await page.locator("#rules summary").click();
-  await expect(page.locator("#r-rate")).toHaveValue("5000");
+  await expect(page.locator("#r-rate")).toHaveValue("5,000");
   await page.click("#gv-pillage");
   await expect(page.locator("#greedy-rows tr", { hasText: "Marrowind" })).toContainText("15,000");
   await expect(page.locator("#pay-btn")).toContainText("15,000");
@@ -49,7 +49,7 @@ test("M2: with higher pay on, a code within 15k / 500k is used; above that never
   await expect(page.locator("#handoff-details")).toContainText("Their pay rules: 12,000 per greedy, 300,000 top basher bonus. Yours: 5,000 per greedy.");
   await page.click("#handoff-go");
   await page.locator("#rules summary").click();
-  await expect(page.locator("#r-rate")).toHaveValue("12000");
+  await expect(page.locator("#r-rate")).toHaveValue("12,000");
   // 16k is over even the higher limit
   await page.click("#handoff-take");
   await page.fill("#handoff-paste", await craft(page, { ...rules, rate: 16_000 }));
@@ -62,18 +62,18 @@ test("M2: pay rules limits and the 'Allow higher pay' switch; pot mode is gone",
   await page.locator("#rules summary").click();
   await expect(page.locator("#r-mode")).toHaveCount(0);
   await expect(page.locator("#r-pot")).toHaveCount(0);
-  await expect(page.locator("#r-rate")).toHaveValue("5000");
+  await expect(page.locator("#r-rate")).toHaveValue("5,000");
   await expect(page.locator("#r-limit-note")).toContainText("Up to 5,000 per greedy and a 100,000 bonus");
   await page.fill("#r-rate", "20000"); await page.locator("#r-rate").blur();
-  await expect(page.locator("#r-rate")).toHaveValue("5000");
+  await expect(page.locator("#r-rate")).toHaveValue("5,000");
   await expect(page.locator("#r-limit-note")).toContainText("Lowered to the limit.");
   await page.check("#r-allow-higher"); // the fake dialog clicks OK
   await expect(page.locator("#r-limit-note")).toContainText("Higher pay is on: up to 15,000 per greedy and a 500,000 bonus");
   await page.fill("#r-rate", "20000"); await page.locator("#r-rate").blur();
-  await expect(page.locator("#r-rate")).toHaveValue("15000");
+  await expect(page.locator("#r-rate")).toHaveValue("15,000");
   // Turning it off brings the rules back within the normal limits
   await page.uncheck("#r-allow-higher");
-  await expect(page.locator("#r-rate")).toHaveValue("5000");
+  await expect(page.locator("#r-rate")).toHaveValue("5,000");
   expect(await page.evaluate(() => localStorage.getItem("ivt_allow_higher_pay"))).toBe("false");
 });
 

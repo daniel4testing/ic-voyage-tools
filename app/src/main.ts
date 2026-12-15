@@ -29,6 +29,8 @@ import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./sk
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 const poe = (n: number) => n.toLocaleString("en-US");
+/** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
+const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
 
 // ---------- Saved settings and state ----------
 
@@ -284,12 +286,12 @@ function renderCrew() {
     if (rates) name.append(rates);
     const action = el("td", { className: "num" });
     if (!listed) {
-      const b = el("button", { className: "link small", textContent: "Block" });
+      const b = el("button", { className: "secondary small-btn", textContent: "Block" });
       b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
       action.append(b);
     }
     return el("tr", { className: listed ? "listed" : "" }, name,
-      el("td", { className: "since", textContent: m.since }),
+      el("td", { className: "since", textContent: hm(m.since), title: m.since }),
       ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
   }));
@@ -303,14 +305,14 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(a.pirate);
     if (rates) name.append(rates);
-    return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: a.at }));
+    return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: hm(a.at), title: a.at }));
   }));
   $("crew-gone-wrap").hidden = left.length === 0;
   $("crew-gone-title").textContent = `Left or planked (${left.length})`;
   $("crew-gone").replaceChildren(...left.map((m) => el("tr", {},
     el("td", { textContent: m.pirate }),
     el("td", { textContent: m.status === "planked" ? "Planked" : "Left" }),
-    el("td", { className: "since", textContent: m.changedAt }))));
+    el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
 }
 
 // ---------- Changing the blocklist from the app ----------
@@ -1302,15 +1304,15 @@ function renderAlerts() {
       el("div", { className: "pirate", textContent: a.pirate }),
       el("div", { className: `what ${a.kind}`, textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job" }),
       el("div", { className: "reason", textContent: a.reason || "The list's owner shares names only." }),
-      el("div", { className: "meta" }, `${a.time} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.`,
+      el("div", { className: "meta", title: `${a.time} in game` }, `${hm(a.time)} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.`,
         ...(until ? [" ", el("span", { className: "temp", textContent: `Temporary, ${until}.` })] : [])),
     );
     if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
     const target = entry ? editableListFor(entry.pirate, entry.ocean) : null;
     if (entry && target) {
-      const edit = el("button", { className: "link small", textContent: "Edit reason" });
+      const edit = el("button", { className: "secondary small-btn", textContent: "Edit reason" });
       edit.addEventListener("click", () => openBlockForm({ mode: "reason", pirate: entry.pirate, ocean: entry.ocean, reason: entry.reason, list: target }));
-      const remove = el("button", { className: "link small", textContent: `Remove from ${listName(target)}` });
+      const remove = el("button", { className: "secondary small-btn", textContent: `Remove from ${listName(target)}` });
       remove.addEventListener("click", () => void removeFromBlocklist(target, entry.pirate, entry.ocean));
       li.append(el("div", { className: "card-actions" }, edit, remove));
     }
@@ -1412,13 +1414,13 @@ function checkUnconfirmedPlanks() {
 // ---------- Pillage and greedy pay ----------
 
 const RESULT_TEXT: Record<Battle["result"], string> = {
-  ongoing: "In progress", checking: "Ending…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
+  ongoing: "In progress", checking: "Counting greedies…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
 };
 
 type PayStatus = { state: "sending" | "waiting" | "failed" | "offline"; note?: string };
 /** "Try again" for a pirate who was offline: back in the next payment. */
 function tryAgain(pirate: string) {
-  const b = el("button", { className: "link small", textContent: "Try again" });
+  const b = el("button", { className: "secondary small-btn", textContent: "Try again" });
   b.addEventListener("click", () => { delete payStatus[pirate]; renderPillage(); });
   return b;
 }
@@ -1495,7 +1497,7 @@ function renderPillage() {
     const parts = [`${battles.length} ${battles.length === 1 ? "battle" : "battles"}`];
     if (counts("won")) parts.push(`${counts("won")} won`);
     if (counts("lost")) parts.push(`${counts("lost")} lost`);
-    summary = `Pillage since ${p.startedAt ?? battles[0].startedAt}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
+    summary = `Pillage since ${hm(p.startedAt ?? battles[0].startedAt)}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
   }
   $("pillage-summary").textContent = summary;
 
@@ -1649,10 +1651,10 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   renderPillage();
 }
 
-const RULE_FIELDS: [string, keyof PayRules, "num" | "sel" | "box"][] = [
-  ["r-rate", "rate", "num"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "num"],
+const RULE_FIELDS: [string, keyof PayRules, "num" | "poe" | "sel" | "box"][] = [
+  ["r-rate", "rate", "poe"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "poe"],
   ["r-battles", "battles", "sel"], ["r-planked", "excludePlanked", "box"], ["r-left", "excludeLeft", "box"],
-  ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "num"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
+  ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "poe"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
 ];
 
 const poeText = (n: number) => n.toLocaleString("en-US");
@@ -1721,7 +1723,8 @@ function renderGunnerPayRules(clamped = false, invalid = false) {
 function fillRules() {
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
-    if (kind === "box") input.checked = Boolean(rules[key]); else input.value = String(rules[key]);
+    if (kind === "box") input.checked = Boolean(rules[key]);
+    else input.value = kind === "poe" ? poe(Number(rules[key]) || 0) : String(rules[key]); // "5,000", like gunner pay
   }
 }
 
@@ -1733,12 +1736,13 @@ function bindRules() {
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
     input.addEventListener("change", () => {
-      if (kind === "num") (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0));
+      if (kind === "num" || kind === "poe") (rules as any)[key] = Math.max(0, Math.floor(Number(input.value.replace(/[,\s]/g, "")) || 0));
       else if (kind === "box") (rules as any)[key] = input.checked;
       else (rules as any)[key] = input.value;
       const clamped = overLimits(rules, allowHigherPay).length > 0;
       rules = withinLimits(rules, allowHigherPay);
       if (kind === "num") input.value = String(rules[key]);
+      else if (kind === "poe") input.value = poe(Number(rules[key]) || 0);
       save("ivt_rules", rules);
       showPayLimits(clamped);
       renderPillage();
@@ -2637,7 +2641,8 @@ function renderForward() {
   $<HTMLSelectElement>("fw-what").value = fw.what;
   $("fw-channels").replaceChildren(...CHANNEL_LABELS.map((c) => {
     const on = fw.channels.includes(c.key);
-    const b = el("button", { type: "button" }, c.label, ...(c.unconfirmed ? [el("span", { className: "q", textContent: "?" })] : []));
+    // Channels not yet checked against a real chat log get a dashed outline (and say so on hover), not a "?" that reads as part of the name
+    const b = el("button", { type: "button", className: c.unconfirmed ? "unconfirmed" : "", title: c.unconfirmed ? "Not checked against a real chat log yet" : "" }, c.label);
     b.setAttribute("aria-pressed", String(on));
     if (c.unconfirmed) b.title = "Not checked against a real chat log yet";
     if (c.busy) b.title = "Busy: often hundreds of lines an hour";
@@ -2688,7 +2693,11 @@ function askConsent(): Promise<boolean> {
 function renderLists() {
   const rows: HTMLElement[] = [];
   const mine = myList.entries.length;
-  rows.push(el("li", {},
+  // Your own list always warns: a ticked box that can't be changed, so its name lines up with the lists below
+  const always = checkbox(true);
+  always.disabled = true;
+  always.title = "Your own list always warns you";
+  rows.push(el("li", {}, always,
     el("span", { className: "lname" }, el("b", { textContent: MY_LIST }),
       el("small", { textContent: `${mine} ${mine === 1 ? "pirate" : "pirates"} · ${myList.sharedId ? "shared by invitation" : "only on this PC"}` }))));
   for (const l of joined) {
@@ -2730,7 +2739,7 @@ function renderManage() {
 
   // About this list, and its sharing controls
   const box = $("lm-share");
-  const btn = (label: string, run: () => void, cls = "link small") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
+  const btn = (label: string, run: () => void, cls = "secondary small-btn") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
   if (!list && !myList.sharedId) {
     $("lm-about").textContent = "Your own list, kept only on this PC. Share it to let people you invite be warned about the same pirates.";
     const name = textInput(myList.name === MY_LIST && client ? `${client.pirate}'s list` : myList.name, 40);
@@ -2787,9 +2796,11 @@ function renderManage() {
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
     box.replaceChildren(
       labelWith("check", on, " Warn me about pirates on this list"),
-      ...(list.invite ? [el("label", {}, "Invitation link", textInput(list.invite, 200, true))] : []),
+      // The link with its own Copy button (it's usually wider than the box, so it showed cut off)
+      ...(list.invite ? [el("label", { className: "stack" }, "Invitation link", el("span", { className: "copy-field" }, textInput(list.invite, 200, true),
+        btn("Copy", () => { void navigator.clipboard.writeText(list.invite!).then(() => { $("lm-about").textContent = "Invitation link copied."; }).catch(() => {}); })))] : []),
       el("div", { className: "row" }, list.role === "owner"
-        ? btn("Delete this list", () => void leaveOrDelete(list))
+        ? btn("Delete this list", () => void leaveOrDelete(list), "secondary small-btn danger")
         : btn("Leave this list", () => void leaveOrDelete(list))));
     box.hidden = false;
   }
@@ -2798,8 +2809,8 @@ function renderManage() {
   $("lm-rows").replaceChildren(...entries.map((e) => {
     const actions = el("td", {});
     if (canEdit) {
-      actions.append(btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
-        " ", btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean)));
+      actions.append(el("span", { className: "btn-row tight" }, btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
+        btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean))));
     }
     const until = untilText(e.expiresAt);
     return el("tr", {},

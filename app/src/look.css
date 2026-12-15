@@ -471,3 +471,74 @@ body.enemy-window main { padding-top: 1.05rem; }
 .hero .vessel { flex: 1 1 auto; min-width: 0; }
 .hero .vessel .vessel-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero .vessel small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- beta.9.6: design review fixes (Dec 15) ---------- */
+/* Buttons that do something are outlined buttons; a row of them sits with even gaps (no " · " between links). */
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
+.btn-row.tight { margin: 0; gap: 0.3rem; flex-wrap: nowrap; justify-content: flex-end; }
+.btn-row:empty, .btn-row > [hidden] { display: none; }
+.copy-field { display: flex; gap: 0.35rem; align-items: center; }
+.copy-field input { flex: 1 1 auto; min-width: 0; }
+/* 1. Pillage tab: the main actions take the full width, one under the other; small extras stay their own width */
+#pillage-now > .actions { display: grid; grid-template-columns: 1fr; gap: 0.45rem; }
+#pillage-now > .actions > button { width: 100%; }
+/* 2. A disabled main button looks switched off, not like a Pay button */
+.primary:disabled { background: transparent !important; color: var(--salt) !important; border: 1px dashed #4a6878 !important; opacity: 1; }
+.primary:disabled::before { opacity: 0.5; }
+/* 5. The greedies switch: short labels, one line, like the This pillage / History switch */
+.seg.mini button { white-space: nowrap; }
+/* 4. Wins and losses: a centred pair, clear of the strip's point at any width */
+.wl { justify-content: center !important; column-gap: 1.2rem !important; }
+#tab-damage:not(.mode-wide) .wl { column-gap: 0.6rem !important; padding-right: 1.9rem; }
+/* 10. The damage help sits with the score tools instead of on a row of its own */
+.score-panel .tools { align-items: center; }
+.score-panel .tools .qhelp { margin-left: 0.1rem; }
+.history-head { margin: 0 0 0.4rem; }
+/* 11. "Post to vessel chat" stays on one line beside its menu */
+.post-mode { display: flex; flex-wrap: nowrap; justify-content: space-between; white-space: nowrap; }
+.post-mode select { flex: 1 1 auto; min-width: 0; max-width: 15rem; }
+/* 9. Settings: the status line reads as status (plain text with its mark), the jump links as buttons */
+.status-line li, .status-line li.bad, .status-line li.off { border: 0 !important; padding: 0 !important; background: none; }
+.status-line { gap: 0.25rem 0.9rem !important; margin-bottom: 0.6rem !important; }
+.settings-jump { padding-top: 0.55rem; border-top: 1px solid #2f4b5a; }
+.settings-jump .jump { background: transparent !important; border: 1px solid #4a6878; color: var(--sage-2); }
+.settings-jump .jump:hover { background: #22465a !important; color: var(--parchment); }
+/* 14. Channels not checked yet: dashed outline instead of a "?" */
+.chan-chips button.unconfirmed { border-style: dashed; }
+/* 16. Wide layout: the ship card's picture, name and shots are centred in the wider card */
+#tab-damage.mode-wide .cmp-mid { justify-content: center; text-align: center; }
+#tab-damage.mode-wide .cmp-mid .cmp-name, #tab-damage.mode-wide .cmp-mid .cmp-line { text-align: center; }
+/* 3. Small action buttons inside tables and cards stay compact */
+.grid td .secondary.small-btn, .cards li .secondary.small-btn { font-size: 0.78rem; padding: 0.15rem 0.5rem; min-height: 24px; }
+.cards li .actions-row, .cards li .row { gap: 0.35rem; }
+/* Score card: the help sits at the end of the "Post to vessel chat" row (the tools row has no room for it) */
+.post-row { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.post-row .post-mode { flex: 1 1 auto; min-width: 0; }
+#tab-damage.mode-wide .post-row { justify-content: center; }
+#tab-damage.mode-wide .post-row .post-mode { flex: 0 1 auto; gap: 0.5rem; }
+/* Manage lists: "Invitation link" on its own line, then the link and its Copy button */
+label.stack { display: grid; gap: 0.25rem; }
+/* History: the tiles line up with the heading and buttons */
+#history-stats { width: 100%; margin-left: 0; margin-right: 0; }
+.lm-share label.stack { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-items: stretch; }
+.lm-share label.stack .copy-field { width: 100%; }
+#tab-damage.mode-wide .post-row .post-mode { justify-content: center; }
+#tab-damage.mode-wide .post-row .post-mode select { flex: 0 0 auto; width: auto; }
+/* The Wins/Losses strip fits inside its point at the narrowest widths */
+#tab-damage:not(.mode-wide) .wl { column-gap: 0.45rem !important; padding-left: 0.5rem; padding-right: 1.7rem; }
+#tab-damage:not(.mode-wide) .counter button { width: 1.4rem; height: 1.4rem; }
+#tab-damage:not(.mode-wide) .counter { gap: 0.15rem; }
+/* Narrowest windows (≤ 340 px): drop the decorative icons in the score strip and tools so nothing spills out */
+@media (max-width: 340px) {
+  #tab-damage:not(.mode-wide) .counter .lbl::before { display: none; }
+  #tab-damage:not(.mode-wide) .wl { padding-left: 0.4rem; padding-right: 1.4rem; column-gap: 0.3rem !important; }
+  #tab-damage:not(.mode-wide) .counter { gap: 0.1rem; }
+  #tab-damage:not(.mode-wide) .counter button { width: 1.3rem; height: 1.3rem; }
+  .score-panel .tools > button::before { display: none !important; }
+  .score-panel .tools { gap: 0.3rem; }
+  .score-panel .tools > button { padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+.lm-share { grid-template-columns: minmax(0, 1fr); }
+.lm-share > * { min-width: 0; }
+#tab-damage.mode-wide .post-row .post-mode { width: auto; flex: 0 1 auto; justify-content: flex-start; }
+#tab-damage.mode-wide .post-row .post-mode select { max-width: 15rem; }
