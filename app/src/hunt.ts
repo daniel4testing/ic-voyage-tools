@@ -4,6 +4,10 @@
 
 export const SEGMENT_MS = 630_000;
 export const REPORT_MS = 14_000; // duty report before the break counter starts
+// The game writes its treasure line when the duty report ends: about 14 s after its counter reaches
+// 0, and the 1:00 break counter starts right then (measured live, Dec 14 2026: the app ran 13–15 s
+// late every break when it counted the report after the line, issue #18). So a segment end seen from
+// that line is placed REPORT_MS before it.
 export const BREAK_MS = 60_000; // the break counter
 /** How close a log line must be to the expected segment end to snap the clock to it. */
 export const SNAP_MS = 25_000;
@@ -99,7 +103,8 @@ export function peteAtSegmentEnd(c: HuntClock, at: number): boolean {
   const ref = c.breakEndAt === null ? c.segEndAt : c.lastEndAt;
   if (ref === null) return false;
   const off = at - ref;
-  return off >= -25_000 && off <= 8_000;
+  // The segment end now sits at the game's counter 0, about REPORT_MS before the lines that follow it (#18)
+  return off >= -25_000 && off <= REPORT_MS + 8_000;
 }
 
 export const peteStart = (c: HuntClock, at: number): HuntClock => (c.peteSince === null ? { ...c, peteSince: at } : c);

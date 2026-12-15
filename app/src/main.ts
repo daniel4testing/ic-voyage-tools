@@ -714,7 +714,8 @@ function sawName(pirate: string) {
 function onSegmentEndLine(at: number, amount = 0) {
   hunt.treasure += amount;
   if (hunt.clock && !catchingUp) {
-    const r = snapToEnd(hunt.clock, at);
+    // The treasure line comes when the duty report ends: the segment itself ended REPORT_MS before (#18)
+    const r = snapToEnd(hunt.clock, at - REPORT_MS);
     hunt.clock = r.clock;
     if (r.ended) { segmentEnded(r.ended, true); return; }
     confirmLastSegment(at);
@@ -811,19 +812,21 @@ async function payBonus(manual: boolean) {
   paying = true;
   $("paycard-status").textContent = "Paying…";
   renderHunt();
+  let stopped = false;
   for (const pirate of who) {
     if (huntBonus !== b) break; // Undo or Don't pay meanwhile
+    let result: PayResult;
     try {
-      await gameCommand({ kind: "pay", pirate, amount }, false);
-      const result = await waitForPayment(pirate, amount);
-      b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: result.ok, note: result.note }];
+      // The same safe typing as per-segment pay: waits while you type, skips anyone paid by hand since the hunt ended
+      result = await payOne(pirate, amount, b.endedAt, manual);
     } catch (e) {
-      b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e) }];
+      result = { ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e), stop: true };
       noteError("gunner pay", String(e));
-      break;
     }
+    b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: result.ok, note: result.note }];
     saveHuntBonus();
     renderHunt();
+    if (result.stop) { stopped = true; break; }
   }
   payingGunners = false;
   paying = false;
@@ -832,7 +835,8 @@ async function payBonus(manual: boolean) {
   const entry = historyEntries.find((h) => h.kind === "hunt" && h.endedAt === b.endedAt);
   if (entry && entry.kind === "hunt" && ok.length > okBefore) { entry.gunnerPay = (entry.gunnerPay ?? 0) + (ok.length - okBefore) * amount; save(keyed("ivt_history"), historyEntries); renderHistory(); }
   if (ok.length === b.pirates.length) b.done = true;
-  $("paycard-status").textContent = b.done ? "" : "Not everyone was paid. Pay tries the rest again.";
+  const stopNote = stopped ? b.results.filter((r) => !r.ok).at(-1)?.note : null;
+  $("paycard-status").textContent = b.done ? "" : stopNote ? `Stopped: ${stopNote} The rest wait for Pay.` : "Not everyone was paid. Pay tries the rest again.";
   noteAway("hunt", `Hunt pay: paid ${ok.length} ${ok.length === 1 ? "gunner" : "gunners"} ${poe(amount)} each`);
   if (b.done) $("hunt-over-text").textContent += ` Gunners paid: ${ok.map((r) => r.pirate).join(", ")}, ${poe(amount)} each.`;
   saveHuntBonus();
@@ -840,31 +844,39 @@ async function payBonus(manual: boolean) {
   renderHunt();
 }
 
+/** Gunners of a segment still to pay: ticked, and not paid for it yet (Pay again never pays anyone twice). */
+const unpaidGunners = (entry: SegmentLog) => payableGunners().filter((g) => !entry.results.some((r) => r.ok && r.pirate.toLowerCase() === g.toLowerCase()));
+
 async function payGunners(segment: number, manual: boolean) {
   const entry = hunt.log.find((l) => l.segment === segment);
-  const who = payableGunners();
-  if (!entry || paying || payingGunners || !who.length) return;
+  if (!entry || paying || payingGunners) return;
+  const who = unpaidGunners(entry);
+  if (!who.length) return;
   // Like every automatic action: never while the officer is away from the keyboard
   if (!manual && (await isIdle())) { $("paycard-status").textContent = "Not paid automatically: you've been away from the keyboard. Use Pay when you're back."; return; }
   payingGunners = true;
   paying = true;
   $("paycard-status").textContent = "Paying…";
+  renderHunt();
+  let stopped = false;
   for (const pirate of who) {
+    let result: PayResult;
     try {
-      await gameCommand({ kind: "pay", pirate, amount: entry.amount }, false);
-      const result = await waitForPayment(pirate, entry.amount);
-      entry.results.push({ pirate, ok: result.ok, note: result.note });
+      result = await payOne(pirate, entry.amount, entry.at, manual);
     } catch (e) {
-      entry.results.push({ pirate, ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e) });
+      result = { ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e), stop: true };
       noteError("gunner pay", String(e));
-      break;
     }
+    entry.results = [...entry.results.filter((r) => r.pirate.toLowerCase() !== pirate.toLowerCase()), { pirate, ok: result.ok, note: result.note }];
     saveHunt();
     renderHunt();
+    if (result.stop) { stopped = true; $("paycard-status").textContent = `Stopped: ${result.note} The rest wait for Pay.`; break; }
   }
   payingGunners = false;
   paying = false;
-  if (hunt.pending === segment) hunt.pending = null;
+  // Everyone paid: the card goes. Otherwise it stays, so Pay can finish the rest (only those not paid).
+  if (hunt.pending === segment && !unpaidGunners(entry).length) hunt.pending = null;
+  if (!stopped) $("paycard-status").textContent = unpaidGunners(entry).length ? "Not everyone was paid. Pay tries the rest again." : "";
   const ok = entry.results.filter((r) => r.ok).length;
   noteAway("hunt", `Segment ${segment}: paid ${ok} ${ok === 1 ? "gunner" : "gunners"} ${poe(entry.amount)} each`);
   saveHunt();
@@ -1024,7 +1036,7 @@ function renderHunt() {
     $<HTMLButtonElement>("paycard-pay").disabled = !left.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${left.length} ${left.length === 1 ? "gunner" : "gunners"}`;
   } else if (pending) {
-    const who = payableGunners();
+    const who = unpaidGunners(pending);
     $("paycard-title").textContent = `Segment ${pending.segment} ended`;
     $("paycard-who").textContent = who.length
       ? `Pay ${who.join(", ")} ${poe(pending.amount)} each (${poe(pending.amount * who.length)} PoE).`
@@ -1417,6 +1429,57 @@ let paying = false;
 let stopPaying = false;
 let awaitingPay: { pirate: string; amount: number; resolve: (ok: boolean, note?: string) => void } | null = null;
 
+// ---------- Typing a payment safely (1.5.10) ----------
+// Watched live (Dec 14 2026): auto-pay typed over the officer's own typing ("Unknown command
+// '/shout/pay'"), typed a /pay for someone the officer had just paid by hand (only cancelling the
+// game's "Are ye sure?" box stopped a double payment), and a lost command held everyone after it
+// for a full minute.
+
+type PayResult = { ok: boolean; note?: string; stop?: boolean };
+/** Payments the game confirmed ("Success" lines), so a pirate paid by hand isn't paid again. */
+const recentPays: { pirate: string; amount: number; at: number; used?: boolean }[] = [];
+const LOST = "lost";
+const QUIET_SECONDS = 2;
+const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A "Success" for this pirate and amount since `since` that nothing has claimed yet: claims it. */
+function claimPaid(pirate: string, amount: number, since: number): boolean {
+  const p = recentPays.find((r) => !r.used && r.pirate === pirate.toLowerCase() && r.amount === amount && r.at >= since);
+  if (p) p.used = true;
+  return !!p;
+}
+
+/** Waits until nobody has touched the keyboard or mouse for 2 s (the officer may be typing in the game). */
+async function waitQuiet(maxMs = 45_000): Promise<boolean> {
+  const until = Date.now() + maxMs;
+  while (Date.now() < until) {
+    if ((await invoke<number>("idle_seconds").catch(() => QUIET_SECONDS)) >= QUIET_SECONDS) return true;
+    await sleepMs(400);
+  }
+  return false;
+}
+
+/**
+ * One gunner payment: skipped if the game already confirmed it (paid by hand since `since`); typed only
+ * once the officer has stopped typing; typed again once if the game says the command was garbled.
+ * `stop` asks the caller to leave the rest for the Pay button.
+ */
+async function payOne(pirate: string, amount: number, since: number, manual: boolean): Promise<PayResult> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (claimPaid(pirate, amount, since)) return { ok: true, note: "paid by hand" };
+    if (!manual && !(await waitQuiet())) return { ok: false, note: "you kept typing or clicking in the game, so nothing was typed.", stop: true };
+    if (claimPaid(pirate, amount, since)) return { ok: true, note: "paid by hand" };
+    await gameCommand({ kind: "pay", pirate, amount }, false);
+    const r = await waitForPayment(pirate, amount, true);
+    if (r.ok) { claimPaid(pirate, amount, since); return r; }
+    if (r.note === LOST) continue; // garbled: nothing was paid, so typing it again is safe
+    // No answer and no keyboard or mouse use: nobody answered the game's "Are ye sure?" box (or the
+    // command went nowhere). Typing more now would be lost the same way: stop.
+    return { ...r, stop: r.note === NO_ANSWER };
+  }
+  return { ok: false, note: "the game couldn't read the command twice (something else was being typed)", stop: true };
+}
+
 function battleTotals(b: Battle) {
   return Object.values(b.greedies).reduce((s, n) => s + n, 0);
 }
@@ -1512,13 +1575,23 @@ function renderPillage() {
   $("r-bonus-rows").hidden = !rules.bonusOn;
 }
 
-function waitForPayment(pirate: string, amount: number): Promise<{ ok: boolean; note?: string }> {
+const NO_ANSWER = "no answer from the game, and nobody clicked in it (the \"Are ye sure?\" box may be waiting).";
+/**
+ * Waits for the game's answer to a /pay. With `giveUpWhenIdle`, stops after 15 s with no answer and no
+ * keyboard or mouse use at all (rather than holding everyone after it for the full minute).
+ */
+function waitForPayment(pirate: string, amount: number, giveUpWhenIdle = false): Promise<{ ok: boolean; note?: string }> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { awaitingPay = null; resolve({ ok: false, note: "No answer from the game" }); }, PAY_CONFIRM_MS);
-    awaitingPay = {
-      pirate, amount,
-      resolve: (ok, note) => { clearTimeout(timer); awaitingPay = null; resolve({ ok, note }); },
-    };
+    const start = Date.now();
+    let watch: ReturnType<typeof setInterval> | null = null;
+    const finish = (r: { ok: boolean; note?: string }) => { clearTimeout(timer); if (watch) clearInterval(watch); awaitingPay = null; resolve(r); };
+    const timer = setTimeout(() => finish({ ok: false, note: "No answer from the game" }), PAY_CONFIRM_MS);
+    if (giveUpWhenIdle) watch = setInterval(async () => {
+      const idle = await invoke<number>("idle_seconds").catch(() => 0);
+      const waited = Date.now() - start;
+      if (waited >= 15_000 && idle * 1000 >= waited - 1000 && awaitingPay?.pirate === pirate) finish({ ok: false, note: NO_ANSWER });
+    }, 1000);
+    awaitingPay = { pirate, amount, resolve: (ok, note) => finish({ ok, note }) };
   });
 }
 
@@ -1559,8 +1632,14 @@ async function payAll() {
   renderPillage();
 }
 
-function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" }>) {
+function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>) {
+  if (e.kind === "unknownCommand") {
+    // Our /pay got mixed with something typed by hand ("Unknown command '/shout/pay'"): nothing was paid
+    if (awaitingPay && /\/pay\b/i.test(e.text)) awaitingPay.resolve(false, LOST);
+    return;
+  }
   if (e.kind === "paid") {
+    if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
     if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
@@ -2198,6 +2277,7 @@ async function readLog() {
           break;
         case "paid":
         case "payFailed":
+        case "unknownCommand":
           onPaymentEvent(event);
           break;
       }

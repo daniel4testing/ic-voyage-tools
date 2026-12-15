@@ -4,7 +4,7 @@ Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pilla
 
 ## The segment timer
 
-A segment lasts **10:30**, then there's the duty report and a **1:00** break. Once, when you're on the board, type what the game's counter shows and click **Sync**. Under a minute, the seconds alone are enough (type `40` for 0:40):
+A segment lasts **10:30**, then there's the duty report (about 14 seconds) and a **1:00** break. The break counter starts when the game writes the treasure line. Once, when you're on the board, type what the game's counter shows and click **Sync**. Under a minute, the seconds alone are enough (type `40` for 0:40):
 
 ![Syncing the timer](img/hunt-sync.png)
 
@@ -28,6 +28,13 @@ The list shows everyone the game has seen leave a gun this hunt (including pirat
 Like greedy pay, gunner pay has limits: **up to 20,000 per segment** or **200,000 for a hunt**. Typing more lowers it to the limit. **Allow higher pay** (the same switch as in the Pillage pay rules) raises them to 50,000 and 1,000,000.
 
 Or tick **Pay automatically** (at every break, or when the hunt ends for a fixed amount). A fixed amount is only paid by itself when the game ends the hunt (the booty division, or the ship changing voyage). If you end the hunt yourself, or it ends after you've been off the ship for 30 minutes, the pay card shows and you click Pay (or Don't pay). Per segment, it only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
+
+Automatic pay also:
+
+- **waits while you're typing** or clicking in the game, and types once you've stopped for 2 seconds, so it never mixes with your own chat or commands;
+- **skips anyone you paid by hand** since the segment ended (the game's "Success" line for the same amount);
+- **types a payment again, once,** if the game couldn't read it ("Unknown command");
+- **stops if nobody answers:** if the game hasn't confirmed a payment after 15 seconds and nobody has touched the keyboard or mouse, the game's "Are ye sure?" box is probably waiting. The rest are left for **Pay**, which only pays the gunners not paid yet.
 
 ## When the hunt ends
 

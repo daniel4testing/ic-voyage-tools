@@ -24,9 +24,9 @@ test("a segment end read late still times the break from the line; seen gunners 
   await page.clock.runFor(33_000);
   await append(page, CHAT, "[20:20:12] Ye received 619 pieces of eight from treasure recently hauled aboard!\n");
   await page.clock.runFor(1500);
-  // Break ends 74 s after 20:20:12 = 20:21:26; it's about 20:20:37 now.
+  // The break counter starts at the line: it ends 60 s after 20:20:12 = 20:21:12; it's about 20:20:37–41 now (#18).
   await expect(page.locator("#hunt-phase")).toContainText("break");
-  await expect(page.locator("#hunt-left")).toHaveText(/^0:(48|49|50)$/);
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:(3[0-6])$/);
 
   // Gravee was aboard before us (no "has come aboard"), but leaves a gun: listed as a gunner.
   await append(page, CHAT, "[20:20:40] Gravee abandoned a Gunning station.\n[20:20:41] Gunnerhoe abandoned a Gunning station.\n" +
