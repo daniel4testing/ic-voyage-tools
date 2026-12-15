@@ -172,7 +172,9 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
         ? (v.ship ? v.ship.name : "Choose the ship type above")
         : jobbing ? "The ship's name appears at the first swordfight"
         : side === "us" ? "Its name shows here once you board" : "Fills in when a battle starts";
-      vessel.replaceChildren(title, el("small", { textContent: sub }));
+      // One line for the name (cut with "…", full name on hover) and at most two for the note, so the row is
+      // always the picture's height: the two cards of the Split layout stay level whatever the names.
+      vessel.replaceChildren(el("span", { className: "vessel-name", textContent: title, title }), el("small", { textContent: sub }));
 
       stats.hidden = c.statsHidden[side] || !v.ship;
       if (v.ship) stats.replaceChildren(...statsRows(v.ship, v.maxAt, c.shortStats));

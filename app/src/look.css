@@ -425,7 +425,7 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* Header: the window's own title bar already says "IC's Voyage Tools", so in a narrow docked window the
    header drops it and keeps what changes: mode, pirate name, status dot, help. */
 @media (max-width: 460px) {
-  header.bar .brand { display: none; }
+  body:not(.enemy-window) header.bar .brand { display: none; } /* the enemy window has no pirate name to make room for */
   header.bar .who { text-align: left; font-size: 0.9rem; color: var(--parchment); }
 }
 /* Blocklist actions: three equal buttons on one line, labels never wrap inside a button */
@@ -460,3 +460,14 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .cmp-mid .cmp-name { font-style: normal; color: var(--parchment); }
 .cmp-mid .cmp-name.placeholder { font-style: italic; color: var(--salt); }
 .cmp-text .cmp-line small { font-size: 0.6875rem; }
+
+/* beta.9.5: the enemy window lines up with the main window. Its strip under the title bar takes the
+   tabs row's height (same padding, border, font and line height as a tab), and its card starts after
+   the same padding as the main window's, so every row of the two cards sits at the same height. */
+body.enemy-window main { padding-top: 1.05rem; }
+.enemy-strip .strip-tab { flex: 1; display: block; font-family: var(--head); font-size: 0.86rem; line-height: 1.45;
+  color: var(--parchment); background: var(--deck); border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0;
+  padding: 0.3rem 0.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.hero .vessel { flex: 1 1 auto; min-width: 0; }
+.hero .vessel .vessel-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero .vessel small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

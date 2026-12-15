@@ -1824,10 +1824,13 @@ const enemySide = (): "left" | "right" => {
   return settings.cardsReversed && damageMode() === "split" ? "left" : "right";
 };
 
+let lastBroadcast = "";
 /** Hands the damage state to the native side, which keeps it for the enemy window and passes it on. */
 function broadcast() {
   if (settings.layout !== "split") return;
-  const json = JSON.stringify({ damage, currentVessel, currentCrew, statsHidden, enemySide: enemySide(), pirate: client?.pirate ?? null });
+  const json = JSON.stringify({ damage, currentVessel, currentCrew, statsHidden, enemySide: enemySide(), pirate: client?.pirate ?? null, score: score() });
+  if (json === lastBroadcast) return;
+  lastBroadcast = json;
   void invoke("set_damage_state", { json }).catch(() => {});
 }
 
@@ -1882,6 +1885,7 @@ function renderDamage() {
   const sc = score();
   $("wins").textContent = String(sc.wins);
   $("losses").textContent = String(sc.losses);
+  broadcast(); // the enemy window shows the score too (sent only when something changed)
   const turnEl = $("turn-line");
   const showTurn = !!clientLogPath && clientState.inBattle;
   turnEl.hidden = !showTurn;
@@ -3131,6 +3135,7 @@ void listen<string>("damage-action-json", (e) => {
     return;
   }
   if (msg.type === "hello") {
+    lastBroadcast = ""; // a new enemy window: send everything again, changed or not
     if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
     broadcast();
   } else if (msg.type === "toggleStats") toggleStats(msg.side);

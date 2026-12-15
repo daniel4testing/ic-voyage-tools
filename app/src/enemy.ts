@@ -15,6 +15,7 @@ interface SharedState {
   statsHidden: Record<Side, boolean>;
   enemySide: "left" | "right";
   pirate: string | null;
+  score?: { wins: number; losses: number };
 }
 
 let state: SharedState | null = null;
@@ -37,7 +38,9 @@ function apply(json: string | null) {
   if (state && state.enemySide !== next.enemySide) { reportedNoRoom = false; noRoomChecks = 0; } // moved sides: check room again
   state = next;
   card.render({ ...state, shortStats: true });
-  $("enemy-title").textContent = state.damage.enemyName ?? "No battle in progress";
+  // The strip says what the card doesn't: this pillage's score (the card already names the enemy)
+  const sc = state.score ?? { wins: 0, losses: 0 };
+  $("enemy-title").textContent = `This pillage: ${sc.wins} won · ${sc.losses} lost`;
   $("connecting").hidden = true;
 }
 
