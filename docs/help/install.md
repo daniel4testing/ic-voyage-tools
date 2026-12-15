@@ -2,7 +2,7 @@
 
 ## The easy way: Microsoft Store
 
-Install **IC's Voyage Tools** from the Microsoft Store (your flag will share the link). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.
+Install **Barnacle** from the Microsoft Store (your flag will share the link). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.
 
 ## From GitHub
 

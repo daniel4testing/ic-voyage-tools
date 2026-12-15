@@ -22,7 +22,7 @@ Whenever you pick something new (a kind of chat, a channel, a word, or one of th
 
 ## Your privacy
 
-- **Nothing is stored.** Lines go from the app to the IC's Voyage Tools service, which sends them on to you as a private Discord DM and keeps nothing: not the messages, and not a log of them.
+- **Nothing is stored.** Lines go from the app to the Barnacle service, which sends them on to you as a private Discord DM and keeps nothing: not the messages, and not a log of them.
 - **Never posted anywhere else.** They're not shown in any Discord server or channel, only in your own DMs.
 - **Only you get them.** The bot only ever DMs the person signed in to the app.
 - Discord keeps the DMs in your DM history, like any message.

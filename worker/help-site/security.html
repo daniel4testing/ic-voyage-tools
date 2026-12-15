@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IC's Voyage Tools: security and file guide · IC's Voyage Tools help</title>
+<title>Barnacle: security and file guide · Barnacle help</title>
 <link rel="stylesheet" href="/help.css">
 </head>
 <body>
-<header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<header class="bar"><a class="brand" href="/">Barnacle</a><span class="sub">Help</span></header>
 <main>
 <p class="crumb"><a href="/">← All help</a></p>
 <article>
-<h1>IC&#39;s Voyage Tools: security and file guide</h1>
-<p>This document explains, in plain terms, what IC&#39;s Voyage Tools can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
+<h1>Barnacle: security and file guide</h1>
+<p>This document explains, in plain terms, what Barnacle can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
@@ -36,7 +36,7 @@
 <h2 id="how-the-pieces-fit-together">How the pieces fit together</h2>
 <pre><code>Your PC                                  Cloudflare (our Worker)             Discord
 ┌──────────────────────────┐   HTTPS    ┌──────────────────────────┐        ┌─────────┐
-│ IC&#39;s Voyage Tools app    │──────────▶│ /api/blocklist           │        │ /block  │
+│ Barnacle app    │──────────▶│ /api/blocklist           │        │ /block  │
 │  • reads your chat log   │  blocklist │ blocklist database (D1)  │◀──────│ commands│
 │  • shows warnings        │  download  │ web page + sign-in       │        └─────────┘
 │  • types /plank /pay     │            └──────────────────────────┘

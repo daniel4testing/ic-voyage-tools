@@ -57,7 +57,7 @@ describe("helpme.ostras.net", () => {
   it("serves the help home, pages, pictures and the stylesheet with a strict page policy", async () => {
     const home = await get("https://helpme.ostras.net/");
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain("IC's Voyage Tools help");
+    expect(await home.text()).toContain("Barnacle help");
     expect(home.headers.get("content-security-policy")).toContain("default-src 'none'");
     const page = await get("https://helpme.ostras.net/pillage");
     expect(await page.text()).toContain('id="paying"');

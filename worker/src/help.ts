@@ -12,8 +12,8 @@ const HELP_HEADERS: Record<string, string> = {
 };
 
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Not found · IC's Voyage Tools help</title><link rel="stylesheet" href="/help.css"></head>
-<body><header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<title>Not found · Barnacle help</title><link rel="stylesheet" href="/help.css"></head>
+<body><header class="bar"><a class="brand" href="/">Barnacle</a><span class="sub">Help</span></header>
 <main><h1>That page isn't here</h1><p>It may have moved. <a href="/">See all help pages</a>.</p></main></body></html>`;
 
 const NOT_SET_UP = "The help pages aren't set up on this Worker yet: add the [assets] lines to wrangler.toml (see SETUP.md).";

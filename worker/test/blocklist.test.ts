@@ -434,7 +434,7 @@ describe("blocklist changes from the app", () => {
     expect(entry).toMatchObject({ pirate: "Saltbeard", added_by_id: "42", added_by_name: "Officer" });
     expect(posts[0].url).toContain("/channels/C/messages");
     expect(posts[0].body.allowed_mentions).toEqual({ parse: [] });
-    expect(posts[0].body.content).toContain("Made in IC's Voyage Tools");
+    expect(posts[0].body.content).toContain("Made in Barnacle");
     expect(posts[0].body.content).not.toContain("@everyone");
   });
 

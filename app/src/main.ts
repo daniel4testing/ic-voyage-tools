@@ -51,6 +51,9 @@ const settings = {
   get manualOcean() { return localStorage.getItem("ivt_ocean") ?? ""; },
   set manualOcean(v: string) { localStorage.setItem("ivt_ocean", v); },
   get sound() { return localStorage.getItem("ivt_sound") !== "off"; },
+  /** Barney blinks and glances in the header; off: he sits still (he still looks alarmed on warnings). */
+  get animateBarney() { return localStorage.getItem("ivt_animate_barney") !== "off"; },
+  set animateBarney(v: boolean) { localStorage.setItem("ivt_animate_barney", v ? "on" : "off"); },
   set sound(v: boolean) { localStorage.setItem("ivt_sound", v ? "on" : "off"); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
@@ -1182,7 +1185,7 @@ function wantSkills(pirate: string) {
   if (!skillQueue.includes(k)) skillQueue.push(k);
 }
 
-/** One Yoweb lookup at a time, a couple of seconds apart: a normal, manual-like pace. */
+/** One Yoweb lookup at a time, 6 seconds apart: no faster than an officer clicking through pages. */
 async function lookupNextSkill() {
   if (lookingUp || !skillQueue.length) return;
   lookingUp = true;
@@ -1363,6 +1366,7 @@ function raise(alert: Alert) {
   if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
   renderAlerts();
   if (settings.sound) playWarning();
+  barneyAlarm();
   void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
   if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) {
     const waiting = whenFree("plank", () => {
@@ -1372,6 +1376,17 @@ function raise(alert: Alert) {
     }, `plank:${alert.id}`);
     if (waiting) setPlank(alert, "skipped", "Waiting until you finish your puzzle to plank. Use Plank now to do it anyway.");
   }
+}
+
+/** Barney's eyes pop for a few seconds when a blocklisted pirate shows up. */
+let barneyTimer: ReturnType<typeof setTimeout> | undefined;
+function barneyAlarm() {
+  const b = document.body;
+  b.classList.remove("barney-alarm");
+  void b.offsetWidth; // restart the animation if a second warning comes in
+  b.classList.add("barney-alarm");
+  clearTimeout(barneyTimer);
+  barneyTimer = setTimeout(() => b.classList.remove("barney-alarm"), 4000);
 }
 
 // ---------- Planking ----------
@@ -2984,6 +2999,13 @@ setInterval(() => {
 const soundBox = $<HTMLInputElement>("sound");
 soundBox.checked = settings.sound;
 soundBox.addEventListener("change", () => { settings.sound = soundBox.checked; });
+const barneyBox = $<HTMLInputElement>("animate-barney");
+barneyBox.checked = settings.animateBarney;
+document.body.classList.toggle("barney-still", !settings.animateBarney);
+barneyBox.addEventListener("change", () => {
+  settings.animateBarney = barneyBox.checked;
+  document.body.classList.toggle("barney-still", !barneyBox.checked);
+});
 
 $("test-btn").addEventListener("click", () => {
   raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",
@@ -3290,7 +3312,7 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-showtab]"))
   box.addEventListener("change", () => { settings.showTabs = { ...settings.showTabs, [key]: box.checked }; applyMode(); });
 }
 setInterval(huntTick, 1000);
-setInterval(() => void lookupNextSkill(), 2500);
+setInterval(() => void lookupNextSkill(), 6000);
 setInterval(() => void checkAway(), 20_000);
 
 // Game log: find again, choose by hand, or back to automatic
@@ -3338,7 +3360,7 @@ $("fw-test").addEventListener("click", async () => {
   if (fw.consent === null && !(await askConsent())) return;
   if (fw.consent === null) { fw.consent = Date.now(); saveFw(); }
   fwStatus = "Sending a test…"; renderForward();
-  if (await sendLines(["🧪 Test from IC's Voyage Tools: Discord DMs work."])) { fwStatus = "Test sent: check your Discord DMs."; renderForward(); }
+  if (await sendLines(["🧪 Test from Barnacle: Discord DMs work."])) { fwStatus = "Test sent: check your Discord DMs."; renderForward(); }
 });
 setInterval(() => void checkIdle(), 10_000);
 setInterval(() => void flushForward(), 8_000);
@@ -3375,7 +3397,7 @@ function renderGuide() {
     case "welcome":
       $("guide-title").textContent = "Welcome aboard";
       body.replaceChildren(
-        el("p", { textContent: "IC's Voyage Tools helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
+        el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about two minutes." }));
       break;
     case "chatlog": {
@@ -3522,7 +3544,7 @@ $<HTMLSelectElement>("follow").addEventListener("change", (e) => {
 $("diag-btn").addEventListener("click", async () => {
   const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
   const lines = [
-    `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
+    `Barnacle ${await getVersion().catch(() => "?")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,

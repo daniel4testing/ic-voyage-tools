@@ -259,7 +259,7 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     let url = format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("ICVoyageTools/1 (officer helper; one lookup per pirate per day)")
+        .user_agent("Barnacle/1 (officer helper for Puzzle Pirates; one lookup per pirate per day)")
         .build()
         .map_err(|e| e.to_string())?;
     let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
@@ -574,7 +574,7 @@ async fn open_enemy_window(app: AppHandle) -> Result<(), String> {
 
 fn build_enemy_window(app: &AppHandle) -> Result<(), String> {
     tauri::WebviewWindowBuilder::new(app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
-        .title("IC's Voyage Tools - Enemy")
+        .title("Barnacle - Enemy")
         .inner_size(340.0, 640.0)
         .min_inner_size(280.0, 380.0)
         .always_on_top(true)
@@ -888,12 +888,12 @@ fn start_login_listener(app: AppHandle) -> Result<u16, String> {
             if let Some(query) = path.strip_prefix("/callback?") {
                 let ok = !query.contains("error=");
                 let message = if ok {
-                    "You're signed in. You can close this tab and go back to IC's Voyage Tools."
+                    "You're signed in. You can close this tab and go back to Barnacle."
                 } else {
-                    "Sign-in didn't finish. Go back to IC's Voyage Tools to see why."
+                    "Sign-in didn't finish. Go back to Barnacle to see why."
                 };
                 let body = format!(
-                    "<!doctype html><meta charset=utf-8><title>IC's Voyage Tools</title>\
+                    "<!doctype html><meta charset=utf-8><title>Barnacle</title>\
                      <body style=\"background:#0f2129;color:#eadfc4;font:18px system-ui;padding:3rem\">\
                      <p>{message}</p></body>"
                 );
@@ -965,5 +965,5 @@ pub fn run() {
             lists_api
         ])
         .run(tauri::generate_context!())
-        .expect("error while running IC's Voyage Tools");
+        .expect("error while running Barnacle");
 }

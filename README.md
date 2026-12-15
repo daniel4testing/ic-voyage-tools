@@ -1,4 +1,6 @@
-# IC's Voyage Tools
+# Barnacle
+
+Voyage tools for Puzzle Pirates officers. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).
 
@@ -151,7 +153,7 @@ From 0.8.0 the app checks this repository's GitHub releases when it starts and e
 
 Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
 
-- the Puzzle Pirates window or IC's Voyage Tools is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
+- the Puzzle Pirates window or Barnacle is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
 - someone has used the keyboard or mouse in the last 5 minutes (the game's rules forbid unattended use).
 
 Otherwise the warning shows **Plank now**, which brings the game to the front and planks. The app watches for the game's "forced X to walk the plank" line to confirm, and says so if no confirmation arrives within 15 seconds (for example, no plank rights on that ship, or text already in the chat box). Applications never trigger a plank, since the pirate isn't aboard.

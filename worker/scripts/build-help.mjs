@@ -67,7 +67,7 @@ function converter(from) {
 }
 
 function page(title, body, isHome) {
-  const head = isHome ? "IC's Voyage Tools help" : `${title} · IC's Voyage Tools help`;
+  const head = isHome ? "Barnacle help" : `${title} · Barnacle help`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -77,7 +77,7 @@ function page(title, body, isHome) {
 <link rel="stylesheet" href="/help.css">
 </head>
 <body>
-<header class="bar"><a class="brand" href="/">IC's Voyage Tools</a><span class="sub">Help</span></header>
+<header class="bar"><a class="brand" href="/">Barnacle</a><span class="sub">Help</span></header>
 <main>
 ${isHome ? "" : '<p class="crumb"><a href="/">← All help</a></p>\n'}<article>
 ${body}</article>

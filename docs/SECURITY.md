@@ -1,6 +1,6 @@
-# IC's Voyage Tools: security and file guide
+# Barnacle: security and file guide
 
-This document explains, in plain terms, what IC's Voyage Tools can and can't do, what data goes where, and what every file in the [app's GitHub repository](https://github.com/daniel4testing/ic-voyage-tools) is for. Everything here can be checked against that source code; file names are given so you can look.
+This document explains, in plain terms, what Barnacle can and can't do, what data goes where, and what every file in the [app's GitHub repository](https://github.com/daniel4testing/ic-voyage-tools) is for. Everything here can be checked against that source code; file names are given so you can look.
 
 ## The short version
 
@@ -27,7 +27,7 @@ This document explains, in plain terms, what IC's Voyage Tools can and can't do,
 ```
 Your PC                                  Cloudflare (our Worker)             Discord
 ┌──────────────────────────┐   HTTPS    ┌──────────────────────────┐        ┌─────────┐
-│ IC's Voyage Tools app    │──────────▶│ /api/blocklist           │        │ /block  │
+│ Barnacle app    │──────────▶│ /api/blocklist           │        │ /block  │
 │  • reads your chat log   │  blocklist │ blocklist database (D1)  │◀──────│ commands│
 │  • shows warnings        │  download  │ web page + sign-in       │        └─────────┘
 │  • types /plank /pay     │            └──────────────────────────┘

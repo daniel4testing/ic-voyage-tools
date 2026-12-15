@@ -125,7 +125,7 @@ jobs:
         with:
           projectPath: app
           tagName: app-v__VERSION__
-          releaseName: "IC's Voyage Tools v__VERSION__"
+          releaseName: "Barnacle v__VERSION__"
           releaseBody: |
             ${{ inputs.notes || 'Fixes and improvements.' }}
 
@@ -191,7 +191,7 @@ jobs:
           -IdentityName "${{ vars.STORE_IDENTITY_NAME }}"
           -Publisher "${{ vars.STORE_PUBLISHER }}"
           -PublisherName "${{ vars.STORE_PUBLISHER_NAME }}"
-          -DisplayName "${{ vars.STORE_DISPLAY_NAME || 'IC''s Voyage Tools' }}"
+          -DisplayName "${{ vars.STORE_DISPLAY_NAME || 'Barnacle Voyage Tools' }}"
 
       - uses: actions/upload-artifact@v4
         with:

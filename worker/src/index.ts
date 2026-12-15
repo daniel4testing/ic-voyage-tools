@@ -177,7 +177,7 @@ async function handleBlocklistChange(request: Request, env: Env): Promise<Respon
   const actor = { id: viewer.session.uid, name: viewer.session.name };
   const result = await applyChange(env.DB, { ...body, action: String(body.action) }, actor, nowSeconds());
   if (!result.ok) return json({ ok: false, message: result.message }, { status: 422 });
-  const posted = await postToChannel(env, `${result.message}\n-# Made in IC's Voyage Tools`);
+  const posted = await postToChannel(env, `${result.message}\n-# Made in Barnacle`);
   return json({ ok: true, posted, pirate: result.pirate });
 }
 
@@ -313,10 +313,10 @@ async function handleInvitePage(env: Env, invite: string): Promise<Response> {
   const body = info
     ? `<h1>You're invited to a blocklist</h1>
        <p><b>${escapeHtml(info.name)}</b>${info.owner ? `, shared by ${escapeHtml(info.owner)}` : ""} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
-       <p>To join it, open <b>IC's Voyage Tools</b>, go to the <b>Warnings</b> tab, choose <b>Join a list</b>, and paste this page's address.</p>
+       <p>To join it, open <b>Barnacle</b>, go to the <b>Warnings</b> tab, choose <b>Join a list</b>, and paste this page's address.</p>
        <p class="small">Only people with this link can join. The list's contents are only shown inside the app, to its members.</p>`
     : `<h1>This invitation doesn't work</h1><p>It may have been replaced by a new link, or the list deleted. Ask the person who shared it for a new one.</p>`;
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blocklist invitation · IC's Voyage Tools</title>
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blocklist invitation · Barnacle</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1f2a2e;background:#f4f1e8}h1{font-size:1.4rem}.small{font-size:.9rem;color:#5b6a6f}</style></head><body>${body}</body></html>`,
     { status: info ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } });
 }
