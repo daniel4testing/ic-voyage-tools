@@ -14,7 +14,7 @@
 <h1>Sea monster hunts (SMH mode)</h1>
 <p>Switch to <strong>SMH</strong> at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for the <strong>Hunt</strong> tab, and greedy features are off, since hunts have no greedies.</p>
 <h2 id="the-segment-timer">The segment timer</h2>
-<p>A segment lasts <strong>10:30</strong>, then there&#39;s the duty report and a <strong>1:00</strong> break. Once, when you&#39;re on the board, type what the game&#39;s counter shows and click <strong>Sync</strong>:</p>
+<p>A segment lasts <strong>10:30</strong>, then there&#39;s the duty report (about 14 seconds) and a <strong>1:00</strong> break. The break counter starts when the game writes the treasure line. Once, when you&#39;re on the board, type what the game&#39;s counter shows and click <strong>Sync</strong>:</p>
 <p><img src="/img/hunt-sync.png" alt="Syncing the timer" loading="lazy"></p>
 <p>From then on the app counts every segment and break by itself. It waits while <strong>Purser Pete</strong> checks at a segment end (the 1:00 break starts as soon as the manifest is checked), and lines itself up with the game at each segment end, using the time the game wrote on the line, so it stays right even if the app was slow to read it.</p>
 <p>If it ever looks off, click <strong>Segment started now</strong> the moment the game&#39;s next segment begins, or <strong>Resync</strong> and type the counter again.</p>
@@ -23,6 +23,13 @@
 <p><img src="/img/hunt-pay.png" alt="Paying gunners at a break" loading="lazy"></p>
 <p>The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn&#39;t left their gun yet isn&#39;t listed: start typing their name in <strong>Add a pirate</strong>, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren&#39;t suggested.</p>
 <p>Or tick <strong>Pay automatically at every break</strong>. It only pays once the game itself says the segment ended (the &quot;Ye received … from treasure recently hauled aboard!&quot; line): if the app&#39;s clock ends a segment and that line never comes, the pay card says it wasn&#39;t paid automatically, and you can pay by hand. Payments are checked against the game&#39;s &quot;Success&quot; lines, and wait if you&#39;re in a puzzle.</p>
+<p>Automatic pay also:</p>
+<ul>
+<li><strong>waits while you&#39;re typing</strong> or clicking in the game, and types once you&#39;ve stopped for 2 seconds, so it never mixes with your own chat or commands;</li>
+<li><strong>skips anyone you paid by hand</strong> since the segment ended (the game&#39;s &quot;Success&quot; line for the same amount);</li>
+<li><strong>types a payment again, once,</strong> if the game couldn&#39;t read it (&quot;Unknown command&quot;);</li>
+<li><strong>stops if nobody answers:</strong> if the game hasn&#39;t confirmed a payment after 15 seconds and nobody has touched the keyboard or mouse, the game&#39;s &quot;Are ye sure?&quot; box is probably waiting. The rest are left for <strong>Pay</strong>, which only pays the gunners not paid yet.</li>
+</ul>
 <h2 id="when-the-hunt-ends">When the hunt ends</h2>
 <p>The hunt ends by itself, and goes to History, when:</p>
 <ul>
