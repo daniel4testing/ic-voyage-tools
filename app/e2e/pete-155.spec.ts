@@ -19,20 +19,22 @@ test("Pete mid-break is ignored; Pete at the end starts the 1:00 break at Manife
   await append(page, CHAT, "[20:20:46] The purser is checking a manifest. Stand by.\n");
   await page.clock.runFor(1_000);
   await expect(page.locator("#hunt-phase")).toContainText("break"); // not held for Pete
-  // Break ends 74 s after 20:20:12 = 20:21:26; it's about 20:20:47 now.
-  await expect(page.locator("#hunt-left")).toHaveText(/^0:(3[3-9]|40)$/); // the page clock also runs on its own a little
+  // The break counter starts at the line: it ends 60 s after 20:20:12 = 20:21:12; it's about 20:20:47 now (#18).
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:(1[8-9]|2[0-6])$/); // the page clock also runs on its own a little
   await append(page, CHAT, "[20:21:02] Manifest checked.\n");
   await page.clock.runFor(1_000);
-  await expect(page.locator("#hunt-left")).toHaveText(/^0:(3[0-9])$/); // still counting down, no Pete hold added
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:(0[5-9]|1[0-9]|2[0-4])$/); // still counting down, no Pete hold added (slow machines read a second or two later)
 
   // Next segment: Pete comes with the end, manifest 15 s later starts the 1:00 break.
-  await page.clock.runFor(26_000 + 630_000 - 1_000); // to just before segment 2's end (20:31:56)
+  await page.clock.runFor(12_000 + 630_000 - 1_000 + 14_000 + 7_000); // to segment 2's lines (counter 0 at 20:31:42, lines at 20:31:55–56)
   await append(page, CHAT, "[20:31:55] The purser is checking a manifest. Stand by.\n[20:31:56] Ye received 500 pieces of eight from treasure recently hauled aboard!\n");
   await page.clock.runFor(5_000);
   await expect(page.locator("#hunt-phase")).toContainText(/Pete|purser/i);
   await page.clock.runFor(10_000);
   await append(page, CHAT, "[20:32:10] Manifest checked.\n");
-  await page.clock.runFor(1_000);
+  await page.clock.runFor(2_000);
   await expect(page.locator("#hunt-phase")).toContainText("break");
   await expect(page.locator("#hunt-phase")).not.toContainText("duty report"); // no report after Pete
+  await expect(page.locator("#hunt-phase")).not.toContainText(/Pete|purser/i);  // the manifest was read: Pete's over
+  await expect(page.locator("#hunt-left")).toHaveText(/^0:5[5-9]$/);           // the 1:00 break, from Manifest checked
 });

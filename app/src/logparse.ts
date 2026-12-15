@@ -19,6 +19,7 @@ export type LogEvent =
   | { kind: "voyageChange"; voyage: string; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
   | { kind: "payFailed"; reason: string; time: string }
+  | { kind: "unknownCommand"; text: string; time: string } // a typed command the game didn't understand (e.g. two typed into one line)
   | { kind: "goingAboard"; vessel: string; time: string }
   | { kind: "ferry"; time: string }
   | { kind: "jobAccepted"; crew: string; time: string }
@@ -102,6 +103,7 @@ const rules: Rule[] = [
 
   [new RegExp(`^Success: ([\\d,]+) pieces of eight sent to ${NAME}\\.$`), (m, time) => ({ kind: "paid", amount: Number(m[1].replace(/,/g, "")), pirate: m[2], time })],
   [/^Unable to pay: (.+)$/, (m, time) => ({ kind: "payFailed", reason: m[1], time })],
+  [/^Unknown command '(.{1,200})'\.$/, (m, time) => ({ kind: "unknownCommand", text: m[1], time })],
   [/^Going aboard the (.+)\.\.\.$/, (m, time) => ({ kind: "goingAboard", vessel: m[1], time })],
   [/^Ye hop on the ferry and are whisked away to /, (_m, time) => ({ kind: "ferry", time })],
   [/^Ye accepted the offer to job with '(.+)'\.$/, (m, time) => ({ kind: "jobAccepted", crew: m[1], time })],

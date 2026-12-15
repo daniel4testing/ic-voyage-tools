@@ -4,7 +4,7 @@ Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pilla
 
 ## The segment timer
 
-A segment lasts **10:30**, then there's the duty report and a **1:00** break. Once, when you're on the board, type what the game's counter shows and click **Sync**:
+A segment lasts **10:30**, then there's the duty report (about 14 seconds) and a **1:00** break. The break counter starts when the game writes the treasure line. Once, when you're on the board, type what the game's counter shows and click **Sync**:
 
 ![Syncing the timer](img/hunt-sync.png)
 
@@ -21,6 +21,13 @@ Tick who's gunning, and choose the pay per segment (5,000, 7,000, 10,000 or anot
 The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
 Or tick **Pay automatically at every break**. It only pays once the game itself says the segment ended (the "Ye received … from treasure recently hauled aboard!" line): if the app's clock ends a segment and that line never comes, the pay card says it wasn't paid automatically, and you can pay by hand. Payments are checked against the game's "Success" lines, and wait if you're in a puzzle.
+
+Automatic pay also:
+
+- **waits while you're typing** or clicking in the game, and types once you've stopped for 2 seconds, so it never mixes with your own chat or commands;
+- **skips anyone you paid by hand** since the segment ended (the game's "Success" line for the same amount);
+- **types a payment again, once,** if the game couldn't read it ("Unknown command");
+- **stops if nobody answers:** if the game hasn't confirmed a payment after 15 seconds and nobody has touched the keyboard or mouse, the game's "Are ye sure?" box is probably waiting. The rest are left for **Pay**, which only pays the gunners not paid yet.
 
 ## When the hunt ends
 
