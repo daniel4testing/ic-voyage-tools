@@ -187,10 +187,13 @@
           </select>
         </label>
       </div>
-      <div class="actions">
-        <button id="greedy-post-btn" class="secondary">Post greedy total</button>
-        <span id="greedy-post-status" class="quiet small"></span>
+      <div class="greedy-actions">
+        <button id="greedy-battle-btn" class="secondary" title="Post this battle's greedies to vessel chat">Post this battle</button>
+        <button id="greedy-battle-copy" class="secondary" aria-label="Copy this battle's greedies">Copy</button>
+        <button id="greedy-post-btn" class="secondary" title="Post the greedy total for the whole pillage to vessel chat">Post pillage total</button>
+        <button id="greedy-total-copy" class="secondary" aria-label="Copy the greedy total">Copy</button>
       </div>
+      <p id="greedy-post-status" class="quiet small"></p>
 
       <details id="rules" class="rules">
         <summary>Pay rules <button class="qhelp" data-help="pillage#pay-rules" aria-label="Help: pay rules" title="How does this work?"></button></summary>

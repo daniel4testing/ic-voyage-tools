@@ -34,7 +34,7 @@ h1, h2 { color: var(--sun); }
 
 /* Icons in front of headings and some buttons */
 [data-icon]::before, .ship-card .role::before, .cmp-col .role::before, .counter .lbl::before,
-#post-btn::before, #copy-btn::before, #pay-btn::before, #summary-post::before, #greedy-post-btn::before {
+#post-btn::before, #copy-btn::before, #pay-btn::before, #summary-post::before, #greedy-post-btn::before, #greedy-battle-btn::before {
   content: ""; display: inline-block; flex: none; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -5px;
   background: var(--icon) center / contain no-repeat; image-rendering: pixelated;
 }
@@ -46,7 +46,7 @@ h1, h2 { color: var(--sun); }
 [data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
 [data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
 [data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
-#post-btn, #summary-post, #greedy-post-btn { --icon: var(--icon-bottle); }
+#post-btn, #summary-post, #greedy-post-btn, #greedy-battle-btn { --icon: var(--icon-bottle); }
 #copy-btn { --icon: var(--icon-scroll); }
 #pay-btn { --icon: var(--icon-coin); }
 
@@ -641,3 +641,8 @@ body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
 .post-row .qhelp-gap { flex: none; width: 22px; }
 #tab-damage.mode-wide .post-row .qhelp-gap { display: none; }
 .post-row .post-mode select { flex: 0 1 14rem; }
+
+/* 1.6.0: greedy chat buttons. Each message has Post and Copy, in one row each. */
+.greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.5rem; }
+.greedy-actions button { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#greedy-post-status { margin: 0.35rem 0 0; min-height: 1em; }

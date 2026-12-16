@@ -188,6 +188,8 @@ const gameCommand = (command: GameCommand, bringToFront: boolean) => {
 // ---------- Tabs ----------
 
 function showTab(name: string) {
+  // Coming back to Damage from another tab brings a closed enemy window back (staying on Damage doesn't).
+  if (name === "damage" && activeTab !== "damage") enemyClosedByUser = false;
   activeTab = name;
   for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
@@ -3064,6 +3066,20 @@ const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
 greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
 greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
 $("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
+/** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
+const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
+$("greedy-battle-btn").addEventListener("click", () => {
+  const b = lastGreedyBattle();
+  if (!b) { $("greedy-post-status").textContent = "No battle with greedies yet."; return; }
+  void postGreedyCount(b, true);
+});
+const copyGreedies = async (lines: string[], what: string) => {
+  if (!lines.length) { $("greedy-post-status").textContent = "No greedies to copy yet."; return; }
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("greedy-post-status").textContent = `${what} copied.`; }
+  catch { $("greedy-post-status").textContent = "Couldn't copy."; }
+};
+$("greedy-battle-copy").addEventListener("click", () => { const b = lastGreedyBattle(); void copyGreedies(b ? greedyBattleLines(b) : [], "This battle's greedies"); });
+$("greedy-total-copy").addEventListener("click", () => void copyGreedies(greedyTotalLines(tracker.pillage, rules.battles), "Greedy total"));
 $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });

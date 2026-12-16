@@ -1,6 +1,6 @@
 // 1.6.0: Barney on the shot buttons, and the click when the window docks.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, fakeNative } from "./fake-native";
+import { PENGYBR, calls, fakeNative } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = (extra: Record<string, string> = {}) => ({
@@ -128,4 +128,21 @@ test("full-width buttons in a narrow window (Split) keep their icon and centred 
   const look = await act.evaluate((b) => ({ icon: getComputedStyle(b, "::before").display, justify: getComputedStyle(b).justifyContent }));
   expect(look.icon).not.toBe("none");
   expect(look.justify).toBe("center");
+});
+
+test("Split: an enemy window closed with its X comes back when you return to the Damage tab", async ({ page }) => {
+  await fakeNative(page, world({ ivt_layout: "split", ivt_dock: "left" }));
+  await page.setViewportSize({ width: 340, height: 900 });
+  await page.goto("/");
+  const opens = () => calls(page, "open_enemy_window").then((c) => c.length);
+  await page.click("[data-tab=damage]");
+  await expect.poll(opens).toBe(1);
+  // The window says hello, then the officer closes it with its X
+  await page.evaluate(() => (window as any).__deliver("damage-action-json", JSON.stringify({ type: "hello" })));
+  await page.evaluate(() => (window as any).__deliver("enemy-closed", null));
+  await page.waitForTimeout(600);
+  expect(await opens()).toBe(1); // staying on Damage: it stays closed
+  await page.click("[data-tab=pillage]");
+  await page.click("[data-tab=damage]");
+  await expect.poll(opens).toBe(2);
 });
