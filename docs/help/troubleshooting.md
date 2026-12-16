@@ -15,4 +15,4 @@ With two games open, do a duty puzzle on each so the app can tell their logs apa
 
 **Two games open.** The app follows the pirate you're playing: once another game window has been in front for 10 to 15 seconds, it switches to that pirate's chat log, pillage and docking (quick alt-tabs don't count). If you'd rather it stuck to one pirate, for example your main running the pillage while you puzzle on an alt, choose **Stay with this pirate** in **Settings › Following**.
 
-**Still stuck?** In **Settings › Help**, click **Copy diagnostics** and paste it to your officer or the app's maintainer. It has no chat contents or private details.
+**Still stuck?** In **Settings › Help**, click **Copy diagnostics** and paste it to whoever is helping you, or to the app's maintainer. It has no chat contents or private details.

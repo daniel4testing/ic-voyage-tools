@@ -36,11 +36,11 @@ test("a minute of checks only while the game runs; otherwise every 15 minutes", 
   expect(await listGets(page)).toBeLessThanOrEqual(before + 1);
 });
 
-test("the owner's member count reads as officers, not pirates", async ({ page }) => {
+test("the owner's member count reads as people, not listed pirates", async ({ page }) => {
   await fakeNative(page, { ...base, sharedLists: [{ ...icList, role: "owner", members: [{ id: "u2", name: "Asterius", role: "member" }] } as any] });
   await page.goto("/");
   await page.waitForTimeout(1500);
   await page.click("#lists-manage-btn");
   await page.selectOption("#lm-list", "L1");
-  await expect(page.locator("#lm-about")).toHaveText("A shared list you own. Shared with 1 officer (not counting you).");
+  await expect(page.locator("#lm-about")).toHaveText("A shared list you own. Shared with 1 person (not counting you).");
 });

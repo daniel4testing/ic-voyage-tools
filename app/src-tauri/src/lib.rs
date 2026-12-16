@@ -259,7 +259,7 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     let url = format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Barnacle/1 (officer helper for Puzzle Pirates; one lookup per pirate per day)")
+        .user_agent("Barnacle/1 (helper app for Puzzle Pirates; one lookup per pirate per day)")
         .build()
         .map_err(|e| e.to_string())?;
     let res = client.get(&url).send().await.map_err(|e| e.to_string())?;

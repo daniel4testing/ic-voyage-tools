@@ -4,13 +4,13 @@ Last updated: Dec 15, 2026. The source of truth for how the app looks from 1.6 o
 
 ## Purpose and principles
 
-The 1.6 look, "Calm", borrows Puzzle Pirates' own palette (deep sea blue, gold frames, yellow numbers, the sage chat strip), and it is calm so an officer can read it at a glance in the middle of a fight. Every rule below follows from that.
+The 1.6 look, "Calm", borrows Puzzle Pirates' own palette (deep sea blue, gold frames, yellow numbers, the sage chat strip), and it is calm so you can read it at a glance in the middle of a fight. Every rule below follows from that.
 
 ![The five main tabs at 360 px: Warnings, Pillage, Damage, Crew and Hunt](docs/design/overview.png)
 
 *The app at its usual docked width (360 px), mid-pillage and mid-hunt.*
 
-Who it's for: officers running a pillage or a sea monster hunt with the game open beside the app. The app is docked next to the game, often in a narrow window, and is glanced at for seconds between puzzles. It's a transient tool, not a place to work for hours.
+Who it's for: players running a pillage or a sea monster hunt with the game open beside the app. The app is docked next to the game, often in a narrow window, and is glanced at for seconds between puzzles. It's a transient tool, not a place to work for hours.
 
 The principles, in the order they win when they clash:
 
@@ -241,17 +241,18 @@ All icons are our own pixel drawings on a 12 × 12 grid, so they match the game'
 - **Meanings:** skull = enemy or blocklisted, bell = someone applied, coin = pay or wins, bottle = post to vessel chat, scroll = copy or history, flag = blocklists. Keep one meaning per icon.
 - **Decoration goes first when space runs out.** At 340 px and under, the icons on the score strip and its buttons are hidden; the words stay.
 
-**The app icon is Barney the barnacle** (`app/src-tauri/icons/`, made from the brand kit). It is the one exception to the frame rule: its tile is ringed in `--brass` #d1b82a with a thin dark `--edge` line, so it stands out on the taskbar and in the Store. Inside the app, cards keep the muted #7f7442 frame. In the header Barney blinks and glances; on a blocklist warning his eyes pop. On the One shot and Two shots buttons he cheers ("Yay!") or looks sad ("Barnacles!"). Only the app's "Animate Barney" setting keeps him still; Windows' animation setting doesn't, because many officers turn that off for speed.
+**The app icon is Barney the barnacle** (`app/src-tauri/icons/`, made from the brand kit). It is the one exception to the frame rule: its tile is ringed in `--brass` #d1b82a with a thin dark `--edge` line, so it stands out on the taskbar and in the Store. Inside the app, cards keep the muted #7f7442 frame. In the header Barney blinks and glances; on a blocklist warning his eyes pop. On the One shot and Two shots buttons he cheers ("Yay!") or looks sad ("Barnacles!"). Only the app's "Animate Barney" setting keeps him still; Windows' animation setting doesn't, because many players turn that off for speed.
 
 Ship pictures come from YPPedia (`<Ship>_dock.png`), loaded when shown. Every ship sits in the same frame: 96 × 66 px with the picture fitted inside 84 × 52 (58 × 42 thumbnails on compact cards), so a war frigate and a sloop look the same size. Never scale ships to their real size: players read that as a bug.
 
 ## Writing
 
-Write like an officer talking on the vessel: short, plain, in the game's own words.
+Write like a pirate talking on the vessel: short, plain, in the game's own words.
 
 | Rule | Write | Not |
 | --- | --- | --- |
 | Game words, the way players say them | greedies, pillage, SMH, jobber, plank, PoE | hits, raid, hunt event |
+| Players, crew or "you", never "officers" (nobody says it that way in game); only the game's own chat names say officer | whoever is taking over | the officer taking over |
 | Buttons say what happens | Pay 2 gunners | Submit, OK, Confirm |
 | Pirate names only, never Discord names | Bloodx | Primer#1234 |
 | Money with commas, "PoE" after totals | 5,000 each (10,000 PoE) | 5000 |
@@ -303,7 +304,7 @@ Two rules that keep the rest from breaking:
 
 ## Building and checking a screen
 
-Build from the parts above, then check it the way an officer will see it: narrow, docked, mid-fight.
+Build from the parts above, then check it the way a player will see it: narrow, docked, mid-fight.
 
 | File | What's in it |
 | --- | --- |

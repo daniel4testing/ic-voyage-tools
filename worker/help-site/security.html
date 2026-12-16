@@ -24,7 +24,7 @@
 <li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, to download and change the blocklist, plus this repository&#39;s GitHub releases to check for updates. It also shows ship pictures loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki. The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
-<li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the officer turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from another officer can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiving officer&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
+<li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
 <li><strong>Chat forwarded to Discord</strong> is escaped, so another player&#39;s tell can&#39;t show up as a disguised clickable link from the bot.</li>
 <li><strong>Keyboard shortcuts</strong> (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.</li>
 <li><strong>Only one copy</strong> of the app runs at a time; starting it again brings the open one to the front.</li>
@@ -46,7 +46,7 @@
 </code></pre>
 <p>There are two parts:</p>
 <ol>
-<li><strong>The Worker</strong> (<code>worker/</code>) runs on Cloudflare. It stores the blocklist, answers the Discord <code>/block</code> commands, serves the read-only blocklist web page, and hands the list to signed-in officers&#39; apps.</li>
+<li><strong>The Worker</strong> (<code>worker/</code>) runs on Cloudflare. It stores the blocklist, answers the Discord <code>/block</code> commands, serves the read-only blocklist web page, and hands the list to signed-in players&#39; apps.</li>
 <li><strong>The desktop app</strong> (<code>app/</code>) runs on your Windows PC. It&#39;s built with <a href="https://tauri.app" rel="noopener">Tauri</a>: the window is a web page (HTML, CSS and TypeScript in <code>app/src/</code>), and a small native part written in Rust (<code>app/src-tauri/src/lib.rs</code>) does the few things a web page can&#39;t: read the chat log, find the game window, type into it, and dock beside it.</li>
 </ol>
 <h2 id="what-data-goes-where">What data goes where</h2>
@@ -376,11 +376,11 @@
 </tr>
 <tr>
 <td><code>src/index.ts</code></td>
-<td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
+<td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in player, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
 </tr>
 <tr>
 <td><code>src/handoff.ts</code></td>
-<td>Short hand-off codes (1.6.0). A signed-in officer uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can&#39;t be misread); anyone with it can fetch it for 24 hours, then it&#39;s deleted. The Worker never reads what&#39;s inside.</td>
+<td>Short hand-off codes (1.6.0). A signed-in player uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can&#39;t be misread); anyone with it can fetch it for 24 hours, then it&#39;s deleted. The Worker never reads what&#39;s inside.</td>
 </tr>
 <tr>
 <td><code>src/discord.ts</code></td>
@@ -428,7 +428,7 @@
 </tr>
 </tbody></table>
 </div>
-<h3 id="desktop-app-app-what-officers-install">Desktop app (<code>app/</code>), what officers install</h3>
+<h3 id="desktop-app-app-what-players-install">Desktop app (<code>app/</code>), what players install</h3>
 <div class="table"><table>
 <thead>
 <tr>
@@ -494,7 +494,7 @@
 </tr>
 <tr>
 <td><code>src/handoff.ts</code></td>
-<td>Officer hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code officers send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
+<td>Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code players send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
 </tr>
 <tr>
 <td><code>src/forward.ts</code></td>
@@ -546,7 +546,7 @@
 </tr>
 <tr>
 <td><code>docs/help/</code></td>
-<td>Plain-language help pages with screenshots, for officers</td>
+<td>Plain-language help pages with screenshots</td>
 </tr>
 <tr>
 <td><code>src/util.ts</code></td>
