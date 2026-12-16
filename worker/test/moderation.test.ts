@@ -54,9 +54,12 @@ function setup(adminId: string | null = ADMIN) {
     let data: any = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     return { status: res.status, data };
   };
+  const cookies: Record<string, Promise<string>> = {};
   const page = async (host: string, who: { id: string; name: string } | null, kind: Session["kind"], method: string, path: string, form?: Record<string, string>) => {
     const headers: Record<string, string> = {};
-    if (who) headers.Cookie = `ivt_session=${encodeURIComponent(await tok(who, kind))}`;
+    // Like a browser: one sign-in per person and kind, kept across requests (a new one each time could
+    // land on the next second and no longer match the form it was given)
+    if (who) headers.Cookie = `ivt_session=${encodeURIComponent(await (cookies[`${who.id}:${kind}`] ??= tok(who, kind)))}`;
     const res = await fetchW(new Request(`https://${host}${path}`, { method, headers, body: form ? new URLSearchParams(form) : undefined, redirect: "manual" }));
     return { status: res.status, html: await res.text(), location: res.headers.get("Location"), csp: res.headers.get("Content-Security-Policy") };
   };
