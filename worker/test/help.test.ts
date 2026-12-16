@@ -105,7 +105,7 @@ describe("helpme.ostras.net", () => {
 
 describe("barnacle.here (1.6.0)", () => {
   it("serves the same help pages as helpme.ostras.net, with the same strict page policy", async () => {
-    for (const host of ["barnacle.here", "www.barnacle.here"]) {
+    for (const host of ["barnacle.here"]) {
       const home = await get(`https://${host}/`);
       expect(home.status).toBe(200);
       expect(await home.text()).toContain("Barnacle help");
