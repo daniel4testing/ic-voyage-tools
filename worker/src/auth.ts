@@ -1,9 +1,13 @@
 import { userCanViewChannel } from "./access";
+import type { Db } from "./blocklist";
+import { isBanned } from "./moderation";
 import {
   APP_TOKEN_TTL, RECHECK_AFTER, SESSION_COOKIE, SESSION_TTL, cookie, parseCookies, readSession, signSession, type Session,
 } from "./session";
 
 export interface AuthEnv {
+  DB?: Db;
+  ADMIN_DISCORD_ID?: string;
   DISCORD_APP_ID: string;
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
@@ -15,6 +19,8 @@ export interface AuthEnv {
 const STATE_COOKIE = "ivt_oauth_state";
 /** Set when the sign-in was started by the desktop app: "port:appState". */
 const APP_RETURN_COOKIE = "ivt_app_return";
+/** Set when the sign-in is for the contact form (help site) or the admin page. */
+const PURPOSE_COOKIE = "ivt_purpose";
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 const redirect = (location: string, cookies: string[] = []) => {
@@ -41,7 +47,11 @@ function discordAuthorize(request: Request, env: AuthEnv, extraCookies: string[]
 
 /** Web page: sends the person to Discord's "Authorize" screen. */
 export function startLogin(request: Request, env: AuthEnv): Response {
-  return discordAuthorize(request, env, [cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" })]);
+  const purpose = new URL(request.url).searchParams.get("for");
+  return discordAuthorize(request, env, [
+    cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" }),
+    cookie(PURPOSE_COOKIE, purpose === "contact" || purpose === "admin" ? purpose : "", { maxAge: purpose ? 600 : 0, path: "/auth" }),
+  ]);
 }
 
 /**
@@ -62,13 +72,14 @@ export function startAppLogin(request: Request, env: AuthEnv): Response {
 export async function finishLogin(request: Request, env: AuthEnv): Promise<Response> {
   const url = new URL(request.url);
   const cookies = parseCookies(request.headers.get("Cookie"));
-  const clear = [cookie(STATE_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" })];
+  const clear = [cookie(STATE_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(PURPOSE_COOKIE, "", { maxAge: 0, path: "/auth" })];
+  const purpose = cookies[PURPOSE_COOKIE] === "contact" || cookies[PURPOSE_COOKIE] === "admin" ? cookies[PURPOSE_COOKIE] as "contact" | "admin" : null;
 
   const appReturn = /^(\d{4,5}):([A-Za-z0-9-]{8,64})$/.exec(cookies[APP_RETURN_COOKIE] ?? "");
-  const fail = (error: "login_failed" | "no_access") =>
+  const fail = (error: "login_failed" | "no_access" | "banned") =>
     appReturn
       ? redirect(`http://127.0.0.1:${appReturn[1]}/callback?error=${error}&state=${appReturn[2]}`, clear)
-      : redirect(`/?error=${error}`, clear);
+      : redirect(purpose ? `/${purpose}?error=${error}` : `/?error=${error}`, clear);
 
   const state = cookies[STATE_COOKIE];
   const code = url.searchParams.get("code");
@@ -92,6 +103,16 @@ export async function finishLogin(request: Request, env: AuthEnv): Promise<Respo
     const userRes = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bearer ${access_token}` } });
     if (!userRes.ok) return fail("login_failed");
     const user = (await userRes.json()) as { id: string; username: string; global_name?: string | null };
+    // 1.6.0: accounts banned for breaking the terms can't sign in to anything
+    if (env.DB && (await isBanned(env.DB, user.id))) return fail("banned");
+    const now0 = nowSeconds();
+    const name0 = user.global_name || user.username;
+    if (purpose && !appReturn) {
+      // Contact form: any Discord account. Admin page: the admin's account only (checked again on the page).
+      if (purpose === "admin" && user.id !== env.ADMIN_DISCORD_ID) return fail("no_access");
+      const s: Session = { uid: user.id, name: name0, exp: now0 + SESSION_TTL, checked: now0, kind: purpose };
+      return redirect(`/${purpose}`, [...clear, cookie(SESSION_COOKIE, await signSession(s, env.SESSION_SECRET), { maxAge: SESSION_TTL })]);
+    }
 
     const allowed = await userCanViewChannel(user.id, env.GUILD_ID, env.BLOCKLIST_CHANNEL_ID, env.DISCORD_BOT_TOKEN);
     // The web page shows the old flag list: only for people who can see its channel. The app can be

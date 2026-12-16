@@ -1,3 +1,4 @@
+import { bannedAnswer, handleAdmin, handleContact, handleReport } from "./moderation";
 import { finishLogin, getAppUser, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
 import * as lists from "./lists";
 import { listActive, listVersion, type Db } from "./blocklist";
@@ -21,6 +22,9 @@ export interface Env {
   SESSION_SECRET: string;
   /** The help site's pages (wrangler.toml [assets]); only used on barnacle.here and helpme.ostras.net. */
   ASSETS?: Fetcher;
+  /** 1.6.0: the admin's Discord user ID (a secret, so it stays out of the public repo): gets contact
+   *  messages and list reports as bot DMs, and is the only account that can open /admin. */
+  ADMIN_DISCORD_ID?: string;
 }
 
 const PAGE_HEADERS = {
@@ -375,8 +379,23 @@ export default {
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (isHelpHost(url)) return handleHelp(request, env.ASSETS); // barnacle.here / helpme.ostras.net: only the help pages
   const { pathname } = url;
+  if (isHelpHost(url)) {
+    // barnacle.here / helpme.ostras.net: the help pages, plus the contact form and its Discord sign-in
+    if (pathname === "/contact") return handleContact(request, env, env.ASSETS);
+    if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
+    if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
+    if (request.method === "GET" && pathname === "/auth/logout") return logout();
+    return handleHelp(request, env.ASSETS);
+  }
+  // 1.6.0: accounts banned under the terms of use get no online features
+  if (pathname.startsWith("/api/")) {
+    const banned = await bannedAnswer(request, env);
+    if (banned) return banned;
+  }
+  const report = request.method === "POST" && pathname.match(/^\/api\/lists\/([\w-]+)\/report$/);
+  if (report) return handleReport(request, env, report[1]);
+  if (pathname === "/admin" || pathname.startsWith("/admin/") && pathname !== "/admin/register-commands") return handleAdmin(request, env, pathname);
   if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
   if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);
   if (request.method === "OPTIONS" && pathname === "/api/blocklist") return new Response(null, { status: 204, headers: corsHeaders(request) });

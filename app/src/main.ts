@@ -22,6 +22,7 @@ import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, ups
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
@@ -121,6 +122,9 @@ let joined: JoinedList[] = load<JoinedList[]>("ivt_joined", []);
 let blocklist = combine(myList, joined);
 let listsSyncedAt: number | null = null;
 let listsError: string | null = null;
+// Kept across restarts, so a banned officer still sees why they were signed out.
+const BANNED_TEXT = "This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this PC. Think it's a mistake? Use the contact form on the help site.";
+if (localStorage.getItem("ivt_banned") === "1") listsError = BANNED_TEXT;
 let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
@@ -177,7 +181,14 @@ type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: st
  * waits for the one before to finish typing (two at once would interleave their letters).
  */
 let typingQueue: Promise<unknown> = Promise.resolve();
+// ---------- Terms of use (1.6.0) ----------
+/** Raise this when the terms change: everyone is asked to accept them again. */
+export const TERMS_VERSION = "1";
+const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_VERSION;
+
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
+  // Nothing is typed into the game before the terms are accepted.
+  if (!termsAccepted()) return Promise.reject(new Error("terms not accepted"));
   const pirate = client?.pirate ?? null; // the pirate followed when it was asked for
   const run = () => invoke("game_command", { command, bringToFront, pirate });
   const done = typingQueue.then(run, run);
@@ -400,6 +411,45 @@ function rebuildBlocklist() {
 }
 
 /** The Worker's shared-list endpoints (through the app's native side: the window has no internet). */
+/** 1.6.0: the terms' fair-use line, shown where lists are shared. */
+function fairUse(): HTMLElement {
+  const link = el("button", { className: "link", type: "button", textContent: "terms of use" });
+  link.addEventListener("click", () => void openUrl(help("terms")));
+  return el("p", { className: "hint fair-use" },
+    "Shared lists keep crews safe, they don't call people out: keep reasons short and factual, and never post a list in public chat (", link, ").");
+}
+
+/** 1.6.0: members can report a shared list to the maintainer (reviewed under the terms of use). */
+function reportBox(list: JoinedList): HTMLElement {
+  const note = document.createElement("textarea");
+  note.id = "report-note";
+  note.maxLength = 500;
+  note.rows = 3;
+  note.placeholder = "What's wrong with it? (optional)";
+  const send = el("button", { className: "secondary small-btn", textContent: "Send report" });
+  const cancel = el("button", { className: "link", textContent: "Cancel" });
+  const box = el("div", { className: "report-box", id: "report-box" },
+    el("p", { className: "hint", textContent: `Report "${list.name}" if it's used to harass or shame people. The maintainer reviews it under the terms of use; the owner isn't told who reported it.` }),
+    note, el("div", { className: "row" }, send, cancel));
+  box.hidden = true;
+  cancel.addEventListener("click", () => { box.hidden = true; });
+  send.addEventListener("click", async () => {
+    send.disabled = true;
+    try {
+      const r = await listsApi("POST", `/api/lists/${list.id}/report`, { note: note.value.trim() });
+      if (r.status !== 200) { listsMsg(errorOf(r)); return; }
+      box.hidden = true;
+      listsMsg(r.data?.already ? "You've already reported this list: it's waiting for review." : "Thanks. The report was sent for review.");
+    } catch { listsMsg("Couldn't send the report. Try again later."); }
+    finally { send.disabled = false; }
+  });
+  return box;
+}
+function openReport(_list: JoinedList) {
+  const box = document.getElementById("report-box");
+  if (box) { box.hidden = false; document.getElementById("report-note")?.focus(); }
+}
+
 async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, etag?: string | null) {
   const token = getToken();
   if (!token) return { status: 401, data: { error: "Sign in with Discord first." } as any, etag: null as string | null };
@@ -408,6 +458,17 @@ async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: 
   });
   let data: any = null;
   try { data = res.body ? JSON.parse(res.body) : null; } catch { /* not JSON */ }
+  if (res.status === 403 && data?.error === "banned") {
+    // 1.6.0: this Discord account is blocked from the online features. Sign out (so nothing keeps
+    // trying), keep every list on this PC, and say why. Reported as "signed out" to the caller, so a
+    // shared list isn't mistaken for "you were removed from it".
+    clearToken();
+    viewerName = null;
+    listsError = BANNED_TEXT;
+    localStorage.setItem("ivt_banned", "1");
+    renderStatus();
+    return { status: 401, data: { error: BANNED_TEXT } as any, etag: null as string | null };
+  }
   return { status: res.status, data, etag: res.etag };
 }
 const errorOf = (r: { status: number; data: any }) => r.data?.error ?? `The server answered ${r.status}.`;
@@ -495,7 +556,7 @@ async function tellPirate(): Promise<boolean> {
 
 /** Brings your lists up to date: which you own or have joined, and their entries. */
 async function syncLists() {
-  if (!getToken()) { listsError = null; renderLists(); return; }
+  if (!getToken()) { if (listsError !== BANNED_TEXT) listsError = null; renderLists(); return; }
   try {
     await tellPirate(); // lists made before 1.5.1 have no pirate names yet
     const r = await listsApi("GET", "/api/lists");
@@ -2795,6 +2856,7 @@ function renderManage() {
       el("div", { className: "row" }, signedIn
         ? btn("Share this list", () => void shareMyList(name.value, reasons.checked), "primary")
         : el("span", { className: "hint", textContent: "Sign in with Discord (Warnings tab) to share it." })),
+      fairUse(),
       el("p", { className: "hint", textContent: "Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this PC)." }));
     box.hidden = false;
   } else if (!list) {
@@ -2844,9 +2906,10 @@ function renderManage() {
       // The link with its own Copy button (it's usually wider than the box, so it showed cut off)
       ...(list.invite ? [el("label", { className: "stack" }, "Invitation link", el("span", { className: "copy-field" }, textInput(list.invite, 200, true),
         btn("Copy", () => { void navigator.clipboard.writeText(list.invite!).then(() => { $("lm-about").textContent = "Invitation link copied."; }).catch(() => {}); })))] : []),
-      el("div", { className: "row" }, list.role === "owner"
-        ? btn("Delete this list", () => void leaveOrDelete(list), "secondary small-btn danger")
-        : btn("Leave this list", () => void leaveOrDelete(list))));
+      el("div", { className: "row" }, ...(list.role === "owner"
+        ? [btn("Delete this list", () => void leaveOrDelete(list), "secondary small-btn danger")]
+        : [btn("Leave this list", () => void leaveOrDelete(list)), btn("Report this list", () => openReport(list))])),
+      ...(list.role === "owner" ? [fairUse()] : [reportBox(list)]));
     box.hidden = false;
   }
 
@@ -2960,12 +3023,13 @@ $("signin-btn").addEventListener("click", async () => {
   btn.textContent = "Waiting for Discord…";
   try {
     const result = await signIn();
-    if (result.ok) await syncLists();
+    if (result.ok) { localStorage.removeItem("ivt_banned"); listsError = null; await syncLists(); }
     else {
       $("signin-text").textContent = {
         no_access: "Sign-in didn't finish. Try again.",
         login_failed: "Sign-in didn't finish. Try again.",
         timeout: "Sign-in took too long. Try again.",
+        banned: BANNED_TEXT,
       }[result.error];
     }
   } catch {
@@ -3728,3 +3792,16 @@ setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
 void registerShortcuts();
 void setupUpdates();
+
+/** First run, and again whenever TERMS_VERSION goes up. Saying no closes Barnacle. */
+function showTerms() {
+  if (termsAccepted()) return;
+  const box = $("terms");
+  box.hidden = false;
+  $("terms-yes").focus();
+  $("terms-read").onclick = () => void openUrl(help("terms"));
+  $("terms-privacy").onclick = () => void openUrl(help("privacy"));
+  $("terms-yes").onclick = () => { localStorage.setItem("ivt_terms_version", TERMS_VERSION); box.hidden = true; };
+  $("terms-no").onclick = () => void exit(0);
+}
+showTerms();

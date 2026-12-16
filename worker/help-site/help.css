@@ -26,4 +26,13 @@ th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-
 th { color: var(--salt); font-weight: 600; }
 hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
 footer { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2rem; border-top: 1px solid var(--rule); color: var(--salt); font-size: 0.9rem; }
+/* contact form (barnacle.here/contact; filled in by the Worker) */
+form.contact { display: grid; gap: 0.8rem; margin: 1rem 0; }
+form.contact label { display: grid; gap: 0.3rem; color: var(--salt); font-size: 0.92rem; }
+form.contact select, form.contact input, form.contact textarea { font: inherit; color: var(--parchment); background: var(--deck); border: 1px solid var(--rule); border-radius: 6px; padding: 0.45rem 0.6rem; }
+form.contact textarea { resize: vertical; min-height: 9rem; }
+form.contact button, a.button { justify-self: start; display: inline-block; font: 600 1rem "Segoe UI", system-ui, sans-serif; color: #1a1a1a; background: var(--brass); border: 0; border-radius: 999px; padding: 0.55rem 1.3rem; text-decoration: none; cursor: pointer; }
+.who, .small { color: var(--salt); font-size: 0.9rem; }
+.error { background: #4a2020; border: 1px solid #a55; padding: 0.5rem 0.8rem; border-radius: 6px; }
+.sent { background: #1f4a30; border: 1px solid #3c8a5a; padding: 0.5rem 0.8rem; border-radius: 6px; }
 @media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.5rem; } }

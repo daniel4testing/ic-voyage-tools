@@ -63,6 +63,14 @@ There are two parts:
 
 **Who can sign in (1.5):** anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). The flag's old list still requires access to its channel: a token for someone without that access is marked unchecked at sign-in, so the old list's endpoint checks with Discord again and refuses them (`worker/src/auth.ts`, tested in `worker/test/lists.test.ts`). Shared lists check membership on every request instead (`getAppUser`).
 
+## Moderation (1.6.0)
+
+- **Terms of use.** The app asks for them on first run and again when they change (`TERMS_VERSION` in `app/src/main.ts`); it types nothing into the game before they're accepted.
+- **Bans.** `banned_users` (Worker database) lists Discord accounts blocked under the terms. Every `/api/` call from a banned account gets `403 {"error":"banned"}`, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why.
+- **Reports.** Members of a shared list can report it (`POST /api/lists/<id>/report`): one open report per person and list, kept in `list_reports` until the admin marks it dealt with. The admin gets a bot DM.
+- **Contact form** on the help site (`/contact`). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn't stored; `contact_sent` keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can't send it for you.
+- **Admin page** (`/admin` on the lists address). Only the Discord account in the `ADMIN_DISCORD_ID` secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.
+
 ## What the app can do on your PC
 
 The native part only exposes these functions to the app window (`app/src-tauri/src/lib.rs`):

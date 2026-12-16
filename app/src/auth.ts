@@ -9,7 +9,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
-export type SignInResult = { ok: true } | { ok: false; error: "no_access" | "login_failed" | "timeout" };
+export type SignInResult = { ok: true } | { ok: false; error: "no_access" | "login_failed" | "timeout" | "banned" };
 
 /**
  * Opens Discord sign-in in the browser. The Worker sends the browser back to a temporary
@@ -34,7 +34,8 @@ export async function signIn(): Promise<SignInResult> {
         setToken(token);
         return resolve({ ok: true });
       }
-      resolve({ ok: false, error: q.get("error") === "no_access" ? "no_access" : "login_failed" });
+      const e = q.get("error");
+      resolve({ ok: false, error: e === "no_access" || e === "banned" ? e : "login_failed" });
     });
   });
 

@@ -38,3 +38,13 @@ In **Manage lists**, choose **Share this list** (you need to be [signed in](sign
 Lists and their members always show **pirate names**, never Discord names. A list made before 1.5.1 says "shared with you" until its owner opens 1.5.1 with the game running.
 
 **Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form.
+
+### Using lists fairly
+
+Shared lists are for keeping your crew safe, not for calling people out. The [terms of use](terms.md) ask everyone to:
+
+- Keep reasons **short and factual**: what happened, not insults.
+- **Never** use a list to harass, shame or target anyone, and never post a list's contents in public chat. Puzzle Pirates' own harassment rules apply whatever tool you use.
+- Remember that the **owner** of a shared list is responsible for what's on it.
+
+**Report this list** (in Manage lists, on a list you've joined) sends it to the maintainer for review, with an optional note. The owner isn't told who reported it. A list that breaks the terms can be removed, and the account behind it blocked from Barnacle's online features. Not in the list but think you're on it unfairly? Use the [contact form](contact.md).

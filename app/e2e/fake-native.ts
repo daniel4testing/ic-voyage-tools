@@ -6,7 +6,8 @@ export interface World {
   files?: Record<string, string>; // chat log path → contents
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
-  showGuide?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
+  showGuide?: boolean;
+  showTerms?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
@@ -25,6 +26,7 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
+      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "1"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
           entries: w.blocklist.map((e) => ({ ...e, addedBy: "Tester", addedAt: 0 })) }));
@@ -89,6 +91,7 @@ export async function fakeNative(page: Page, world: World) {
             const L: FakeList[] = (g.__lists ??= JSON.parse(JSON.stringify(w.sharedLists ?? [])));
             const body = a.json ? JSON.parse(a.json) : {};
             const reply = (status: number, data?: unknown, etag: string | null = null) => ({ status, body: data === undefined ? "" : JSON.stringify(data), etag });
+            if (g.__banned) return reply(403, { error: "banned" }); // 1.6.0: an account banned under the terms
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
             const [, , id, what] = parts;
             const meta = (l: FakeList) => ({ id: l.id, name: l.name, owner: l.owner, role: l.role, showReasons: l.showReasons, entries: l.entries.length, members: l.members.length, version: l.version, ...(l.role === "owner" ? { invite: l.invite } : {}) });
@@ -117,6 +120,11 @@ export async function fakeNative(page: Page, world: World) {
             }
             const l = find(id);
             if (!l) return reply(404, { error: "That list doesn't exist." });
+            if (what === "report" && a.method === "POST") {
+              const already = (g.__reports ??= []).some((r: any) => r.id === id);
+              g.__reports.push({ id, note: body.note });
+              return reply(200, already ? { ok: true, already: true } : { ok: true });
+            }
             if (!what && a.method === "GET") {
               const etag = `"v${l.version}"`;
               if (a.etag === etag) return reply(304, undefined, etag);
