@@ -633,6 +633,9 @@ body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
   .cmp-btn.bn-react { justify-content: flex-start; padding-left: 0.5rem; }
   .cmp-btn.bn-react[data-icon]::before { display: none; }
   .cmp-btn.bn-react .bn-words > span { text-align: left; }
+  /* Fonts differ between PCs: never let "Barnacles!" push past the button's edge */
+  .cmp-btn.bn-react .bn-words { min-width: 0; max-width: 100%; overflow: hidden; }
+  .cmp-btn.bn-react .bn-alt { font-size: 0.9em; }
   .cmp-btn .bn-face { width: 38px; height: 31px; bottom: -6px; right: 0; }
 }
 
