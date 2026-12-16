@@ -182,3 +182,11 @@ Push changes to GitHub and Cloudflare redeploys automatically. If a change adds 
 The app signs in through `/auth/app`, which uses the same Discord sign-in and channel check as the web page and hands the app a 30-day token. `GET /api/blocklist` with `Authorization: Bearer <token>` returns every active entry and supports `If-None-Match`. Access is re-checked every 15 minutes; a refreshed token comes back in `X-Refreshed-Token`.
 
 `APP_API_KEY` is now only used for the command registration link.
+
+## License
+
+Barnacle's code is public so anyone can see what the app does, but it isn't open source. It's under the [PolyForm Strict License 1.0.0](LICENSE.md): you can use the app and read the code for noncommercial purposes, but you can't share copies of it, change it or build other works from it.
+
+The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved.
+
+Barnacle is made by players. It isn't made or endorsed by Grey Havens.
