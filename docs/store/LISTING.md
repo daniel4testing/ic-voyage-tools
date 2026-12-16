@@ -15,7 +15,7 @@ Barnacle sits beside Puzzle Pirates and takes care of an officer's busywork duri
 • Crew: who's aboard, jobbers and applicants, and their Yoweb standings in the duty puzzles you choose.
 • Discord DMs (optional): tells, alerts and chosen chat sent to your own Discord DMs while you're idle or puzzling. Nothing is stored.
 
-It works by reading the game's own log files on your computer, and types only the chat commands Puzzle Pirates allows third-party tools to use. Free and open source.
+It works by reading the game's own log files on your computer, and types only the chat commands Puzzle Pirates allows third-party tools to use. Free to use.
 
 **Category:** Utilities & tools
 **Privacy policy URL:** https://barnacle.here/privacy
