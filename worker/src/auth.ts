@@ -8,6 +8,9 @@ import {
 export interface AuthEnv {
   DB?: Db;
   ADMIN_DISCORD_ID?: string;
+  /** 1.6.0: the Barnacle Discord server. Players who tick "Join the Barnacle server" at sign-in are
+   *  added to it, so the bot shares a server with them and can send their Discord DMs. */
+  BARNACLE_GUILD_ID?: string;
   DISCORD_APP_ID: string;
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
@@ -19,6 +22,8 @@ export interface AuthEnv {
 const STATE_COOKIE = "ivt_oauth_state";
 /** Set when the sign-in was started by the desktop app: "port:appState". */
 const APP_RETURN_COOKIE = "ivt_app_return";
+/** Set when the app's sign-in should also add the player to the Barnacle server. */
+const JOIN_COOKIE = "ivt_join";
 /** Set when the sign-in is for the contact form (help site) or the admin page. */
 const PURPOSE_COOKIE = "ivt_purpose";
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -31,14 +36,15 @@ const redirect = (location: string, cookies: string[] = []) => {
 
 const callbackUrl = (request: Request) => `${new URL(request.url).origin}/auth/callback`;
 
-function discordAuthorize(request: Request, env: AuthEnv, extraCookies: string[] = []): Response {
+function discordAuthorize(request: Request, env: AuthEnv, extraCookies: string[] = [], join = false): Response {
   const state = crypto.randomUUID();
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({
     client_id: env.DISCORD_APP_ID,
     response_type: "code",
     redirect_uri: callbackUrl(request),
-    scope: "identify",
+    // "guilds.join" only when the player ticked "Join the Barnacle server": it lets the bot add them there
+    scope: join ? "identify guilds.join" : "identify",
     state,
     prompt: "none",
   }).toString();
@@ -65,14 +71,18 @@ export function startAppLogin(request: Request, env: AuthEnv): Response {
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[A-Za-z0-9-]{8,64}$/.test(appState)) {
     return new Response("This sign-in link is broken. Start the sign-in again from the app.", { status: 400 });
   }
-  return discordAuthorize(request, env, [cookie(APP_RETURN_COOKIE, `${port}:${appState}`, { maxAge: 600, path: "/auth" })]);
+  const join = params.get("join") === "1" && !!env.BARNACLE_GUILD_ID;
+  return discordAuthorize(request, env, [
+    cookie(APP_RETURN_COOKIE, `${port}:${appState}`, { maxAge: 600, path: "/auth" }),
+    cookie(JOIN_COOKIE, join ? "1" : "", { maxAge: join ? 600 : 0, path: "/auth" }),
+  ], join);
 }
 
 /** Discord sends the person back here after they authorize. */
 export async function finishLogin(request: Request, env: AuthEnv): Promise<Response> {
   const url = new URL(request.url);
   const cookies = parseCookies(request.headers.get("Cookie"));
-  const clear = [cookie(STATE_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(PURPOSE_COOKIE, "", { maxAge: 0, path: "/auth" })];
+  const clear = [cookie(STATE_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(APP_RETURN_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(PURPOSE_COOKIE, "", { maxAge: 0, path: "/auth" }), cookie(JOIN_COOKIE, "", { maxAge: 0, path: "/auth" })];
   const purpose = cookies[PURPOSE_COOKIE] === "contact" || cookies[PURPOSE_COOKIE] === "admin" ? cookies[PURPOSE_COOKIE] as "contact" | "admin" : null;
 
   const appReturn = /^(\d{4,5}):([A-Za-z0-9-]{8,64})$/.exec(cookies[APP_RETURN_COOKIE] ?? "");
@@ -125,6 +135,7 @@ export async function finishLogin(request: Request, env: AuthEnv): Promise<Respo
     if (appReturn) {
       const token = await signSession({ uid: user.id, name, exp: now + APP_TOKEN_TTL, checked: allowed ? now : 0, kind: "app" }, env.SESSION_SECRET);
       const back = new URLSearchParams({ token, state: appReturn[2] });
+      if (cookies[JOIN_COOKIE] === "1" && env.BARNACLE_GUILD_ID) back.set("joined", await joinBarnacleServer(env, user.id, access_token));
       return redirect(`http://127.0.0.1:${appReturn[1]}/callback?${back}`, clear);
     }
     const session: Session = { uid: user.id, name, exp: now + SESSION_TTL, checked: now, kind: "web" };
@@ -132,6 +143,27 @@ export async function finishLogin(request: Request, env: AuthEnv): Promise<Respo
     return redirect("/", [...clear, cookie(SESSION_COOKIE, token, { maxAge: SESSION_TTL })]);
   } catch {
     return fail("login_failed");
+  }
+}
+
+/**
+ * Adds the player to the Barnacle server with the sign-in's one-time access token (Discord's
+ * "guilds.join"). The token is used for this one call and never stored. "joined": added now;
+ * "already": was a member; "failed": Discord said no (banned there, in too many servers, …).
+ */
+async function joinBarnacleServer(env: AuthEnv, uid: string, accessToken: string): Promise<"joined" | "already" | "failed"> {
+  try {
+    const res = await fetch(`https://discord.com/api/v10/guilds/${env.BARNACLE_GUILD_ID}/members/${uid}`, {
+      method: "PUT",
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ access_token: accessToken }),
+    });
+    if (res.status === 201) return "joined";
+    if (res.status === 204) return "already";
+    console.warn(`Adding a player to the Barnacle server failed: Discord ${res.status}`); // no IDs in logs
+    return "failed";
+  } catch {
+    return "failed";
   }
 }
 

@@ -30,6 +30,6 @@ Whenever you pick something new (a kind of chat, a channel, a word, or one of th
 
 ## Not getting them?
 
-Allow direct messages from members of a Discord server you share with the bot: in Discord, right-click that server › **Privacy Settings** › turn on **Direct Messages**. Then use **Send a test DM**. Settings shows a message if Discord refused.
+Discord only delivers the bot's DMs if you share a server with it. The easy way is the Barnacle server: sign out (**Settings › Account**) and sign in again with **Join the Barnacle Discord server** ticked. Then allow direct messages from that server's members: in Discord, right-click the server › **Privacy Settings** › turn on **Direct Messages**. Use **Send a test DM** to check. Settings shows a message if Discord refused.
 
 You can't reply from Discord. The game doesn't allow typing into it when nobody's at the computer.

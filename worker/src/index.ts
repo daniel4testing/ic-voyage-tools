@@ -25,6 +25,8 @@ export interface Env {
   /** 1.6.0: the admin's Discord user ID (a secret, so it stays out of the public repo): gets contact
    *  messages and list reports as bot DMs, and is the only account that can open /admin. */
   ADMIN_DISCORD_ID?: string;
+  /** 1.6.0: the Barnacle Discord server's ID, for "Join the Barnacle server" at sign-in. */
+  BARNACLE_GUILD_ID?: string;
 }
 
 const PAGE_HEADERS = {

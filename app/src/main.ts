@@ -2706,7 +2706,7 @@ async function sendLines(lines: string[]): Promise<boolean> {
     const t = new Date().toTimeString().slice(0, 5);
     if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
     fwStatus = data.reason === "dm_closed"
-      ? "Discord didn't deliver it: allow direct messages from members of a server you share with the bot (that server › Privacy Settings), then try again."
+      ? "Discord didn't deliver it. Sign out and in again with \"Join the Barnacle Discord server\" ticked, so you share a server with the bot, and allow direct messages from that server's members (the server › Privacy Settings)."
       : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
     noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
   } catch (e) {
@@ -3022,8 +3022,13 @@ $("signin-btn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Waiting for Discord…";
   try {
-    const result = await signIn();
-    if (result.ok) { localStorage.removeItem("ivt_banned"); listsError = null; await syncLists(); }
+    const join = $<HTMLInputElement>("signin-join").checked;
+    const result = await signIn(join);
+    if (result.ok) {
+      localStorage.removeItem("ivt_banned"); listsError = null; await syncLists();
+      if (result.joined === "joined") listsMsg("Signed in, and you've joined the Barnacle Discord server: Discord DMs can reach you now.");
+      else if (result.joined === "failed") listsMsg("Signed in. Discord didn't let us add you to the Barnacle server, so Discord DMs may not reach you: join it from the help site instead.", true);
+    }
     else {
       $("signin-text").textContent = {
         no_access: "Sign-in didn't finish. Try again.",

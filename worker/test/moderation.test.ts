@@ -247,3 +247,54 @@ describe("sign-in for the contact form and the admin page", () => {
     expect((await back(env, "lists.example", "admin")).location).toBe("/admin");
   });
 });
+
+describe("join the Barnacle server at sign-in (1.6.0)", () => {
+  const GUILD = "1582787124758061119";
+  const withGuild = () => { const s = setup(); (s.env as any).BARNACLE_GUILD_ID = GUILD; return s; };
+
+  it("asks Discord for guilds.join only when the tickbox is ticked", async () => {
+    const { env } = withGuild();
+    const start = async (q: string) => {
+      const res = await worker.fetch(new Request(`https://lists.example/auth/app?port=5000&state=abcdefgh12${q}`, { redirect: "manual" }), env as never);
+      return new URL(res.headers.get("Location")!).searchParams.get("scope");
+    };
+    expect(await start("&join=1")).toBe("identify guilds.join");
+    expect(await start("")).toBe("identify");
+  });
+
+  it("adds the player with the one-time token and tells the app how it went", async () => {
+    const { env } = withGuild();
+    let put: { url: string; body: any; auth: string | null } | null = null;
+    let memberStatus = 201;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith("/oauth2/token")) return new Response(JSON.stringify({ access_token: "one-time" }));
+      if (u.endsWith("/users/@me")) return new Response(JSON.stringify({ id: people.bob.id, username: "Bob" }));
+      if (u.includes(`/guilds/${GUILD}/members/`)) {
+        put = { url: u, body: JSON.parse(String(init?.body)), auth: new Headers(init?.headers).get("Authorization") };
+        return new Response(memberStatus === 201 ? "{}" : null, { status: memberStatus });
+      }
+      return new Response("{}", { status: 404 }); // not in IC's server: Discord says 404
+    });
+    const back = async (join: boolean) => {
+      const res = await worker.fetch(new Request("https://lists.example/auth/callback?code=c&state=s", {
+        headers: { Cookie: `ivt_oauth_state=s; ivt_app_return=5000:abcdefgh12${join ? "; ivt_join=1" : ""}` }, redirect: "manual" }), env as never);
+      return new URL(res.headers.get("Location")!).searchParams;
+    };
+    let q = await back(true);
+    expect(q.get("token")).toBeTruthy();
+    expect(q.get("joined")).toBe("joined");
+    expect(put!.url).toBe(`https://discord.com/api/v10/guilds/${GUILD}/members/${people.bob.id}`);
+    expect(put!.body).toEqual({ access_token: "one-time" });
+    expect(put!.auth).toBe("Bot bt");
+    memberStatus = 204;
+    expect((await back(true)).get("joined")).toBe("already");
+    memberStatus = 403;
+    q = await back(true);
+    expect(q.get("joined")).toBe("failed");
+    expect(q.get("token")).toBeTruthy(); // signed in anyway
+    put = null;
+    expect((await back(false)).get("joined")).toBeNull();
+    expect(put).toBeNull();
+  });
+});

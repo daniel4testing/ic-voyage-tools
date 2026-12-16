@@ -59,7 +59,7 @@ There are two parts:
 
 **What the Worker never receives:** your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.
 
-**Sign-in scope:** the Discord sign-in uses only the `identify` scope (`worker/src/auth.ts`), which gives the Worker your Discord user ID and name. Whether you may see the list is checked by the Worker's own bot: it asks Discord whether your account can view the blocklist channel (`worker/src/access.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.
+**Sign-in scope:** the Discord sign-in uses the `identify` scope (`worker/src/auth.ts`), which gives the Worker your Discord user ID and name. In the app, when **Join the Barnacle Discord server** is ticked, it adds `guilds.join`: the Worker uses that sign-in's access token once, right away, to add you to the Barnacle server (`BARNACLE_GUILD_ID`), and doesn't keep it. That shared server is what lets the bot send your Discord DMs. Whether you may see the list is checked by the Worker's own bot: it asks Discord whether your account can view the blocklist channel (`worker/src/access.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.
 
 **Who can sign in (1.5):** anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). The flag's old list still requires access to its channel: a token for someone without that access is marked unchecked at sign-in, so the old list's endpoint checks with Discord again and refuses them (`worker/src/auth.ts`, tested in `worker/test/lists.test.ts`). Shared lists check membership on every request instead (`getAppUser`).
 
@@ -173,7 +173,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/blocklist.ts` | All database reads and writes for the blocklist. Removals are reversible, and every change is written to the history. |
 | `src/names.ts` | Checks and tidies pirate names (one word, optional -East/-West) and the list of oceans |
 | `src/access.ts` | Works out whether a Discord user can see the blocklist channel, following Discord's own permission rules |
-| `src/auth.ts` | Discord sign-in for the web page and the app (`identify` scope only), plus the 15-minute access re-check |
+| `src/auth.ts` | Discord sign-in for the web page, the app, the contact form and the admin page (`identify`, plus `guilds.join` once when the app asks to join the Barnacle server), bans at sign-in, and the 15-minute access re-check |
 | `src/session.ts` | Creates and checks signed sign-in tokens and cookies (HMAC-SHA256). A tampered or expired token is rejected. |
 | `src/page.ts` | The read-only blocklist web page and its script. Shows names using plain text only (no HTML injection) under a strict content policy. |
 | `test/lists.test.ts` | 6 automated tests for shared lists: invitations, roles, hidden reasons, new links, leaving, deleting (everything is removed), the invitation page, sign-in for people outside the flag, and moving the old list |

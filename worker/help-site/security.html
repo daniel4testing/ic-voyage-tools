@@ -116,7 +116,7 @@
 </tbody></table>
 </div>
 <p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.</p>
-<p><strong>Sign-in scope:</strong> the Discord sign-in uses only the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. Whether you may see the list is checked by the Worker&#39;s own bot: it asks Discord whether your account can view the blocklist channel (<code>worker/src/access.ts</code>). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.</p>
+<p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs. Whether you may see the list is checked by the Worker&#39;s own bot: it asks Discord whether your account can view the blocklist channel (<code>worker/src/access.ts</code>). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.</p>
 <p><strong>Who can sign in (1.5):</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). The flag&#39;s old list still requires access to its channel: a token for someone without that access is marked unchecked at sign-in, so the old list&#39;s endpoint checks with Discord again and refuses them (<code>worker/src/auth.ts</code>, tested in <code>worker/test/lists.test.ts</code>). Shared lists check membership on every request instead (<code>getAppUser</code>).</p>
 <h2 id="moderation-160">Moderation (1.6.0)</h2>
 <ul>
@@ -404,7 +404,7 @@
 </tr>
 <tr>
 <td><code>src/auth.ts</code></td>
-<td>Discord sign-in for the web page and the app (<code>identify</code> scope only), plus the 15-minute access re-check</td>
+<td>Discord sign-in for the web page, the app, the contact form and the admin page (<code>identify</code>, plus <code>guilds.join</code> once when the app asks to join the Barnacle server), bans at sign-in, and the 15-minute access re-check</td>
 </tr>
 <tr>
 <td><code>src/session.ts</code></td>

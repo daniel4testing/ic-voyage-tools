@@ -200,6 +200,7 @@ export async function fakeNative(page: Page, world: World) {
             { const custom = a?.buttons?.OkCancelCustom ?? (a?.buttons?.ok ? [a.buttons.ok, a.buttons.cancel] : null);
               return g.__dialog === "cancel" ? (custom?.[1] ?? "Cancel") : (custom?.[0] ?? "Ok"); }
           case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
+          case "start_login_listener": return 5123; // sign-in: the app's temporary local port
           default: return null;
         }
       },
