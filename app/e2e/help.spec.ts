@@ -11,7 +11,7 @@ test("Help at the top opens the help home", async ({ page }) => {
   await page.click("#top-help");
   await page.click('.tabs [data-tab="settings"]');
   await page.click("#help-btn");
-  expect(await opened(page)).toEqual(["https://barnacle.here/", "https://barnacle.here/"]);
+  expect(await opened(page)).toEqual(["https://helpme.ostras.net/", "https://helpme.ostras.net/"]);
 });
 
 test("each ? opens its own page and section", async ({ page }) => {
@@ -22,9 +22,9 @@ test("each ? opens its own page and section", async ({ page }) => {
   await page.getByRole("button", { name: "Help: Discord DMs" }).click();
   await page.getByRole("button", { name: "Help: your chat log" }).click();
   expect(await opened(page)).toEqual([
-    "https://barnacle.here/warnings#your-blocklists",
-    "https://barnacle.here/discord-dms",
-    "https://barnacle.here/chat-log",
+    "https://helpme.ostras.net/warnings#your-blocklists",
+    "https://helpme.ostras.net/discord-dms",
+    "https://helpme.ostras.net/chat-log",
   ]);
 });
 
@@ -36,5 +36,5 @@ test("the ? on Pay rules opens help without opening or closing the rules", async
   const before = await rules.evaluate((d: HTMLDetailsElement) => d.open);
   await page.getByRole("button", { name: "Help: pay rules" }).click();
   expect(await rules.evaluate((d: HTMLDetailsElement) => d.open)).toBe(before);
-  expect(await opened(page)).toEqual(["https://barnacle.here/pillage#pay-rules"]);
+  expect(await opened(page)).toEqual(["https://helpme.ostras.net/pillage#pay-rules"]);
 });
