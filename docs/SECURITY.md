@@ -13,7 +13,7 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 - The only server of ours it talks to is **our own Cloudflare Worker**, to download and change the blocklist, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
 - **Gunner pay has limits** too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with "Allow higher pay" (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.
 - **Automatic gunner pay never types over you** (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered "Unknown command" (nothing was paid), and stops rather than typing on when a payment gets no answer.
-- **Greedy pay has limits** (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the officer turns on "Allow higher pay" on their own PC. A **hand-off code** from another officer can't change those limits: its pay rules are checked field by field and only used if they're within the receiving officer's limits, and the preview shows who the code says it's from, its rules and who it marks as paid.
+- **Greedy pay has limits** (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on "Allow higher pay" on their own PC. A **hand-off code** from someone else can't change those limits: its pay rules are checked field by field and only used if they're within the receiver's limits, and the preview shows who the code says it's from, its rules and who it marks as paid.
 - **Chat forwarded to Discord** is escaped, so another player's tell can't show up as a disguised clickable link from the bot.
 - **Keyboard shortcuts** (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.
 - **Only one copy** of the app runs at a time; starting it again brings the open one to the front.
@@ -38,7 +38,7 @@ Your PC                                  Cloudflare (our Worker)             Dis
 
 There are two parts:
 
-1. **The Worker** (`worker/`) runs on Cloudflare. It stores the blocklist, answers the Discord `/block` commands, serves the read-only blocklist web page, and hands the list to signed-in officers' apps.
+1. **The Worker** (`worker/`) runs on Cloudflare. It stores the blocklist, answers the Discord `/block` commands, serves the read-only blocklist web page, and hands the list to signed-in players' apps.
 2. **The desktop app** (`app/`) runs on your Windows PC. It's built with [Tauri](https://tauri.app): the window is a web page (HTML, CSS and TypeScript in `app/src/`), and a small native part written in Rust (`app/src-tauri/src/lib.rs`) does the few things a web page can't: read the chat log, find the game window, type into it, and dock beside it.
 
 ## What data goes where
@@ -166,8 +166,8 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `migrations/0003_list_version.sql` | Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list |
 | `migrations/0004_shared_lists.sql` | The shared lists, their pirates and their members (1.5) |
 | `src/lists.ts` | Shared lists: create, view, change, settings, members, join by invitation, leave, delete; the invitation page's details (never the pirates); the one-time move of the flag's old list. Every request checks the person's role in that list. |
-| `src/index.ts` | The entry point. Routes the shared list endpoints (`/api/lists…`), the invitation page (`/l/…`, which shows a list's name and owner, never its pirates, and isn't indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (`/api/notify`): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord's status is logged if a DM fails). And blocklist changes from the app (`/api/blocklist/change`): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
-| `src/handoff.ts` | Short hand-off codes (1.6.0). A signed-in officer uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can't be misread); anyone with it can fetch it for 24 hours, then it's deleted. The Worker never reads what's inside. |
+| `src/index.ts` | The entry point. Routes the shared list endpoints (`/api/lists…`), the invitation page (`/l/…`, which shows a list's name and owner, never its pirates, and isn't indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (`/api/notify`): DMs the signed-in player, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord's status is logged if a DM fails). And blocklist changes from the app (`/api/blocklist/change`): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
+| `src/handoff.ts` | Short hand-off codes (1.6.0). A signed-in player uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can't be misread); anyone with it can fetch it for 24 hours, then it's deleted. The Worker never reads what's inside. |
 | `src/discord.ts` | Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can't inject formatting |
 | `src/commands.ts` | The `/block add`, `remove`, `restore`, `reason`, `info` and `list` commands. The add/remove/restore/reason rules live in one function shared with the app's changes. Only works in the blocklist channel, and checks names, reasons and expiry days. |
 | `src/command-definitions.ts` | The `/block` command's options as shown in Discord |
@@ -180,7 +180,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `test/lists.test.ts` | 6 automated tests for shared lists: invitations, roles, hidden reasons, new links, leaving, deleting (everything is removed), the invitation page, sign-in for people outside the flag, and moving the old list |
 | `test/blocklist.test.ts` | 37 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
 
-### Desktop app (`app/`), what officers install
+### Desktop app (`app/`), what players install
 
 | File | Purpose |
 |---|---|
@@ -198,7 +198,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/skills.ts` | Reads duty-puzzle standings from a Yoweb pirate page (on Yoweb, each skill is named by its icon's label; the ocean-wide standing is used, and the archipelago one kept alongside) |
 | `test/fixtures/yoweb-piracy-skills.html` | The skills table from a real Yoweb page (layout only, no name or other details), so the reader is tested against the real format |
 | `src/lists.ts` | Your own list and the lists you joined: adding, removing, combining them for warnings (each warning says which list) |
-| `src/handoff.ts` | Officer hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code officers send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (`/api/handoff`); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything's wrong. |
+| `src/handoff.ts` | Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code players send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (`/api/handoff`); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything's wrong. |
 | `src/forward.ts` | Which chat lines are forwarded to your Discord DMs (if you turned it on): tells, alerts, chosen channels, watched words; never your own lines; floods cut short |
 | `src/clientlog.ts` | Reads the game's client log: battle turns, which puzzle you're in, and boarding/leaving a ship. Only plain-text messages are used, since the game's internal names change between versions. |
 | `src/crew.ts` | The Crew tab: who's aboard (crew or jobber, since when), who left or was planked, from the chat log |
@@ -211,7 +211,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/links.ts` | The address of the help pages (barnacle.here) and which help page each **?** opens. Help links open in your web browser; the app window itself still has no internet access. |
 | `.github/store/` | How the Microsoft Store package is made: its manifest (the app's identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script |
 | `docs/PRIVACY.md` | The privacy policy (also the Store's privacy policy link) |
-| `docs/help/` | Plain-language help pages with screenshots, for officers |
+| `docs/help/` | Plain-language help pages with screenshots |
 | `src/util.ts` | Small helpers for building the page and saving settings |
 | `src/ships.ts` | Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), the address of each ship's YPPedia picture, and the fallback ship drawings |
 | `src/sound.ts` | Generates the warning sound and shortcut tick (no sound files) |

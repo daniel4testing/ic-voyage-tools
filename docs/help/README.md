@@ -2,7 +2,7 @@
 
 Barnacle was called IC's Voyage Tools before 1.6.0. Same app: your settings and blocklists carry over.
 
-Short guides for officers. No technical knowledge needed.
+Short guides for running pillages and sea monster hunts with Barnacle. No technical knowledge needed.
 
 **Getting started**
 

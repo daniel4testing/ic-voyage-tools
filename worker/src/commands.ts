@@ -44,7 +44,7 @@ function describe(e: Entry, now: number): string {
 
 function readReason(opts: Record<string, unknown>): string | { error: string } {
   const reason = String(opts.reason ?? "").trim();
-  if (!reason) return { error: "Add a short reason so other officers know why." };
+  if (!reason) return { error: "Add a short reason so others know why." };
   if (reason.length > MAX_REASON) return { error: `Keep the reason under ${MAX_REASON} characters.` };
   return reason;
 }

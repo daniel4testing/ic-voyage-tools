@@ -88,7 +88,7 @@ export const PAGE_HTML = `<!doctype html>
 
   <h1>Blocklist</h1>
   <div class="rule"></div>
-  <p class="lede" id="lede">Pirates our officers don't want aboard.</p>
+  <p class="lede" id="lede">Pirates we don't want aboard.</p>
 
   <section id="signed-out" class="notice" hidden>
     <h2 id="signed-out-title">Sign in to see the list</h2>
@@ -170,7 +170,7 @@ export const APP_JS = `(() => {
     $("viewer").hidden = true;
     if (error === "no_access") {
       $("signed-out-title").textContent = "This account can't see the blocklist";
-      $("signed-out-text").textContent = "The list is only visible to people who can see the blocklist channel on Discord. Ask an officer for access, or sign in with another account.";
+      $("signed-out-text").textContent = "The list is only visible to people who can see the blocklist channel on Discord. Ask the flag for access, or sign in with another account.";
     } else if (error === "login_failed") {
       $("signed-out-title").textContent = "Sign-in didn't finish";
       $("signed-out-text").textContent = "Discord didn't complete the sign-in. Try again.";
@@ -191,8 +191,8 @@ export const APP_JS = `(() => {
     $("list").hidden = false;
     const count = entries.length === 1 ? "1 pirate" : entries.length + " pirates";
     $("lede").innerHTML = "";
-    $("lede").append("Pirates our officers don't want aboard: ", Object.assign(document.createElement("strong"), { textContent: count }),
-      ". Officers change the list with ", Object.assign(document.createElement("code"), { textContent: "/block" }), " in the blocklist channel.");
+    $("lede").append("Pirates we don't want aboard: ", Object.assign(document.createElement("strong"), { textContent: count }),
+      ". The list changes with ", Object.assign(document.createElement("code"), { textContent: "/block" }), " in the blocklist channel.");
 
     const select = $("ocean");
     const current = select.value;

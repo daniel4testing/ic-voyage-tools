@@ -28,7 +28,7 @@
     <Application Id="App" Executable="ic-voyage-tools.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="{{DISPLAY_NAME}}"
-        Description="A helper for Puzzle Pirates officers: blocklist warnings, greedy pay, damage counter and more."
+        Description="A Puzzle Pirates helper for pillages and sea monster hunts: blocklist warnings, greedy pay, damage counter and more."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />

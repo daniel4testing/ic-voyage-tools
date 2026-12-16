@@ -2903,7 +2903,7 @@ function renderManage() {
     box.hidden = false;
   } else {
     $("lm-about").textContent = list.role === "owner"
-      ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "officer" : "officers"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
+      ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "person" : "people"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
       : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
@@ -3181,7 +3181,7 @@ $("new-pillage-btn").addEventListener("click", async () => {
 // Officer hand-off: give this pillage to another officer as a code, or take one over
 $("handoff-give").addEventListener("click", async () => {
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "An officer", at: Date.now(), pillage: tracker.pillage, paid, rules });
+  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules });
   $<HTMLTextAreaElement>("handoff-code").value = code;
   // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
   // otherwise, or if the Worker can't be reached, the long code as before.
@@ -3209,7 +3209,7 @@ function showHandoffCode(short: boolean) {
 }
 $("handoff-long").addEventListener("click", () => { handoffShort = null; showHandoffCode(false); });
 $("handoff-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to the officer taking over."; }
+  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
   catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });

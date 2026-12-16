@@ -1,17 +1,17 @@
 # Barnacle
 
-Voyage tools for Puzzle Pirates officers. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
+YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).
 
 **Install:** from the Microsoft Store (no Windows warnings), or the installer on the Releases page. **Privacy:** see [docs/PRIVACY.md](docs/PRIVACY.md).
 
-**Officers:** the step-by-step help pages are at **[barnacle.here](https://barnacle.here)** (their source files are in [docs/help](docs/help/README.md)): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
+**Help:** the step-by-step help pages are at **[barnacle.here](https://barnacle.here)** (their source files are in [docs/help](docs/help/README.md)): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
 
-Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
+Tools for running pillages and sea monster hunts in Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
 
 - `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
-- `app/` — the desktop app officers run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
+- `app/` — the desktop app players run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
 - `.github/workflows/build-app.yml` — builds the Windows installer and publishes it as a GitHub release.
 - `docs/SECURITY.md` — what the app can and can't do, what data goes where, and what every file is for.
 
@@ -40,7 +40,7 @@ Everything is done in the browser: GitHub, the Cloudflare dashboard and the Disc
 
 ## Desktop app
 
-Officers download the installer from the repository's **Releases** page. On first run:
+Players download the installer from the repository's **Releases** page. On first run:
 
 1. Click **Sign in with Discord**. The browser opens; after signing in, come back to the app.
 2. Open Puzzle Pirates: the app finds that pirate's chat log by itself (files named `<Pirate>_<ocean>_…` in your user folder, Documents, Desktop, Downloads or the game's folders). If it's somewhere else, click **Choose** next to Chat log and pick it.
@@ -70,9 +70,9 @@ In the Pillage tab, **This pillage | History** shows finished pillages and hunts
 
 After 3 minutes without keyboard or mouse, the app starts noting what happens: tells, job applications, blocklist warnings, battle results and hunt segments. When you're back, a **While you were away** card on the Warnings tab lists them until you click **Got it**.
 
-### Officer hand-off
+### Pillage hand-off
 
-**Pillage › Hand off this pillage** makes a code with the battles, greedies, payments and pay rules; the officer taking over pastes it in **Take over a pillage** and carries on, without paying anyone twice. See [the help page](docs/help/pillage.md#handing-over-to-another-officer).
+**Pillage › Hand off this pillage** makes a code with the battles, greedies, payments and pay rules; whoever is taking over pastes it in **Take over a pillage** and carries on, without paying anyone twice. See [the help page](docs/help/pillage.md#handing-over-the-pillage).
 
 ### Discord DMs (opt-in)
 
@@ -108,7 +108,7 @@ The Add form has an optional **Days** field (1 to 365). Leave it empty to keep t
 
 ### Changing the blocklist from the app
 
-Signed-in officers who can see the blocklist channel can **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**). It's the same as `/block`: same rules, same history, and every change is posted in the blocklist channel by the bot.
+Signed-in players who can see the blocklist channel can **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**). It's the same as `/block`: same rules, same history, and every change is posted in the blocklist channel by the bot.
 
 ### Pillage and greedy pay
 
@@ -151,7 +151,7 @@ From 0.8.0 the app checks this repository's GitHub releases when it starts and e
 
 ### Auto-plank
 
-Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
+Off by default; each player turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
 
 - the Puzzle Pirates window or Barnacle is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
 - someone has used the keyboard or mouse in the last 5 minutes (the game's rules forbid unattended use).

@@ -2,7 +2,7 @@
 
 *Last updated: December 2026*
 
-Barnacle is a free helper app for officers in the game Puzzle Pirates. This page explains what it does with your information. The full technical details are in the [security guide](SECURITY.md), and all the code is [public on GitHub](https://github.com/daniel4testing/ic-voyage-tools).
+Barnacle is a free helper app for the game Puzzle Pirates. This page explains what it does with your information. The full technical details are in the [security guide](SECURITY.md), and all the code is [public on GitHub](https://github.com/daniel4testing/ic-voyage-tools).
 
 ## In short
 
