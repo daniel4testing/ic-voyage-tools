@@ -20,6 +20,8 @@ Short guides for officers. No technical knowledge needed.
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 
+**What's next?** See [what's coming in 2.0](roadmap.md).
+
 **Something wrong?** See [Troubleshooting](troubleshooting.md), or write to us with the [contact form](contact.md).
 
 [Terms of use](terms.md) · [Privacy](../PRIVACY.md)

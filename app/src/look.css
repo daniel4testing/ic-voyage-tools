@@ -56,6 +56,9 @@ header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
 .mode-switch button { color: var(--sage-2); }
 .mode-switch button.on { background: var(--gold); color: var(--deck-2); }
+.mode-switch .mode-more { opacity: 0.55; font-weight: 400; }
+.mode-switch .mode-more:hover { opacity: 0.85; }
+@media (max-width: 519px) { .mode-switch .mode-more { display: none; } }
 .top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
 .top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
 .tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
@@ -591,7 +594,8 @@ select { max-width: 100%; min-width: 0; }
 /* He blinks now and then and glances sideways; on a blocklist warning his eyes pop for a few seconds.
    "Animate Barney" off (body.barney-still): he sits still (Windows' animation setting doesn't stop him), and on a warning shows a
    still, wide-eyed face instead of the pop. */
-header.bar .barney { width: 36px; height: 25px; flex: none; display: block; overflow: visible; margin: -2px -0.15rem -2px 0; }
+header.bar .barney-wrap { position: relative; flex: none; display: block; width: 44px; height: 31px; margin: -5px -0.1rem -5px 0; }
+header.bar .barney { width: 44px; height: 31px; display: block; overflow: visible; }
 .barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
 .barney .bn-eye + .bn-eye { animation-delay: 0.04s; }
 .barney .bn-pupil { animation: bn-look 11s infinite; }
@@ -603,7 +607,43 @@ body.barney-alarm .barney .bn-pupil { animation: none; transform: scale(0.75); t
 body.barney-still .barney .bn-eye, body.barney-still .barney .bn-pupil { animation: none; }
 body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
 /* Very narrow docked windows: the name goes first (above), Barney too below 320 px. */
-@media (max-width: 320px) { header.bar .barney { display: none; } }
+@media (max-width: 380px) { header.bar .barney-wrap, header.bar .barney { width: 36px; height: 25px; } header.bar .barney-wrap { margin: -2px -0.15rem -2px 0; } }
+@media (max-width: 320px) { header.bar .barney-wrap { display: none; } }
+
+/* Barney moments (1.6.0). Each plays once; "Animate Barney" off (body.barney-still) turns them off in code,
+   and the dozing faces sit still. */
+/* battle won / lost: a cheering or sad Barney drawn 1.6x over the content, for REACT_MS */
+.barney-wrap.bn-reacting .barney { visibility: hidden; }
+.bn-hdr-react { position: absolute; left: -4px; top: -6px; width: 50px; height: 40px; z-index: 30; pointer-events: none; transform-origin: 20% 15%; animation: bn-swell 1.9s ease-out both; }
+.bn-hdr-react svg { width: 100%; height: 100%; overflow: visible; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+@keyframes bn-swell { 0% { transform: scale(1); } 14%, 80% { transform: scale(1.6); } 100% { transform: scale(1); } }
+.bn-hdr-react.bn-cheer svg { animation: bn-hop 0.9s ease-out 2; }
+@keyframes bn-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-4px); } 60% { transform: translateY(0); } 75% { transform: translateY(-2px); } }
+.bn-hdr-react.bn-sad svg { transform-origin: 50% 100%; animation: bn-slump 1.9s ease-in-out both; }
+@keyframes bn-slump { 0% { transform: rotate(0) translateY(0); } 20%, 80% { transform: rotate(-7deg) translateY(2px); } 100% { transform: rotate(0) translateY(0); } }
+/* docking: a double take toward the game */
+body.bn-m-dock .barney .bn-pupil { animation: bn-take 1.4s ease-out 1; }
+body.bn-m-dock header.bar .barney { animation: bn-nudge 1.4s ease-out 1; }
+@keyframes bn-take { 0% { transform: translateX(0); } 12%, 30% { transform: translateX(2.6px); } 38% { transform: translateX(-1px); } 46%, 75% { transform: translateX(2.6px); } 100% { transform: translateX(0); } }
+@keyframes bn-nudge { 0% { transform: translateX(0); } 12% { transform: translateX(-2px); } 30%, 100% { transform: translateX(0); } }
+/* waiting for Discord: he looks toward the browser while sign-in waits */
+body.bn-m-wait .barney .bn-pupil { animation: bn-glance 3s ease-in-out infinite; }
+body.bn-m-wait .barney .bn-eye { animation: none; }
+@keyframes bn-glance { 0%, 100% { transform: translateX(2.6px); } 50% { transform: translateX(1.6px) translateY(-1px); } }
+/* everyone paid: a coin Barney pops up beside the pay button */
+.bn-coin-host { position: relative; }
+.bn-coin-pop { position: absolute; right: 6px; bottom: 100%; width: 54px; height: 50px; pointer-events: none; z-index: 5; transform-origin: 50% 100%; animation: bn-pop 1.9s ease-out both; }
+.bn-coin-pop svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.bn-coin-pop .coin { transform-box: fill-box; transform-origin: center; animation: bn-flip 1.9s ease-in-out both; }
+@keyframes bn-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 16% { opacity: 1; transform: translateY(-3px) scale(1.05); } 26%, 78% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(8px) scale(0.8); } }
+@keyframes bn-flip { 0%, 20% { transform: scaleX(1); } 32% { transform: scaleX(0.15); } 44% { transform: scaleX(1); } 56% { transform: scaleX(0.15); } 68%, 100% { transform: scaleX(1); } }
+/* empty lists: a small dozing Barney; only the z's fade */
+.bn-empty { display: flex; align-items: center; gap: 0.6rem; }
+.bn-doze { flex: none; width: 46px; height: 37px; }
+.bn-doze svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.bn-doze .zz { animation: bn-zz 4s ease-in-out infinite; }
+@keyframes bn-zz { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 
 /* ---- 1.6.0: Barney on the shot buttons ---- */
 /* barney-react.ts swaps the label for "Yay!" / "Barnacles!" and adds Barney in the corner for a
@@ -646,7 +686,10 @@ body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
 .post-row .post-mode select { flex: 0 1 14rem; }
 
 /* 1.6.0: greedy chat buttons. Each message has Post and Copy, in one row each. */
-.greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.5rem; }
+.greedy-auto { margin-top: 0.6rem; }
+.greedy-auto .hint { margin-left: 1.5rem; }
+.greedy-now { margin: 0.7rem 0 0; padding-top: 0.55rem; border-top: 1px solid var(--line, #2b4a5a); color: var(--salt); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em; }
+.greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.4rem; }
 .greedy-actions button { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #greedy-post-status { margin: 0.35rem 0 0; min-height: 1em; }
 

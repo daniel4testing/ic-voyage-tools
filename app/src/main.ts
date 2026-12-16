@@ -15,6 +15,7 @@ import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type Block
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
+import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 
 import { $, el, load, save } from "./util";
 import { help } from "./links";
@@ -1717,6 +1718,7 @@ async function payAll() {
   const offline = Object.values(payStatus).filter((s) => s.state === "offline").length;
   $("pay-status").textContent = `${done} paid${offline ? `, ${offline} offline (not paid)` : ""}${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
   renderPillage();
+  if (done > 0 && !stopPaying && $("pay-btn").textContent === "Nobody left to pay") barneyPaid($("pay-btn"));
 }
 
 function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>) {
@@ -2088,6 +2090,7 @@ function setAboard(next: Aboard) {
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
 function battleEnded(battle: Battle) {
   countResult(battle.result);
+  if (!catchingUp && (battle.result === "won" || battle.result === "lost")) barneyBattle(battle.result);
   if (battle.result === "won" || battle.result === "lost") noteAway(battle.result, `${battle.result === "won" ? "Won" : "Lost"} vs ${battle.enemy}${battle.plunder ? `: ${poe(battle.plunder)} PoE` : ""}`);
   void updateEnemyWindow();
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
@@ -2226,7 +2229,10 @@ async function dock() {
   } catch { /* try again next time */ } finally { docking = false; }
   if (placed && !dockedAt) {
     dockedAt = Date.now();
-    if (settings.dockClick && Date.now() - undockedSince >= 2000) playDock();
+    if (Date.now() - undockedSince >= 2000) {
+      if (settings.dockClick) playDock();
+      barneyDock();
+    }
   } else if (!placed && dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
 }
 
@@ -3021,6 +3027,7 @@ $("signin-btn").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("signin-btn");
   btn.disabled = true;
   btn.textContent = "Waiting for Discord…";
+  barneyWaiting(true);
   try {
     const join = $<HTMLInputElement>("signin-join").checked;
     const result = await signIn(join);
@@ -3040,6 +3047,7 @@ $("signin-btn").addEventListener("click", async () => {
   } catch {
     $("signin-text").textContent = "Couldn't open the browser for sign-in. Try again.";
   } finally {
+    barneyWaiting(false);
     btn.disabled = false;
     btn.textContent = "Sign in with Discord";
     renderStatus();
@@ -3104,6 +3112,7 @@ dockClickBox.addEventListener("change", () => { settings.dockClick = dockClickBo
 const barneyBox = $<HTMLInputElement>("animate-barney");
 barneyBox.checked = settings.animateBarney;
 document.body.classList.toggle("barney-still", !settings.animateBarney);
+barneyDozeIn(["no-alerts", "history-empty", "no-greedies", "hunt-empty", "crew-empty"]);
 barneyBox.addEventListener("change", () => {
   settings.animateBarney = barneyBox.checked;
   document.body.classList.toggle("barney-still", !barneyBox.checked);
@@ -3131,9 +3140,9 @@ autoTabsBox.addEventListener("change", () => { settings.autoTabs = autoTabsBox.c
 const postStyleSelect = $<HTMLSelectElement>("post-style");
 postStyleSelect.value = settings.postStyle;
 postStyleSelect.addEventListener("change", () => { settings.postStyle = postStyleSelect.value as PostStyle; });
-const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
-greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
-greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
+const greedyPostBox = $<HTMLInputElement>("greedy-post");
+greedyPostBox.checked = settings.greedyPost;
+greedyPostBox.addEventListener("change", () => { settings.greedyPost = greedyPostBox.checked; });
 $("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
 /** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
 const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
@@ -3348,9 +3357,10 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 }
 
 // Modes, hunt, history, away, skills, tabs
-for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button")) {
+for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
+for (const id of ["mode-more", "roadmap-btn"]) $(id).addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
 $("sync-seg").addEventListener("click", () => { syncKind = "segment"; renderHunt(); });
