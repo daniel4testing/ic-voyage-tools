@@ -177,7 +177,7 @@ export async function fakeNative(page: Page, world: World) {
             (g.__dms ??= []).push(JSON.parse(a.json).lines);
             return g.__notifyReply ?? { status: 200, body: JSON.stringify({ ok: true, sent: JSON.parse(a.json).lines.length }) };
           }
-          case "dock_to_client": return "docked";
+          case "dock_to_client": return g.__dockStatus ?? "docked"; // a test can say "none" (game closed)
           case "idle_seconds": return g.__idle ?? 5; // seconds since the last key or click (5: present, not typing)
           case "client_in_front": return g.__front ?? true;
           // The game window in front: the first one open, unless a test brings another forward

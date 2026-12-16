@@ -1,0 +1,108 @@
+// 1.6.0: Barney on the shot buttons, and the click when the window docks.
+import { expect, test, type Page } from "@playwright/test";
+import { PENGYBR, fakeNative } from "./fake-native";
+
+const CHAT = "C:\\logs\\Pengybr_emerald_x";
+const world = (extra: Record<string, string> = {}) => ({
+  windows: [PENGYBR], signedIn: true, files: { [CHAT]: "[19:00:00] Going aboard the Hot Carp...\n" },
+  settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_layout: "compact",
+    "ivt_damage:pengybr@emerald": JSON.stringify({ ourShip: "war-frigate", enemyShip: "war-frigate", enemyName: null, events: [] }), ...extra },
+});
+const shot = (page: Page, side: "us" | "them", n: 1 | 2) => page.locator(`.cmp-btn.${side}[data-icon="shot${n}"]`);
+
+test("a hit on the enemy: Barney cheers and the button says Yay!, then it's back to normal", async ({ page }) => {
+  await fakeNative(page, world());
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const btn = shot(page, "them", 1);
+  await btn.click();
+  await expect(btn).toHaveClass(/bn-cheer/);
+  await expect(btn.locator(".bn-alt")).toHaveText("Yay!");
+  await expect(btn.locator(".bn-face svg")).toHaveCount(1);
+  await expect(page.locator(".cmp-col.them .cmp-line")).toContainText("1"); // the count doesn't wait for him
+  await expect(btn).toHaveText("One shot", { timeout: 4000 });
+  await expect(btn).not.toHaveClass(/bn-react/);
+});
+
+test("a hit on us: Barney's sad and it says Barnacles!; two quick presses don't stack", async ({ page }) => {
+  await fakeNative(page, world());
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const btn = shot(page, "us", 2);
+  await btn.click();
+  await btn.click();
+  await expect(btn).toHaveClass(/bn-sad/);
+  await expect(btn.locator(".bn-alt")).toHaveText("Barnacles!");
+  await expect(btn.locator(".bn-face")).toHaveCount(1);
+  await expect(btn).toHaveText("Two shots", { timeout: 4000 });
+});
+
+test("only One shot and Two shots: Rock / edge stays as it is", async ({ page }) => {
+  await fakeNative(page, world());
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const rock = page.locator('.cmp-btn.them[data-icon="rock"]');
+  await rock.click();
+  await page.waitForTimeout(200);
+  await expect(rock).not.toHaveClass(/bn-react/);
+});
+
+test("Animate Barney off: no Barney on the buttons", async ({ page }) => {
+  await fakeNative(page, world({ ivt_animate_barney: "off" }));
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  await shot(page, "them", 1).click();
+  await page.waitForTimeout(200);
+  await expect(shot(page, "them", 1)).not.toHaveClass(/bn-react/);
+});
+
+test("wide layout buttons react too, and nothing spills past the edge in a 280 px window", async ({ page }) => {
+  await fakeNative(page, world({ ivt_layout: "auto" }));
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const act = page.locator('#card-them .act[data-icon="shot2"]');
+  await act.click();
+  await expect(act).toHaveClass(/bn-cheer/);
+  await page.setViewportSize({ width: 280, height: 900 });
+  await page.reload();
+  await page.click("[data-tab=damage]");
+  for (const [side, n] of [["us", 2], ["them", 2]] as const) {
+    await shot(page, side, n).click();
+    await page.waitForTimeout(400); // mid-animation
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+    const fits = await shot(page, side, n).evaluate((b) => b.scrollWidth <= b.clientWidth + 1);
+    expect(fits).toBe(true);
+  }
+});
+
+test("a click plays when the window snaps beside the game, not each time it follows it", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__clicks = 0;
+    const orig = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () { (window as any).__clicks++; return orig.call(this); };
+  });
+  await fakeNative(page, world({ ivt_dock: "left" }));
+  await page.goto("/");
+  // Two ticks per click: one buffer source each
+  await expect.poll(() => page.evaluate(() => (window as any).__clicks)).toBe(2);
+  await page.waitForTimeout(1500); // still docked, following the game: no more clicks
+  expect(await page.evaluate(() => (window as any).__clicks)).toBe(2);
+  // The game closes for a while, then opens again: one more click
+  await page.evaluate(() => { (window as any).__dockStatus = "none"; });
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { (window as any).__dockStatus = "docked"; });
+  await expect.poll(() => page.evaluate(() => (window as any).__clicks)).toBe(4);
+});
+
+test("the docking click can be turned off", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__clicks = 0;
+    const orig = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () { (window as any).__clicks++; return orig.call(this); };
+  });
+  await fakeNative(page, world({ ivt_dock: "left", ivt_dock_click: "off" }));
+  await page.goto("/");
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as any).__clicks)).toBe(0);
+});

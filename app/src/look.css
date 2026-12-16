@@ -607,3 +607,33 @@ body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
 }
 /* Very narrow docked windows: the name goes first (above), Barney too below 320 px. */
 @media (max-width: 320px) { header.bar .barney { display: none; } }
+
+/* ---- 1.6.0: Barney on the shot buttons ---- */
+/* barney-react.ts swaps the label for "Yay!" / "Barnacles!" and adds Barney in the corner for a
+   moment. The words take the label's place (both sit in one grid cell), so the button never resizes. */
+.bn-react { position: relative; overflow: hidden; }
+.bn-words { display: inline-grid; position: relative; z-index: 2; }
+.bn-words > span { grid-area: 1 / 1; text-align: center; }
+.bn-alt { opacity: 0; }
+.bn-react .bn-lbl { animation: bn-lbl-out 1.9s both; }
+.bn-cheer .bn-alt { color: var(--sun); animation: bn-alt-cheer 1.9s both; }
+.bn-sad .bn-alt { color: #f4a492; animation: bn-alt-sad 1.9s both; }
+.bn-face { position: absolute; z-index: 1; right: 2px; bottom: -8px; width: 50px; height: 40px; pointer-events: none; }
+.bn-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.bn-cheer .bn-face { animation: bn-peek-cheer 1.9s both; }
+.bn-sad .bn-face { animation: bn-peek-sad 1.9s both; }
+.bn-face .spark { transform-box: fill-box; transform-origin: center; animation: bn-twinkle 1.9s both; }
+@keyframes bn-lbl-out { 0%, 3% { opacity: 1; } 9%, 87% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bn-alt-cheer { 0%, 3% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.15); } 22%, 81% { opacity: 1; transform: scale(1); } 94%, 100% { opacity: 0; } }
+@keyframes bn-alt-sad { 0%, 3% { opacity: 0; transform: translateY(-4px); } 16%, 81% { opacity: 1; transform: translateY(0); } 94%, 100% { opacity: 0; transform: translateY(2px); } }
+@keyframes bn-peek-cheer { 0% { transform: translateY(110%); } 16% { transform: translateY(0); } 25% { transform: translateY(12%); } 34% { transform: translateY(-2%); } 44% { transform: translateY(10%); } 53%, 81% { transform: translateY(4%); } 100% { transform: translateY(110%); } }
+@keyframes bn-peek-sad { 0% { transform: translateY(110%) rotate(0); } 25%, 75% { transform: translateY(6%) rotate(-6deg); } 88% { transform: translateY(14%) rotate(-6deg); } 100% { transform: translateY(110%) rotate(-6deg); } }
+@keyframes bn-twinkle { 0%, 12% { opacity: 0; transform: scale(.3); } 25%, 62% { opacity: 1; transform: scale(1); } 87%, 100% { opacity: 0; transform: scale(.5); } }
+/* Narrow docked windows: no room for icon, words and Barney side by side. While he's up, the icon
+   steps aside and the words move left, so he never covers them. */
+@media (max-width: 340px) {
+  .bn-react { justify-content: flex-start; padding-left: 0.5rem; }
+  .bn-react[data-icon]::before { display: none; }
+  .bn-react .bn-words > span { text-align: left; }
+  .bn-face { width: 38px; height: 31px; bottom: -6px; right: 0; }
+}

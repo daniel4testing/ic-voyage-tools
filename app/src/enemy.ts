@@ -4,6 +4,7 @@ import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, b
 // update; its clicks go back to the main window to apply.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { barneyReact } from "./barney-react";
 import { createCard } from "./card";
 import type { DamageAction, DamageState, Side } from "./damage";
 import { $ } from "./util";
@@ -27,7 +28,7 @@ const send = (msg: DamageAction | { type: "hello" } | { type: "toggleStats"; sid
   void invoke("enemy_action", { json: JSON.stringify(msg) }).catch(() => {});
 
 const card = createCard($("card-them"), "them", {
-  dispatch: (a: DamageAction) => send(a),
+  dispatch: (a: DamageAction) => { send(a); if (a.type === "hit" && a.kind === "shot") barneyReact(a.side, a.count); },
   toggleStats: () => send({ type: "toggleStats", side: "them" }),
 });
 

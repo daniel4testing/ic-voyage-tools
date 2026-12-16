@@ -13,7 +13,8 @@ import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
-import { playTick, playWarning } from "./sound";
+import { playDock, playTick, playWarning } from "./sound";
+import { barneyReact } from "./barney-react";
 
 import { $, el, load, save } from "./util";
 import { help } from "./links";
@@ -51,6 +52,9 @@ const settings = {
   get manualOcean() { return localStorage.getItem("ivt_ocean") ?? ""; },
   set manualOcean(v: string) { localStorage.setItem("ivt_ocean", v); },
   get sound() { return localStorage.getItem("ivt_sound") !== "off"; },
+  /** A click when the window snaps beside the game. */
+  get dockClick() { return localStorage.getItem("ivt_dock_click") !== "off"; },
+  set dockClick(v: boolean) { localStorage.setItem("ivt_dock_click", v ? "on" : "off"); },
   /** Barney blinks and glances in the header; off: he sits still (he still looks alarmed on warnings). */
   get animateBarney() { return localStorage.getItem("ivt_animate_barney") !== "off"; },
   set animateBarney(v: boolean) { localStorage.setItem("ivt_animate_barney", v ? "on" : "off"); },
@@ -1814,6 +1818,7 @@ function damageMode(): Mode {
 /** Everything that changes the damage counter goes through here (buttons, enemy window, shortcuts). */
 function dispatch(a: DamageAction) {
   if (!applyAction(damage, a)) return;
+  if (a.type === "hit" && a.kind === "shot") barneyReact(a.side, a.count);
   if (a.type === "pick" && a.side === "us" && currentVessel) { vesselTypes[currentVessel] = a.ship; save("ivt_vessels", vesselTypes); }
   damageChanged(a.type !== "pick");
 }
@@ -2132,11 +2137,24 @@ function renderFollowing() {
 }
 
 let docking = false;
+/** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
+ *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
+let dockedAt = 0;
+let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
   const side = mainDockSide();
-  if (side === "off" || docking) return;
+  if (side === "off") { if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); } return; }
+  if (docking) return;
   docking = true;
-  try { await invoke("dock_to_client", { side, pirate: client?.pirate ?? null }); } catch { /* try again next time */ } finally { docking = false; }
+  let placed = false;
+  try {
+    const status = await invoke<string>("dock_to_client", { side, pirate: client?.pirate ?? null });
+    placed = /^(docked|flipped|overlap)/.test(status);
+  } catch { /* try again next time */ } finally { docking = false; }
+  if (placed && !dockedAt) {
+    dockedAt = Date.now();
+    if (settings.dockClick && Date.now() - undockedSince >= 2000) playDock();
+  } else if (!placed && dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
 }
 
 // ---------- Chat log ----------
@@ -2999,6 +3017,9 @@ setInterval(() => {
 const soundBox = $<HTMLInputElement>("sound");
 soundBox.checked = settings.sound;
 soundBox.addEventListener("change", () => { settings.sound = soundBox.checked; });
+const dockClickBox = $<HTMLInputElement>("dock-click");
+dockClickBox.checked = settings.dockClick;
+dockClickBox.addEventListener("change", () => { settings.dockClick = dockClickBox.checked; if (dockClickBox.checked) playDock(); });
 const barneyBox = $<HTMLInputElement>("animate-barney");
 barneyBox.checked = settings.animateBarney;
 document.body.classList.toggle("barney-still", !settings.animateBarney);
