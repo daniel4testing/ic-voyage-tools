@@ -106,3 +106,13 @@ test("the docking click can be turned off", async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => (window as any).__clicks)).toBe(0);
 });
+
+test("Windows' animation setting off doesn't stop Barney: only the app's setting does", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fakeNative(page, world());
+  await page.goto("/");
+  expect(await page.locator("header.bar .barney .bn-eye").first().evaluate((e) => getComputedStyle(e).animationName)).toBe("bn-blink");
+  await page.click("[data-tab=damage]");
+  await shot(page, "them", 1).click();
+  await expect(shot(page, "them", 1)).toHaveClass(/bn-cheer/);
+});

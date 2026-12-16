@@ -589,7 +589,7 @@ select { max-width: 100%; min-width: 0; }
 
 /* ---- 1.6.0: Barney in the header ---- */
 /* He blinks now and then and glances sideways; on a blocklist warning his eyes pop for a few seconds.
-   "Animate Barney" off (body.barney-still) or reduced motion: he sits still, and on a warning shows a
+   "Animate Barney" off (body.barney-still): he sits still (Windows' animation setting doesn't stop him), and on a warning shows a
    still, wide-eyed face instead of the pop. */
 header.bar .barney { width: 36px; height: 25px; flex: none; display: block; overflow: visible; margin: -2px -0.15rem -2px 0; }
 .barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
@@ -602,9 +602,6 @@ body.barney-alarm .barney .bn-eye { animation: bn-alarm 0.5s ease-in-out 8; tran
 body.barney-alarm .barney .bn-pupil { animation: none; transform: scale(0.75); transform-box: fill-box; transform-origin: center; }
 body.barney-still .barney .bn-eye, body.barney-still .barney .bn-pupil { animation: none; }
 body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
-@media (prefers-reduced-motion: reduce) {
-  .barney .bn-eye, .barney .bn-pupil, body.barney-alarm .barney .bn-eye { animation: none; }
-}
 /* Very narrow docked windows: the name goes first (above), Barney too below 320 px. */
 @media (max-width: 320px) { header.bar .barney { display: none; } }
 

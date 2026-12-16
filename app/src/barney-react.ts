@@ -1,7 +1,8 @@
 // Barney on the shot buttons (1.6.0). A hit logged on the enemy: he pops up in the button's corner
 // and cheers, and the label reads "Yay!". A hit logged on our ship: he looks sad and it reads
 // "Barnacles!". After a moment the button is back to normal. Only One shot and Two shots.
-// Off with "Animate Barney" or Windows' reduce motion. Purely visual: the count updates at once.
+// Off only with "Animate Barney" (Windows' animation setting doesn't turn him off: many people
+// switch that off for speed and still want him). Purely visual: the count updates at once.
 import { BARNEY_CHEER, BARNEY_SAD } from "./barney-faces";
 import type { Side } from "./damage";
 
@@ -12,7 +13,7 @@ const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 export function barneyMayMove(): boolean {
   let on = true;
   try { on = localStorage.getItem("ivt_animate_barney") !== "off"; } catch { /* keep the default */ }
-  return on && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return on;
 }
 
 /** The shot buttons for this side and count that are on screen (compact grid and wide card). */
