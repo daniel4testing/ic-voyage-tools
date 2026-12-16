@@ -96,3 +96,25 @@ describe("helpme.ostras.net", () => {
     expect((await get("https://blocklist.ostras.net/pillage")).status).toBe(404);
   });
 });
+
+describe("barnacle.here (1.6.0)", () => {
+  it("serves the same help pages as helpme.ostras.net, with the same strict page policy", async () => {
+    for (const host of ["barnacle.here", "www.barnacle.here"]) {
+      const home = await get(`https://${host}/`);
+      expect(home.status).toBe(200);
+      expect(await home.text()).toContain("Barnacle help");
+      expect(home.headers.get("content-security-policy")).toContain("default-src 'none'");
+      expect((await get(`https://${host}/privacy`)).status).toBe(200);
+    }
+  });
+
+  it("only the help pages: none of the blocklist's addresses answer there", async () => {
+    expect((await get("https://barnacle.here/api/blocklist")).status).toBe(404);
+    expect((await get("https://barnacle.here/health")).status).toBe(404);
+    expect((await get("https://barnacle.here/", env, "POST")).status).toBe(405);
+  });
+
+  it("an address that only looks similar is not the help site", async () => {
+    expect(await (await get("https://barnacle.here.evil.example/")).text()).not.toContain("Barnacle help");
+  });
+});

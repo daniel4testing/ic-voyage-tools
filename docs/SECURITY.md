@@ -148,7 +148,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | File | Purpose |
 |---|---|
 | `wrangler.toml` | Cloudflare settings: the Worker's name, the Discord app, server and channel IDs (not secret), the database link, the help site's folder (`[assets]`), and logging. Logs keep only the Worker's own error messages and warnings, for 3 days: the record of each request (with the caller's IP address and location) is turned off (`invocation_logs = false`). The Worker only answers on its own addresses (`workers_dev = false`). Secrets are not stored here. |
-| `src/help.ts` | The help site on **helpme.ostras.net**: serves only the pages in `help-site/`, read-only, with a strict page policy (no scripts at all). None of the blocklist's addresses answer on the help address. |
+| `src/help.ts` | The help site on **barnacle.here** (and the older **helpme.ostras.net**, so old links keep working): serves only the pages in `help-site/`, read-only, with a strict page policy (no scripts at all). None of the blocklist's addresses answer on the help address. |
 | `help-site/` | The help pages as plain HTML, built from `docs/help/`, `docs/PRIVACY.md` and `docs/SECURITY.md`. Don't edit by hand. |
 | `scripts/build-help.mjs` | Builds `help-site/` from those files (`npm run help`). |
 | `package.json` | The development tools the Worker uses (Cloudflare's Wrangler, TypeScript, test tools). None of these are shipped to anyone's PC. |
@@ -199,7 +199,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/card.ts` | The ship card, the ship dropdown and the compact scoreboard, shared by both windows |
 | `src/shortcuts.ts` | The keyboard shortcuts: their defaults, which key combinations are allowed, and clash checks |
 | `src/edition.ts` | Whether this is the Microsoft Store edition (built with `VITE_STORE=1`). The Store edition never checks GitHub for updates: the Store updates it. |
-| `src/links.ts` | The address of the help pages (helpme.ostras.net) and which help page each **?** opens. Help links open in your web browser; the app window itself still has no internet access. |
+| `src/links.ts` | The address of the help pages (barnacle.here) and which help page each **?** opens. Help links open in your web browser; the app window itself still has no internet access. |
 | `.github/store/` | How the Microsoft Store package is made: its manifest (the app's identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script |
 | `docs/PRIVACY.md` | The privacy policy (also the Store's privacy policy link) |
 | `docs/help/` | Plain-language help pages with screenshots, for officers |

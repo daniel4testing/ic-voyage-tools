@@ -1,8 +1,10 @@
-// The help site on helpme.ostras.net: the pages in help-site/ (built from docs/ by
+// The help site on barnacle.here (and the older helpme.ostras.net): the pages in help-site/ (built from docs/ by
 // scripts/build-help.mjs), served through the ASSETS binding set in wrangler.toml.
 
-/** Any address starting with this is the help site (helpme.ostras.net). */
+/** Any address starting with this is the help site (helpme.ostras.net, the address before 1.6.0: old links keep working). */
 export const HELP_HOST_PREFIX = "helpme.";
+/** The help site's own domain from 1.6.0. Nothing else answers on it: no blocklist addresses. */
+export const HELP_HOSTS = ["barnacle.here", "www.barnacle.here"];
 
 const HELP_HEADERS: Record<string, string> = {
   // Plain pages: no scripts at all, only our own stylesheet and pictures
@@ -18,7 +20,7 @@ const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 
 const NOT_SET_UP = "The help pages aren't set up on this Worker yet: add the [assets] lines to wrangler.toml (see SETUP.md).";
 
-export const isHelpHost = (url: URL) => url.hostname.startsWith(HELP_HOST_PREFIX);
+export const isHelpHost = (url: URL) => url.hostname.startsWith(HELP_HOST_PREFIX) || HELP_HOSTS.includes(url.hostname);
 
 export async function handleHelp(request: Request, assets: Fetcher | undefined): Promise<Response> {
   const url = new URL(request.url);

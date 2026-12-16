@@ -19,7 +19,7 @@ export interface Env {
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
   SESSION_SECRET: string;
-  /** The help site's pages (wrangler.toml [assets]); only used on helpme.ostras.net. */
+  /** The help site's pages (wrangler.toml [assets]); only used on barnacle.here and helpme.ostras.net. */
   ASSETS?: Fetcher;
 }
 
@@ -375,7 +375,7 @@ export default {
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (isHelpHost(url)) return handleHelp(request, env.ASSETS); // helpme.ostras.net: only the help pages
+  if (isHelpHost(url)) return handleHelp(request, env.ASSETS); // barnacle.here / helpme.ostras.net: only the help pages
   const { pathname } = url;
   if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
   if (request.method === "GET" && pathname === "/api/blocklist") return handleBlocklistApi(request, env);

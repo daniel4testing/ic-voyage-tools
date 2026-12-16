@@ -1,4 +1,4 @@
-// Builds the help site (helpme.ostras.net) from the help files in docs/.
+// Builds the help site (barnacle.here; helpme.ostras.net still serves it too) from the help files in docs/.
 // The Markdown files stay the source: edit them, then run `npm run help` in worker/ and commit
 // worker/help-site/ with them. The Worker serves help-site/ on the help address.
 //

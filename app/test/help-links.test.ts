@@ -17,10 +17,10 @@ function exists(target: string): boolean {
 
 describe("help links", () => {
   it("point at the help site, not GitHub", () => {
-    expect(HELP_SITE).toBe("https://helpme.ostras.net");
-    expect(help()).toBe("https://helpme.ostras.net/");
-    expect(help("README")).toBe("https://helpme.ostras.net/");
-    expect(help("pillage#paying")).toBe("https://helpme.ostras.net/pillage#paying");
+    expect(HELP_SITE).toBe("https://barnacle.here");
+    expect(help()).toBe("https://barnacle.here/");
+    expect(help("README")).toBe("https://barnacle.here/");
+    expect(help("pillage#paying")).toBe("https://barnacle.here/pillage#paying");
   });
 
   it("every ? in the app opens a page and section that exist", () => {
