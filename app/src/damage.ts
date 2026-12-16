@@ -139,7 +139,16 @@ function describeSide(label: string, v: SideView): string {
   return v.maxed ? `${label}: MAXED (${v.shotsTaken}/${v.maxAt})` : `${label}: ${v.shotsTaken}/${v.maxAt} (${v.percent}%)`;
 }
 
-/** The score line for vessel chat or the clipboard, using only characters the app may type. */
-export function damageMessage(d: DamageState): string {
+export type PostStyle = "full" | "score";
+
+/** One side in the short form: shots taken, or "max" once maxed. */
+function shortSide(v: SideView): string {
+  return v.maxed ? "max" : String(v.shotsTaken);
+}
+
+/** The score line for vessel chat or the clipboard, using only characters the app may type.
+ *  "full": shots, max and percent for both ships. "score": just ours-theirs, like 5-0, 5-max, max-max. */
+export function damageMessage(d: DamageState, style: PostStyle = "full"): string {
+  if (style === "score") return `${shortSide(sideView(d, "us"))}-${shortSide(sideView(d, "them"))}`;
   return `Damage - ${describeSide("us", sideView(d, "us"))}, ${describeSide("them", sideView(d, "them"))}`;
 }

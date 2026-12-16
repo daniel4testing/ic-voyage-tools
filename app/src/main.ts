@@ -4,7 +4,7 @@ import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type Side } from "./damage";
+import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 
@@ -91,6 +91,9 @@ const settings = {
   get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
   set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
+  /** The damage post: "full" (shots and %) or "score" (just 5-0, 5-max, max-max). */
+  get postStyle(): PostStyle { return localStorage.getItem("ivt_post_style") === "score" ? "score" : "full"; },
+  set postStyle(v: PostStyle) { localStorage.setItem("ivt_post_style", v); },
 };
 
 /** The last few problems, for Settings → Copy diagnostics (no log contents, no tokens). */
@@ -1960,7 +1963,8 @@ async function postDamage(manual: boolean) {
   if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
   try {
     const turn = clientLogPath && clientState.inBattle && clientState.turn ? `Turn ${clientState.turn} ` : "";
-    await gameCommand({ kind: "vessel", text: `${turn}${damageMessage(damage)}` }, manual);
+    const text = settings.postStyle === "score" ? damageMessage(damage, "score") : `${turn}${damageMessage(damage)}`;
+    await gameCommand({ kind: "vessel", text }, manual);
     lastPostAt = Date.now();
     lastPostedVersion = damageVersion;
     status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
@@ -1984,10 +1988,16 @@ async function postLines(lines: string[], manual: boolean): Promise<string> {
   }
 }
 
-async function postGreedyCount(battle: Battle | null, manual: boolean) {
-  const lines = greedyCountLines(tracker.pillage, battle, rules.battles);
+/** After a battle: that battle's greedies only (the total is on the button, when the officer wants it). */
+async function postGreedyCount(battle: Battle, manual: boolean) {
+  $("greedy-post-status").textContent = await postLines(greedyBattleLines(battle), manual);
+}
+
+/** The pillage's running greedy total, on demand. */
+async function postGreedyTotal() {
+  const lines = greedyTotalLines(tracker.pillage, rules.battles);
   if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
-  $("greedy-post-status").textContent = await postLines(lines, manual);
+  $("greedy-post-status").textContent = await postLines(lines, true);
 }
 
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
@@ -3047,13 +3057,13 @@ $("gv-pillage").addEventListener("click", () => { settings.greedyView = "pillage
 const autoTabsBox = $<HTMLInputElement>("auto-tabs");
 autoTabsBox.checked = settings.autoTabs;
 autoTabsBox.addEventListener("change", () => { settings.autoTabs = autoTabsBox.checked; });
+const postStyleSelect = $<HTMLSelectElement>("post-style");
+postStyleSelect.value = settings.postStyle;
+postStyleSelect.addEventListener("change", () => { settings.postStyle = postStyleSelect.value as PostStyle; });
 const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
 greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
 greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
-$("greedy-post-btn").addEventListener("click", () => {
-  const last = [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
-  void postGreedyCount(last, true);
-});
+$("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
 $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });

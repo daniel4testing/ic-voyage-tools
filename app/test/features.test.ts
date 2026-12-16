@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addHit, damageMessage, newDamage, sideView, undoHit } from "../src/damage";
 import { shipById, shipFromLogType, shipImageUrl } from "../src/ships";
 import { parseLine } from "../src/logparse";
-import { DEFAULT_RULES, PillageTracker, computePayouts, greedyCountLines, type Pillage } from "../src/pillage";
+import { DEFAULT_RULES, PillageTracker, computePayouts, greedyBattleLines, greedyTotalLines, type Pillage } from "../src/pillage";
 import { fixedPayout, gunnerAmount, segmentsGunned } from "../src/hunt";
 
 const feed = (t: PillageTracker, lines: string[]) => lines.forEach((l) => t.line(parseLine(l)));
@@ -120,18 +120,25 @@ describe("greedy count posts", () => {
     ],
   };
 
-  it("lists this battle, then the pillage total", () => {
-    expect(greedyCountLines(p, p.battles[1], "won")).toEqual([
-      "Greedies this battle: Brinehart 1, Seaspray 1",
-      "Greedy total: Marrowind 2, Seaspray 2, Brinehart 1",
-    ]);
+  it("after a battle: only that battle's greedies (1.6.0: the total is a separate button)", () => {
+    expect(greedyBattleLines(p.battles[1])).toEqual(["Greedies this battle: Brinehart 1, Seaspray 1"]);
+    expect(greedyBattleLines({ ...p.battles[1], greedies: {} })).toEqual(["Greedies this battle: none"]);
+  });
+
+  it("the pillage total, on its own, when the officer asks", () => {
+    expect(greedyTotalLines(p, "won")).toEqual(["Greedy total: Marrowind 2, Seaspray 2, Brinehart 1"]);
+    expect(greedyTotalLines({ ...p, battles: [] }, "won")).toEqual([]);
   });
 
   it("splits long lists so every line fits in chat", () => {
     const many: Pillage = { ...p, battles: [{ id: 1, enemy: "A", startedAt: "", result: "won", melee: true,
       greedies: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`Pirate${"abcdefghijklmnopqrst"[i]}name`, i + 1])) }] };
-    const lines = greedyCountLines(many, many.battles[0], "won");
-    expect(lines.length).toBeGreaterThan(2);
+    const lines = greedyBattleLines(many.battles[0]);
+    expect(lines.length).toBeGreaterThan(1);
+    // Only the first line has the label; the next ones just carry on with the list, no "(cont.)"
+    expect(lines[0].startsWith("Greedies this battle: ")).toBe(true);
+    for (const l of lines.slice(1)) { expect(l).toMatch(/^Pirate[a-t]name \d+/); expect(l).not.toContain("cont"); }
+    expect(greedyTotalLines(many, "won").slice(1).every((l) => !l.includes("Greedy total") && !l.includes("cont"))).toBe(true);
     for (const l of lines) {
       expect(l.length).toBeLessThanOrEqual(120);
       expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(l)).toBe(true);
@@ -187,6 +194,17 @@ describe("damage counter", () => {
     addHit(d, "them", "shot", 2); addHit(d, "us", "shot", 1);
     expect(damageMessage(d)).toBe("Damage - us: 1/20 (5%), them: 2/10.5 (19%)");
     expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(damageMessage(d))).toBe(true);
+  });
+
+  it("the short form says only the score: ours-theirs, max once maxed (1.6.0)", () => {
+    const d = battle("sloop", "sloop");
+    expect(damageMessage(d, "score")).toBe("0-0");
+    addHit(d, "us", "shot", 2); addHit(d, "us", "shot", 2); addHit(d, "us", "shot", 1);
+    expect(damageMessage(d, "score")).toBe("5-0");
+    for (let i = 0; i < 3; i++) addHit(d, "them", "shot", 2);
+    expect(damageMessage(d, "score")).toBe("5-max");
+    addHit(d, "us", "shot", 2);
+    expect(damageMessage(d, "score")).toBe("max-max");
   });
 
   it("recognises ship types from battle lines", () => {

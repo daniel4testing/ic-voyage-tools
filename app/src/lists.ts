@@ -18,12 +18,22 @@ export const MAX_DAYS = 365;
 /** Whether a temporary entry has ended. */
 export const ended = (e: { expiresAt?: number | null }, now = Date.now()) => e.expiresAt != null && e.expiresAt <= now;
 
-/** "until Sat 20 Dec" for a temporary entry, or "" for one that lasts until removed. */
+/** Days between two times by the calendar on this PC (0: the same day, 1: the next day). */
+const calendarDays = (from: number, to: number) => {
+  const a = new Date(from); const b = new Date(to);
+  return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS);
+};
+
+/** "until 23:45 today", "until 23:45 tomorrow" or "until Sat 20 Dec" for a temporary entry, or ""
+ *  for one that lasts until removed. Goes by the calendar, not by hours left: a 1-day entry added
+ *  late in the evening ends tomorrow, though it has less than 24 hours to go (1.6.0 fix). */
 export function untilText(expiresAt: number | null | undefined, now = Date.now()): string {
   if (expiresAt == null) return "";
-  const left = expiresAt - now;
-  if (left <= 0) return "ended";
-  if (left < DAY_MS) return `until ${new Date(expiresAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} today`;
+  if (expiresAt - now <= 0) return "ended";
+  const time = new Date(expiresAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const days = calendarDays(now, expiresAt);
+  if (days === 0) return `until ${time} today`;
+  if (days === 1) return `until ${time} tomorrow`;
   return `until ${new Date(expiresAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`;
 }
 

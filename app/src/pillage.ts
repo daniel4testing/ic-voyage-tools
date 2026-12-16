@@ -399,26 +399,23 @@ function chunk(label: string, items: string[], max: number): string[] {
     const next = line.endsWith(":") ? `${line} ${item}` : `${line}, ${item}`;
     if (next.length > max && !line.endsWith(":")) {
       lines.push(line);
-      line = `${label} (cont.): ${item}`;
+      line = item; // the next line just carries on with the list
     } else line = next;
   }
   if (!line.endsWith(":")) lines.push(line);
   return lines;
 }
 
-/**
- * The post-battle greedy count: this battle's greedies, then the running total for the pillage
- * (counting the battles the pay rules count). Each line fits the chat limit.
- */
-export function greedyCountLines(p: Pillage, battle: Battle | null, battles: PayRules["battles"], max = 120): string[] {
-  const lines: string[] = [];
-  if (battle) {
-    const items = listCounts(battle.greedies);
-    lines.push(...(items.length ? chunk("Greedies this battle", items, max) : ["Greedies this battle: none"]));
-  }
+/** The post-battle greedy count: this battle's greedies only. Each line fits the chat limit. */
+export function greedyBattleLines(battle: Battle, max = 120): string[] {
+  const items = listCounts(battle.greedies);
+  return items.length ? chunk("Greedies this battle", items, max) : ["Greedies this battle: none"];
+}
+
+/** The running total for the pillage (the battles the pay rules count), posted when the officer asks. */
+export function greedyTotalLines(p: Pillage, battles: PayRules["battles"], max = 120): string[] {
   const total = listCounts(countGreedies(p, battles));
-  if (total.length) lines.push(...chunk("Greedy total", total, max));
-  return lines;
+  return total.length ? chunk("Greedy total", total, max) : [];
 }
 
 // ---------- End-of-pillage summary ----------

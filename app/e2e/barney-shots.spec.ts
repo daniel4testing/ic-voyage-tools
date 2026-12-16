@@ -116,3 +116,16 @@ test("Windows' animation setting off doesn't stop Barney: only the app's setting
   await shot(page, "them", 1).click();
   await expect(shot(page, "them", 1)).toHaveClass(/bn-cheer/);
 });
+
+test("full-width buttons in a narrow window (Split) keep their icon and centred words", async ({ page }) => {
+  await fakeNative(page, world({ ivt_layout: "split", ivt_dock: "left" }));
+  await page.setViewportSize({ width: 300, height: 900 });
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const act = page.locator('#card-us .act[data-icon="shot1"]');
+  await act.click();
+  await expect(act).toHaveClass(/bn-sad/);
+  const look = await act.evaluate((b) => ({ icon: getComputedStyle(b, "::before").display, justify: getComputedStyle(b).justifyContent }));
+  expect(look.icon).not.toBe("none");
+  expect(look.justify).toBe("center");
+});

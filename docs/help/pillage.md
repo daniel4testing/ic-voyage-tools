@@ -46,7 +46,7 @@ You can pay after every battle: the app remembers how much each pirate has been 
 
 ## Greedy count in vessel chat
 
-**When a battle ends › Post the greedy count to vessel chat** posts that battle's greedies and the running total. **Post greedy count now** posts it on demand.
+**When a battle ends › Post that battle's greedies to vessel chat** posts the greedies from the battle just fought. **Post greedy total** posts the running total for the pillage, whenever you want it. A long list carries on over the next lines, without repeating the label.
 
 ## Handing over to another officer
 

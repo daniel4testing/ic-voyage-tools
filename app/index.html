@@ -183,12 +183,12 @@
         <label>When a battle ends
           <select id="greedy-post">
             <option value="off">Don't post the greedy count</option>
-            <option value="auto">Post the greedy count to vessel chat</option>
+            <option value="auto">Post that battle's greedies to vessel chat</option>
           </select>
         </label>
       </div>
       <div class="actions">
-        <button id="greedy-post-btn" class="secondary">Post greedy count now</button>
+        <button id="greedy-post-btn" class="secondary">Post greedy total</button>
         <span id="greedy-post-status" class="quiet small"></span>
       </div>
 
@@ -344,6 +344,12 @@
             <option value="off">Never</option>
           </select>
         </label><button class="qhelp" data-help="damage" aria-label="Help: the damage counter" title="How does this work?"></button></div>
+        <div class="post-row"><label class="post-mode post-style">Message
+          <select id="post-style">
+            <option value="full">Full: shots and %</option>
+            <option value="score">Score only: 5-0</option>
+          </select>
+        </label><span class="qhelp-gap" aria-hidden="true"></span></div>
         <p id="post-status" class="quiet small"></p>
       </section>
       <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
