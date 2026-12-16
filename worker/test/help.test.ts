@@ -22,6 +22,12 @@ const env = { DB: null as never, DISCORD_PUBLIC_KEY: "", GUILD_ID: "G", BLOCKLIS
 const get = (url: string, e: object = env, method = "GET") => worker.fetch(new Request(url, { method }), e as never);
 
 describe("help site build", () => {
+  it("www.barnacle.here moves to barnacle.here, keeping the path", async () => {
+    const r = await get("https://www.barnacle.here/contact?x=1");
+    expect(r.status).toBe(301);
+    expect(r.headers.get("Location")).toBe("https://barnacle.here/contact?x=1");
+  });
+
   it("help-site/ is up to date with the help files (run `npm run help` in worker/ after editing docs)", () => {
     for (const [name, content] of Object.entries(files)) {
       const f = join(OUT, name);

@@ -370,6 +370,9 @@ async function registerCommands(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    // One address for the help site: www.barnacle.here moves to barnacle.here (sign-in returns only there)
+    const u = new URL(request.url);
+    if (u.hostname === "www.barnacle.here") { u.hostname = "barnacle.here"; return Response.redirect(u.toString(), 301); }
     try {
       return await route(request, env);
     } catch (err) {
