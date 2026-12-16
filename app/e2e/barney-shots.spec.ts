@@ -71,8 +71,15 @@ test("wide layout buttons react too, and nothing spills past the edge in a 280 p
     await shot(page, side, n).click();
     await page.waitForTimeout(400); // mid-animation
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
-    const fits = await shot(page, side, n).evaluate((b) => b.scrollWidth <= b.clientWidth + 1);
-    expect(fits).toBe(true);
+    // The words sit inside the button and aren't cut (Barney's sparkles may poke past its rounded
+    // edge, where the button clips them: that's invisible, so it isn't measured).
+    const fits = await shot(page, side, n).evaluate((b) => {
+      const box = b.getBoundingClientRect();
+      const words = b.querySelector(".bn-words")!.getBoundingClientRect();
+      const alt = b.querySelector<HTMLElement>(".bn-alt")!;
+      return { inside: words.left >= box.left - 0.5 && words.right <= box.right + 0.5, uncut: alt.scrollWidth <= alt.clientWidth + 1 };
+    });
+    expect(fits).toEqual({ inside: true, uncut: true });
   }
 });
 
