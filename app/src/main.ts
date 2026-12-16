@@ -3183,16 +3183,39 @@ $("handoff-give").addEventListener("click", async () => {
   $("handoff-take-panel").hidden = true;
   const code = await makeHandoffCode({ from: client?.pirate ?? "An officer", at: Date.now(), pillage: tracker.pillage, paid, rules });
   $<HTMLTextAreaElement>("handoff-code").value = code;
+  // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
+  // otherwise, or if the Worker can't be reached, the long code as before.
+  handoffShort = null;
+  showHandoffCode(false);
   $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
+  if (tracker.pillage.battles.length && getToken()) {
+    $("handoff-short").textContent = "Getting a short code…";
+    $("handoff-short").hidden = false;
+    try {
+      const r = await listsApi("POST", "/api/handoff", { code });
+      if (r.status === 200 && typeof r.data?.id === "string") handoffShort = r.data.id;
+    } catch { /* long code below */ }
+    showHandoffCode(Boolean(handoffShort));
+    if (!handoffShort) $("handoff-give-status").textContent += " Couldn't get a short code just now, so here's the long one.";
+  }
 });
+let handoffShort: string | null = null;
+function showHandoffCode(short: boolean) {
+  $("handoff-short").hidden = !short;
+  if (short) $("handoff-short").textContent = handoffShort!;
+  $("handoff-code").hidden = short;
+  $("handoff-long").hidden = !short;
+}
+$("handoff-long").addEventListener("click", () => { handoffShort = null; showHandoffCode(false); });
 $("handoff-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to the officer taking over."; }
+  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to the officer taking over."; }
   catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
 let handoffIn: Handoff | null = null;
+let handoffSeq = 0; // the latest paste wins, if an earlier short code is still being fetched
 const rulesText = (r: PayRules) => `${poeText(r.rate)} per greedy${r.bonusOn ? `, ${poeText(r.bonusAmount ?? 0)} top basher bonus` : ""}${r.cap ? `, at most ${poeText(r.cap)} each` : ""}`;
 /** Whether the code's pay rules can be used here: sensible, and within this PC's limits. */
 const handoffRulesProblem = (h: Handoff): string => {
@@ -3226,8 +3249,23 @@ $("handoff-paste").addEventListener("input", async () => {
   handoffIn = null;
   $<HTMLButtonElement>("handoff-go").disabled = true;
   if (!text.trim()) { $("handoff-preview").textContent = ""; return; }
+  const seq = ++handoffSeq;
   try {
-    handoffIn = await readHandoffCode(text);
+    const short = /^\s*(BRN)?[-\s]*[2-9A-HJ-NP-Z]{4}[-\s]*[2-9A-HJ-NP-Z]{4}\s*$/i.test(text) && !/^\s*IVT1-/.test(text);
+    let code = text;
+    if (short) {
+      $("handoff-preview").textContent = "Fetching the hand-off…";
+      $("handoff-preview").classList.remove("warn");
+      const id = text.trim().toUpperCase().replace(/^BRN/, "").replace(/[\s-]/g, "");
+      const res = await invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/handoff/${id}`, method: "GET", token: getToken() ?? "", json: null, etag: null });
+      if (seq !== handoffSeq) return;
+      let data: any = null;
+      try { data = JSON.parse(res.body); } catch { /* not JSON */ }
+      if (res.status !== 200 || typeof data?.code !== "string") throw new Error(data?.error ?? "Couldn't fetch that hand-off. Try again.");
+      code = data.code;
+    }
+    handoffIn = await readHandoffCode(code);
+    if (seq !== handoffSeq) return;
     // The name in a code is whatever its maker typed: say so (security audit M2)
     $("handoff-preview").textContent = `Says it's from ${handoffIn.from}. ${describeHandoff(handoffIn)}`;
     $("handoff-preview").classList.remove("warn");

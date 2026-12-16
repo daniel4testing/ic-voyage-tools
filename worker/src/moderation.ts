@@ -21,7 +21,7 @@ const enc = new TextEncoder();
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const json = (data: unknown, status = 200) =>
+export const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store" } });
 
 // ---------- Bans ----------
@@ -35,7 +35,7 @@ export async function isBanned(db: Db, uid: string): Promise<boolean> {
 }
 
 /** The signed-in person behind a request, from the app's token or a page's cookie. */
-async function requestSession(request: Request, secret: string): Promise<Session | null> {
+export async function requestSession(request: Request, secret: string): Promise<Session | null> {
   const auth = request.headers.get("Authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice(7) : undefined;
   return (await readSession(bearer, secret, nowSeconds()))

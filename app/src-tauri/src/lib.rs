@@ -311,8 +311,11 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
     if !base.starts_with("https://") || base.contains('?') || base.ends_with('/') {
         return Err("That isn't the lists address.".into());
     }
+    let safe = |p: &str| p.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c));
     let path_ok = path == "/api/lists"
-        || (path.starts_with("/api/lists/") && path.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c)));
+        || (path.starts_with("/api/lists/") && safe(&path))
+        || path == "/api/handoff"
+        || (path.starts_with("/api/handoff/") && safe(&path));
     if !path_ok {
         return Err("That isn't a lists address.".into());
     }

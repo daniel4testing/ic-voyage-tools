@@ -1,4 +1,5 @@
 import { bannedAnswer, handleAdmin, handleContact, handleReport } from "./moderation";
+import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
 import * as lists from "./lists";
 import { listActive, listVersion, type Db } from "./blocklist";
@@ -398,6 +399,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     const banned = await bannedAnswer(request, env);
     if (banned) return banned;
   }
+  if (pathname === "/api/handoff") return handleHandoff(request, env, null);
+  const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
+  if (handoffGet) return handleHandoff(request, env, handoffGet[1]);
   const report = request.method === "POST" && pathname.match(/^\/api\/lists\/([\w-]+)\/report$/);
   if (report) return handleReport(request, env, report[1]);
   if (pathname === "/admin" || pathname.startsWith("/admin/") && pathname !== "/admin/register-commands") return handleAdmin(request, env, pathname);

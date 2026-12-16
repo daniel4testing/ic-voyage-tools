@@ -8,7 +8,7 @@ import worker from "../src/index";
 
 function fakeD1(): { db: Db; raw: Database.Database } {
   const raw = new Database(":memory:");
-  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql", "0008_handoffs.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
     bind: (...values) => statement(sql, values),
     first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
@@ -268,5 +268,33 @@ describe("security audit fixes (1.5.6)", () => {
     const { call } = setup();
     const r = await call(null, "GET", "/auth/callback?code=x&state=y", undefined, { Cookie: "ivt_state=%E0%A4%A" });
     expect(r.status).not.toBe(500);
+  });
+});
+
+describe("short hand-off codes (1.6.0)", () => {
+  const long = "IVT1-" + "x".repeat(5000);
+  it("a signed-in officer gets a short code; anyone with it gets the long code back", async () => {
+    const { call } = setup();
+    expect((await call(null, "POST", "/api/handoff", { code: long })).status).toBe(401);
+    const made = await call(people.owner, "POST", "/api/handoff", { code: long });
+    expect(made.status).toBe(200);
+    expect(made.data.id).toMatch(/^BRN-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+    const got = await call(null, "GET", `/api/handoff/${made.data.id.toLowerCase()}`);
+    expect(got.status).toBe(200);
+    expect(got.data.code).toBe(long);
+    expect((await call(null, "GET", "/api/handoff/BRN-2222-2222")).status).toBe(404);
+  });
+  it("only hand-off codes, not too big, a limited number an hour, and gone after 24 hours", async () => {
+    const { call, raw } = setup();
+    expect((await call(people.ann, "POST", "/api/handoff", { code: "hello" })).status).toBe(400);
+    expect((await call(people.ann, "POST", "/api/handoff", { code: "IVT1-" + "x".repeat(300_000) })).status).toBe(413);
+    let last: any;
+    for (let i = 0; i < 20; i++) last = await call(people.ann, "POST", "/api/handoff", { code: long });
+    expect(last.status).toBe(200);
+    expect((await call(people.ann, "POST", "/api/handoff", { code: long })).status).toBe(429);
+    raw.prepare("UPDATE handoffs SET created_at = created_at - 90000").run();
+    expect((await call(null, "GET", `/api/handoff/${last.data.id}`)).status).toBe(404);
+    expect((await call(people.ann, "POST", "/api/handoff", { code: long })).status).toBe(200); // the hour passed too
+    expect((raw.prepare("SELECT COUNT(*) AS n FROM handoffs").get() as { n: number }).n).toBe(1); // expired ones deleted
   });
 });

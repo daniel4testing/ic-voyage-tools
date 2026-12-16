@@ -379,6 +379,10 @@
 <td>The entry point. Routes the shared list endpoints (<code>/api/lists…</code>), the invitation page (<code>/l/…</code>, which shows a list&#39;s name and owner, never its pirates, and isn&#39;t indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (<code>/api/notify</code>): DMs the signed-in officer, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord&#39;s status is logged if a DM fails). And blocklist changes from the app (<code>/api/blocklist/change</code>): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app&#39;s blocklist download, the web page, sign-in, and the command registration link. Checks Discord&#39;s signature on every command and the app&#39;s sign-in token on every download, and only accepts the app&#39;s window as a cross-site caller.</td>
 </tr>
 <tr>
+<td><code>src/handoff.ts</code></td>
+<td>Short hand-off codes (1.6.0). A signed-in officer uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can&#39;t be misread); anyone with it can fetch it for 24 hours, then it&#39;s deleted. The Worker never reads what&#39;s inside.</td>
+</tr>
+<tr>
 <td><code>src/discord.ts</code></td>
 <td>Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can&#39;t inject formatting</td>
 </tr>
@@ -490,7 +494,7 @@
 </tr>
 <tr>
 <td><code>src/handoff.ts</code></td>
-<td>Officer hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code officers send each other. No network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
+<td>Officer hand-off codes: the pillage (battles, greedies, crew status), payments made and pay rules, compressed into a code officers send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
 </tr>
 <tr>
 <td><code>src/forward.ts</code></td>

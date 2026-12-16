@@ -52,8 +52,8 @@ Tick **Post each battle's greedies automatically when it ends** to post the gree
 
 When another officer takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
 
-1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
-2. Them: **Take over a pillage**, paste the code, check the preview, and click **Take over**.
+1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. Signed in, it's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Otherwise it's a long code: send that one in a Discord DM. It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
+2. Them: **Take over a pillage**, type or paste the code, check the preview, and click **Take over**.
 
 The code is a snapshot. Both apps keep counting from their own chat logs, but payments made after the hand-off aren't shared, so from then on only the officer who took over should pay. (Live shared pillages are [planned](roadmap.md).)
 
