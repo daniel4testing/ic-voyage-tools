@@ -55,6 +55,8 @@ When another officer takes over the pillage, they can pick up where you left off
 1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
 2. Them: **Take over a pillage**, paste the code, check the preview, and click **Take over**.
 
+The code is a snapshot. Both apps keep counting from their own chat logs, but payments made after the hand-off aren't shared, so from then on only the officer who took over should pay. (Live shared pillages are [planned](roadmap.md).)
+
 The preview shows who the code **says** it's from (anyone can type any name in a code), their pay rules next to yours, and who it marks as already paid. Check those before taking over.
 
 **Use their pay rules too** only works if their rules are within your [pay limits](#pay-limits). If they go over (for example, someone sends a code with a huge rate), your own rules stay and the app tells you why. A code can't change your limits.
