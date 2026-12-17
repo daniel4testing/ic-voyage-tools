@@ -131,7 +131,7 @@ jobs:
 
             ---
             New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself.
-            If Windows warns about the download, see the install help: https://github.com/${{ github.repository }}/blob/main/docs/help/install.md
+            If Windows warns about the download, see the install help: https://barnacle.here/install
           releaseDraft: false
           # Beta builds are pre-releases: installed apps only ever update to normal releases, so
           # stable users never get a beta. Testers download it from the Releases page.
