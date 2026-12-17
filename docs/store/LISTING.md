@@ -22,7 +22,7 @@ It works by reading the game's own log files on your computer, and types only th
 **Website:** https://barnacle.here
 **Support contact:** https://github.com/YOUR-NAME/ic-voyage-tools/issues
 
-**Screenshots:** the four images in this folder (screenshot-*.png, 1366×768).
+**Screenshots:** the four images in this folder (screenshot-*.png, 2732×1536: 1366×768 at double resolution, 16:9). Made from the real app with made-up pirates: `cd app && npx vite build && STORE_SHOTS=<folder> npx playwright test e2e/store-shots.spec.ts`, then framed with the headline on the left. 1: blocklist warnings. 2: greedy pay. 3: damage counter. 4: sea monster hunt clock.
 
 **Search terms:** Puzzle Pirates, YPP, pillage, greedy, sea monster hunt
 
