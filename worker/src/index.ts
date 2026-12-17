@@ -2,6 +2,7 @@ import { bannedAnswer, handleAdmin, handleContact, handleReport } from "./modera
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, getAppViewer, getViewer, logout, startAppLogin, startLogin, viewerCookie } from "./auth";
 import * as lists from "./lists";
+import { cleanupIfDue } from "./retention";
 import { listActive, listVersion, type Db } from "./blocklist";
 import { COMMANDS } from "./command-definitions";
 import { applyChange, handleBlockCommand } from "./commands";
@@ -398,6 +399,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname.startsWith("/api/")) {
     const banned = await bannedAnswer(request, env);
     if (banned) return banned;
+    await cleanupIfDue(env.DB, Math.floor(Date.now() / 1000)); // at most once a day; never fails the request
   }
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);

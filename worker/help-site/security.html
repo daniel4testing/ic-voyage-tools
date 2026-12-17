@@ -76,7 +76,7 @@
 <tr>
 <td>Shared lists (1.5): their name, owner (Discord name and ID; from 1.5.1 also their pirate name, the only name shown), invitation code, whether reasons are shown; their pirates (name, ocean, reason, when a temporary entry ends, who added them: their pirate name, plus their Discord name kept on the server and never sent to the app, from 1.5.1, <code>0005_list_extras.sql</code>); members (Discord name and ID, from 1.5.1 their pirate name, editor or not); from 1.5.6, people the owner removed (Discord ID, pirate name, when), so the invitation link doesn&#39;t let them back in (<code>0006_list_removed.sql</code>)</td>
 <td>The Worker&#39;s database on Cloudflare (<code>migrations/0004_shared_lists.sql</code>)</td>
-<td>The owner and the members who joined with the invitation link (reasons only if the owner allows). Deleted entirely when the owner deletes the list.</td>
+<td>The owner and the members who joined with the invitation link (reasons only if the owner allows). Deleted entirely when the owner deletes the list, or automatically when nobody has used it for over 2 years (1.6.0: <code>last_used</code>, noted at most once a day, <code>0009_retention.sql</code>).</td>
 </tr>
 <tr>
 <td>Your own list (&quot;My list&quot;), and copies of lists you joined</td>
@@ -85,7 +85,7 @@
 </tr>
 <tr>
 <td>Change history (every add, remove, restore and reason edit)</td>
-<td>The Worker&#39;s database. Nothing is ever deleted.</td>
+<td>The Worker&#39;s database. From 1.6.0, history older than 12 months is deleted, and so are entries removed or ended over 12 months ago (<code>src/retention.ts</code>).</td>
 <td>Server admins with Cloudflare access</td>
 </tr>
 <tr>
@@ -121,8 +121,8 @@
 <h2 id="moderation-160">Moderation (1.6.0)</h2>
 <ul>
 <li><strong>Terms of use.</strong> The app asks for them on first run and again when they change (<code>TERMS_VERSION</code> in <code>app/src/main.ts</code>); it types nothing into the game before they&#39;re accepted.</li>
-<li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why.</li>
-<li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with. The admin gets a bot DM.</li>
+<li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
+<li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
 </ul>
@@ -369,6 +369,14 @@
 <tr>
 <td><code>migrations/0004_shared_lists.sql</code></td>
 <td>The shared lists, their pirates and their members (1.5)</td>
+</tr>
+<tr>
+<td><code>migrations/0009_retention.sql</code></td>
+<td>Adds when each shared list was last used, so lists unused for over 2 years can be deleted (1.6.0)</td>
+</tr>
+<tr>
+<td><code>src/retention.ts</code></td>
+<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes shared lists unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
 </tr>
 <tr>
 <td><code>src/lists.ts</code></td>

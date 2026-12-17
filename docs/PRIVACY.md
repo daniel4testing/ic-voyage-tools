@@ -17,10 +17,11 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 ## What uses the internet, and why
 
 - **Signing in with Discord** (optional). Discord tells our service your Discord user ID and name. If you tick **Join the Barnacle Discord server**, Discord also gives our service a one-time permission to add you to that server: it's used once, right away, and not kept. Our service is a small program on Cloudflare run by the app's maintainer. The app keeps a sign-in token on your computer for 30 days.
-- **Your blocklist.** "My list" is kept **only on your computer** unless you share it. If you **share** a list, our service stores it (the pirates, oceans, reasons, when a temporary entry ends, and who added them: the pirate name, which members can see, and the Discord name, which is never shown to anyone), its name, your Discord name and ID and your pirate name as its owner, and the Discord names, IDs and pirate names of the people who join it (only pirate names are ever shown in the app), so they can be warned too. If the owner removes someone, their Discord ID and pirate name are kept with the list so they can't rejoin with the same link, until the owner lets them back in or deletes the list. Only people with its invitation link can join, and there's no way for other players to search or browse lists. You choose whether members see the reasons. **The maintainer can see shared lists** (names, reasons and members) to review them under the [terms of use](help/terms.md), when someone reports one and as part of moderation, and can remove a list that breaks the terms. You can delete a shared list at any time, which deletes everything about it; members can leave at any time.
+- **Your blocklist.** "My list" is kept **only on your computer** unless you share it. If you **share** a list, our service stores it (the pirates, oceans, reasons, when a temporary entry ends, and who added them: the pirate name, which members can see, and the Discord name, which is never shown to anyone), its name, your Discord name and ID and your pirate name as its owner, and the Discord names, IDs and pirate names of the people who join it (only pirate names are ever shown in the app), so they can be warned too. If the owner removes someone, their Discord ID and pirate name are kept with the list so they can't rejoin with the same link, until the owner lets them back in or deletes the list. Only people with its invitation link can join, and there's no way for other players to search or browse lists. You choose whether members see the reasons. **The maintainer can see shared lists** (names, reasons and members) to review them under the [terms of use](help/terms.md), when someone reports one and as part of moderation, and can remove a list that breaks the terms. You can delete a shared list at any time, which deletes everything about it; members can leave at any time. A shared list nobody has used for **over 2 years** (no new pirates, no removals, and nobody opening or syncing it) is deleted automatically, with everything in it.
+- **The Imperial Coalition blocklist.** The flag's own blocklist is kept by our service: each pirate, ocean and reason, when a temporary entry ends, and who added, removed or changed it and when (Discord name and ID). Only people who can see the flag's blocklist channel on Discord can see or change it, and every change is posted in that channel. History older than 12 months is deleted, and so are pirates removed from the list, or whose time ran out, over 12 months ago.
 - **Lists you join.** A copy is kept on your computer so warnings work offline. It's checked for changes about once a minute while the game is running (a quick "no change" most times), and every 15 minutes otherwise.
 - **Chat sent to your Discord DMs** (optional, off unless you turn it on and agree). Only the lines you chose (tells, alerts, chosen chat, chat with your words) are sent, only while you're idle or in a puzzle, as you set. Our service passes them to Discord as a private DM to you and **stores nothing, not even in its logs**. Discord keeps the DMs in your DM history.
-- **Reports and bans.** If you report a shared list from the app, our service keeps the report (which list, your Discord name and ID, your note, and when) until the maintainer deals with it; the list's owner isn't told who reported it. If a Discord account is blocked under the terms of use, our service keeps its Discord ID and name, the maintainer's note on why, and when, so it can turn the account away from the online features.
+- **Reports and bans.** If you report a shared list from the app, our service keeps the report (which list, your Discord name and ID, your note, and when) until the maintainer deals with it, then for 90 days more; the list's owner isn't told who reported it. If a Discord account is blocked under the terms of use, our service keeps its Discord ID and name, the maintainer's note on why, and when, so it can turn the account away from the online features. That's kept while the ban stands and deleted when it's lifted.
 - **The contact form** ([barnacle.here/contact](https://barnacle.here/contact)). You sign in with Discord to send a message, so we know who to reply to. Your message, your Discord name and ID, and the pirate name you add are sent to the maintainer as a private Discord message and **not stored by our service**. It only keeps when you last sent a message, for a day, to stop spam.
 - **Short hand-off codes.** When you hand off a pillage while signed in, the app uploads the hand-off (battles, greedies, crew and who was paid, and your pay rules) and gets a short code like BRN-K7Q2-M9XD. Anyone with that code can download it for **24 hours**, then it's deleted. Your Discord ID is kept with it only to limit how many you make. Not signed in, you get the long code instead, which never leaves your PC except where you send it.
 - **Crew skills** (optional). The app looks up public Yoweb pages (Grey Havens' website) for the pirates you hire, at most once a day per pirate.
@@ -29,8 +30,52 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 
 ## Your choices
 
-All internet features are optional: the app works without signing in. You can sign out, stop sharing or delete a list, leave a list, turn off Discord DMs, or uninstall at any time. If you believe you're on someone's shared list unfairly, use the [contact form](https://barnacle.here/contact): shared lists can be reviewed and removed.
+All internet features are optional: the app works without signing in. You can sign out, stop sharing or delete a list, leave a list, turn off Discord DMs, or uninstall at any time.
+
+## Who's responsible
+
+Barnacle is run by one player, **Pengybr**, who decides what happens to the data described here (the "controller" in privacy law). For anything about your personal data, email **penguinbrypp@gmail.com**. For anything else, use the [contact form](https://barnacle.here/contact).
+
+## Why we use it
+
+- **Shared lists, the flag blocklist and reports:** our legitimate interest, and that of the players who keep the lists, in protecting their ships and crews from pirates who caused trouble before. Lists can't be searched, only members see them, and anyone on one can object (see below).
+- **Discord DMs and joining the Barnacle Discord server:** your consent. You turn them on, and you can turn them off at any time.
+- **Signing in, short hand-off codes and the contact form:** they're needed to give you the feature you asked for.
+
+## How long we keep it
+
+| What | How long |
+|---|---|
+| Shared lists | While they're used. A list nobody has used for over 2 years is deleted automatically. Deleting a list deletes everything in it at once. |
+| The flag blocklist's history, and pirates removed from it or whose time ran out | 12 months |
+| Reports of a shared list | Until the maintainer deals with them, then 90 days |
+| Bans | While the ban stands |
+| Short hand-off codes | 24 hours |
+| When you last used the contact form | 1 day |
+| Chat sent to your Discord DMs, and contact-form messages | Not stored by our service at all |
+| Your sign-in on your PC | 30 days |
+
+Our service's logs keep only errors and warnings, never IP addresses, Discord IDs or the content of your lists.
+
+## Who else handles it
+
+- **Cloudflare** runs our service and its database.
+- **Discord** handles sign-in, the DMs you turn on, and the Barnacle Discord server.
+- **GitHub** hosts the code, the releases and the app's updates (GitHub edition).
+
+They may handle data outside your country, including in the United States. We don't sell or share data with anyone else.
+
+## Your rights
+
+Wherever you live, you can ask us to:
+
+- **show you** what we hold about you (access);
+- **correct** it;
+- **delete** it;
+- **stop using** it (object), including if you're on someone's shared list or the flag blocklist. **You don't need the app or a Discord account for this:** just email us with your pirate name and ocean. Lists can be reviewed and entries removed.
+
+Email **penguinbrypp@gmail.com**. We'll answer as soon as we can, within the time the law gives (15 days in Brazil, one month in the EU). If you're not happy with the answer, you can complain to your data protection authority: the **ANPD** in Brazil, or the authority in your EU country.
 
 ## Contact
 
-Questions or requests: use the [contact form](https://barnacle.here/contact), or [open an issue on GitHub](https://github.com/daniel4testing/ic-voyage-tools/issues).
+Personal data requests: **penguinbrypp@gmail.com**. Anything else: the [contact form](https://barnacle.here/contact), or [open an issue on GitHub](https://github.com/daniel4testing/ic-voyage-tools/issues).

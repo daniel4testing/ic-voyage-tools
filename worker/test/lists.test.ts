@@ -8,7 +8,7 @@ import worker from "../src/index";
 
 function fakeD1(): { db: Db; raw: Database.Database } {
   const raw = new Database(":memory:");
-  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql", "0008_handoffs.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql", "0008_handoffs.sql", "0009_retention.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
     bind: (...values) => statement(sql, values),
     first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
