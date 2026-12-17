@@ -137,3 +137,13 @@ describe("chat said from the shore (9.18)", () => {
     expect(parseLine('[17:37:20] Swiggity says, "hi"')).toMatchObject({ kind: "chat", channel: "say" });
   });
 });
+
+describe("Discord DM channel choices (9.19)", () => {
+  it("offer no Crew or Flag choice: the game logs those as local chat", async () => {
+    const { CHANNEL_LABELS } = await import("../src/forward");
+    const keys = CHANNEL_LABELS.map((c) => c.key);
+    expect(keys).not.toContain("crew");
+    expect(keys).not.toContain("flag");
+    expect(keys).toEqual(expect.arrayContaining(["officer", "flagofficer", "flagbroadcast", "say"]));
+  });
+});

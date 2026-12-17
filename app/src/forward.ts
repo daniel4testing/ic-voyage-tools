@@ -15,11 +15,11 @@ export interface ForwardSettings {
 
 export const DEFAULT_FORWARD: ForwardSettings = { consent: null, what: "off", channels: [], words: [], whenIdle: true, whenPuzzle: false, logoffWarning: false };
 
-/** The chip labels, in display order, and which are confirmed from real chat logs. */
+/** The chip labels, in display order, and which are confirmed from real chat logs.
+ *  No Crew or Flag chip (9.19): the game writes crew and flag chat to the log as "Name says, …", the same as
+ *  local chat (checked in game, Dec 17), so they arrive with Local (says). */
 export const CHANNEL_LABELS: { key: ChatChannel; label: string; busy?: boolean; unconfirmed?: boolean }[] = [
-  { key: "crew", label: "Crew", unconfirmed: true },
   { key: "officer", label: "Officer" },
-  { key: "flag", label: "Flag", unconfirmed: true },
   { key: "flagofficer", label: "Flag officer" },
   { key: "flagbroadcast", label: "Flag broadcasts" },
   { key: "battle", label: "Battle" },
