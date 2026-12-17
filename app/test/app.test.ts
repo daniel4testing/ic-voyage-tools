@@ -130,3 +130,10 @@ describe("jobbing", () => {
     expect(aboardFromLines([...battle, "[23:00:00] Ye hop on the ferry and are whisked away to Wensleydale..."])).toEqual({ vessel: null, crew: null });
   });
 });
+
+describe("chat said from the shore (9.18)", () => {
+  it("is local chat, like says", () => {
+    expect(parseLine('[17:37:16] Swiggity says from the shore, "howdy"')).toEqual({ kind: "chat", channel: "say", pirate: "Swiggity", text: "howdy", time: "17:37:16" });
+    expect(parseLine('[17:37:20] Swiggity says, "hi"')).toMatchObject({ kind: "chat", channel: "say" });
+  });
+});

@@ -11,4 +11,4 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 
 "In progress" means it's being built now. "Planned" means it's designed but work hasn't started. There are no dates yet: each one ships when it works properly in real play.
 
-Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the Barnacle Discord server.
+Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).

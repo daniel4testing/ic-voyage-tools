@@ -89,3 +89,20 @@ test("Start a new pillage also starts the Damage tab over: score 0-0, no hits, n
   expect(d.enemyShip).toBeNull();
   expect(d.ourShip).toBe("war-frigate");
 });
+
+test("handing off an empty pillage shows only that there's nothing to hand over: no code, no Copy (9.18)", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#handoff-give");
+  await expect(page.locator("#handoff-give-status")).toContainText("There are no battles yet");
+  for (const id of ["#handoff-code", "#handoff-copy", "#handoff-give-intro", "#handoff-give-note", "#handoff-short"]) await expect(page.locator(id)).toBeHidden();
+  await expect(page.locator("#handoff-give-close")).toBeVisible();
+  // with a battle, the code comes back
+  await append(page, CHAT, "[21:04:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n[21:05:00] You intercepted the Xebec 'Thick Bass'!\n");
+  await page.waitForTimeout(1500);
+  await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#handoff-give");
+  for (const id of ["#handoff-code", "#handoff-copy", "#handoff-give-intro", "#handoff-give-note"]) await expect(page.locator(id)).toBeVisible();
+});

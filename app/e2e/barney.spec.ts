@@ -60,3 +60,14 @@ test("very narrow windows: Barney steps aside, nothing runs past the edge", asyn
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+test("header Barney's eyes are never cut by the top of the window, narrow or wide (9.18)", async ({ page }) => {
+  await fakeNative(page, { windows: [PENGYBR], settings: { ivt_checklist_hidden: "1" } });
+  for (const width of [300, 360, 430, 720]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto("/");
+    await page.waitForTimeout(800);
+    const eyeTop = await page.evaluate(() => document.querySelector("header.bar .barney .bn-eye")!.getBoundingClientRect().top);
+    expect(eyeTop, `width ${width}`).toBeGreaterThanOrEqual(0);
+  }
+});

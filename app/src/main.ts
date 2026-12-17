@@ -3191,6 +3191,9 @@ $("handoff-give").addEventListener("click", async () => {
   // otherwise, or if the Worker can't be reached, the long code as before.
   handoffShort = null;
   showHandoffCode(false);
+  // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
+  const empty = !tracker.pillage.battles.length;
+  for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
   $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
   if (tracker.pillage.battles.length && getToken()) {
