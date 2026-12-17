@@ -2,13 +2,13 @@
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Db, DbStatement } from "../src/blocklist";
+import type { Db, DbStatement } from "../src/db";
 import { signSession } from "../src/session";
 import worker from "../src/index";
 
 function fakeD1(): { db: Db; raw: Database.Database } {
   const raw = new Database(":memory:");
-  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql", "0008_handoffs.sql", "0009_retention.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_blocklist.sql", "0002_audit_detail.sql", "0003_list_version.sql", "0004_shared_lists.sql", "0005_list_extras.sql", "0006_list_removed.sql", "0007_moderation.sql", "0008_handoffs.sql", "0009_retention.sql", "0010_drop_flag_blocklist.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const statement = (sql: string, params: unknown[] = []): DbStatement => ({
     bind: (...values) => statement(sql, values),
     first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
@@ -118,15 +118,19 @@ describe("shared blocklists", () => {
     expect((await call(null, "GET", "/api/lists")).status).toBe(401);
   });
 
-  it("anyone can sign in for lists, but the old flag list still needs channel access", async () => {
-    const { call, env } = setup();
-    // Someone outside the flag: their token was marked unchecked at sign-in
+  it("anyone can sign in for lists; the old flag blocklist, its page and its /block command are gone (1.6.0)", async () => {
+    const { env } = setup();
     const outsider = { id: "100000000000000009", name: "Stranger" };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "Unknown Member" }), { status: 404 })));
     const t = await token(outsider, 0);
-    const old = await worker.fetch(new Request("https://lists.example/api/blocklist", { headers: { Authorization: `Bearer ${t}` } }), env as never);
-    expect(old.status).toBe(403);
-    // …but shared lists work for them
+    for (const [method, path] of [["GET", "/api/blocklist"], ["POST", "/api/blocklist/change"], ["GET", "/api/web/blocklist"], ["GET", "/app.js"]]) {
+      const res = await worker.fetch(new Request(`https://lists.example${path}`, { method, headers: { Authorization: `Bearer ${t}` } }), env as never);
+      expect(res.status, path).toBe(404);
+    }
+    // the lists address sends people to the help site
+    const home = await worker.fetch(new Request("https://lists.example/"), env as never);
+    expect(home.status).toBe(302);
+    expect(home.headers.get("Location")).toBe("https://barnacle.here/");
+    // …and shared lists work for anyone signed in
     const res = await worker.fetch(new Request("https://lists.example/api/lists", { headers: { Authorization: `Bearer ${t}` } }), env as never);
     expect(res.status).toBe(200);
   });

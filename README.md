@@ -10,29 +10,10 @@ YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists,
 
 Tools for running pillages and sea monster hunts in Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
 
-- `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
+- `worker/` — Cloudflare Worker: shared blocklists (D1 database), Discord sign-in and DMs, hand-off codes, the contact form and admin page, and the help site (barnacle.here).
 - `app/` — the desktop app players run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
 - `.github/workflows/build-app.yml` — builds the Windows installer and publishes it as a GitHub release.
 - `docs/SECURITY.md` — what the app can and can't do, what data goes where, and what every file is for.
-
-## Blocklist commands
-
-Only work in the designated blocklist channel. Anyone who can see that channel can use them.
-
-| Command | What it does | Visible to |
-|---|---|---|
-| `/block add pirate ocean reason [days]` | Adds a pirate. `days` makes it expire automatically. | Everyone in the channel |
-| `/block remove pirate ocean` | Removes a pirate (reversible). | Everyone in the channel |
-| `/block restore pirate ocean` | Undoes the last removal. | Everyone in the channel |
-| `/block reason pirate ocean reason` | Changes the reason on a listed pirate. The old reason is kept in the history. | Everyone in the channel |
-| `/block info pirate [ocean]` | Shows the pirate's history. | Only you |
-| `/block list [ocean]` | Shows everyone on the list. | Only you |
-
-Adds, removals, restores and reason changes are posted publicly in the channel so every change is visible. Nothing is ever deleted from the database.
-
-## Web page
-
-The Worker's main address shows the blocklist as a read-only page. People sign in with Discord, and only those who can see the blocklist channel get in. Access is re-checked every 15 minutes, so taking someone out of the channel locks them out of the page too.
 
 ## Setup
 
@@ -108,7 +89,7 @@ The Add form has an optional **Days** field (1 to 365). Leave it empty to keep t
 
 ### Changing the blocklist from the app
 
-Signed-in players who can see the blocklist channel can **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**). It's the same as `/block`: same rules, same history, and every change is posted in the blocklist channel by the bot.
+Everything happens in the app: **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**), on your own list or a shared list you can edit. 
 
 ### Pillage and greedy pay
 
@@ -175,13 +156,11 @@ npm run dev       # local Worker (run npm run db:migrate:local first)
 
 ## Updating
 
-Push changes to GitHub and Cloudflare redeploys automatically. If a change adds a file in `worker/migrations/`, paste it into the D1 console (setup step 3). If it changes the `/block` options, open the register link again (setup step 8).
+Push changes to GitHub and Cloudflare redeploys automatically. If a change adds a file in `worker/migrations/`, apply it to the D1 database (setup step 3).
 
 ## App API
 
-The app signs in through `/auth/app`, which uses the same Discord sign-in and channel check as the web page and hands the app a 30-day token. `GET /api/blocklist` with `Authorization: Bearer <token>` returns every active entry and supports `If-None-Match`. Access is re-checked every 15 minutes; a refreshed token comes back in `X-Refreshed-Token`.
-
-`APP_API_KEY` is now only used for the command registration link.
+The app signs in through `/auth/app` (Discord sign-in) and gets a 30-day token. Shared lists are at `/api/lists…` with `Authorization: Bearer <token>`; each list checks its own members. `APP_API_KEY` is only used by the link that removed the old `/block` command from Discord.
 
 ## License
 

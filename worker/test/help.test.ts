@@ -96,9 +96,11 @@ describe("helpme.ostras.net", () => {
     expect(await res.text()).toContain("wrangler.toml");
   });
 
-  it("the blocklist address is unchanged", async () => {
+  it("the lists address stays up; its home page now sends people to the help site (1.6.0)", async () => {
     expect((await get("https://blocklist.ostras.net/health")).status).toBe(200);
-    expect(await (await get("https://blocklist.ostras.net/")).text()).toContain("Blocklist");
+    const home = await get("https://blocklist.ostras.net/");
+    expect(home.status).toBe(302);
+    expect(home.headers.get("Location")).toBe("https://barnacle.here/");
     expect((await get("https://blocklist.ostras.net/pillage")).status).toBe(404);
   });
 });

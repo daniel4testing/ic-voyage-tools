@@ -3,7 +3,7 @@
 // there's no way to browse or search them. Owners can delete a list (and everything in it) at any
 // time; members can leave.
 
-import type { Db } from "./blocklist";
+import type { Db } from "./db";
 import { isOcean, normalizePirateName, pirateKey } from "./names";
 
 export interface ListUser {
