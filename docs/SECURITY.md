@@ -196,6 +196,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/auth.ts` | Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address |
 | `src/logparse.ts` | Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can't fake them. |
 | `src/hunt.ts` | The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game's segment-end lines |
+| `src/coffee.ts` | Barney's coffee notes (1.6.0): when the small "Buy Barney a coffee" card shows on the Warnings tab. Keeps a few dates in the app's storage; the button only opens https://buymeacoffee.com/barnacledev in the browser, and nothing is sent anywhere. Off with a switch in Settings. |
 | `src/history.ts` | History of finished pillages and hunts, weekly totals, and the copy-as-a-table text |
 | `src/skills.ts` | Reads duty-puzzle standings from a Yoweb pirate page (on Yoweb, each skill is named by its icon's label; the ocean-wide standing is used, and the archipelago one kept alongside) |
 | `test/fixtures/yoweb-piracy-skills.html` | The skills table from a real Yoweb page (layout only, no name or other details), so the reader is tested against the real format |

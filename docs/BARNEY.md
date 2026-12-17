@@ -15,6 +15,7 @@ drawing space (viewBox `11 35 78 54`).
 |---|---|
 | Header Barney (the master) | `app/index.html` (`<svg class="barney">`) |
 | Cheer, sad, sleepy, coin | `app/src/barney-faces.ts` |
+| Coffee notes: hungry, sad, crying, grumpy (approved Dec 17) | `app/src/barney-faces.ts`, made by `docs/barney/coffee-faces.py` |
 | App and Store icons | `app/src-tauri/icons/` (PNG and ICO) |
 | Master copy | `docs/barney/barney-master.svg` |
 

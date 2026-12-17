@@ -26,6 +26,7 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 - **Short hand-off codes.** When you hand off a pillage while signed in, the app uploads the hand-off (battles, greedies, crew and who was paid, and your pay rules) and gets a short code like BRN-K7Q2-M9XD. Anyone with that code can download it for **24 hours**, then it's deleted. Your Discord ID is kept with it only to limit how many you make. Not signed in, you get the long code instead, which never leaves your PC except where you send it.
 - **Crew skills** (optional). The app looks up public Yoweb pages (Grey Havens' website) for the pirates you hire, at most once a day per pirate.
 - **Ship pictures** come from YPPedia, the game's public wiki.
+- **Buy Barney a coffee** (optional). The button opens Barney's [Buy Me a Coffee](https://buymeacoffee.com/barnacledev) page in your browser; the app sends nothing to it or to us. Anything you do there is between you and Buy Me a Coffee. When Barney's coffee notes are due is kept on your computer, with your settings.
 - **Updates** (GitHub edition only) are checked on GitHub. The Microsoft Store edition is updated by the Store.
 
 ## Your choices

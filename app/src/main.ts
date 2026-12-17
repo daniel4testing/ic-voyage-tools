@@ -18,6 +18,7 @@ import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 
 import { $, el, load, save } from "./util";
+import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { help } from "./links";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
@@ -138,6 +139,11 @@ let activeTab = "warnings";
 const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
+// Barney's coffee notes (coffee.ts): declared early, because the warnings list can be drawn during start-up
+let coffee = coffeeState(load<unknown>("ivt_coffee", null), Date.now());
+save("ivt_coffee", coffee);
+let coffeeShownKey = "";
+let coffeeReady = false; // set at the end of start-up: renderAlerts can run before everything it reads exists
 let paid: Record<string, number> = {};
 // "Allow higher pay": this PC only, never in a hand-off code (security audit M2)
 let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
@@ -1395,7 +1401,35 @@ function renderAlerts() {
   $("no-alerts").hidden = alerts.length > 0;
   $("alerts-head").hidden = alerts.length < 2;
   $("alerts-count").textContent = `${alerts.length} warnings`;
+  renderCoffee();
 }
+
+// 1.6.0: Barney's coffee notes (coffee.ts). The dates are kept with the settings (not per pirate), so they
+// survive updates. The card shows only with no warnings and no battle under way, and never as a pop-up.
+function renderCoffee() {
+  const card = document.getElementById("coffee-card");
+  if (!card || !coffeeReady) return;
+  const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
+  const show = coffeeDue(coffee, Date.now()) && !busy;
+  if (show) {
+    const note = coffeeNote(coffee);
+    const key = `${coffee.shown}:${note.key}`;
+    if (key !== coffeeShownKey) { // a new note: draw it and play its little move once
+      coffeeShownKey = key;
+      $("coffee-face").innerHTML = note.face; // our own fixed drawing, no outside text
+      $("coffee-text").textContent = note.text;
+      card.classList.remove("bn-play"); void card.offsetWidth; card.classList.add("bn-play");
+    }
+  }
+  card.hidden = !show;
+  $<HTMLInputElement>("coffee-notes").checked = !coffee.off;
+}
+function setCoffee(next: typeof coffee) { coffee = next; save("ivt_coffee", coffee); coffeeShownKey = ""; renderCoffee(); }
+$("coffee-later").addEventListener("click", () => setCoffee(coffeeLater(coffee, Date.now())));
+$("coffee-buy").addEventListener("click", () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); });
+$("support-btn").addEventListener("click", () => void openUrl(COFFEE_URL));
+$("coffee-notes").addEventListener("change", (e) => setCoffee({ ...coffee, off: !(e.target as HTMLInputElement).checked }));
+setInterval(renderCoffee, 60_000);
 
 /** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
 function closeAlerts(which: (a: Alert) => boolean) {
@@ -3866,3 +3900,7 @@ function showTerms() {
   $("terms-no").onclick = () => void exit(0);
 }
 showTerms();
+
+// Start-up is done: Barney's coffee note may show now (if one is due)
+coffeeReady = true;
+renderCoffee();

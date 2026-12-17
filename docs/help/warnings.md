@@ -48,3 +48,9 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 - Remember that the **owner** of a shared list is responsible for what's on it.
 
 **Report this list** (in Manage lists, on a list you've joined) sends it to the maintainer for review, with an optional note. The owner isn't told who reported it. A list that breaks the terms can be removed, and the account behind it blocked from Barnacle's online features. Not in the list but think you're on it unfairly? Use the [contact form](contact.md).
+
+## Barney's coffee notes
+
+Barnacle is free and always will be. Now and then, when there are no warnings and no battle, a small note from Barney appears at the bottom of the Warnings tab asking for a coffee. The first comes a few days after you start using 1.6, the next 15 days after you click **Maybe later**, then 30, then about every two months, each with a different Barney. **Buy Barney a coffee** opens [his Buy Me a Coffee page](https://buymeacoffee.com/barnacledev) in your browser.
+
+Don't want them? Untick **Barney's coffee notes** in **Settings › Support Barnacle**. The app sends nothing about this anywhere: the dates are kept on your PC with your settings.
