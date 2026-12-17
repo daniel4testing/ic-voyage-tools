@@ -58,3 +58,34 @@ test("with nothing to lose it just starts; with battles it always asks, and Keep
   await expect.poll(async () => (await dialogs(page)).length).toBe(2);
   await expect(page.locator("#pillage-now")).toContainText("No pillage yet"); // cleared
 });
+
+test("Start a new pillage also starts the Damage tab over: score 0-0, no hits, no enemy (our ship stays)", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  const key = "ivt_damage:pengybr@emerald";
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_layout: "auto",
+    [key]: JSON.stringify({ ourShip: "war-frigate", enemyShip: "war-frigate", enemyName: "Slow Lamprey", events: [] }) } });
+  await page.goto("/");
+  await page.click("[data-tab=damage]");
+  const click = async (sel: string) => {
+    const el = page.locator(sel).first();
+    if (!(await el.isVisible())) await page.click("#more-tools > summary");
+    await el.click();
+  };
+  await click('[data-score="wins"][data-delta="1"]');
+  await click('[data-score="wins"][data-delta="1"]');
+  await click("#card-them .act"); await click("#card-them .act");
+  await expect(page.locator("#wins")).toHaveText("2");
+  const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), key);
+  expect((await saved()).events.length).toBe(2);
+
+  await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#new-pillage-btn");
+  await page.click("[data-tab=damage]");
+  await expect(page.locator("#wins")).toHaveText("0");
+  await expect(page.locator("#losses")).toHaveText("0");
+  const d = await saved();
+  expect(d.events).toEqual([]);
+  expect(d.enemyName).toBeNull();
+  expect(d.enemyShip).toBeNull();
+  expect(d.ourShip).toBe("war-frigate");
+});

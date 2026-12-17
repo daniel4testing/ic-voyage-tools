@@ -196,13 +196,15 @@ describe("damage counter", () => {
     expect(/^[A-Za-z0-9 :,.\-()/%]+$/.test(damageMessage(d))).toBe(true);
   });
 
-  it("the short form says only the score: ours-theirs, max once maxed (1.6.0)", () => {
+  it("the short form says only the score, enemy first: damage on them, then on us; max once maxed (1.6.0)", () => {
     const d = battle("sloop", "sloop");
     expect(damageMessage(d, "score")).toBe("0-0");
+    addHit(d, "them", "shot", 1); addHit(d, "them", "shot", 1);
+    expect(damageMessage(d, "score")).toBe("2-0"); // two hits on the enemy, none on us
     addHit(d, "us", "shot", 2); addHit(d, "us", "shot", 2); addHit(d, "us", "shot", 1);
-    expect(damageMessage(d, "score")).toBe("5-0");
+    expect(damageMessage(d, "score")).toBe("2-5");
     for (let i = 0; i < 3; i++) addHit(d, "them", "shot", 2);
-    expect(damageMessage(d, "score")).toBe("5-max");
+    expect(damageMessage(d, "score")).toBe("max-5");
     addHit(d, "us", "shot", 2);
     expect(damageMessage(d, "score")).toBe("max-max");
   });

@@ -93,7 +93,7 @@ const settings = {
   get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
   set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
-  /** The damage post: "full" (shots and %) or "score" (just 5-0, 5-max, max-max). */
+  /** The damage post: "full" (shots and %) or "score" (just the score, enemy first: 2-0, max-5, max-max). */
   get postStyle(): PostStyle { return localStorage.getItem("ivt_post_style") === "score" ? "score" : "full"; },
   set postStyle(v: PostStyle) { localStorage.setItem("ivt_post_style", v); },
 };
@@ -3176,6 +3176,10 @@ $("new-pillage-btn").addEventListener("click", async () => {
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
   $("pay-status").textContent = "";
+  // The Damage tab starts over too: no hits and no enemy (our ship stays), and its score is the new pillage's 0-0
+  if (postTimer) { clearTimeout(postTimer); postTimer = null; } // nothing from the old battle gets posted
+  damage = newDamage({ ourShip: damage.ourShip });
+  damageChanged(false); // saves and redraws the Damage tab and the enemy window
 });
 
 // Officer hand-off: give this pillage to another officer as a code, or take one over
@@ -3290,6 +3294,7 @@ $("handoff-go").addEventListener("click", async () => {
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage();
   renderPillage();
+  renderDamage(); // the Damage tab shows the taken-over pillage's score
   $("handoff-take-panel").hidden = true;
   $<HTMLTextAreaElement>("handoff-paste").value = "";
   $("pay-status").textContent = `Took over ${handoffIn.from}'s pillage. Pirates they paid show as Paid.${rulesProblem ? ` ${rulesProblem}` : ""}`;

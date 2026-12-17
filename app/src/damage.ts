@@ -147,8 +147,9 @@ function shortSide(v: SideView): string {
 }
 
 /** The score line for vessel chat or the clipboard, using only characters the app may type.
- *  "full": shots, max and percent for both ships. "score": just ours-theirs, like 5-0, 5-max, max-max. */
+ *  "full": shots, max and percent for both ships. "score": just the score, enemy first as players say it
+ *  (damage on them, then on us), like 2-0, max-5, max-max. */
 export function damageMessage(d: DamageState, style: PostStyle = "full"): string {
-  if (style === "score") return `${shortSide(sideView(d, "us"))}-${shortSide(sideView(d, "them"))}`;
+  if (style === "score") return `${shortSide(sideView(d, "them"))}-${shortSide(sideView(d, "us"))}`;
   return `Damage - ${describeSide("us", sideView(d, "us"))}, ${describeSide("them", sideView(d, "them"))}`;
 }
