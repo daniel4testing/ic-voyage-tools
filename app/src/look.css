@@ -722,3 +722,11 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 @keyframes bn-cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes bn-cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
 body.barney-still .coffee-card .coffee-face * { animation: none !important; }
+
+/* 1.6.0: pay by hand (copy each /pay) on the hunt's pay card, and the pay report buttons */
+.pay-cmds-box { margin: 0.2rem 0 0.4rem; }
+.pay-cmds-box summary { cursor: pointer; color: var(--muted, #9fb3bb); font-size: 0.85rem; }
+.pay-cmds { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.pay-cmds li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.pay-cmds code { font-size: 0.85rem; overflow-wrap: anywhere; }
+.hunt-report { gap: 0.5rem; margin: 0.2rem 0 0.3rem; flex-wrap: wrap; }

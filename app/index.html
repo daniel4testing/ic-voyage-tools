@@ -304,6 +304,8 @@
         <h1 id="paycard-title"></h1>
         <p id="paycard-who" class="small"></p>
         <p id="paycard-note" class="hint keep"></p>
+        <!-- 1.6.0: each /pay to copy and paste in the game's chat, for paying by hand -->
+        <details id="paycard-cmds-box" class="pay-cmds-box"><summary>Pay by hand: copy each /pay</summary><ul id="paycard-cmds" class="pay-cmds"></ul></details>
         <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="secondary small-btn">Skip this segment</button></div>
         <p id="paycard-status" class="quiet small"></p>
       </section>
@@ -329,6 +331,9 @@
         <label class="check"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
       </div>
       <h2 data-icon="hourglass">This hunt</h2>
+      <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
+      <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
+      <p id="hunt-report-status" class="quiet small"></p>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>

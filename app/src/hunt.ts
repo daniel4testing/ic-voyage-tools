@@ -1,6 +1,7 @@
 // Sea monster hunt (SMH) segments. A segment is 10:30 on the game's counter; then the duty report
 // (~14 s) and a 1:00 break, about 1:14 in all (measured across 145 segments in real logs). Purser
 // Pete sometimes appears right at the segment end and holds the break for ~16 s more.
+import { chunk } from "./pillage";
 
 export const SEGMENT_MS = 630_000;
 export const REPORT_MS = 14_000; // duty report before the break counter starts
@@ -178,4 +179,35 @@ export function fixedPayout(log: { gunners?: string[] }[], min: number) {
   const all = segmentsGunned(log);
   const need = Math.max(1, Math.floor(min) || 1);
   return { paid: all.filter((g) => g.segments >= need), short: all.filter((g) => g.segments < need), min: need };
+}
+
+// ---------- Paying by hand and the pay report (1.6.0) ----------
+
+/** The command to pay a gunner by hand, exactly as the app types it (no thousands commas). */
+export const payCommand = (pirate: string, amount: number) => `/pay ${pirate} ${Math.round(amount)}`;
+
+type PaidLog = { amount: number; results: { pirate: string; ok: boolean }[]; skipped?: boolean };
+/** What each gunner has been paid this hunt (confirmed payments only, by the app or by hand), most first. */
+export function huntPaid(log: PaidLog[], bonus?: { amount: number; results: { pirate: string; ok: boolean }[] } | null) {
+  const by = new Map<string, { pirate: string; total: number; segments: number }>();
+  const add = (pirate: string, amount: number, segment: boolean) => {
+    const k = pirate.toLowerCase();
+    const row = by.get(k) ?? { pirate, total: 0, segments: 0 };
+    row.total += amount;
+    if (segment) row.segments++;
+    by.set(k, row);
+  };
+  for (const l of log) for (const r of l.results) if (r.ok) add(r.pirate, l.amount, true);
+  if (bonus) for (const r of bonus.results) if (r.ok) add(r.pirate, bonus.amount, false);
+  const rows = [...by.values()].sort((a, b) => b.total - a.total || a.pirate.localeCompare(b.pirate));
+  return { rows, total: rows.reduce((s, r) => s + r.total, 0), segments: log.length };
+}
+
+/** The report for vessel chat: "Gunner pay so far (6 segments): Nornirishh 30,000, …, total 65,000 PoE". */
+export function huntReportLines(paid: ReturnType<typeof huntPaid>, over: boolean, max = 120): string[] {
+  const seg = `${paid.segments} ${paid.segments === 1 ? "segment" : "segments"}`;
+  const label = `Gunner pay ${over ? "this hunt" : "so far"} (${seg})`;
+  if (!paid.rows.length) return [`${label}: nobody paid yet`];
+  const n = (x: number) => x.toLocaleString("en-US");
+  return chunk(label, [...paid.rows.map((r) => `${r.pirate} ${n(r.total)}`), `total ${n(paid.total)} PoE`], max);
 }

@@ -27,7 +27,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -760,6 +760,7 @@ interface HuntState {
 interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
   results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
 let huntBonus: HuntBonus | null = null;
+let payCmdsKey = ""; // renderPayCommands: what the "copy each /pay" list last showed
 const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
   ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
@@ -1139,7 +1140,60 @@ function renderHunt() {
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
+  renderPayCommands();
 }
+
+// 1.6.0: pay by hand. One /pay per gunner still owed, to copy and paste in the game's chat. A payment made
+// by hand is counted as soon as the game says "Success" (onPaymentEvent), and auto-pay never pays anyone twice.
+function renderPayCommands() {
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const b = huntBonus;
+  const who = b ? b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p)) : pending ? unpaidGunners(pending) : [];
+  const amount = b ? b.amount : pending?.amount ?? 0;
+  $("paycard-cmds-box").hidden = !who.length;
+  const key = `${amount}|${who.join(",")}`;
+  if (key === payCmdsKey) return; // keep "Copied" showing while nothing changed
+  payCmdsKey = key;
+  $("paycard-cmds").replaceChildren(...who.map((pirate) => {
+    const cmd = payCommand(pirate, amount);
+    const copy = el("button", { className: "secondary small-btn", type: "button", textContent: "Copy" });
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; $("paycard-status").textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
+      catch { $("paycard-status").textContent = "Couldn't copy."; }
+    });
+    return el("li", {}, el("code", { textContent: cmd }), copy);
+  }));
+}
+
+/** A gunner paid by hand ("Success" in the log, not typed by the app): counts for the segment or the hunt's pay. */
+function noteHandPaidGunner(pirate: string, amount: number): boolean {
+  if (settings.mode !== "smh" || payingGunners) return false;
+  const k = pirate.toLowerCase();
+  const b = huntBonus;
+  if (b && !b.done && amount === b.amount && b.pirates.some((p) => p.pirate.toLowerCase() === k) && !b.results.some((r) => r.ok && r.pirate.toLowerCase() === k)) {
+    b.results = [...b.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: b.pirates.find((p) => p.pirate.toLowerCase() === k)!.pirate, ok: true, note: "by hand" }];
+    saveHuntBonus();
+    return true;
+  }
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const g = pending && amount === pending.amount ? unpaidGunners(pending).find((x) => x.toLowerCase() === k) : undefined;
+  if (!pending || !g) return false;
+  pending.results = [...pending.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: g, ok: true, note: "by hand" }];
+  if (!unpaidGunners(pending).length) hunt.pending = null;
+  saveHunt();
+  return true;
+}
+
+function huntReport() { return huntReportLines(huntPaid(hunt.log, huntBonus), !hunt.clock); }
+$("hunt-report-post").addEventListener("click", async () => {
+  const lines = huntReport();
+  $("hunt-report-status").textContent = "Posting…";
+  $("hunt-report-status").textContent = await postLines(lines, true);
+});
+$("hunt-report-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(huntReport().join("\n")); $("hunt-report-status").textContent = "Pay report copied."; }
+  catch { $("hunt-report-status").textContent = "Couldn't copy."; }
+});
 let resyncOpen = false;
 
 function syncHunt() {
@@ -1765,6 +1819,8 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
     if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
     if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
+    // A gunner paid by hand: counted right away, and that Success is used up so auto-pay won't pay them again
+    if (!catchingUp && noteHandPaidGunner(e.pirate, e.amount)) { const r = recentPays[recentPays.length - 1]; if (r) r.used = true; renderHunt(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
   } else if (awaitingPay) {
     awaitingPay.resolve(false, e.reason);
