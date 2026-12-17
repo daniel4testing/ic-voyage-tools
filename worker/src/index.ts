@@ -241,6 +241,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = url;
   if (isHelpHost(url)) {
     // barnacle.here / helpme.ostras.net: the help pages, plus the contact form and its Discord sign-in
+    // helpme.barnacle.here (1.6.0) is pages only: the contact form and sign-in live on barnacle.here, the address Discord
+    // sends people back to, so they move there (query kept).
+    if (url.hostname === "helpme.barnacle.here" && (pathname === "/contact" || pathname.startsWith("/auth/"))) {
+      url.hostname = "barnacle.here";
+      return Response.redirect(url.toString(), 302);
+    }
     if (pathname === "/contact") return handleContact(request, env, env.ASSETS);
     if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
