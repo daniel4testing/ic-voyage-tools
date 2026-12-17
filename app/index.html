@@ -153,6 +153,11 @@
       <div id="alerts-head" class="alerts-head" hidden><span class="head-q"><span id="alerts-count" class="quiet small"></span><button class="qhelp" data-help="warnings#closing-warnings" aria-label="Help: warnings" title="How does this work?"></button></span><button id="alerts-clear" class="link small">Clear all</button></div>
       <ol id="alerts" class="cards"></ol>
       <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
+      <!-- 1.6.0: Barney's coffee notes (coffee.ts). Only with no warnings and no battle; never a pop-up. -->
+      <div id="coffee-card" class="coffee-card" hidden>
+        <div class="coffee-row"><div id="coffee-face" class="coffee-face"></div><p id="coffee-text"></p></div>
+        <p class="btn-row"><button id="coffee-buy" class="primary small-btn" type="button">Buy Barney a coffee</button><button id="coffee-later" class="secondary small-btn" type="button">Maybe later</button></p>
+      </div>
     </section>
 
     <!-- Pillage -->
@@ -299,6 +304,8 @@
         <h1 id="paycard-title"></h1>
         <p id="paycard-who" class="small"></p>
         <p id="paycard-note" class="hint keep"></p>
+        <!-- 1.6.0: each /pay to copy and paste in the game's chat, for paying by hand -->
+        <details id="paycard-cmds-box" class="pay-cmds-box"><summary>Pay by hand: copy each /pay</summary><ul id="paycard-cmds" class="pay-cmds"></ul></details>
         <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="secondary small-btn">Skip this segment</button></div>
         <p id="paycard-status" class="quiet small"></p>
       </section>
@@ -324,6 +331,9 @@
         <label class="check"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
       </div>
       <h2 data-icon="hourglass">This hunt</h2>
+      <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
+      <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
+      <p id="hunt-report-status" class="quiet small"></p>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
@@ -588,6 +598,14 @@
             <p class="btn-row"><button id="help-btn" class="secondary small-btn">Help pages</button><button id="guide-btn" class="secondary small-btn">Setup guide</button><button id="diag-btn" class="secondary small-btn">Copy diagnostics</button></p>
             <p class="btn-row"><button id="roadmap-btn" class="link" type="button">What's coming in 2.0</button></p>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Support Barnacle</dt>
+          <dd>
+            <p class="hint keep">Barnacle is free and always will be. If it saves your pillages, you can buy Barney a coffee. It opens Barney's Buy Me a Coffee page in your browser; the app sends nothing.</p>
+            <p class="btn-row"><button id="support-btn" class="secondary small-btn" type="button">Buy Barney a coffee</button></p>
+            <label class="check"><input id="coffee-notes" type="checkbox" checked> Barney's coffee notes on the Warnings tab (now and then)</label>
           </dd>
         </div>
       </dl>

@@ -703,3 +703,30 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 
 /* 1.6.0: short hand-off code */
 .handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; color: var(--gold); user-select: all; }
+
+/* 1.6.0: Barney's coffee notes (coffee.ts), at the bottom of the Warnings tab. A card like the others, never a
+   pop-up. Each face plays one short move when its note appears (2 s at most); "Animate Barney" off keeps it still. */
+.coffee-card { background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.coffee-row { display: flex; align-items: center; gap: 0.7rem; }
+.coffee-row p { margin: 0; line-height: 1.4; }
+.coffee-face { flex: none; width: 78px; height: 61px; }
+.coffee-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.coffee-card .btn-row { margin: 0; }
+.coffee-face .bn-eye, .coffee-face .bn-pupil, .coffee-face .bn-tear, .coffee-face .bn-puff { transform-box: fill-box; transform-origin: center; }
+.coffee-card.bn-play .bn-hungry .bn-pupil { animation: bn-cf-glance 1.8s ease-in-out 1; }
+.coffee-card.bn-play .bn-sad .bn-eye { animation: bn-cf-blink 1.8s ease-in-out 1; }
+.coffee-card.bn-play .bn-crying .bn-tear { animation: bn-cf-tear 1.8s ease-in 1; }
+.coffee-card.bn-play .bn-grumpy .bn-puff { animation: bn-cf-puff 1.8s ease-out 1; }
+@keyframes bn-cf-glance { 0%, 100% { transform: translateX(0); } 30%, 55% { transform: translateX(-3.6px); } }
+@keyframes bn-cf-blink { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(0.25); } }
+@keyframes bn-cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes bn-cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+body.barney-still .coffee-card .coffee-face * { animation: none !important; }
+
+/* 1.6.0: pay by hand (copy each /pay) on the hunt's pay card, and the pay report buttons */
+.pay-cmds-box { margin: 0.2rem 0 0.4rem; }
+.pay-cmds-box summary { cursor: pointer; color: var(--muted, #9fb3bb); font-size: 0.85rem; }
+.pay-cmds { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.pay-cmds li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.pay-cmds code { font-size: 0.85rem; overflow-wrap: anywhere; }
+.hunt-report { gap: 0.5rem; margin: 0.2rem 0 0.3rem; flex-wrap: wrap; }

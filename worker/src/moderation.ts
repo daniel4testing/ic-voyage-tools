@@ -4,7 +4,7 @@
 // - the contact form on the help site (barnacle.here/contact), delivered to the admin as a bot DM;
 // - the admin page (/admin on the lists address), for the admin's Discord account only.
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
-import type { Db } from "./blocklist";
+import type { Db } from "./db";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
 

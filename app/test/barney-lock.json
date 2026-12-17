@@ -1,6 +1,10 @@
 {
   "app/index.html#barney": "cb305ad9dca4e56b44ee256dd4ca4b9c8a3081239002f19e650de756e8053ad0",
   "app/src/barney-faces.ts#BARNEY_CHEER": "d357290ef8935ccebbfdc284af9e13d3463fec3feb3405ea942260785efe94cc",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_CRYING": "5bb5049d2b7679c0894c1507bb0fadb6d0522f1b6bea846e6f574a86e5782dd4",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_GRUMPY": "1c49a3974302b4034005c985e3ced1f6ced89d6be357fba0985dbba077d3ba89",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_HUNGRY": "359e1aebb92a1ba1a03e64c6726dbe94c5e2283262db37ec9c0797b5d8a71df0",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_SAD": "12b18f93a6530c762f25c44956dd0f2fca4bcb961e392207752a63d51f86ae97",
   "app/src/barney-faces.ts#BARNEY_COIN": "ea69f2b78c9547b4fea03329156e923b64282ed92924ce202d8928d6c12b70c5",
   "app/src/barney-faces.ts#BARNEY_SAD": "2b698915cdb906e71cbd69abbfa8539f41b7c90938085fa7ab947b5935c6d716",
   "app/src/barney-faces.ts#BARNEY_SLEEPY": "2a873ea421497722cab1e52dc85a431eda798f8a885db2fd4b8dbc56777fb7ef",

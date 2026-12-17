@@ -3,7 +3,7 @@
 import Database from "better-sqlite3";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Db, DbStatement } from "../src/blocklist";
+import type { Db, DbStatement } from "../src/db";
 import { signSession } from "../src/session";
 import { AGREE_BUTTON_ID, AGREE_BUTTON_LABEL } from "../src/rules";
 import worker from "../src/index";
