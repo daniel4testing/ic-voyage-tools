@@ -6,11 +6,11 @@ The **Pillage** tab follows your pillage from the chat log: every battle, its re
 
 The switch above the greedy list chooses what you see.
 
-**This battle** counts live as greedies happen in the battle being fought:
+**Battle** counts live as greedies happen in the battle being fought:
 
 ![This battle](img/greedies-this-battle.png)
 
-**Whole pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
+**Pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
 
 ![Whole pillage](img/greedies-whole-pillage.png)
 
