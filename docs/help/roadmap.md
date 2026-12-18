@@ -9,6 +9,12 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
 
-"In progress" means it's being built now. "Planned" means it's designed but work hasn't started. There are no dates yet: each one ships when it works properly in real play.
+## Also on the list
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Barnacle for Mac** | The same app on macOS, starting with warnings, crew, greedies and damage; typing commands like `/pay` would come after | Exploring |
+
+"In progress" means it's being built now. "Planned" means it's designed but work hasn't started. "Exploring" means we're checking it can work well before promising it. There are no dates yet: each one ships when it works properly in real play.
 
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).
