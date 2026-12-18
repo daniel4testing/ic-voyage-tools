@@ -17,6 +17,20 @@ Barnacle sits beside Puzzle Pirates and takes care of the busywork during pillag
 
 It works by reading the game's own log files on your computer, and types only the chat commands Puzzle Pirates allows third-party tools to use. Free, with no ads: if you like it, you can buy Barney a coffee.
 
+**Product features** (one per box, up to 200 characters each; click "Add more" after the fifth):
+1. Blocklist warnings: know the moment a pirate on your list applies or comes aboard, with one-click planking
+2. Keep your own blocklist, share it with officers you invite, or join theirs
+3. Greedy hits counted live during pillages, per battle or for the whole pillage
+4. Greedy pay by your own rules, including a top basher bonus, with /pay sent for you one pirate at a time
+5. Damage counter in the other ship's cannonballs, with keyboard shortcuts and a compact score for vessel chat
+6. Sea monster hunts: a segment timer in step with the game, gunner pay at every break and a pay report
+7. Crew list with jobbers and applicants, and their Yoweb standings in the duty puzzles you choose
+8. Optional Discord DMs: tells and chosen chat sent to you while you're idle or puzzling, never stored
+
+**Keywords** (up to 7): Puzzle Pirates, YPP, pillage, greedy counter, sea monster hunt, blocklist, IC's Voyage Tools
+
+**Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
+
 **What's new in this version** (1.6.0):
 A whole new look, with Barney the barnacle as your guide.
 • Short hand-off codes: hand a pillage to the next officer with a short code instead of a long one.
