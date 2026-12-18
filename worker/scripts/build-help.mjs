@@ -135,6 +135,15 @@ a.button, form.contact button { display: inline-block; font: 700 1rem Tahoma, Ve
 a.button:hover, form.contact button:hover { filter: brightness(1.08); color: var(--navy); }
 a.button.ghost { background: transparent; color: var(--sage-2); border: 1px solid var(--outline); box-shadow: none; }
 a.button.ghost:hover { background: #22465a; color: var(--parchment); }
+/* "Still stuck? Get help" at the end of Troubleshooting */
+.get-help { margin: 0.8rem 0 1rem; padding: 1rem 1.2rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; }
+.get-help ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+.get-help-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+.get-help-way { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; background: var(--deck-2); border-radius: 8px; }
+.get-help-way b { font: 1.15rem var(--head); color: var(--parchment); }
+.get-help-way span { color: var(--salt); font-size: 0.92rem; flex: 1; }
+.get-help-way .button { align-self: flex-start; margin-top: 0.3rem; }
+@media (max-width: 36rem) { .get-help-ways { grid-template-columns: 1fr; } }
 /* contact form (barnacle.here/contact; filled in by the Worker) */
 form.contact { display: grid; gap: 0.8rem; margin: 1rem 0; }
 form.contact label { display: grid; gap: 0.3rem; color: var(--salt); font-size: 0.92rem; }
