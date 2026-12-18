@@ -4,7 +4,7 @@ YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists,
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).
 
-**Install:** from the Microsoft Store (no Windows warnings), or the installer on the Releases page. **Privacy:** see [docs/PRIVACY.md](docs/PRIVACY.md).
+**Install:** from the [Microsoft Store](https://apps.microsoft.com/detail/9NTN6SD06B56) (no Windows warnings), or the installer on the Releases page. **Privacy:** see [docs/PRIVACY.md](docs/PRIVACY.md).
 
 **Help:** the step-by-step help pages are at **[barnacle.here](https://barnacle.here)** (their source files are in [docs/help](docs/help/README.md)): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
 

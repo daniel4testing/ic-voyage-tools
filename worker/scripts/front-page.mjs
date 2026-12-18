@@ -3,7 +3,7 @@
 // the site's policy allows none. Barney is the locked master drawing (docs/barney/barney-master.svg).
 
 const REPO = "https://github.com/daniel4testing/ic-voyage-tools";
-const STORE = "https://apps.microsoft.com/search?query=Barnacle%20Voyage%20Tools";
+const STORE = "https://apps.microsoft.com/detail/9NTN6SD06B56";
 const DOWNLOAD = `${REPO}/releases/latest`;
 const DISCORD = "https://discord.gg/Ae5wU2MKzx";
 const HELP_HOME = "https://helpme.barnacle.here";
