@@ -114,7 +114,8 @@
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
-<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, and post the rules button in the Barnacle server&#39;s #rules. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
 <h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
 <p>The native part only exposes these functions to the app window (<code>app/src-tauri/src/lib.rs</code>):</p>
@@ -380,6 +381,10 @@
 <tr>
 <td><code>src/discord.ts</code></td>
 <td>Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+</tr>
+<tr>
+<td><code>src/rules.ts</code></td>
+<td>The <strong>I agree to the rules</strong> button in the Barnacle server&#39;s #rules (1.6.0): gives the presser the Barnacle User role and answers only them; also posts the message with the button, from the admin page. Stores nothing.</td>
 </tr>
 <tr>
 <td><code>src/names.ts</code></td>

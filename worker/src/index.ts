@@ -6,6 +6,7 @@ import { cleanupIfDue } from "./retention";
 import type { Db } from "./db";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { handleHelp, isHelpHost } from "./help";
+import { AGREE_BUTTON_ID, handleAgreeButton } from "./rules";
 
 export interface Env {
   DB: Db;
@@ -26,6 +27,12 @@ export interface Env {
   ADMIN_DISCORD_ID?: string;
   /** 1.6.0: the Barnacle Discord server's ID, for "Join the Barnacle server" at sign-in. */
   BARNACLE_GUILD_ID?: string;
+  /** The "Barnacle User" role, given by the "I agree to the rules" button in #rules (src/rules.ts). */
+  BARNACLE_MEMBER_ROLE_ID?: string;
+  /** The #rules channel, where the admin page posts the message with that button. */
+  BARNACLE_RULES_CHANNEL_ID?: string;
+  /** #get-started, linked in the answer after pressing the button. Optional. */
+  BARNACLE_GET_STARTED_CHANNEL_ID?: string;
 }
 
 const json = (data: unknown, init: ResponseInit = {}) =>
@@ -58,6 +65,10 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
 
   const interaction = JSON.parse(body) as Interaction;
   if (interaction.type === InteractionType.PING) return json({ type: ResponseType.PONG });
+
+  if (interaction.type === InteractionType.MESSAGE_COMPONENT && interaction.data?.custom_id === AGREE_BUTTON_ID) {
+    return json(await handleAgreeButton(interaction, env));
+  }
 
   // 1.6.0: the old /block command is retired; blocklists live in the Barnacle app now
   if (interaction.type === InteractionType.APPLICATION_COMMAND && interaction.data?.name === "block") {
