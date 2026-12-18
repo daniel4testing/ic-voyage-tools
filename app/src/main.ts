@@ -10,7 +10,7 @@ import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } f
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
-import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
+import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
@@ -504,30 +504,81 @@ async function refreshList(id: string, rebuild = true): Promise<boolean> {
 }
 
 /**
- * Shared lists, kept close to live (1.5.8: was every 15 minutes, so a pirate added to a list could board
- * another officer's ship unwarned). While the game is running: one ETag check per list every minute
- * (plus a random few seconds, so apps don't all ask at once). Otherwise, and after any server trouble,
- * every 15 minutes. The full sync (names, members, new lists) stays at 15 minutes.
+ * Shared lists, kept close to live where it matters (1.5.8: every 15 minutes let a pirate added to a list
+ * board another officer's ship unwarned; 1.6.1: every minute all day cost too many server requests).
+ * - Every minute (plus a random few seconds, so apps don't all ask at once) only while you're aboard a ship
+ *   and something is happening there: see shipBusy.
+ * - Right away (at most once a minute) when you go aboard, and when a pirate applies or comes aboard; that
+ *   pirate is checked again against the fresh copy, so a warning never rests on an old one.
+ * - Otherwise, and after any server trouble, every 15 minutes. The full sync (names, members, new lists)
+ *   stays at 15 minutes.
+ * One request checks all your lists (POST /api/lists/check); a list is fetched only when it changed.
  */
-const LIST_POLL_MS = 60_000, LIST_SLOW_MS = 15 * 60_000;
+const LIST_POLL_MS = 60_000, LIST_SLOW_MS = 15 * 60_000, SHIP_QUIET_MS = 15 * 60_000;
 let listsBusy = false, listPollAt = 0, listTroubleUntil = 0, lastListTick = Date.now();
+let listCheckedAt = 0;       // the last check that reached the server
+let shipActiveAt = 0;        // the last thing that happened on your ship (chat log or game log)
+let listRecheck: WarningEvent[] = []; // pirates to check again once the fresh copy is in
+
+/**
+ * Aboard a ship with something happening: a duty puzzle, or ship news in the last 15 minutes (going aboard,
+ * pirates boarding, applying or leaving, battles, greedies, pay). The game's own log says when you step off
+ * a ship (the chat log never does): then never. Docked and quiet, in town, or the game closed: no.
+ */
+function shipBusy(now: number): boolean {
+  if (!client) return false;
+  if (clientLogPath && clientState.aboardVessel === false) return false;
+  return inPuzzle() || now - shipActiveAt < SHIP_QUIET_MS;
+}
+const SHIP_NEWS = new Set<LogEvent["kind"]>(["goingAboard", "jobAccepted", "boarded", "applied", "left", "planked", "melee",
+  "battleStart", "greedy", "pillageStart", "plundered", "treasure", "huntStart", "segmentEnd", "paid", "stationLeft", "disengaged", "sunk"]);
+
+/** Check the lists now (at most once a minute), and `e`'s pirate again against the fresh copy. */
+function checkListsNow(e?: WarningEvent) {
+  if (Date.now() - listCheckedAt < LIST_POLL_MS) return; // checked within the last minute: that copy is fresh
+  if (e) listRecheck.push(e);
+  void pollLists(true);
+}
+
+/** Your lists' ids with the copy each has (its ETag). */
+const listIds = () => [myList.sharedId, ...joined.map((j) => j.id)].filter((x): x is string => !!x);
+const etagOf = (id: string) => (id === myList.sharedId ? myList.etag : joined.find((j) => j.id === id)?.etag) ?? null;
+
+/** One request for all your lists; fetches the ones that changed. True if any did. */
+async function checkAllLists(ids: string[]): Promise<boolean> {
+  let changed = false;
+  const r = await listsApi("POST", "/api/lists/check", { lists: Object.fromEntries(ids.map((id) => [id, etagOf(id)])) });
+  if (r.status === 404 || r.status === 405) {
+    for (const id of ids) if (await refreshList(id, false)) changed = true; // a server from before 1.6.1
+  } else if (r.status !== 200) {
+    throw new Error(`server answered ${r.status}`);
+  } else {
+    for (const [id, state] of Object.entries(r.data.lists as Record<string, string>)) {
+      if (state !== "same" && await refreshList(id, false)) changed = true; // "gone" comes back as 404/403 there
+    }
+  }
+  listCheckedAt = Date.now();
+  return changed;
+}
 async function pollLists(force = false) {
   const now = Date.now();
   const asleep = now - lastListTick > 3 * 60_000; // the PC slept (timers stopped): catch up now
   lastListTick = now;
   if (!getToken() || listsBusy) return;
-  const ids = [myList.sharedId, ...joined.map((j) => j.id)].filter((x): x is string => !!x);
-  if (!ids.length) return;
+  const ids = listIds();
+  if (!ids.length) { listRecheck = []; return; }
   if (asleep) { void runListSync(); return; }
   if (now < listTroubleUntil && now < listPollAt) return; // backing off after trouble, even when asked
   if (!force && now < listPollAt) return;
-  const fast = !!client && now >= listTroubleUntil;
+  const fast = shipBusy(now) && now >= listTroubleUntil;
   listPollAt = now + (fast ? LIST_POLL_MS : LIST_SLOW_MS) + Math.floor(Math.random() * 10_000);
   listsBusy = true;
   try {
-    let changed = false;
-    for (const id of ids) if (await refreshList(id, false)) changed = true;
-    if (changed) rebuildBlocklist();
+    if (await checkAllLists(ids)) {
+      rebuildBlocklist();
+      for (const e of listRecheck) { const alert = alertMaker.check(e, blocklist, currentOcean(), client?.pirate ?? null); if (alert) raise(alert); }
+    }
+    listRecheck = [];
     listsError = null;
   } catch (e) {
     listTroubleUntil = Date.now() + LIST_SLOW_MS; // back off: the last copy keeps warning meanwhile
@@ -581,7 +632,8 @@ async function syncLists() {
       return { id: m.id, name: m.name, owner: m.owner, role: m.role, showReasons: m.showReasons, enabled: prev?.enabled ?? true,
         entries: prev?.entries ?? [], etag: prev?.etag ?? null, invite: m.invite, members: m.members };
     });
-    for (const id of [myList.sharedId, ...joined.map((j) => j.id)]) if (id) await refreshList(id, false);
+    const ids = listIds();
+    if (ids.length) await checkAllLists(ids);
     listsSyncedAt = Date.now();
     listsError = null;
     saveLists();
@@ -2402,6 +2454,8 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
+      if (!catchingUp && SHIP_NEWS.has(event.kind)) shipActiveAt = Date.now();
+      if (!catchingUp && event.kind === "goingAboard") checkListsNow();
       if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);
       if (event.kind === "left" || event.kind === "planked") namesSeen.delete([...namesSeen.keys()].find((n) => n.toLowerCase() === event.pirate.toLowerCase()) ?? "");
       switch (event.kind) {
@@ -2410,6 +2464,7 @@ async function readLog() {
           const alert = alertMaker.check(event, blocklist, currentOcean(), client?.pirate ?? null);
           if (alert) raise(alert);
           else if (event.kind === "applied") noteAway("job", `${event.pirate} applied for the job`);
+          if (!catchingUp) checkListsNow(event); // and again against a fresh copy of the shared lists
           break;
         }
         case "melee":
@@ -2721,6 +2776,7 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       renderDamage();
       break;
     case "puzzleStart":
+      if (clientState.aboardVessel !== false) shipActiveAt = Date.now();
       renderStatus();
       break;
     case "puzzleEnd":
@@ -2737,6 +2793,7 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
         if (!crew.leftAt) { crew = { ...crew, leftAt: Date.now() }; save(keyed("ivt_crew"), crew); renderCrew(); }
         if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
       }
+      if (e.to >= 0) { shipActiveAt = Date.now(); checkListsNow(); } // aboard a ship: lists fresh right away
       releaseHeld("ship changed");
       break;
   }

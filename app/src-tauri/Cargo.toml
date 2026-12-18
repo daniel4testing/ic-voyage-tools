@@ -1,6 +1,6 @@
 [package]
 name = "ic-voyage-tools"
-version = "1.6.0"
+version = "1.6.1-beta.1"
 description = "Barnacle: YPP voyage tools"
 license-file = "../../LICENSE.md"
 edition = "2021"
