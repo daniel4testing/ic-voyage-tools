@@ -62,7 +62,7 @@ Our service's logs keep only errors and warnings, never IP addresses, Discord ID
 - **Discord** handles sign-in, the DMs you turn on, and the Barnacle Discord server.
 - **GitHub** hosts the code, the releases and the app's updates (GitHub edition).
 
-They may handle data outside your country, including in the United States. We don't sell or share data with anyone else.
+Cloudflare and Discord process data in the United States, so it may leave your country; both use the standard safeguards the law asks for. We don't sell or share data with anyone else.
 
 ## Your rights
 
@@ -73,7 +73,7 @@ Wherever you live, you can ask us to:
 - **delete** it;
 - **stop using** it (object), including if you're on someone's shared list. **You don't need the app or a Discord account for this:** just email us with your pirate name and ocean. Lists can be reviewed and entries removed.
 
-Email **penguinbrypp@gmail.com**. We'll answer as soon as we can, within the time the law gives (15 days in Brazil, one month in the EU). If you're not happy with the answer, you can complain to your data protection authority: the **ANPD** in Brazil, or the authority in your EU country.
+Email **penguinbrypp@gmail.com**. We'll answer within one month, sooner where the law asks for it (a copy of your data within 15 days in Brazil). If you're not happy with the answer, you can complain to your data protection authority: the **ANPD** in Brazil, or the authority in your EU country.
 
 ## Contact
 
