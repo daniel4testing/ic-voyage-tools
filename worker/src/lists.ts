@@ -144,6 +144,27 @@ export async function createList(db: Db, user: ListUser, body: { name?: unknown;
 }
 
 /** A list's entries. Reasons are only shown to members if the owner allows it. */
+/** The list's ETag ("version-role"), from its own row and your membership only: two rows read, not the whole list. */
+export async function listTag(db: Db, user: ListUser, id: string): Promise<string> {
+  const { list, role } = await access(db, user, id);
+  return `"${list.version}-${role}"`;
+}
+
+/**
+ * 1.6.1: one check for all your lists. Send { lists: { <id>: <etag or null> } }; each comes back "same", "changed"
+ * (fetch it), or "gone" (deleted, or you were removed). Two rows read per list.
+ */
+export async function checkLists(db: Db, user: ListUser, body: { lists?: unknown }) {
+  const want = body.lists && typeof body.lists === "object" ? Object.entries(body.lists as Record<string, unknown>) : [];
+  if (want.length > LIMITS.owned + LIMITS.joined) throw new ListError(400, "Too many lists in one check.");
+  const out: Record<string, "same" | "changed" | "gone"> = {};
+  for (const [id, etag] of want) {
+    try { out[id] = (await listTag(db, user, id)) === etag ? "same" : "changed"; }
+    catch (e) { if (e instanceof ListError && (e.status === 404 || e.status === 403)) out[id] = "gone"; else throw e; }
+  }
+  return { lists: out };
+}
+
 export async function getList(db: Db, user: ListUser, id: string, now = Date.now()) {
   const { list, role } = await access(db, user, id);
   const reasons = role !== "member" || !!list.show_reasons;
