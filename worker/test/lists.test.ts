@@ -40,6 +40,25 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("shared blocklists", () => {
+  it("1.6.1: one check for all your lists says same, changed or gone", async () => {
+    const { call } = setup();
+    const a = (await call(people.owner, "POST", "/api/lists", { name: "A", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    const b = (await call(people.owner, "POST", "/api/lists", { name: "B", entries: [] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: a.invite });
+    await call(people.ann, "POST", "/api/lists/join", { invite: b.invite });
+    const ea = (await call(people.ann, "GET", `/api/lists/${a.id}`)).etag!;
+    const eb = (await call(people.ann, "GET", `/api/lists/${b.id}`)).etag!;
+    let r = await call(people.ann, "POST", "/api/lists/check", { lists: { [a.id]: ea, [b.id]: eb, nope: null } });
+    expect(r.status).toBe(200);
+    expect(r.data.lists).toEqual({ [a.id]: "same", [b.id]: "same", nope: "gone" });
+    await call(people.owner, "POST", `/api/lists/${b.id}/change`, { action: "add", pirate: "Grimwake", ocean: "Emerald", reason: "y" });
+    r = await call(people.ann, "POST", "/api/lists/check", { lists: { [a.id]: ea, [b.id]: eb } });
+    expect(r.data.lists).toEqual({ [a.id]: "same", [b.id]: "changed" });
+    expect((await call(people.bob, "POST", "/api/lists/check", { lists: { [a.id]: ea } })).data.lists).toEqual({ [a.id]: "gone" });
+    // the ETag of a full fetch matches what the check compares
+    expect((await call(people.ann, "GET", `/api/lists/${b.id}`, undefined, { "If-None-Match": eb })).status).toBe(200);
+  });
+
   it("share, join by invitation, and use: reasons hidden if the owner wants, members can't edit", async () => {
     const { call } = setup();
     let r = await call(people.owner, "POST", "/api/lists", { name: "Pengy's list", entries: [
