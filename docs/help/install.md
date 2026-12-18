@@ -2,7 +2,7 @@
 
 ## The easy way: Microsoft Store
 
-Install **Barnacle** from the Microsoft Store (your flag will share the link). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.
+Install **Barnacle** from the [Microsoft Store](https://apps.microsoft.com/detail/9NTN6SD06B56). Windows trusts Store apps, so there are no warnings, and the Store keeps it up to date.
 
 ## From GitHub
 
