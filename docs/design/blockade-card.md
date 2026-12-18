@@ -32,6 +32,15 @@ Approved by Pengybr on Dec 18, 2026. Issue: #36. Mockup: [blockade-card-mockup.g
 - **JSON fields used:** `event` (true = skip), `state` ("pending" before), `roundTime` (first round start, ms; to be
   confirmed against the status page's countdown), `island`, `teams[].name`, `teams[].role`.
 
+## Oceans (Dec 18)
+
+- Active oceans with blockades: **Emerald, Meridian, Cerulean**, all at `https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm`
+  with the same format. Obsidian isn't active: no checks there.
+- Test files from Friday's declarations: `app/test/fixtures/blockades-{emerald,meridian,cerulean}-2026-12-18.json`
+  (Cerulean has none this weekend: the empty case).
+- The app reads only that one page per ocean (a new allowed address on the native side); privacy and Store notes get a line.
+- Settings: "Blockade warnings", on by default; optional Discord DM like other warnings.
+
 ## Barney: war mode, cannon
 
 [`docs/barney/war/barney-war-cannon.svg`](../barney/war/barney-war-cannon.svg) (approved Dec 18). The locked body
