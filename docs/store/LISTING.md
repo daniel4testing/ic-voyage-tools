@@ -31,7 +31,10 @@ It works by reading the game's own log files on your computer, and types only th
 
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
-**What's new in this version** (1.6.0):
+**What's new in this version** (1.6.1):
+• Shared blocklists check for changes every minute while you're aboard a ship with something happening, and right away when you go aboard or a pirate applies or comes aboard; otherwise every 15 minutes. Warnings stay as fresh as before, with far fewer server requests.
+
+**What was new in 1.6.0** (for reference):
 A whole new look, with Barney the barnacle as your guide.
 • Short hand-off codes: hand a pillage to the next officer with a short code instead of a long one.
 • Sea monster hunts: copy each /pay to pay by hand, and post or copy a pay report to vessel chat.
