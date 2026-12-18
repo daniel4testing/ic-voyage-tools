@@ -24,7 +24,7 @@ Ideas players have suggested that Barnacle can't do well, and why. If something 
 
 | Idea | Why not |
 |---|---|
-| **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log doesn't say when a brigand is knocked out, or even which one was hit: a greedy line only names the enemy ship. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
+| **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log does say when a brigand is eliminated, but a greedy line only names the enemy ship, not which brigand was hit, so the two can't be matched up. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
 | **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank` and `/vessel`, as the game's rules for helper tools allow. |
 | **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
 
