@@ -175,14 +175,16 @@ async function handleLists(request: Request, env: Env, url: URL): Promise<Respon
     } else if (id === "join" && request.method === "POST") {
       const b = await body();
       return json(await lists.joinList(env.DB, me, b.invite, now, b.pirate));
+    } else if (id === "check" && !what && request.method === "POST") {
+      return json(await lists.checkLists(env.DB, me, await body()));
     } else if (id === "me" && !what && request.method === "POST") {
       return json(await lists.setMyPirate(env.DB, me, await body()));
     } else if (!what) {
       if (request.method === "GET") {
-        const list = await lists.getList(env.DB, me, id, now);
-        const etag = `"${list.version}-${list.role}"`;
+        // "Nothing changed" is answered from the list's own row, before its entries are read (D1 counts every row read)
+        const etag = await lists.listTag(env.DB, me, id);
         if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
-        return json(list, { headers: { ETag: etag } });
+        return json(await lists.getList(env.DB, me, id, now), { headers: { ETag: etag } });
       }
       if (request.method === "DELETE") return json(await lists.deleteList(env.DB, me, id));
     } else if (what === "change" && request.method === "POST") {
