@@ -730,3 +730,59 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 .pay-cmds li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .pay-cmds code { font-size: 0.85rem; overflow-wrap: anywhere; }
 .hunt-report { gap: 0.5rem; margin: 0.2rem 0 0.3rem; flex-wrap: wrap; }
+
+/* 1.6.5: blockade warning (docs/design/blockade-card.md). The coffee card's frame, a warning strip on top,
+   no buttons: ▾/▸ collapses, ✕ closes. Barney fires his cannon once when the card arrives, then the fuse fizzes. */
+.blockade-card { position: relative; border-top: 4px solid var(--alarm); gap: .45rem; }
+.bk-tools { position: absolute; top: .35rem; right: .4rem; display: flex; gap: .15rem; z-index: 2; }
+.bk-tools button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--salt); font-size: .95rem; line-height: 1; cursor: pointer; }
+.bk-tools button:hover { background: #22465a; color: var(--parchment); }
+.blockade-card .bk-art { height: 112px; margin: -.2rem -.3rem 0; display: flex; justify-content: center; background: radial-gradient(ellipse at 45% 80%, rgba(15,38,51,.9), transparent 70%); border-radius: 8px; }
+.blockade-card .bk-art svg { height: 100%; width: auto; display: block; overflow: visible; }
+.blockade-card .bk-title { font-family: var(--head); color: var(--sun); font-size: 1.15rem; line-height: 1.2; margin: 0; padding-right: 3.2rem; }
+.bk-list { display: flex; flex-direction: column; gap: .45rem; }
+.bk-item { display: flex; flex-direction: column; gap: .2rem; }
+.bk-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .4rem; margin: 0; }
+.bk-isle { color: var(--parchment); font-weight: 700; }
+.bk-side { border-radius: 6px; padding: .05rem .45rem; border: 1px solid; font-size: .86rem; white-space: nowrap; }
+.bk-att { color: var(--alarm); border-color: var(--alarm); background: rgba(239,138,114,.12); }
+.bk-def { color: var(--good); border-color: var(--good); background: rgba(143,199,154,.12); }
+.bk-side.king { color: #c99be6; border-color: #c99be6; background: rgba(201,155,230,.12); }
+.bk-vs { color: var(--salt); font-size: .84rem; }
+.bk-vs .vs-short { display: none; }
+.bk-meta { margin: 0; color: var(--salt); font-size: .86rem; line-height: 1.45; }
+.bk-meta b { color: var(--yellow); font-weight: 700; }
+/* collapsed: the small Barney once, then one line per blockade */
+.blockade-card.small { flex-direction: row; align-items: center; gap: .55rem; padding: .45rem .6rem .45rem .45rem; }
+.blockade-card.small .bk-art { height: 47px; width: 76px; flex: none; margin: 0; background: none; align-self: flex-start; }
+.blockade-card.small .bk-title, .blockade-card.small .bk-meta { display: none; }
+.blockade-card.small .bk-list { gap: .25rem; min-width: 0; flex: 1; }
+.blockade-card.small .bk-item:first-child .bk-line:first-child { padding-right: 3.2rem; }
+.blockade-card.small .bk-item { gap: .1rem; }
+.blockade-card.small .bk-line { gap: .15rem .3rem; }
+.blockade-card.small .bk-side { font-size: .78rem; padding: 0 .35rem; }
+.blockade-card.small .vs-long { display: none; }
+.blockade-card.small .bk-vs .vs-short { display: inline; }
+.blockade-card.small .bk-tools { top: .4rem; }
+
+/* Barney war mode (docs/barney/war-faces.py) */
+.bn-war .bn-eye, .bn-war .bn-pupil, .bn-war .bn-fizz, .bn-war .bn-flash, .bn-war .bn-smoke { transform-box: fill-box; transform-origin: center; }
+.bn-war .bn-body { transform-box: view-box; transform-origin: 50% 100%; }
+.bn-war .bn-flash, .bn-war .bn-smoke, .bn-war .bn-shot { opacity: 0; }
+.bn-war .bn-fizz { animation: bn-war-fizz .24s steps(2) infinite; }
+.bk-play .bn-war .bn-body { animation: bn-war-body 2.4s ease-in-out 1; }
+.bk-play .bn-war .bn-fizz { animation: bn-war-fizz .24s steps(2) infinite, bn-war-fizzout 2.4s 1; }
+.bk-play .bn-war .bn-gun { animation: bn-war-recoil 2.4s ease-out 1; }
+.bk-play .bn-war .bn-flash { animation: bn-war-flash 2.4s ease-out 1; }
+.bk-play .bn-war .bn-smoke { animation: bn-war-smoke 2.4s ease-out 1; }
+.bk-play .bn-war .bn-shot { animation: bn-war-shot 2.4s linear 1; }
+.bk-play .bn-war .bn-eye { animation: bn-war-flinch 2.4s 1; }
+@keyframes bn-war-body { 0%, 55% { transform: translateY(0); } 60% { transform: translateY(1px) scale(1.03, .97); } 70%, 100% { transform: translateY(0); } }
+@keyframes bn-war-fizz { 0% { transform: scale(.7) rotate(0); } 100% { transform: scale(1.2) rotate(45deg); } }
+@keyframes bn-war-fizzout { 0%, 56% { opacity: 1; } 57%, 90% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bn-war-recoil { 0%, 57% { transform: translateX(0); } 60% { transform: translateX(-4px) rotate(-2deg); } 75%, 100% { transform: translateX(0); } }
+@keyframes bn-war-flash { 0%, 57% { opacity: 0; transform: scale(.2); } 60% { opacity: 1; transform: scale(1.15); } 68% { opacity: 0; transform: scale(.8); } 100% { opacity: 0; } }
+@keyframes bn-war-smoke { 0%, 58% { opacity: 0; transform: scale(.3) translate(0, 0); } 66% { opacity: .95; transform: scale(1) translate(2px, -1px); } 100% { opacity: 0; transform: scale(1.5) translate(8px, -8px); } }
+@keyframes bn-war-shot { 0%, 58% { opacity: 0; transform: translate(0, 0); } 60% { opacity: 1; transform: translate(0, 0); } 80% { opacity: 1; transform: translate(40px, -12px); } 81%, 100% { opacity: 0; } }
+@keyframes bn-war-flinch { 0%, 58%, 72%, 100% { transform: scaleY(1); } 62% { transform: scaleY(.55); } }
+body.barney-still .blockade-card .bk-art * { animation: none !important; }

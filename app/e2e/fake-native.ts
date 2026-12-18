@@ -15,6 +15,7 @@ export interface World {
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
+  blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
 }
 
 export const PENGYBR = "Puzzle Pirates - Pengybr on the Emerald ocean";
@@ -206,6 +207,11 @@ export async function fakeNative(page: Page, world: World) {
             const page = (w.pages ?? {})[`${a.ocean}:${a.pirate}`];
             if (!page) throw new Error("Yoweb answered 404");
             return page;
+          }
+          case "fetch_blockades": { // 1.6.5
+            const json = (w.blockades ?? {})[String(a.ocean).toLowerCase()];
+            if (json === undefined) throw new Error("Yoweb answered 404");
+            return json;
           }
           case "plugin:app|version": return "1.0.0";
           case "plugin:dialog|message": // the person clicks OK on confirm dialogs (or Cancel when __dialog says so)

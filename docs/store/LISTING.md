@@ -31,7 +31,11 @@ It works by reading the game's own log files on your computer, and types only th
 
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
-**What's new in this version** (1.6.1):
+**What's new in this version** (1.6.5):
+• Blockade warnings: 5 minutes before blockade jobbing opens on your ocean, Barney fires up a card with the island, the flags and the times. Collapse it to one line, or switch it off in Settings.
+• End pillage: end a pillage by hand; it goes to History and you can still pay. Start a new pillage now saves an unfinished one to History first.
+
+**What was new in 1.6.1:**
 • Shared blocklists check for changes every minute while you're aboard a ship with something happening, and right away when you go aboard or a pirate applies or comes aboard; otherwise every 15 minutes. Warnings stay as fresh as before, with far fewer server requests.
 
 **What was new in 1.6.0** (for reference):
@@ -61,5 +65,7 @@ Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It
 Testing without the game: the app opens and all tabs and settings can be explored. Without Puzzle Pirates running, it shows "Getting started" steps. Sign-in (Discord) is optional: it's only needed to share a blocklist or join one shared by invitation, and for Discord DMs. Everything else, including a personal blocklist, works without signing in.
 
 Buy Barney a coffee: now and then, when nothing is happening, the app shows a small note asking for an optional donation. Its button only opens https://buymeacoffee.com/barnacledev in the browser; no payment happens inside the app, nothing is unlocked by paying, and the switch in Settings › Updates & help › Support Barnacle turns the notes off.
+
+Blockade warnings (1.6.5): the app reads the game's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm) a few times a day; nothing is sent.
 
 runFullTrust is needed because it's a desktop app that reads the game's log files and types into the game window. It doesn't install drivers or services, and has no background tasks after it's closed. Source code: https://github.com/daniel4testing/ic-voyage-tools

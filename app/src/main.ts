@@ -32,6 +32,8 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
+import { dmLine, dueGroups, gameClock, hasBlockades, headline, JOBBING_LEAD_MS, nextCheckIn, parseBlockades, type Blockade, type BlockadeGroup } from "./blockades";
+import { BARNEY_WAR_CANNON } from "./barney-faces";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
@@ -62,6 +64,9 @@ const settings = {
   get animateBarney() { return localStorage.getItem("ivt_animate_barney") !== "off"; },
   set animateBarney(v: boolean) { localStorage.setItem("ivt_animate_barney", v ? "on" : "off"); },
   set sound(v: boolean) { localStorage.setItem("ivt_sound", v ? "on" : "off"); },
+  /** 1.6.5: the blockade warning, 35 minutes before each blockade on your ocean. */
+  get blockadeWarnings() { return localStorage.getItem("ivt_blockade_warn") !== "off"; },
+  set blockadeWarnings(v: boolean) { localStorage.setItem("ivt_blockade_warn", v ? "on" : "off"); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
@@ -1320,9 +1325,9 @@ function renderHistory() {
 // ---------- While you were away ----------
 
 const AWAY_AFTER_S = 180;
-type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt";
+type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt" | "blockade";
 let away: { since: number | null; items: { kind: AwayKind; text: string }[] } = { since: null, items: [] };
-const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt" };
+const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt", blockade: "Blockade" };
 
 function noteAway(kind: AwayKind, text: string) {
   if (away.since === null || catchingUp) return;
@@ -1713,6 +1718,8 @@ function battleTotals(b: Battle) {
 }
 
 function renderPillage() {
+  { const p = tracker.pillage; const btn = document.getElementById("end-pillage-btn") as HTMLButtonElement | null;
+    if (btn) { btn.disabled = p.ended || !p.battles.length; btn.title = p.ended ? "This pillage has ended (it's in History)." : p.battles.length ? "" : "No battles yet."; } }
   const p = tracker.pillage;
   const battles = p.battles;
   const counts = (r: Battle["result"]) => battles.filter((b) => b.result === r).length;
@@ -2825,6 +2832,94 @@ setInterval(() => {
   if (held.length && Date.now() - held[0].at > HOLD_LIMIT_MS) { clientState = { ...clientState, puzzle: null }; releaseHeld("time limit"); }
 }, 30_000);
 
+// ---------- Blockade warnings (1.6.5) ----------
+// The game's public blockade list for your ocean (read a few times a day by the native side; nothing about the
+// player is sent). A card 35 minutes before each blockade starts, 5 minutes before jobbing opens; blockades that
+// start together share one card. No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
+
+let blockadeList: Blockade[] = [];
+let blockadeOcean: string | null = null;
+let blockadeNextAt = 0;
+let blockadeBusy = false;
+let blockadeShown: string | null = null; // the group on the card now
+const blockadeClosed = new Set<string>(load<string[]>("ivt_blockade_closed", []));
+let blockadeSmall = load<boolean>("ivt_blockade_small", false);
+
+async function refreshBlockades(force = false) {
+  const ocean = currentOcean();
+  if (!settings.blockadeWarnings || !hasBlockades(ocean) || blockadeBusy) { if (!hasBlockades(ocean)) blockadeList = []; return; }
+  if (!force && ocean === blockadeOcean && Date.now() < blockadeNextAt) return;
+  blockadeBusy = true;
+  try {
+    const body = await invoke<string>("fetch_blockades", { ocean });
+    blockadeList = parseBlockades(body);
+    blockadeOcean = ocean;
+    blockadeNextAt = Date.now() + nextCheckIn(Date.now());
+  } catch (e) {
+    noteError("blockades", String(e).slice(0, 80));
+    blockadeNextAt = Date.now() + 15 * 60_000; // try again soon; the last list stays
+  } finally {
+    blockadeBusy = false;
+  }
+  renderBlockades();
+}
+
+function sideBox(name: string, attacker: boolean, king: boolean) {
+  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}`, textContent: name });
+}
+
+function renderBlockades() {
+  const card = document.getElementById("blockade-card");
+  if (!card) return;
+  const ocean = blockadeOcean ?? "";
+  const now = Date.now();
+  const g: BlockadeGroup | undefined = settings.blockadeWarnings && blockadeOcean === currentOcean() ? dueGroups(blockadeList, ocean, now, blockadeClosed)[0] : undefined;
+  if (!g) { card.hidden = true; blockadeShown = null; return; }
+  const fresh = blockadeShown !== g.key;
+  blockadeShown = g.key;
+  card.hidden = false;
+  card.classList.toggle("small", blockadeSmall);
+  $("bk-size").textContent = blockadeSmall ? "▸" : "▾";
+  $("bk-size").title = blockadeSmall ? "Show more" : "Show less";
+  $("bk-size").setAttribute("aria-label", $("bk-size").title);
+  $("bk-title").textContent = headline(g, now);
+  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: "bk-item" },
+    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
+    el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
+      el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
+      sideBox(b.defender, false, b.defenderKing)))));
+  $("bk-meta").replaceChildren("Jobbing opens at ", el("b", { textContent: gameClock(g.start - JOBBING_LEAD_MS) }),
+    `, the first round starts at `, el("b", { textContent: gameClock(g.start) }), " game time.");
+  if (fresh) {
+    const art = $("bk-art");
+    art.innerHTML = BARNEY_WAR_CANNON;
+    card.classList.remove("bk-play");
+    void card.offsetWidth; // restart the one-time shot
+    card.classList.add("bk-play");
+    setTimeout(() => card.classList.remove("bk-play"), 2600);
+    // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
+    const list = g.blockades.map(dmLine);
+    if (settings.sound) playWarning();
+    for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)} game time`);
+    if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)}, first round at ${gameClock(g.start)} game time.`);
+  }
+}
+
+$("bk-size").addEventListener("click", () => { blockadeSmall = !blockadeSmall; save("ivt_blockade_small", blockadeSmall); renderBlockades(); });
+$("bk-close").addEventListener("click", () => {
+  if (blockadeShown) blockadeClosed.add(blockadeShown);
+  // keep only the last few closed keys
+  save("ivt_blockade_closed", [...blockadeClosed].slice(-30));
+  renderBlockades();
+});
+$<HTMLInputElement>("blockade-warn").checked = settings.blockadeWarnings;
+$("blockade-warn").addEventListener("change", (e) => {
+  settings.blockadeWarnings = (e.target as HTMLInputElement).checked;
+  if (settings.blockadeWarnings) void refreshBlockades(true); else renderBlockades();
+});
+setInterval(() => { void refreshBlockades(); renderBlockades(); }, 20_000);
+setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and so the ocean) is known
+
 // ---------- Sending chat to Discord DMs (opt-in) ----------
 // Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
 // this officer and keeps nothing. Only sent while idle or in a puzzle, as the officer chose.
@@ -3309,16 +3404,35 @@ $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; 
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
+/** 1.6.5: ends the pillage by hand, as if the booty had been divided: it goes into History, the counts stay for
+ *  paying, and the next pillage starts fresh. */
+function endPillageByHand(): boolean {
+  const p = tracker.pillage;
+  if (p.ended || !p.battles.length) return false;
+  p.ended = true;
+  p.endedAt = new Date().toTimeString().slice(0, 8); // the chat log's clock is this PC's
+  savePillage();
+  recordPillage();
+  renderPillage();
+  return true;
+}
+
+$("end-pillage-btn").addEventListener("click", () => {
+  if (endPillageByHand()) $("pay-status").textContent = "Pillage ended and saved to History. You can still pay from here.";
+});
+
 $("new-pillage-btn").addEventListener("click", async () => {
   // Always ask when there's anything to lose: this wipes the current pillage (it used to ask only about unpaid greedies).
   const p = tracker.pillage;
   if (p.battles.length || Object.keys(paid).length) {
     const unpaid = computePayouts(p, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
     const n = p.battles.length;
+    // 1.6.5: a pillage that hasn't ended is saved to History first, so nothing is lost
     const msg = `This clears the current pillage: ${n} ${n === 1 ? "battle" : "battles"}, the greedy counts and who's been paid.`
       + (unpaid ? "\n\nSome greedies haven't been paid yet." : "")
-      + (p.ended ? "\n\nIt's already saved in History." : "\n\nIt isn't in History yet (that happens when the booty is divided), so it will be lost.");
+      + (p.ended || !n ? "\n\nIt's already saved in History." : "\n\nIt hasn't ended yet, so it's saved to History first.");
     if (!(await confirm(msg, { title: "Start a new pillage?", kind: "warning", okLabel: "Clear and start new", cancelLabel: "Keep this pillage" }))) return;
+    endPillageByHand();
   }
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
