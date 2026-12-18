@@ -2,11 +2,11 @@
 @font-face { font-family: "Bree Serif"; src: url(/fonts/bree-serif.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 :root { --harbor: #142f3d; --deck: #1b3d4f; --deck-2: #0f2633; --parchment: #e6ecee; --salt: #9fb3bb; --brass: #d1b82a;
   --rule: #2b5670; --gold: #b4a135; --edge: #3a2f0c; --sun: #f0d64a; --yellow: #fff262; --navy: #022158; --sage-2: #c4c7ac;
-  --steel: #68839e; --alarm: #ef8a72; --good: #8fc79a; --link: #a9c9e6; --frame-muted: #7f7442; --outline: #4a6878;
+  --steel: #68839e; --alarm: #ef8a72; --good: #8fc79a; --link: var(--sun); --frame-muted: #7f7442; --outline: #4a6878;
   --head: "Bree Serif", Georgia, serif; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 Tahoma, Verdana, "Segoe UI", sans-serif; }
-a { color: var(--link); text-decoration: underline dotted; text-underline-offset: 3px; }
+a { color: var(--link); text-decoration: underline dotted rgba(240, 214, 74, 0.6); text-underline-offset: 3px; }
 a:hover { color: var(--parchment); }
 .bar { display: flex; align-items: center; gap: 0.7rem; padding: 1.15rem 1.1rem 0.6rem; background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 1.3rem var(--head); color: var(--sun); text-decoration: none; }
