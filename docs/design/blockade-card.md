@@ -22,6 +22,16 @@ Approved by Pengybr on Dec 18, 2026. Issue: #36. Mockup: [blockade-card-mockup.g
   **▸** expands it.
 - Barney fires once when the card appears, then rests with the fuse fizzing. "Barney still" stops him.
 
+## Decided after Friday's JSON (Dec 18)
+
+- **One card for all blockades with the same start time** (several often start together), so players aren't spammed.
+  Expanded: the headline ("3 blockades: jobbing opens in 5 minutes"), then each island with its flags and times.
+  **Collapsed: one line per blockade** (island + defender vs attacker), with the small cannon Barney once.
+- **The Brigand King:** role `brigand_king` (with `kingPower`). Shown as "Brigand King" in the attacker's red box.
+- **One attacker per blockade:** two flags attacking one island isn't possible any more (older event data had it; ignore).
+- **JSON fields used:** `event` (true = skip), `state` ("pending" before), `roundTime` (first round start, ms; to be
+  confirmed against the status page's countdown), `island`, `teams[].name`, `teams[].role`.
+
 ## Barney: war mode, cannon
 
 [`docs/barney/war/barney-war-cannon.svg`](../barney/war/barney-war-cannon.svg) (approved Dec 18). The locked body
