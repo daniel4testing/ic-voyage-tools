@@ -79,5 +79,6 @@ test("a planked pirate who comes straight back is warned about again", async ({ 
   await expect(page.locator("#alerts li")).toHaveCount(1);
   await append(page, P, "[19:03:20] Grimwake has come aboard.\n");
   await expect(page.locator("#alerts li")).toHaveCount(2);
-  await expect(page.locator("#alerts li").first()).toContainText("19:03:20");
+  // Newest first: the card shows 19:03 and keeps the full time on hover
+  await expect(page.locator("#alerts li").first().locator(".meta")).toHaveAttribute("title", "19:03:20 in game");
 });

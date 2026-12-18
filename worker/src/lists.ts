@@ -3,7 +3,7 @@
 // there's no way to browse or search them. Owners can delete a list (and everything in it) at any
 // time; members can leave.
 
-import type { Db } from "./blocklist";
+import type { Db } from "./db";
 import { isOcean, normalizePirateName, pirateKey } from "./names";
 
 export interface ListUser {
@@ -23,7 +23,7 @@ export class ListError extends Error {
 
 interface ListRow {
   id: string; owner: string; owner_name: string; owner_pirate: string | null; name: string; invite: string;
-  show_reasons: number; version: number; created_at: number;
+  show_reasons: number; version: number; created_at: number; last_used: number | null;
 }
 interface EntryRow { pirate: string; ocean: string; reason: string; added_at: number; expires_at: number | null; added_by_pirate: string | null }
 
@@ -67,10 +67,17 @@ const expiryFromTime = (t: unknown, now: number): number | null =>
 const purgeExpired = (db: Db, id: string, now: number) =>
   db.prepare("DELETE FROM shared_list_entries WHERE list_id = ? AND expires_at IS NOT NULL AND expires_at <= ?").bind(id, now).run();
 
+/** Notes that the list is in use, at most once a day (lists unused for over 2 years are deleted: retention.ts). */
+async function touch(db: Db, list: ListRow, now: number) {
+  if ((list.last_used ?? 0) > now - DAY_MS) return;
+  await db.prepare("UPDATE shared_lists SET last_used = ? WHERE id = ?").bind(now, list.id).run();
+}
+
 /** The list and this person's role in it, or an error if they're not in it. */
 async function access(db: Db, user: ListUser, id: string): Promise<{ list: ListRow; role: Role }> {
   const list = await db.prepare("SELECT * FROM shared_lists WHERE id = ?").bind(id).first<ListRow>();
   if (!list) throw new ListError(404, "That list doesn't exist (it may have been deleted).");
+  await touch(db, list, Date.now());
   if (list.owner === user.id) return { list, role: "owner" };
   const m = await db.prepare("SELECT role FROM shared_list_members WHERE list_id = ? AND user_id = ?").bind(id, user.id).first<{ role: string }>();
   if (!m) throw new ListError(403, "You're not in that list.");
@@ -237,6 +244,7 @@ export async function joinList(db: Db, user: ListUser, inviteOrLink: unknown, no
   const list = invite ? await db.prepare("SELECT * FROM shared_lists WHERE invite = ?").bind(invite).first<ListRow>() : null;
   if (!list) throw new ListError(404, "That invitation link doesn't work. It may have been replaced by a new one, or the list deleted.");
   if (list.owner === user.id) throw new ListError(409, "That's your own list.");
+  await touch(db, list, now);
   const removed = await db.prepare("SELECT 1 AS x FROM shared_list_removed WHERE list_id = ? AND user_id = ?").bind(list.id, user.id).first();
   if (removed) throw new ListError(403, "The list's owner removed you from this list. Ask them if you think it's a mistake.");
   const already = await db.prepare("SELECT 1 AS x FROM shared_list_members WHERE list_id = ? AND user_id = ?").bind(list.id, user.id).first();

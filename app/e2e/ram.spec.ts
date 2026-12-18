@@ -27,11 +27,12 @@ test("one ram click counts on both ships; undo on either removes both", async ({
   await expect(page.locator("#card-them .taken .box")).toHaveText(themBefore!);
 });
 
-test("the compact counter says 'Ram (both)' and counts it on both", async ({ page }) => {
+test("the compact counter has one Ram button, which counts it on both", async ({ page }) => {
   await fakeNative(page, { windows: [PENGYBR], settings: { [KEY]: start, ivt_checklist_hidden: "1", ivt_layout: "compact" } });
   await page.goto("/");
   await page.click('.tabs [data-tab="damage"]');
-  await expect(page.locator(".cmp-label", { hasText: "Ram (both)" })).toBeVisible();
-  await page.locator(".cmp-btn.us").nth(3).click();
+  await expect(page.locator(".cmp-btn.ram")).toHaveCount(1);
+  await expect(page.locator(".cmp-btn.ram")).toHaveText("Ram · counts on both ships");
+  await page.locator(".cmp-btn.ram").click();
   await expect.poll(() => events(page)).toHaveLength(2);
 });

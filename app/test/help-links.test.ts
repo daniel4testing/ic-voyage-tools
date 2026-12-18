@@ -10,17 +10,17 @@ const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 
 function exists(target: string): boolean {
   const [page, section] = target.split("#");
-  const file = new URL(`${page === "" || page === "README" ? "index" : page}.html`, site);
+  const file = new URL(`${page === "" || page === "README" ? "help" : page}.html`, site);
   if (!existsSync(file)) return false;
   return !section || readFileSync(file, "utf8").includes(` id="${section}"`);
 }
 
 describe("help links", () => {
   it("point at the help site, not GitHub", () => {
-    expect(HELP_SITE).toBe("https://helpme.ostras.net");
-    expect(help()).toBe("https://helpme.ostras.net/");
-    expect(help("README")).toBe("https://helpme.ostras.net/");
-    expect(help("pillage#paying")).toBe("https://helpme.ostras.net/pillage#paying");
+    expect(HELP_SITE).toBe("https://barnacle.here");
+    expect(help()).toBe("https://barnacle.here/help");
+    expect(help("README")).toBe("https://barnacle.here/help");
+    expect(help("pillage#paying")).toBe("https://barnacle.here/pillage#paying");
   });
 
   it("every ? in the app opens a page and section that exist", () => {

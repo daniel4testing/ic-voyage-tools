@@ -1,0 +1,14 @@
+# What's coming in 2.0
+
+Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's where each one stands.
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis | In progress |
+| **Evade mode** | A new mode in the mode switch | Planned |
+| **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
+| **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
+
+"In progress" means it's being built now. "Planned" means it's designed but work hasn't started. There are no dates yet: each one ships when it works properly in real play.
+
+Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).

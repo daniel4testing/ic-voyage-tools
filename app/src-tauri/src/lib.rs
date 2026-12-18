@@ -48,72 +48,6 @@ fn read_log(path: String, offset: Option<u64>) -> Result<LogChunk, String> {
 }
 
 #[derive(Serialize)]
-struct BlocklistResponse {
-    status: u16,
-    etag: Option<String>,
-    refreshed_token: Option<String>,
-    body: Option<String>,
-}
-
-/// Downloads the blocklist from the Worker. Done here rather than in the app window so the window
-/// itself needs no internet access (see the content policy in tauri.conf.json). Only an https
-/// address ending in /api/blocklist is accepted.
-#[tauri::command]
-async fn fetch_blocklist(url: String, token: String, etag: Option<String>) -> Result<BlocklistResponse, String> {
-    if !url.starts_with("https://") || !url.ends_with("/api/blocklist") || url.contains('?') {
-        return Err("That isn't a blocklist address.".into());
-    }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let mut req = client.get(&url).bearer_auth(token);
-    if let Some(tag) = etag {
-        req = req.header("If-None-Match", tag);
-    }
-    let res = req.send().await.map_err(|e| e.to_string())?;
-    let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
-    let status = res.status().as_u16();
-    let etag = header("etag");
-    let refreshed_token = header("x-refreshed-token");
-    let body = if status == 200 { Some(res.text().await.map_err(|e| e.to_string())?) } else { None };
-    Ok(BlocklistResponse { status, etag, refreshed_token, body })
-}
-
-#[derive(Serialize)]
-struct ChangeResponse {
-    status: u16,
-    body: String,
-}
-
-/// Sends a blocklist change (add, remove, restore, reason) to the Worker. Only an https address
-/// ending in /api/blocklist/change is accepted; the Worker checks the sign-in and channel access.
-#[tauri::command]
-async fn blocklist_change(url: String, token: String, json: String) -> Result<ChangeResponse, String> {
-    if !url.starts_with("https://") || !url.ends_with("/api/blocklist/change") || url.contains('?') {
-        return Err("That isn't a blocklist address.".into());
-    }
-    if json.len() > 2000 {
-        return Err("That change is too long.".into());
-    }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let res = client
-        .post(&url)
-        .bearer_auth(token)
-        .header("Content-Type", "application/json")
-        .body(json)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    let status = res.status().as_u16();
-    let body = res.text().await.map_err(|e| e.to_string())?;
-    Ok(ChangeResponse { status, body })
-}
-
-#[derive(Serialize)]
 struct ClientLogFile {
     path: String,
     modified_ms: u64,
@@ -259,7 +193,7 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     let url = format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("ICVoyageTools/1 (officer helper; one lookup per pirate per day)")
+        .user_agent("Barnacle/1 (helper app for Puzzle Pirates; one lookup per pirate per day)")
         .build()
         .map_err(|e| e.to_string())?;
     let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
@@ -311,8 +245,11 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
     if !base.starts_with("https://") || base.contains('?') || base.ends_with('/') {
         return Err("That isn't the lists address.".into());
     }
+    let safe = |p: &str| p.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c));
     let path_ok = path == "/api/lists"
-        || (path.starts_with("/api/lists/") && path.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c)));
+        || (path.starts_with("/api/lists/") && safe(&path))
+        || path == "/api/handoff"
+        || (path.starts_with("/api/handoff/") && safe(&path));
     if !path_ok {
         return Err("That isn't a lists address.".into());
     }
@@ -524,7 +461,7 @@ static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn dock_to_client(window: tauri::WebviewWindow, side: String, pirate: Option<String>) -> Result<String, String> {
     let own = window.hwnd().map_err(|e| e.to_string())?;
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    win::dock(own.0 as isize, side == "left", pirate.as_deref()).map(|s| s.to_string())
+    win::dock(own.0 as isize, side == "left", pirate.as_deref())
 }
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
@@ -574,7 +511,7 @@ async fn open_enemy_window(app: AppHandle) -> Result<(), String> {
 
 fn build_enemy_window(app: &AppHandle) -> Result<(), String> {
     tauri::WebviewWindowBuilder::new(app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
-        .title("IC's Voyage Tools - Enemy")
+        .title("Barnacle - Enemy")
         .inner_size(340.0, 640.0)
         .min_inner_size(280.0, 380.0)
         .always_on_top(true)
@@ -606,6 +543,7 @@ mod win {
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
@@ -717,12 +655,15 @@ mod win {
         Some(r)
     }
 
-    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<&'static str, String> {
+    /// Narrowest a docked window may get when squeezing it into the space beside the game (logical px).
+    const MIN_DOCK_WIDTH: f64 = 280.0;
+
+    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<String, String> {
         let own = HWND(own_raw as *mut _);
-        let Some(client) = client_for(pirate) else { return Ok("none") };
+        let Some(client) = client_for(pirate) else { return Ok("none".into()) };
         unsafe {
             if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
-                return Ok("none");
+                return Ok("none".into());
             }
             let c = visible_rect(client).ok_or("Can't read the game window's position.")?;
             let mut full = RECT::default();
@@ -737,22 +678,32 @@ mod win {
             let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
             let _ = GetMonitorInfoW(MonitorFromWindow(client, MONITOR_DEFAULTTONEAREST), &mut info);
             let work = info.rcWork;
-            let fits_right = c.right + width <= work.right;
-            let fits_left = c.left - width >= work.left;
-            let (x, status) = match (left, fits_left, fits_right) {
-                (true, true, _) => (c.left - width, "docked"),
-                (false, _, true) => (c.right, "docked"),
-                (false, true, false) => (c.left - width, "flipped"),
-                (true, false, true) => (c.right, "flipped"),
-                (true, false, false) => (c.left, "overlap"),
-                (false, false, false) => (c.right - width, "overlap"),
+            // If the space beside the game is a little narrower than the window, narrow the window
+            // (down to MIN_DOCK_WIDTH) rather than giving up on that side.
+            let dpi = GetDpiForWindow(own);
+            let min_w = (MIN_DOCK_WIDTH * if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 }).round() as i32;
+            let room_left = c.left - work.left;
+            let room_right = work.right - c.right;
+            let fit = |room: i32| if room >= width { Some(width) } else if room >= min_w { Some(room) } else { None };
+            let (x, w, status) = match (left, fit(room_left), fit(room_right)) {
+                (true, Some(w), _) => (c.left - w, w, "docked"),
+                (false, _, Some(w)) => (c.right, w, "docked"),
+                (false, Some(w), None) => (c.left - w, w, "flipped"),
+                (true, None, Some(w)) => (c.right, w, "flipped"),
+                (true, None, None) => (c.left, width, "overlap"),
+                (false, None, None) => (c.right - width, width, "overlap"),
             };
 
-            let (nx, ny, nw, nh) = (x - bl, c.top - bt, width + bl + br, (c.bottom - c.top) + bt + bb);
+            let (nx, ny, nw, nh) = (x - bl, c.top - bt, w + bl + br, (c.bottom - c.top) + bt + bb);
             if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
                 SetWindowPos(own, HWND::default(), nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
             }
-            Ok(status)
+            if status == "docked" {
+                Ok(status.into())
+            } else {
+                // The numbers go into Copy diagnostics, to tell why a side didn't fit.
+                Ok(format!("{status} (room left {room_left}, right {room_right}, window {width}, smallest {min_w}, dpi {dpi})"))
+            }
         }
     }
 
@@ -812,8 +763,8 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<&'static str, String> {
-        Ok("none")
+    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<String, String> {
+        Ok("none".into())
     }
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
@@ -874,12 +825,12 @@ fn start_login_listener(app: AppHandle) -> Result<u16, String> {
             if let Some(query) = path.strip_prefix("/callback?") {
                 let ok = !query.contains("error=");
                 let message = if ok {
-                    "You're signed in. You can close this tab and go back to IC's Voyage Tools."
+                    "You're signed in. You can close this tab and go back to Barnacle."
                 } else {
-                    "Sign-in didn't finish. Go back to IC's Voyage Tools to see why."
+                    "Sign-in didn't finish. Go back to Barnacle to see why."
                 };
                 let body = format!(
-                    "<!doctype html><meta charset=utf-8><title>IC's Voyage Tools</title>\
+                    "<!doctype html><meta charset=utf-8><title>Barnacle</title>\
                      <body style=\"background:#0f2129;color:#eadfc4;font:18px system-ui;padding:3rem\">\
                      <p>{message}</p></body>"
                 );
@@ -937,19 +888,17 @@ pub fn run() {
             dock_to_client,
             open_enemy_window,
             close_enemy_window,
-            fetch_blocklist,
             find_chat_log,
             search_chat_logs,
             read_log_tail,
             set_damage_state,
             get_damage_state,
             enemy_action,
-            blocklist_change,
             find_client_logs,
             fetch_pirate_page,
             discord_notify,
             lists_api
         ])
         .run(tauri::generate_context!())
-        .expect("error while running IC's Voyage Tools");
+        .expect("error while running Barnacle");
 }

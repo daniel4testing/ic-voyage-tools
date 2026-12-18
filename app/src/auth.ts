@@ -9,13 +9,14 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
-export type SignInResult = { ok: true } | { ok: false; error: "no_access" | "login_failed" | "timeout" };
+/** joined: whether the player was added to the Barnacle server ("Join the Barnacle server" ticked). */
+export type SignInResult = { ok: true; joined: "joined" | "already" | "failed" | null } | { ok: false; error: "no_access" | "login_failed" | "timeout" | "banned" };
 
 /**
  * Opens Discord sign-in in the browser. The Worker sends the browser back to a temporary
  * local address the app is listening on, carrying the app's token.
  */
-export async function signIn(): Promise<SignInResult> {
+export async function signIn(join = false): Promise<SignInResult> {
   const state = crypto.randomUUID().replace(/-/g, "");
   const port = await invoke<number>("start_login_listener");
 
@@ -32,12 +33,14 @@ export async function signIn(): Promise<SignInResult> {
       const token = q.get("token");
       if (token) {
         setToken(token);
-        return resolve({ ok: true });
+        const j = q.get("joined");
+        return resolve({ ok: true, joined: j === "joined" || j === "already" || j === "failed" ? j : null });
       }
-      resolve({ ok: false, error: q.get("error") === "no_access" ? "no_access" : "login_failed" });
+      const e = q.get("error");
+      resolve({ ok: false, error: e === "no_access" || e === "banned" ? e : "login_failed" });
     });
   });
 
-  await openUrl(`${WORKER_URL}/auth/app?port=${port}&state=${state}`);
+  await openUrl(`${WORKER_URL}/auth/app?port=${port}&state=${state}${join ? "&join=1" : ""}`);
   return result;
 }

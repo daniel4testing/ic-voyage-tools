@@ -1,0 +1,732 @@
+/* The 2.0 look (1.6.0 beta): the game's own palette — deep sea blue, gold frames with a dark edge,
+   yellow numbers, sage chat strips — over the same layout and features. Loaded after styles.css,
+   so it only changes how things look. Icons come from icons.css (scripts/pixel-icons.py). */
+@import "./icons.css";
+
+:root {
+  --harbor: #142f3d;   /* background */
+  --deck: #1b3d4f;     /* cards */
+  --deck-2: #0f2633;   /* wells: inputs, picture frames, bars */
+  --parchment: #e6ecee;
+  --salt: #9fb3bb;
+  --brass: #d1b82a;
+  --rule: #2b5670;
+  --alarm: #ef8a72;
+  --good: #8fc79a;
+  --gold: #b4a135;
+  --edge: #3a2f0c;
+  --sun: #f0d64a;
+  --yellow: #fff262;
+  --sage: #d7d7be;
+  --sage-2: #c4c7ac;
+  --navy: #022158;
+  --steel: #68839e;
+  --us: #7fb4e8;
+  --them: #ef8a72;
+  --head: "Bree Serif", Georgia, serif;
+  --frame: 2px solid var(--gold);
+  --frame-edge: 0 0 0 1px var(--edge);
+}
+
+body { font-family: Tahoma, Verdana, "Segoe UI", sans-serif; font-size: 14px; }
+h1, h2, .panel h1, .brand, .hunt-left, .stats b { font-family: var(--head); font-weight: 400; }
+h1, h2 { color: var(--sun); }
+
+/* Icons in front of headings and some buttons */
+[data-icon]::before, .ship-card .role::before, .cmp-col .role::before, .counter .lbl::before,
+#post-btn::before, #copy-btn::before, #pay-btn::before, #summary-post::before, #greedy-post-btn::before, #greedy-battle-btn::before {
+  content: ""; display: inline-block; flex: none; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -5px;
+  background: var(--icon) center / contain no-repeat; image-rendering: pixelated;
+}
+[data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
+[data-icon="flag"] { --icon: var(--icon-flag); } [data-icon="pirate"] { --icon: var(--icon-pirate); }
+[data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
+[data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
+[data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
+[data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
+[data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
+[data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
+#post-btn, #summary-post, #greedy-post-btn, #greedy-battle-btn { --icon: var(--icon-bottle); }
+#copy-btn { --icon: var(--icon-scroll); }
+#pay-btn { --icon: var(--icon-coin); }
+
+/* Top bar, mode switch, tabs */
+header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
+.brand { color: var(--sun); font-size: 1.1rem; }
+.mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
+.mode-switch button { color: var(--sage-2); }
+.mode-switch button.on { background: var(--gold); color: var(--deck-2); }
+.mode-switch .mode-more { opacity: 0.55; font-weight: 400; }
+.mode-switch .mode-more:hover { opacity: 0.85; }
+@media (max-width: 519px) { .mode-switch .mode-more { display: none; } }
+.top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
+.top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
+.tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
+.tabs button { font-family: var(--head); font-size: 0.86rem; color: var(--salt); background: var(--deck);
+  border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0; margin-bottom: 0; padding: 0.3rem 0.1rem; }
+.tabs button[aria-selected="true"] { background: var(--brass); color: var(--navy); border-bottom-color: var(--edge); }
+.tabs .badge { font-family: Tahoma, sans-serif; }
+
+/* Cards and panels: gold frame with a dark edge */
+.panel, .score-panel, .ship-card, .cmp-col, .cards li, .hunt-clock, dl.status, .modal-box, .rules, .skillpick {
+  background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px;
+}
+.panel { border-left: var(--frame); padding: 0.75rem 0.8rem; }
+.panel h1 { font-size: 1.15rem; display: flex; align-items: center; }
+.panel p { color: var(--salt); }
+.head-q > h1, .head-q > h2 { display: flex; align-items: center; }
+h2 { font-size: 1.05rem; display: flex; align-items: center; }
+
+/* Buttons and links */
+.primary { background: var(--brass); color: var(--navy); border: 2px solid var(--edge); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.4rem 0.9rem; }
+.primary:hover { background: #e0c73a; }
+.secondary, .tool { background: #2b5670; color: var(--yellow); border: 2px solid var(--gold); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.35rem 0.8rem; display: inline-flex; align-items: center; justify-content: center; }
+.secondary:hover, .tool:hover { background: #336580; border-color: var(--sun); }
+.tool.danger { color: var(--alarm); }
+.link { color: var(--sun); text-decoration: underline dotted; text-underline-offset: 3px; }
+.qhelp { border-color: var(--steel); color: var(--salt); opacity: 1; }
+.qhelp:hover, .qhelp:focus-visible { background: var(--steel); color: var(--parchment); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brass); }
+select, input[type="number"], input[type="text"], textarea { background: var(--deck-2); color: var(--parchment);
+  border: 1px solid var(--gold); border-radius: 8px; padding: 0.3rem 0.5rem; }
+.seg { border: 2px solid var(--gold); border-radius: 14px; }
+.seg button { font-family: var(--head); font-weight: 400; color: var(--salt); }
+.seg button.on { background: var(--brass); color: var(--navy); box-shadow: none; }
+
+/* The game's sage chat strip, for one-line summaries */
+.wl, #pillage-summary:not(:empty) {
+  background: var(--sage); color: var(--navy); box-shadow: inset 0 0 0 1px #8a8c74;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  padding: 0.45rem 1.6rem 0.45rem 0.7rem;
+}
+#pillage-summary:not(:empty) { font-family: var(--head); font-size: 0.95rem; }
+
+/* Warnings */
+.cards li { padding: 0.65rem 0.75rem; margin-bottom: 0.6rem; border-top: 4px solid var(--alarm); }
+.cards li:has(.what.applied) { border-top-color: var(--brass); }
+.cards li.fresh { border-left: var(--frame); }
+.cards .pirate { font-family: var(--head); color: var(--alarm); }
+.cards li:has(.what.applied) .pirate { color: var(--sun); }
+.cards .pirate::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -4px;
+  background: var(--icon-skull) center / contain no-repeat; image-rendering: pixelated; }
+.cards li:has(.what.applied) .pirate::before { background-image: var(--icon-bell); }
+.plank-btn { background: var(--brass); color: var(--navy); border: 2px solid var(--edge); border-radius: 14px;
+  font-family: var(--head); font-weight: 400; padding: 0.3rem 0.9rem; font-size: 0.95rem; }
+@keyframes flash { 0% { background: #5a2a20; } 100% { background: var(--deck); } }
+.lists-rows li { background: var(--deck-2); border: 1px solid var(--rule); border-radius: 8px; padding: 0.4rem 0.6rem; margin-bottom: 0.35rem; }
+.lists-rows li:last-child { border-bottom: 1px solid var(--rule); }
+
+/* Tables */
+.grid th { font-family: var(--head); font-weight: 400; color: var(--sun); font-size: 0.85rem; border-bottom: 2px solid var(--gold); }
+.grid td { border-bottom: 1px solid var(--rule); }
+
+/* Pillage */
+.battles li { background: var(--deck-2); border: 1px solid var(--rule); border-left: 4px solid var(--steel); border-radius: 8px;
+  padding: 0.4rem 0.6rem; margin-bottom: 0.35rem; }
+.battles li:has(.res.won) { border-left-color: var(--good); }
+.battles li:has(.res.lost), .battles li:has(.res.sunk) { border-left-color: var(--alarm); }
+.rules { padding: 0.55rem 0.75rem; }
+.rules summary, .crew-gone summary, .cmp-details summary { color: var(--sun); }
+.stats div { background: var(--deck); border: 1px solid var(--rule); border-radius: 8px; }
+.stats b { color: var(--yellow); }
+.hist .tag { color: var(--sun); }
+
+/* Damage: ship cards */
+.ship-card .top { border-bottom: 0; }
+.ship-card .role, .cmp-col .role { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1rem;
+  text-transform: none; letter-spacing: 0; margin: 0 0 0.3rem; }
+.ship-card.us .role, .cmp-col.us .role { color: var(--us); --icon: var(--icon-anchorlight); }
+.ship-card.them .role, .cmp-col.them .role { color: var(--them); --icon: var(--icon-skull); }
+.pick-btn { background: var(--deck-2); border: 1px solid var(--steel); border-radius: 8px; }
+.pick-btn:hover { border-color: var(--gold); }
+.pick-list { background: var(--deck-2); border-color: var(--gold); }
+.icon-btn { background: var(--deck-2); border-color: var(--steel); border-radius: 8px; }
+.hero { border-bottom: 0; }
+/* Ship pictures: one standard size for every ship, crisp pixels, in a dark frame */
+.hero-pic { width: 96px; height: 66px; background: var(--deck-2); border: 2px solid var(--steel); border-radius: 8px; padding: 4px; }
+.hero-pic .ship-pic.size-small img, .hero-pic .ship-pic.size-medium img, .hero-pic .ship-pic.size-large img,
+.hero-pic .ship-pic.size-grand img, .hero-pic .ship-pic img { max-width: 84px; max-height: 52px; width: 84px; height: 52px; object-fit: contain; }
+.ship-pic img { image-rendering: pixelated; }
+.ship-card.them .hero-pic img, .cmp-col.them .cmp-thumb img { transform: scaleX(-1); }
+.hero .vessel { font-family: var(--head); font-style: italic; }
+.stats { border-color: var(--rule); }
+.stats .key td { background: var(--deck-2); }
+.hits { border-top: 0; }
+.hit-row .undo { background: none; border: 1px dashed var(--steel); border-radius: 14px; color: var(--salt); }
+.act { display: flex; align-items: center; justify-content: center; gap: 0.1rem; background: #2b5670; color: var(--yellow);
+  border: 2px solid var(--gold); border-radius: 14px; font-family: var(--head); font-weight: 400; text-align: center; }
+.act:hover { border-color: var(--sun); }
+.act:active { background: var(--yellow); color: var(--navy); }
+.act.ram { background: var(--brass); color: var(--navy); border-color: var(--edge); }
+.act.ram:active { background: var(--yellow); }
+.act[data-icon]::before, .cmp-btn[data-icon]::before { width: 20px; height: 20px; margin-right: 0.35rem; vertical-align: -4px; }
+.progress { border-top: 0; }
+.progress .bar .fill, .cmp-col .bar .fill { background: var(--us); }
+.ship-card.them .bar .fill, .cmp-col.them .bar .fill { background: var(--them); }
+.bar .fill.warm, .bar .fill.maxed { filter: saturate(1.3); }
+.bar .fill.maxed { box-shadow: inset 0 0 0 2px var(--yellow); }
+.progress .bar, .cmp-col .bar { background: var(--deck-2); border-color: var(--steel); border-radius: 8px; }
+.bar .pct { font-family: var(--head); font-weight: 400; text-shadow: 0 1px 0 #0008; }
+.taken b { color: var(--yellow); font-family: var(--head); font-weight: 400; }
+.taken .box { border-color: var(--steel); }
+
+/* Damage: compact scoreboard */
+.cmp-head { gap: 0.5rem; }
+.cmp-col { padding: 0.55rem; gap: 0.4rem; }
+.cmp-mid { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.cmp-thumb { flex: none; width: 58px; height: 42px; display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 3px; background: var(--deck-2); border: 1px solid var(--steel); border-radius: 6px; overflow: hidden; }
+.cmp-thumb .ship-pic { width: 52px; height: 32px; }
+.cmp-thumb .ship-pic img { width: 52px; height: 32px; object-fit: contain; }
+.cmp-text { min-width: 0; flex: 1; }
+.cmp-name { font-family: var(--head); font-style: italic; color: var(--parchment); }
+.cmp-line { text-align: left; font-family: var(--head); font-weight: 400; font-size: 1.05rem; color: var(--yellow); }
+.cmp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem; }
+.cmp-label { grid-column: 1 / -1; margin-top: 0.1rem; font-size: 0.78rem; color: var(--salt); }
+.cmp-btn { display: flex; align-items: center; justify-content: center; min-height: 2.5rem; background: #2b5670; color: var(--yellow);
+  border: 2px solid var(--gold); border-radius: 14px; font-family: var(--head); font-weight: 400; font-size: 0.95rem; }
+.cmp-btn.us, .cmp-btn.them { color: var(--yellow); }
+.cmp-btn:hover { border-color: var(--sun); }
+.cmp-btn:active { background: var(--yellow); color: var(--navy); }
+.cmp-btn.ram { background: var(--brass); color: var(--navy); border-color: var(--edge); }
+.cmp-undo { border: 1px dashed var(--steel); border-radius: 14px; color: var(--salt); }
+.cmp-details .stats { border-color: var(--rule); }
+
+/* Damage: score panel — wins and losses on a chat strip */
+.score-panel { padding: 0.7rem; }
+.wl { gap: 0.4rem 1rem; }
+.counter { border: 0; border-radius: 0; overflow: visible; gap: 0.25rem; }
+.counter .lbl { display: inline-flex; align-items: center; background: none; color: var(--navy); font-family: var(--head);
+  font-weight: 400; font-size: 0.95rem; text-transform: none; letter-spacing: 0; padding: 0 0.2rem 0 0; }
+.counter.win .lbl, .counter.loss .lbl { color: var(--navy); }
+.counter.win .lbl { --icon: var(--icon-coin); }
+.counter.loss .lbl { --icon: var(--icon-skull); }
+.counter button { width: 1.6rem; height: 1.6rem; background: var(--sage-2); border: 1px solid #6b5a21; border-radius: 4px; color: var(--navy); font-weight: 700; }
+.counter button:hover { background: #d9dcc0; }
+.counter b { color: var(--navy); font-family: var(--head); font-weight: 400; font-size: 1.2rem; }
+.counter.loss b { color: #9a2f1f; }
+.more-items { border-color: var(--gold) !important; background: var(--deck-2) !important; }
+.post-mode { color: var(--salt); }
+.turn-line.nudge { background: var(--brass); color: var(--navy); }
+
+/* Settings */
+.group-title { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1.05rem;
+  color: var(--sun); text-transform: none; letter-spacing: 0; margin: 1rem 0 0.4rem; }
+dl.status { padding: 0.15rem 0.75rem; margin-bottom: 0.4rem; }
+.status > div { border-bottom: 1px solid var(--rule); }
+.status > div:last-child { border-bottom: 0; }
+.status dt { color: var(--salt); }
+.status-line { background: none; padding: 0; gap: 0.35rem; }
+.status-line li { border: 1px solid var(--good); border-radius: 10px; padding: 0.1rem 0.55rem; font-size: 0.8rem; color: var(--good); }
+.status-line li.bad { border-color: var(--alarm); }
+.status-line li.off { border-color: var(--steel); }
+.key-btn { border-color: var(--steel); }
+
+/* Hunt */
+.hunt-clock { border-top: 4px solid var(--brass); padding: 0.7rem; }
+.hunt-seg { font-family: var(--head); font-weight: 400; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--sun); }
+.hunt-left { font-size: 3.2rem; line-height: 1.05; color: var(--yellow); }
+.hunt-clock.break .hunt-left { color: var(--good); } .hunt-clock.pete .hunt-left { color: var(--sun); }
+.gunners li { background: var(--deck-2); border: 1px solid var(--rule); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.3rem; }
+.paycard { border-top: 4px solid var(--good); }
+
+/* Crew */
+.skillpick { padding: 0.5rem 0.7rem; }
+.chip.on { border-color: var(--gold); background: #2a2b1e; }
+.sec { display: flex; align-items: center; font-family: var(--head); font-weight: 400; font-size: 1rem; text-transform: none;
+  letter-spacing: 0; color: var(--sun); }
+
+/* Pop-ups, banners */
+.modal-box { border: var(--frame); }
+.mode-banner { background: #2b2a1c; border-bottom-color: var(--gold); }
+
+/* Compact: the thumbnail shows the ship, so the picker is just its name */
+.cmp-col .pick-btn .ship-pic { display: none; }
+.cmp-line { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tab-damage:not(.mode-wide) .wl { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; padding-right: 1.4rem; }
+#tab-damage:not(.mode-wide) .counter .lbl { font-size: 0.88rem; }
+#tab-damage:not(.mode-wide) .counter .lbl::before { width: 18px; height: 18px; margin-right: 0.25rem; }
+#tab-damage:not(.mode-wide) .counter button { width: 1.45rem; height: 1.45rem; }
+.cmp-line small { display: block; font-family: Tahoma, Verdana, sans-serif; font-size: 0.72rem; color: var(--salt); line-height: 1.1; }
+.cmp-line { font-size: 1.15rem; }
+
+/* ---- 1.6.0-beta.2 fixes ---- */
+/* Breathing room between the title row and the tabs */
+header.bar { padding: 0.6rem 0.9rem 0.7rem; }
+.tabs { padding-top: 0.6rem; }
+/* Narrow windows: a smaller title so the pirate name fits */
+@media (max-width: 420px) {
+  .brand { font-size: 0.98rem; }
+  header.bar { gap: 0.45rem; padding-left: 0.7rem; padding-right: 0.7rem; }
+}
+
+/* Nothing pokes out of its card: controls shrink to the column, long words wrap */
+main, .panel, .score-panel, .ship-card, .cmp-col, dl.status, .cards li { min-width: 0; }
+.status > div { grid-template-columns: 5.5rem minmax(0, 1fr); }
+.status dd { min-width: 0; }
+.status dd select, .status dd input[type="text"], .form select, .form input { max-width: 100%; }
+@media (max-width: 420px) {
+  /* Label above its setting, so the setting gets the whole width */
+  .status > div { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .status dt { font-weight: 700; color: var(--parchment); }
+  .status dd select { width: 100%; }
+}
+
+/* Score strip: keep the last + clear of the strip's point, and the ? inside the frame */
+#tab-damage:not(.mode-wide) .wl { padding-right: 2rem; gap: 0.3rem; }
+#tab-damage:not(.mode-wide) .counter { gap: 0.2rem; }
+#tab-damage:not(.mode-wide) .counter b { min-width: 1.1rem; font-size: 1.1rem; }
+.score-panel > * { min-width: 0; }
+.score-panel .head-q.right { margin: -0.3rem 0 0; padding-right: 0.1rem; }
+#post-status:empty { display: none; }
+
+/* Hunt: the two clock fixes as small buttons side by side */
+.hunt-fix { gap: 0.5rem; flex-wrap: wrap; }
+.hunt-fix .link { text-decoration: none; white-space: nowrap; color: var(--yellow); background: #2b5670;
+  border: 1.5px solid var(--gold); border-radius: 12px; padding: 0.2rem 0.7rem; font-family: var(--head); font-size: 0.85rem; }
+.hunt-fix .link:hover { border-color: var(--sun); }
+/* Gunners: everyone else aboard folded away */
+.gunners li.others-wrap { background: none; border: 0; padding: 0.2rem 0 0; display: block; }
+.gunners details.others summary { cursor: pointer; color: var(--sun); font-size: 0.9rem; padding: 0.2rem 0; }
+.gunners details.others .gunners { margin-top: 0.35rem; }
+
+/* Crew: the Block link stays quiet until you point at it */
+.crew td.num .link { color: var(--salt); text-decoration: none; opacity: 0.75; }
+.crew tr:hover td.num .link, .crew td.num .link:focus-visible { color: var(--sun); text-decoration: underline dotted; opacity: 1; }
+
+/* Manage lists: the share box in the same style as the rest */
+.lm-share { background: var(--deck-2); border: 1px solid var(--steel); border-radius: 8px; }
+#tab-damage:not(.mode-wide) .tools { flex-wrap: nowrap; gap: 0.35rem; }
+#tab-damage:not(.mode-wide) .tools .tool { padding: 0.3rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+/* "Ship details" is a table, not the History tiles that share its class name */
+table.stats { display: table; }
+
+/* ---- 1.6.0-beta.3 ---- */
+/* Room to breathe: a gap below the tabs, and between every block on a tab */
+main { padding-top: 1.05rem; }
+.tab:not([hidden]), #pillage-now, #history:not([hidden]) { display: flex; flex-direction: column; gap: 0.75rem; }
+.tab > *, #pillage-now > *, #history > * { margin-top: 0; margin-bottom: 0; }
+.tab > [hidden], #pillage-now > [hidden] { display: none !important; }
+.status-line { margin: 0; }
+.group-title { margin: 0.5rem 0 -0.35rem; }
+.seg { align-self: stretch; }
+.seg.mini { align-self: auto; }
+
+/* Yellow only for numbers, the active tab and the main gold buttons */
+h1, h2, .group-title, .sec, .hunt-seg, .ship-card .role, .cmp-col .role { color: var(--parchment); }
+.ship-card.us .role, .cmp-col.us .role { color: var(--us); }
+.ship-card.them .role, .cmp-col.them .role { color: var(--them); }
+.link { color: #a9c9e6; text-decoration-color: #a9c9e680; }
+.link:hover { color: var(--parchment); }
+.rules summary, .crew-gone summary, .cmp-details summary, .gunners details.others summary { color: #a9c9e6; }
+.cards li:has(.what.applied) .pirate { color: var(--parchment); }
+.secondary, .tool, .act, .cmp-btn, .cmp-btn.us, .cmp-btn.them, .hunt-fix .link { color: var(--parchment); }
+.act.ram, .cmp-btn.ram { color: var(--navy); }
+.tool.danger { color: var(--alarm); }
+
+/* The pirate font for headings, tabs and numbers; buttons and labels in the plain font */
+.secondary, .tool, .act, .cmp-btn, .primary, .plank-btn, .seg button, .counter .lbl, .hunt-fix .link {
+  font-family: Tahoma, Verdana, "Segoe UI", sans-serif; font-weight: 700; }
+.cmp-name, .hero .vessel { font-family: Tahoma, Verdana, "Segoe UI", sans-serif; }
+
+/* Compact: the single Ram button spans both columns */
+.cmp-btn.ram.both { grid-column: 1 / -1; }
+
+/* Wins / losses: the − and + sit dead centre in their boxes */
+.counter button { display: inline-grid; place-items: center; padding: 0; line-height: 1;
+  font-family: Tahoma, Verdana, sans-serif; font-size: 1rem; font-weight: 700; }
+
+/* Pillage: battles and greedies in framed cards */
+#battles:not(:empty), #greedy-table { background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px; padding: 0.5rem; }
+#greedy-table { border-collapse: separate; border-spacing: 0; }
+
+/* Settings tips: hidden unless "Show tips" is on; safety notes (.keep) and status messages (with an id) always show */
+body:not(.show-tips) .status .hint:not(.keep):not([id]) { display: none; }
+.tips-switch { font-size: 0.85rem; color: var(--salt); }
+
+/* ---- 1.6.0-beta.4: "Calm" — gold frames only on top-level cards ---- */
+/* Buttons are filled, no outline; the main gold actions are the only ones that stand out */
+.secondary, .tool, .act, .cmp-btn, .hunt-fix .link { border-color: transparent; background: #2b5670; }
+.secondary:hover, .tool:hover, .act:hover, .cmp-btn:hover { background: #356a86; border-color: transparent; }
+.act.ram, .cmp-btn.ram, .primary, .plank-btn { border-color: transparent; }
+/* Inputs and dropdowns: a quiet steel outline */
+select, input[type="number"], input[type="text"], textarea { border-color: #4a6878; }
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+/* Fold-outs and filters read as text with an arrow, not as buttons */
+.rules, .skillpick { border: 0; box-shadow: none; background: none; padding-left: 0; padding-right: 0; }
+/* Lists: rows separated by a thin line instead of framed tiles */
+#battles:not(:empty) { border: 0; box-shadow: none; background: none; padding: 0; }
+.battles li, .gunners li, .lists-rows li { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.lists-rows li:last-child { border-bottom: 0; }
+.battles li { border-left: 4px solid var(--steel); padding-left: 0.6rem; }
+.battles li:has(.res.won) { border-left-color: var(--good); }
+.battles li:has(.res.lost), .battles li:has(.res.sunk) { border-left-color: var(--alarm); }
+/* Thin steel lines for the view switch and status chips */
+.seg { border-width: 1px; border-color: #4a6878; }
+.status-line li { border-color: #4a6878; }
+
+/* Readability fixes found in the design review */
+.tool.danger { background: var(--deck-2); color: #f4a492; }           /* ⋯ menu Reset items: was 3.2:1 */
+.crew td.num .link { opacity: 1; color: #a3b6be; }                      /* Block links: was 4.28:1 */
+.counter button { width: 1.65rem; height: 1.65rem; border-color: transparent; } /* −/+ were 23 px, now 26 */
+#tab-damage:not(.mode-wide) .counter button { width: 1.65rem; height: 1.65rem; }
+/* Undo is how a mis-click gets fixed mid-battle: make it a real button */
+.cmp-undo, .hit-row .undo { border: 0; background: #22465a; color: var(--parchment); }
+.cmp-undo:disabled, .hit-row .undo:disabled { background: none; color: var(--salt); opacity: 0.6; }
+
+/* ---- 1.6.0-beta.5: design-critique fixes ---- */
+/* Status dot in the header: is the app reading the game right now? */
+.status-dot { width: 14px; height: 14px; min-width: 14px; padding: 0; border-radius: 50%; border: 2px solid var(--deck-2);
+  box-shadow: 0 0 0 1px #4a6878; cursor: pointer; background: var(--steel); position: relative; }
+.status-dot::after { content: ""; position: absolute; inset: -6px; } /* 26 px click area */
+.status-dot.ok { background: var(--good); }
+.status-dot.warn { background: #e6b84a; }
+.status-dot.bad { background: var(--alarm); }
+
+/* Gold means "selected" or "the main action", nothing else: card frames become a muted brass */
+:root { --frame: 2px solid #7f7442; }
+/* Ram is used least: same style as the other hit buttons, set apart by its icon and width */
+.act.ram, .cmp-btn.ram { background: #2b5670; color: var(--parchment); }
+.act.ram:hover, .cmp-btn.ram:hover { background: #356a86; }
+
+/* Actions look like buttons; links are only for help and for moving somewhere */
+.secondary.small-btn { padding: 0.25rem 0.7rem; font-size: 0.85rem; min-height: 28px; }
+.secondary.small-btn.danger { color: #f4a492; background: #2a3a44; }
+.handoff-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#lists-manage-btn, #lists-join-btn { text-decoration: none; }
+
+/* Settings: jump links to each group */
+.settings-jump { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.settings-jump .jump { font-size: 0.78rem; padding: 0.15rem 0.55rem; min-height: 24px; border-radius: 10px; background: #22465a;
+  color: var(--parchment); border: 0; cursor: pointer; }
+.settings-jump .jump:hover { background: #2f5a72; }
+
+/* Keyboard shortcut shown on each hit button while shortcuts are on */
+.cmp-btn[data-key], .act[data-key] { flex-wrap: wrap; row-gap: 0; }
+.cmp-btn[data-key]::after, .act[data-key]::after { content: attr(data-key); flex-basis: 100%; font-size: 0.68rem; font-weight: 400;
+  color: var(--salt); line-height: 1.1; }
+.cmp-btn.ram.both[data-key]::after { flex-basis: auto; margin-left: 0.5rem; }
+
+/* ---- Borrowed from option D ("Helm") ---- */
+/* Bigger damage numbers: the one thing you read mid-fight */
+/* As big as the card allows: up to 1.55rem, smaller only when "10.5 / 18" would not fit */
+/* The number gets its own full-width row under the picture and ship name, so even "99.5 / 99.5" fits
+   at the narrowest docked width (beside the picture it had only ~75 px at 362 px). */
+.cmp-mid { flex-wrap: wrap; container-type: inline-size; row-gap: 0.2rem; }
+.cmp-text { display: contents; }
+.cmp-mid > :not(.cmp-thumb):not(.cmp-line) { flex: 1; min-width: 0; align-self: center; }
+.cmp-text .cmp-line { flex-basis: 100%; font-size: clamp(1rem, 20cqi, 1.55rem); line-height: 1.1; overflow: visible; }
+.cmp-text .cmp-line small { display: block; font-size: 0.7rem; }
+/* Secondary buttons are outlined, so the gold main button is the only filled one that pops */
+.secondary, .tool, .small-btn:not(.primary) { background: transparent !important; border: 1px solid #4a6878 !important; color: var(--sage-2); }
+.secondary:hover, .tool:hover, .small-btn:not(.primary):hover { background: #22465a !important; color: var(--parchment); }
+.secondary.danger, .tool.danger { color: #f4a492; }
+
+/* ---- 1.6.0-beta.6 ---- */
+/* Header: the window's own title bar already says "Barnacle", so in a narrow docked window the
+   header drops it and keeps what changes: mode, pirate name, status dot, help. */
+@media (max-width: 460px) {
+  body:not(.enemy-window) header.bar .brand { display: none; } /* the enemy window has no pirate name to make room for */
+  header.bar .who { text-align: left; font-size: 0.9rem; color: var(--parchment); }
+}
+/* Blocklist actions: three equal buttons on one line, labels never wrap inside a button */
+#lists .list-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+#lists .list-actions button.small-btn { font-size: 0.82rem; padding: 0.3rem 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding-left: 0.2rem; padding-right: 0.2rem; }
+@media (max-width: 335px) { #lists .list-actions { grid-template-columns: 1fr 1fr; } .list-actions button:first-child { grid-column: 1 / -1; } }
+
+/* beta.8: the pillage tab's bottom. Hand-off buttons share one even row; "Start a new pillage" wipes data,
+   so it sits apart below a divider, in red, and always asks first. */
+#tab-pillage .handoff-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+#tab-pillage .handoff-links .small-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 0.3rem; }
+.new-pillage-row { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f4b5a; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.new-pillage-row .hint { margin: 0; font-size: 0.8rem; }
+.secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
+.secondary.small-btn.danger:hover { background: #4a2a26 !important; color: #ffd0c4 !important; }
+
+/* beta.9: gunner pay rules in the Hunt tab */
+.gunner-pay .seg { margin-bottom: 0.5rem; }
+.gunner-pay input[type="text"] { width: 9rem; }
+.gunner-pay .inline { display: flex; align-items: center; gap: 0.4rem; }
+.gunner-pay #gunner-min { width: 4rem; }
+.gunner-pay .hint.warn { color: #f4a492; }
+
+/* beta.9.4: the two compact cards are mirror images (Mollellie's feedback). The ship name always has its own
+   row under the picture: it used to sit beside it when short and drop below when long, so the cards differed.
+   And a card's rows keep their own height: the shorter card was being stretched, spacing its rows out. */
+.cmp-col { align-content: start; grid-template-columns: minmax(0, 1fr); }
+.cmp-mid .cmp-name { flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.82rem; line-height: 1.25; }
+/* One small type scale for the compact cards: 16 px headers, 14 px for the ship type, name and percentage,
+   11 px labels, plus the big damage numbers. Names upright; only "Not aboard" / "No battle" in italics. */
+.cmp-col .pick-btn .name, .cmp-mid .cmp-name, .cmp-col .bar .pct { font-size: 0.875rem; }
+.cmp-mid .cmp-name { font-style: normal; color: var(--parchment); }
+.cmp-mid .cmp-name.placeholder { font-style: italic; color: var(--salt); }
+.cmp-text .cmp-line small { font-size: 0.6875rem; }
+
+/* beta.9.5: the enemy window lines up with the main window. Its strip under the title bar takes the
+   tabs row's height (same padding, border, font and line height as a tab), and its card starts after
+   the same padding as the main window's, so every row of the two cards sits at the same height. */
+body.enemy-window main { padding-top: 1.05rem; }
+.enemy-strip .strip-tab { flex: 1; display: block; font-family: var(--head); font-size: 0.86rem; line-height: 1.45;
+  color: var(--parchment); background: var(--deck); border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0;
+  padding: 0.3rem 0.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.hero .vessel { flex: 1 1 auto; min-width: 0; }
+.hero .vessel .vessel-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero .vessel small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- beta.9.6: design review fixes (Dec 15) ---------- */
+/* Buttons that do something are outlined buttons; a row of them sits with even gaps (no " · " between links). */
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
+.btn-row.tight { margin: 0; gap: 0.3rem; flex-wrap: nowrap; justify-content: flex-end; }
+.btn-row:empty, .btn-row > [hidden] { display: none; }
+.copy-field { display: flex; gap: 0.35rem; align-items: center; }
+.copy-field input { flex: 1 1 auto; min-width: 0; }
+/* 1. Pillage tab: the main actions take the full width, one under the other; small extras stay their own width */
+#pillage-now > .actions { display: grid; grid-template-columns: 1fr; gap: 0.45rem; }
+#pillage-now > .actions > button { width: 100%; }
+/* 2. A disabled main button looks switched off, not like a Pay button */
+.primary:disabled { background: transparent !important; color: var(--salt) !important; border: 1px dashed #4a6878 !important; opacity: 1; }
+.primary:disabled::before { opacity: 0.5; }
+/* 5. The greedies switch: short labels, one line, like the This pillage / History switch */
+.seg.mini button { white-space: nowrap; }
+/* 4. Wins and losses: a centred pair, clear of the strip's point at any width */
+.wl { justify-content: center !important; column-gap: 1.2rem !important; }
+#tab-damage:not(.mode-wide) .wl { column-gap: 0.6rem !important; padding-right: 1.9rem; }
+/* 10. The damage help sits with the score tools instead of on a row of its own */
+.score-panel .tools { align-items: center; }
+.score-panel .tools .qhelp { margin-left: 0.1rem; }
+.history-head { margin: 0 0 0.4rem; }
+/* 11. "Post to vessel chat" stays on one line beside its menu */
+.post-mode { display: flex; flex-wrap: nowrap; justify-content: space-between; white-space: nowrap; }
+.post-mode select { flex: 1 1 auto; min-width: 0; max-width: 15rem; }
+/* 9. Settings: the status line reads as status (plain text with its mark), the jump links as buttons */
+.status-line li, .status-line li.bad, .status-line li.off { border: 0 !important; padding: 0 !important; background: none; }
+.status-line { gap: 0.25rem 0.9rem !important; margin-bottom: 0.6rem !important; }
+.settings-jump { padding-top: 0.55rem; border-top: 1px solid #2f4b5a; }
+.settings-jump .jump { background: transparent !important; border: 1px solid #4a6878; color: var(--sage-2); }
+.settings-jump .jump:hover { background: #22465a !important; color: var(--parchment); }
+/* 14. Channels not checked yet: dashed outline instead of a "?" */
+.chan-chips button.unconfirmed { border-style: dashed; }
+/* 16. Wide layout: the ship card's picture, name and shots are centred in the wider card */
+#tab-damage.mode-wide .cmp-mid { justify-content: center; text-align: center; }
+#tab-damage.mode-wide .cmp-mid .cmp-name, #tab-damage.mode-wide .cmp-mid .cmp-line { text-align: center; }
+/* 3. Small action buttons inside tables and cards stay compact */
+.grid td .secondary.small-btn, .cards li .secondary.small-btn { font-size: 0.78rem; padding: 0.15rem 0.5rem; min-height: 24px; }
+.cards li .actions-row, .cards li .row { gap: 0.35rem; }
+/* Score card: the help sits at the end of the "Post to vessel chat" row (the tools row has no room for it) */
+.post-row { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.post-row .post-mode { flex: 1 1 auto; min-width: 0; }
+#tab-damage.mode-wide .post-row { justify-content: center; }
+#tab-damage.mode-wide .post-row .post-mode { flex: 0 1 auto; gap: 0.5rem; }
+/* Manage lists: "Invitation link" on its own line, then the link and its Copy button */
+label.stack { display: grid; gap: 0.25rem; }
+/* History: the tiles line up with the heading and buttons */
+#history-stats { width: 100%; margin-left: 0; margin-right: 0; }
+.lm-share label.stack { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-items: stretch; }
+.lm-share label.stack .copy-field { width: 100%; }
+#tab-damage.mode-wide .post-row .post-mode { justify-content: center; }
+#tab-damage.mode-wide .post-row .post-mode select { flex: 0 0 auto; width: auto; }
+/* The Wins/Losses strip fits inside its point at the narrowest widths */
+#tab-damage:not(.mode-wide) .wl { column-gap: 0.45rem !important; padding-left: 0.5rem; padding-right: 1.7rem; }
+#tab-damage:not(.mode-wide) .counter button { width: 1.4rem; height: 1.4rem; }
+#tab-damage:not(.mode-wide) .counter { gap: 0.15rem; }
+/* Narrowest windows (≤ 340 px): drop the decorative icons in the score strip and tools so nothing spills out */
+@media (max-width: 340px) {
+  #tab-damage:not(.mode-wide) .counter .lbl::before { display: none; }
+  #tab-damage:not(.mode-wide) .wl { padding-left: 0.4rem; padding-right: 1.4rem; column-gap: 0.3rem !important; }
+  #tab-damage:not(.mode-wide) .counter { gap: 0.1rem; }
+  #tab-damage:not(.mode-wide) .counter button { width: 1.3rem; height: 1.3rem; }
+  .score-panel .tools > button::before { display: none !important; }
+  .score-panel .tools { gap: 0.3rem; }
+  .score-panel .tools > button { padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+.lm-share { grid-template-columns: minmax(0, 1fr); }
+.lm-share > * { min-width: 0; }
+#tab-damage.mode-wide .post-row .post-mode { width: auto; flex: 0 1 auto; justify-content: flex-start; }
+#tab-damage.mode-wide .post-row .post-mode select { max-width: 15rem; }
+/* Docked windows can be squeezed to 280 px (and 150% Windows scaling makes that common):
+   the tab row must fit, and nothing may make the whole window scroll sideways. */
+html, body { overflow-x: hidden; }
+.tabs button { white-space: nowrap; }
+@media (max-width: 320px) {
+  .tabs { gap: 2px; padding-left: 5px; padding-right: 5px; }
+  /* smaller text, same row height, so the Split enemy strip still lines up */
+  .tabs button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; line-height: calc(0.86rem * 1.45); padding-left: 3px; padding-right: 3px; }
+}
+/* A dropdown is never wider than its box (its longest option set its width before) */
+select { max-width: 100%; min-width: 0; }
+.form label, label:has(> select) { min-width: 0; max-width: 100%; }
+.add-gunner { display: flex; gap: 0.4rem; min-width: 0; }
+.add-gunner input { flex: 1 1 auto; min-width: 0; }
+.add-gunner button { flex: 0 0 auto; }
+/* Hunt sync row: wraps the Sync button under the switch when there's no room */
+.hunt-sync .row { flex-wrap: wrap; row-gap: 0.4rem; }
+.hunt-sync .row input { flex: 1 1 3.5rem; min-width: 3.5rem; }
+@media (max-width: 300px) {
+  #tab-damage:not(.mode-wide) .wl { padding-left: 0.3rem; padding-right: 1.05rem; column-gap: 0.25rem !important; }
+  #tab-damage:not(.mode-wide) .counter .lbl { font-size: 0.78rem; }
+  #tab-damage:not(.mode-wide) .counter button { width: 1.15rem; height: 1.2rem; font-size: 0.8rem; padding: 0; }
+  #tab-damage:not(.mode-wide) .counter b { min-width: 0.9rem; font-size: 1rem; text-align: center; }
+  #tab-damage:not(.mode-wide) .tools .tool { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.8rem; }
+}
+/* Narrow windows: two-word buttons may wrap rather than being cut, and the Blocklists count
+   moves under its heading instead of running into the "?" */
+@media (max-width: 320px) {
+  #tab-pillage .handoff-links .small-btn, .hunt-fix button { white-space: normal; line-height: 1.2; text-overflow: clip; }
+}
+.lists-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.6rem; row-gap: 0.1rem; }
+.lists-head .head-q { flex: 0 0 auto; }
+.lists-head #list { flex: 0 1 auto; min-width: 0; text-align: right; }
+/* Narrow windows: the shot buttons stay on one line ("Rock / edge" wrapped to two, making that row taller) */
+@media (max-width: 380px) {
+  .cmp-btn { white-space: nowrap; padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.9rem; }
+  .cmp-btn[data-icon]::before { width: 18px; height: 18px; margin-right: 0.25rem; }
+}
+/* Narrow windows: "Post to vessel chat" sits above its dropdown, so the choice is never cut ("When I press…") */
+@media (max-width: 360px) {
+  #tab-damage:not(.mode-wide) .post-mode { flex-wrap: wrap; row-gap: 0.25rem; white-space: normal; }
+  #tab-damage:not(.mode-wide) .post-mode select { flex: 1 1 100%; max-width: none; }
+  #tab-damage:not(.mode-wide) .post-row { align-items: flex-end; }
+}
+
+/* ---- 1.6.0: Barney in the header ---- */
+/* He blinks now and then and glances sideways; on a blocklist warning his eyes pop for a few seconds.
+   "Animate Barney" off (body.barney-still): he sits still (Windows' animation setting doesn't stop him), and on a warning shows a
+   still, wide-eyed face instead of the pop. */
+/* 9.18: the header also has the progress bars' .bar class (styles.css: 1.7rem high, overflow hidden), so it clipped
+   Barney's eyes against the top of the window. He now starts 2px lower (same space in the layout) and may overhang the header. */
+header.bar { overflow: visible; }
+header.bar .barney-wrap { position: relative; flex: none; display: block; width: 44px; height: 31px; margin: -3px -0.1rem -7px 0; }
+header.bar .barney { width: 44px; height: 31px; display: block; overflow: visible; }
+.barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
+.barney .bn-eye + .bn-eye { animation-delay: 0.04s; }
+.barney .bn-pupil { animation: bn-look 11s infinite; }
+@keyframes bn-blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.1); } }
+@keyframes bn-look { 0%, 30% { transform: translateX(0); } 34%, 52% { transform: translateX(1.6px); } 56%, 74% { transform: translateX(-2.4px); } 78%, 100% { transform: translateX(0); } }
+@keyframes bn-alarm { 0%, 100% { transform: scale(1.45); } 50% { transform: scale(1.2); } }
+body.barney-alarm .barney .bn-eye { animation: bn-alarm 0.5s ease-in-out 8; transform: scale(1.45); }
+body.barney-alarm .barney .bn-pupil { animation: none; transform: scale(0.75); transform-box: fill-box; transform-origin: center; }
+body.barney-still .barney .bn-eye, body.barney-still .barney .bn-pupil { animation: none; }
+body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
+/* Very narrow docked windows: the name goes first (above), Barney too below 320 px. */
+@media (max-width: 380px) { header.bar .barney-wrap, header.bar .barney { width: 36px; height: 25px; } header.bar .barney-wrap { margin: -2px -0.15rem -2px 0; } }
+@media (max-width: 320px) { header.bar .barney-wrap { display: none; } }
+
+/* Barney moments (1.6.0). Each plays once; "Animate Barney" off (body.barney-still) turns them off in code,
+   and the dozing faces sit still. */
+/* battle won / lost: a cheering or sad Barney drawn 1.6x over the content, for REACT_MS */
+.barney-wrap.bn-reacting .barney { visibility: hidden; }
+.bn-hdr-react { position: absolute; left: -4px; top: -6px; width: 50px; height: 40px; z-index: 30; pointer-events: none; transform-origin: 20% 15%; animation: bn-swell 1.9s ease-out both; }
+.bn-hdr-react svg { width: 100%; height: 100%; overflow: visible; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+@keyframes bn-swell { 0% { transform: scale(1); } 14%, 80% { transform: scale(1.6); } 100% { transform: scale(1); } }
+.bn-hdr-react.bn-cheer svg { animation: bn-hop 0.9s ease-out 2; }
+@keyframes bn-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-4px); } 60% { transform: translateY(0); } 75% { transform: translateY(-2px); } }
+.bn-hdr-react.bn-sad svg { transform-origin: 50% 100%; animation: bn-slump 1.9s ease-in-out both; }
+@keyframes bn-slump { 0% { transform: rotate(0) translateY(0); } 20%, 80% { transform: rotate(-7deg) translateY(2px); } 100% { transform: rotate(0) translateY(0); } }
+/* docking: a double take toward the game */
+body.bn-m-dock .barney .bn-pupil { animation: bn-take 1.4s ease-out 1; }
+body.bn-m-dock header.bar .barney { animation: bn-nudge 1.4s ease-out 1; }
+@keyframes bn-take { 0% { transform: translateX(0); } 12%, 30% { transform: translateX(2.6px); } 38% { transform: translateX(-1px); } 46%, 75% { transform: translateX(2.6px); } 100% { transform: translateX(0); } }
+@keyframes bn-nudge { 0% { transform: translateX(0); } 12% { transform: translateX(-2px); } 30%, 100% { transform: translateX(0); } }
+/* waiting for Discord: he looks toward the browser while sign-in waits */
+body.bn-m-wait .barney .bn-pupil { animation: bn-glance 3s ease-in-out infinite; }
+body.bn-m-wait .barney .bn-eye { animation: none; }
+@keyframes bn-glance { 0%, 100% { transform: translateX(2.6px); } 50% { transform: translateX(1.6px) translateY(-1px); } }
+/* everyone paid: a coin Barney pops up beside the pay button */
+.bn-coin-host { position: relative; }
+.bn-coin-pop { position: absolute; right: 6px; bottom: 100%; width: 54px; height: 50px; pointer-events: none; z-index: 5; transform-origin: 50% 100%; animation: bn-pop 1.9s ease-out both; }
+.bn-coin-pop svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.bn-coin-pop .coin { transform-box: fill-box; transform-origin: center; animation: bn-flip 1.9s ease-in-out both; }
+@keyframes bn-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 16% { opacity: 1; transform: translateY(-3px) scale(1.05); } 26%, 78% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(8px) scale(0.8); } }
+@keyframes bn-flip { 0%, 20% { transform: scaleX(1); } 32% { transform: scaleX(0.15); } 44% { transform: scaleX(1); } 56% { transform: scaleX(0.15); } 68%, 100% { transform: scaleX(1); } }
+/* empty lists: a small dozing Barney; only the z's fade */
+.bn-empty { display: flex; align-items: center; gap: 0.6rem; }
+.bn-doze { flex: none; width: 46px; height: 37px; }
+.bn-doze svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.bn-doze .zz { animation: bn-zz 4s ease-in-out infinite; }
+@keyframes bn-zz { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
+
+/* ---- 1.6.0: Barney on the shot buttons ---- */
+/* barney-react.ts swaps the label for "Yay!" / "Barnacles!" and adds Barney in the corner for a
+   moment. The words take the label's place (both sit in one grid cell), so the button never resizes. */
+.bn-react { position: relative; overflow: hidden; }
+.bn-words { display: inline-grid; position: relative; z-index: 2; }
+.bn-words > span { grid-area: 1 / 1; text-align: center; }
+.bn-alt { opacity: 0; }
+.bn-react .bn-lbl { animation: bn-lbl-out 1.9s both; }
+.bn-cheer .bn-alt { color: var(--sun); animation: bn-alt-cheer 1.9s both; }
+.bn-sad .bn-alt { color: #f4a492; animation: bn-alt-sad 1.9s both; }
+.bn-face { position: absolute; z-index: 1; right: 2px; bottom: -8px; width: 50px; height: 40px; pointer-events: none; }
+.bn-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.bn-cheer .bn-face { animation: bn-peek-cheer 1.9s both; }
+.bn-sad .bn-face { animation: bn-peek-sad 1.9s both; }
+.bn-face .spark { transform-box: fill-box; transform-origin: center; animation: bn-twinkle 1.9s both; }
+@keyframes bn-lbl-out { 0%, 3% { opacity: 1; } 9%, 87% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bn-alt-cheer { 0%, 3% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.15); } 22%, 81% { opacity: 1; transform: scale(1); } 94%, 100% { opacity: 0; } }
+@keyframes bn-alt-sad { 0%, 3% { opacity: 0; transform: translateY(-4px); } 16%, 81% { opacity: 1; transform: translateY(0); } 94%, 100% { opacity: 0; transform: translateY(2px); } }
+@keyframes bn-peek-cheer { 0% { transform: translateY(110%); } 16% { transform: translateY(0); } 25% { transform: translateY(12%); } 34% { transform: translateY(-2%); } 44% { transform: translateY(10%); } 53%, 81% { transform: translateY(4%); } 100% { transform: translateY(110%); } }
+@keyframes bn-peek-sad { 0% { transform: translateY(110%) rotate(0); } 25%, 75% { transform: translateY(6%) rotate(-6deg); } 88% { transform: translateY(14%) rotate(-6deg); } 100% { transform: translateY(110%) rotate(-6deg); } }
+@keyframes bn-twinkle { 0%, 12% { opacity: 0; transform: scale(.3); } 25%, 62% { opacity: 1; transform: scale(1); } 87%, 100% { opacity: 0; transform: scale(.5); } }
+/* Narrow docked windows, compact layout only (two buttons side by side, ~130 px each): no room for
+   icon, words and Barney together. While he's up, the icon steps aside and the words move left.
+   Full-width buttons (the enemy window, the wide cards) keep their icon and centred words. */
+@media (max-width: 340px) {
+  .cmp-btn.bn-react { justify-content: flex-start; padding-left: 0.5rem; }
+  .cmp-btn.bn-react[data-icon]::before { display: none; }
+  .cmp-btn.bn-react .bn-words > span { text-align: left; }
+  /* Fonts differ between PCs: never let "Barnacles!" push past the button's edge */
+  .cmp-btn.bn-react .bn-words { min-width: 0; max-width: 100%; overflow: hidden; }
+  .cmp-btn.bn-react .bn-alt { font-size: 0.9em; }
+  .cmp-btn .bn-face { width: 38px; height: 31px; bottom: -6px; right: 0; }
+}
+
+/* 1.6.0: the post-style row sits under "Post to vessel chat", its select lined up with the one above
+   (the empty gap stands where the ? button is). */
+.post-row .qhelp-gap { flex: none; width: 22px; }
+#tab-damage.mode-wide .post-row .qhelp-gap { display: none; }
+.post-row .post-mode select { flex: 0 1 14rem; }
+
+/* 1.6.0: greedy chat buttons. Each message has Post and Copy, in one row each. */
+.greedy-auto { margin-top: 0.6rem; }
+.greedy-auto .hint { margin-left: 1.5rem; }
+.greedy-now { margin: 0.7rem 0 0; padding-top: 0.55rem; border-top: 1px solid var(--line, #2b4a5a); color: var(--salt); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em; }
+.greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.4rem; }
+.greedy-actions button { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#greedy-post-status { margin: 0.35rem 0 0; min-height: 1em; }
+
+/* 1.6.0: shared lists' fair-use line and the report box */
+.fair-use .link { padding: 0; font-size: inherit; }
+.report-box { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+.report-box textarea { width: 100%; box-sizing: border-box; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; resize: vertical; }
+
+/* 1.6.0: short hand-off code */
+.handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; color: var(--gold); user-select: all; }
+
+/* 1.6.0: Barney's coffee notes (coffee.ts), at the bottom of the Warnings tab. A card like the others, never a
+   pop-up. Each face plays one short move when its note appears (2 s at most); "Animate Barney" off keeps it still. */
+.coffee-card { background: var(--deck); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.coffee-row { display: flex; align-items: center; gap: 0.7rem; }
+.coffee-row p { margin: 0; line-height: 1.4; }
+.coffee-face { flex: none; width: 78px; height: 61px; }
+.coffee-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.coffee-card .btn-row { margin: 0; }
+.coffee-face .bn-eye, .coffee-face .bn-pupil, .coffee-face .bn-tear, .coffee-face .bn-puff { transform-box: fill-box; transform-origin: center; }
+.coffee-card.bn-play .bn-hungry .bn-pupil { animation: bn-cf-glance 1.8s ease-in-out 1; }
+.coffee-card.bn-play .bn-sad .bn-eye { animation: bn-cf-blink 1.8s ease-in-out 1; }
+.coffee-card.bn-play .bn-crying .bn-tear { animation: bn-cf-tear 1.8s ease-in 1; }
+.coffee-card.bn-play .bn-grumpy .bn-puff { animation: bn-cf-puff 1.8s ease-out 1; }
+@keyframes bn-cf-glance { 0%, 100% { transform: translateX(0); } 30%, 55% { transform: translateX(-3.6px); } }
+@keyframes bn-cf-blink { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(0.25); } }
+@keyframes bn-cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes bn-cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+body.barney-still .coffee-card .coffee-face * { animation: none !important; }
+
+/* 1.6.0: pay by hand (copy each /pay) on the hunt's pay card, and the pay report buttons */
+.pay-cmds-box { margin: 0.2rem 0 0.4rem; }
+.pay-cmds-box summary { cursor: pointer; color: var(--muted, #9fb3bb); font-size: 0.85rem; }
+.pay-cmds { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.pay-cmds li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.pay-cmds code { font-size: 0.85rem; overflow-wrap: anywhere; }
+.hunt-report { gap: 0.5rem; margin: 0.2rem 0 0.3rem; flex-wrap: wrap; }

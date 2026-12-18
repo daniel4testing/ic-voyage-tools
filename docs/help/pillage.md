@@ -6,11 +6,11 @@ The **Pillage** tab follows your pillage from the chat log: every battle, its re
 
 The switch above the greedy list chooses what you see.
 
-**This battle** counts live as greedies happen in the battle being fought:
+**Battle** counts live as greedies happen in the battle being fought:
 
 ![This battle](img/greedies-this-battle.png)
 
-**Whole pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
+**Pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
 
 ![Whole pillage](img/greedies-whole-pillage.png)
 
@@ -26,7 +26,7 @@ Open **Pay rules** under the list.
 - **Skip** pirates who were planked or left the ship.
 - **Top basher bonus**: extra pay for whoever has the most greedy hits, for **the whole pillage** or **each battle**. In a tie, everyone tied gets the full bonus, or they share it. The bonus is added on top of greedy pay.
 
-You (the officer) are never paid.
+You never pay yourself.
 
 ### Pay limits
 
@@ -46,14 +46,16 @@ You can pay after every battle: the app remembers how much each pirate has been 
 
 ## Greedy count in vessel chat
 
-**When a battle ends › Post the greedy count to vessel chat** posts that battle's greedies and the running total. **Post greedy count now** posts it on demand.
+Tick **Post each battle's greedies automatically when it ends** to post the greedies from the battle just fought. Under **Post to vessel chat now**, **Post this battle** and **Post pillage total** post either one whenever you want (with the tickbox off too), and **Copy** next to each puts it on the clipboard instead. A long list carries on over the next lines, without repeating the label.
 
-## Handing over to another officer
+## Handing over the pillage
 
-When another officer takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
+When someone else takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
 
-1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
-2. Them: **Take over a pillage**, paste the code, check the preview, and click **Take over**.
+1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. Signed in, it's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Otherwise it's a long code: send that one in a Discord DM. It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
+2. Them: **Take over a pillage**, type or paste the code, check the preview, and click **Take over**.
+
+The code is a snapshot. Both apps keep counting from their own chat logs, but payments made after the hand-off aren't shared, so from then on only the pirate who took over should pay. (Live shared pillages are [planned](roadmap.md).)
 
 The preview shows who the code **says** it's from (anyone can type any name in a code), their pay rules next to yours, and who it marks as already paid. Check those before taking over.
 

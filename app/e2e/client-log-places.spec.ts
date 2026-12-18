@@ -28,7 +28,7 @@ test("choosing the file by hand: wrong files refused, the folder followed, and b
   await page.goto("/");
   await page.clock.runFor(16_000);
   await page.click('.tabs [data-tab="settings"]');
-  await expect(page.locator("#game-log")).toContainText("Not linked yet: no game log found: use Choose the file yourself");
+  await expect(page.locator("#game-log")).toContainText("Not linked yet (no game log found)");
   // The chat log isn't the game's log
   await page.evaluate((p) => { (window as any).__pick = p; }, CHAT);
   await page.click("#game-log-choose");

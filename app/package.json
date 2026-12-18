@@ -1,7 +1,8 @@
 {
   "name": "ic-voyage-tools-app",
   "private": true,
-  "version": "1.5.10",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +12,7 @@
     "e2e": "npm run build && playwright test"
   },
   "dependencies": {
+    "@fontsource/bree-serif": "5.3.1",
     "@tauri-apps/api": "^2.1.1",
     "@tauri-apps/plugin-dialog": "^2.2.0",
     "@tauri-apps/plugin-global-shortcut": "^2.4.1",

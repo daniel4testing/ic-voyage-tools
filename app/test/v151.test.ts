@@ -43,6 +43,14 @@ describe("temporary blocklist entries", () => {
     expect(untilText(null, NOW)).toBe("");
     expect(untilText(NOW + 3 * DAY_MS, NOW)).toMatch(/^until /);
     expect(untilText(NOW + 3_600_000, NOW)).toMatch(/today$/);
+    // 1.6.0: by the calendar, not by hours left. A 1-day entry added at 23:45 ends tomorrow.
+    const lateEvening = new Date(2026, 11, 15, 23, 45).getTime();
+    expect(untilText(lateEvening + 24 * 3_600_000 - 60_000, lateEvening)).toMatch(/tomorrow$/);
+    expect(untilText(lateEvening + 10 * 60_000, lateEvening)).toMatch(/today$/); // 23:55, same day
+    const morning = new Date(2026, 11, 15, 9, 0).getTime();
+    expect(untilText(morning + 3 * 3_600_000, morning)).toMatch(/today$/);
+    expect(untilText(morning + 3 * 24 * 3_600_000, morning)).toMatch(/^until \w{3}/); // a date, no "today"/"tomorrow"
+    expect(untilText(morning + 3 * 24 * 3_600_000, morning)).not.toMatch(/today|tomorrow/);
   });
 });
 

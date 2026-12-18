@@ -54,8 +54,11 @@ export const CHAT_CHANNELS = {
   battle: "battle chats",
 } as const;
 export type ChatChannel = keyof typeof CHAT_CHANNELS;
-const CHANNEL_BY_TEXT = Object.fromEntries(Object.entries(CHAT_CHANNELS).map(([k, v]) => [v, k as ChatChannel]));
-const CHANNEL_RE = Object.values(CHAT_CHANNELS).sort((a, b) => b.length - a.length).join("|");
+/** Other wordings of a channel seen in real logs (9.18): "Name says from the shore, …" is local chat too. */
+const CHANNEL_ALIASES: Record<string, ChatChannel> = { "says from the shore": "say" };
+const CHANNEL_BY_TEXT: Record<string, ChatChannel> = {
+  ...Object.fromEntries(Object.entries(CHAT_CHANNELS).map(([k, v]) => [v, k as ChatChannel])), ...CHANNEL_ALIASES };
+const CHANNEL_RE = Object.keys(CHANNEL_BY_TEXT).sort((a, b) => b.length - a.length).join("|");
 const LINE = /^\[(\d{2}:\d{2}:\d{2})\] (.*)$/;
 
 type Rule = [RegExp, (m: RegExpExecArray, time: string) => LogEvent];

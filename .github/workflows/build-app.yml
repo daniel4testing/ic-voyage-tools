@@ -18,6 +18,11 @@ on:
         description: "What's new in this version (shown in the app's update banner)"
         required: false
         type: string
+      draft:
+        description: "Stable only: make the GitHub release a draft. Installed apps don't get it until you publish the draft (they update from the latest published release), but the Store package is still made, so certification can start early."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -86,8 +91,8 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("${{ inputs.channel }}" -eq "beta" -and $v -notmatch "-beta\.\d+$") {
-            throw "Beta builds need a version like 1.2.0-beta.1 in app/src-tauri/tauri.conf.json (it's $v)."
+          if ("${{ inputs.channel }}" -eq "beta" -and $v -notmatch "-beta\.\d+(\.\d+)?$") {
+            throw "Beta builds need a version like 1.2.0-beta.1 (or 1.2.0-beta.1.1) in app/src-tauri/tauri.conf.json (it's $v)."
           }
           if ("${{ inputs.channel }}" -eq "stable" -and $v -match "-") {
             throw "Stable builds need a plain version like 1.2.0 in app/src-tauri/tauri.conf.json (it's $v)."
@@ -125,14 +130,14 @@ jobs:
         with:
           projectPath: app
           tagName: app-v__VERSION__
-          releaseName: "IC's Voyage Tools v__VERSION__"
+          releaseName: "Barnacle v__VERSION__"
           releaseBody: |
             ${{ inputs.notes || 'Fixes and improvements.' }}
 
             ---
             New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself.
             If Windows warns about the download, see the install help: https://github.com/${{ github.repository }}/blob/main/docs/help/install.md
-          releaseDraft: false
+          releaseDraft: ${{ inputs.draft == true }}
           # Beta builds are pre-releases: installed apps only ever update to normal releases, so
           # stable users never get a beta. Testers download it from the Releases page.
           prerelease: ${{ inputs.channel == 'beta' }}
@@ -191,7 +196,7 @@ jobs:
           -IdentityName "${{ vars.STORE_IDENTITY_NAME }}"
           -Publisher "${{ vars.STORE_PUBLISHER }}"
           -PublisherName "${{ vars.STORE_PUBLISHER_NAME }}"
-          -DisplayName "${{ vars.STORE_DISPLAY_NAME || 'IC''s Voyage Tools' }}"
+          -DisplayName "${{ vars.STORE_DISPLAY_NAME || 'Barnacle Voyage Tools' }}"
 
       - uses: actions/upload-artifact@v4
         with:

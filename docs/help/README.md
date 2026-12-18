@@ -1,6 +1,8 @@
-# IC's Voyage Tools: help
+# Barnacle: help
 
-Short guides for officers. No technical knowledge needed.
+Barnacle was called IC's Voyage Tools before 1.6.0. Same app: your settings and blocklists carry over.
+
+Short guides for running pillages and sea monster hunts with Barnacle. No technical knowledge needed.
 
 **Getting started**
 
@@ -18,4 +20,8 @@ Short guides for officers. No technical knowledge needed.
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 
-**Something wrong?** See [Troubleshooting](troubleshooting.md).
+**What's next?** See [what's coming in 2.0](roadmap.md).
+
+**Something wrong?** See [Troubleshooting](troubleshooting.md), ask in the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx), or write to us with the [contact form](contact.md).
+
+[Terms of use](terms.md) · [Privacy](../PRIVACY.md)

@@ -4,7 +4,7 @@ param(
   [Parameter(Mandatory = $true)] [string] $IdentityName,
   [Parameter(Mandatory = $true)] [string] $Publisher,
   [Parameter(Mandatory = $true)] [string] $PublisherName,
-  [string] $DisplayName = "IC's Voyage Tools"
+  [string] $DisplayName = "Barnacle Voyage Tools"
 )
 $ErrorActionPreference = "Stop"
 
@@ -40,7 +40,7 @@ if (-not $makeappx) { throw "makeappx.exe (Windows SDK) wasn't found." }
 Write-Host "Using $($makeappx.FullName)"
 
 New-Item -ItemType Directory -Path store-out -Force | Out-Null
-$out = "store-out/ICVoyageTools_$($version)_x64.msix"
+$out = "store-out/Barnacle_$($version)_x64.msix"
 & $makeappx.FullName pack /o /d $layout /p $out
 if ($LASTEXITCODE -ne 0) { throw "makeappx couldn't build the package." }
 Write-Host "Built $out (version $version). Upload it in Partner Center: your app › Submission › Packages."

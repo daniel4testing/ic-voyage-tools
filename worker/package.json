@@ -1,6 +1,7 @@
 {
   "name": "ic-voyage-tools-worker",
   "private": true,
+  "license": "SEE LICENSE IN ../LICENSE.md",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

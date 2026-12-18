@@ -1,36 +1,19 @@
-# IC's Voyage Tools
+# Barnacle
+
+YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).
 
 **Install:** from the Microsoft Store (no Windows warnings), or the installer on the Releases page. **Privacy:** see [docs/PRIVACY.md](docs/PRIVACY.md).
 
-**Officers:** the step-by-step help pages are at **[helpme.ostras.net](https://helpme.ostras.net)** (their source files are in [docs/help](docs/help/README.md)): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
+**Help:** the step-by-step help pages are at **[barnacle.here](https://barnacle.here)** (their source files are in [docs/help](docs/help/README.md)): installing (and what to do if Windows warns about it), finding your chat log, signing in, and using each tab.
 
-Officer tools for Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
+Tools for running pillages and sea monster hunts in Puzzle Pirates, in the spirit of the old QuarterMaster. Windows only.
 
-- `worker/` — Cloudflare Worker: Discord `/block` commands, the blocklist database (D1), the blocklist web page, and the API the desktop app reads.
-- `app/` — the desktop app officers run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
+- `worker/` — Cloudflare Worker: shared blocklists (D1 database), Discord sign-in and DMs, hand-off codes, the contact form and admin page, and the help site (barnacle.here).
+- `app/` — the desktop app players run next to the Puzzle Pirates client (Tauri). It follows the chat log and warns when a blocklisted pirate applies for a job or comes aboard.
 - `.github/workflows/build-app.yml` — builds the Windows installer and publishes it as a GitHub release.
 - `docs/SECURITY.md` — what the app can and can't do, what data goes where, and what every file is for.
-
-## Blocklist commands
-
-Only work in the designated blocklist channel. Anyone who can see that channel can use them.
-
-| Command | What it does | Visible to |
-|---|---|---|
-| `/block add pirate ocean reason [days]` | Adds a pirate. `days` makes it expire automatically. | Everyone in the channel |
-| `/block remove pirate ocean` | Removes a pirate (reversible). | Everyone in the channel |
-| `/block restore pirate ocean` | Undoes the last removal. | Everyone in the channel |
-| `/block reason pirate ocean reason` | Changes the reason on a listed pirate. The old reason is kept in the history. | Everyone in the channel |
-| `/block info pirate [ocean]` | Shows the pirate's history. | Only you |
-| `/block list [ocean]` | Shows everyone on the list. | Only you |
-
-Adds, removals, restores and reason changes are posted publicly in the channel so every change is visible. Nothing is ever deleted from the database.
-
-## Web page
-
-The Worker's main address shows the blocklist as a read-only page. People sign in with Discord, and only those who can see the blocklist channel get in. Access is re-checked every 15 minutes, so taking someone out of the channel locks them out of the page too.
 
 ## Setup
 
@@ -38,7 +21,7 @@ Everything is done in the browser: GitHub, the Cloudflare dashboard and the Disc
 
 ## Desktop app
 
-Officers download the installer from the repository's **Releases** page. On first run:
+Players download the installer from the repository's **Releases** page. On first run:
 
 1. Click **Sign in with Discord**. The browser opens; after signing in, come back to the app.
 2. Open Puzzle Pirates: the app finds that pirate's chat log by itself (files named `<Pirate>_<ocean>_…` in your user folder, Documents, Desktop, Downloads or the game's folders). If it's somewhere else, click **Choose** next to Chat log and pick it.
@@ -68,9 +51,9 @@ In the Pillage tab, **This pillage | History** shows finished pillages and hunts
 
 After 3 minutes without keyboard or mouse, the app starts noting what happens: tells, job applications, blocklist warnings, battle results and hunt segments. When you're back, a **While you were away** card on the Warnings tab lists them until you click **Got it**.
 
-### Officer hand-off
+### Pillage hand-off
 
-**Pillage › Hand off this pillage** makes a code with the battles, greedies, payments and pay rules; the officer taking over pastes it in **Take over a pillage** and carries on, without paying anyone twice. See [the help page](docs/help/pillage.md#handing-over-to-another-officer).
+**Pillage › Hand off this pillage** makes a code with the battles, greedies, payments and pay rules; whoever is taking over pastes it in **Take over a pillage** and carries on, without paying anyone twice. See [the help page](docs/help/pillage.md#handing-over-the-pillage).
 
 ### Discord DMs (opt-in)
 
@@ -106,7 +89,7 @@ The Add form has an optional **Days** field (1 to 365). Leave it empty to keep t
 
 ### Changing the blocklist from the app
 
-Signed-in officers who can see the blocklist channel can **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**). It's the same as `/block`: same rules, same history, and every change is posted in the blocklist channel by the bot.
+Everything happens in the app: **Add a pirate** (Warnings tab), **Block** someone from the Crew tab, and **Edit reason** or **Remove** from a warning (with **Undo**), on your own list or a shared list you can edit. 
 
 ### Pillage and greedy pay
 
@@ -149,9 +132,9 @@ From 0.8.0 the app checks this repository's GitHub releases when it starts and e
 
 ### Auto-plank
 
-Off by default; each officer turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
+Off by default; each player turns it on in their own app. When a listed pirate comes aboard, the app types `/plank Name` and Enter into the game, but only if:
 
-- the Puzzle Pirates window or IC's Voyage Tools is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
+- the Puzzle Pirates window or Barnacle is the one in front (if it's this app, it brings the game forward first; it never types into any other program), and
 - someone has used the keyboard or mouse in the last 5 minutes (the game's rules forbid unattended use).
 
 Otherwise the warning shows **Plank now**, which brings the game to the front and planks. The app watches for the game's "forced X to walk the plank" line to confirm, and says so if no confirmation arrives within 15 seconds (for example, no plank rights on that ship, or text already in the chat box). Applications never trigger a plank, since the pirate isn't aboard.
@@ -173,10 +156,16 @@ npm run dev       # local Worker (run npm run db:migrate:local first)
 
 ## Updating
 
-Push changes to GitHub and Cloudflare redeploys automatically. If a change adds a file in `worker/migrations/`, paste it into the D1 console (setup step 3). If it changes the `/block` options, open the register link again (setup step 8).
+Push changes to GitHub and Cloudflare redeploys automatically. If a change adds a file in `worker/migrations/`, apply it to the D1 database (setup step 3).
 
 ## App API
 
-The app signs in through `/auth/app`, which uses the same Discord sign-in and channel check as the web page and hands the app a 30-day token. `GET /api/blocklist` with `Authorization: Bearer <token>` returns every active entry and supports `If-None-Match`. Access is re-checked every 15 minutes; a refreshed token comes back in `X-Refreshed-Token`.
+The app signs in through `/auth/app` (Discord sign-in) and gets a 30-day token. Shared lists are at `/api/lists…` with `Authorization: Bearer <token>`; each list checks its own members. `APP_API_KEY` is only used by the link that removed the old `/block` command from Discord.
 
-`APP_API_KEY` is now only used for the command registration link.
+## License
+
+Barnacle's code is public so anyone can see what the app does, but it isn't open source. It's under the [PolyForm Strict License 1.0.0](LICENSE.md): you can use the app and read the code for noncommercial purposes, but you can't share copies of it, change it or build other works from it.
+
+The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved.
+
+Barnacle is made by players. It isn't made or endorsed by Grey Havens.

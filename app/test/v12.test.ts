@@ -65,6 +65,11 @@ describe("hunt clock", () => {
     expect(parseCounter("512")).toBe(312_000);
     expect(parseCounter("10:31")).toBeNull();
     expect(parseCounter("abc")).toBeNull();
+    // 1.6.0-beta.5: seconds alone
+    expect(parseCounter("40")).toBe(40_000);
+    expect(parseCounter("5")).toBe(5_000);
+    expect(parseCounter(":40")).toBe(40_000);
+    expect(parseCounter("75")).toBeNull();
   });
 });
 

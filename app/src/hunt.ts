@@ -1,6 +1,7 @@
 // Sea monster hunt (SMH) segments. A segment is 10:30 on the game's counter; then the duty report
 // (~14 s) and a 1:00 break, about 1:14 in all (measured across 145 segments in real logs). Purser
 // Pete sometimes appears right at the segment end and holds the break for ~16 s more.
+import { chunk } from "./pillage";
 
 export const SEGMENT_MS = 630_000;
 export const REPORT_MS = 14_000; // duty report before the break counter starts
@@ -130,6 +131,9 @@ export function huntView(c: HuntClock, now: number): { phase: HuntPhase; leftMs:
 /** "5:12" → 312000 ms; also "5.12", "512", "0:40". */
 export function parseCounter(text: string): number | null {
   const t = text.trim().replace(".", ":");
+  // "40" or ":40" = 40 seconds; "512" = 5:12; "5:12" and "5.12" as written.
+  const secs = /^:?(\d{1,2})$/.exec(t);
+  if (secs) return Number(secs[1]) < 60 ? Number(secs[1]) * 1000 : null;
   const m = /^(\d{1,2}):(\d{2})$/.exec(t) ?? /^(\d{1,2})(\d{2})$/.exec(t);
   if (!m) return null;
   const s = Number(m[1]) * 60 + Number(m[2]);
@@ -140,3 +144,70 @@ export const mmss = (ms: number) => {
   const s = Math.ceil(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+// ---------- Gunner pay rules ----------
+
+/** Per segment: each ticked gunner is paid at every break. Fixed: one amount each when the hunt ends. */
+export type GunnerPayMode = "segment" | "fixed";
+export const GUNNER_DEFAULTS = { segment: 5_000, fixed: 50_000, minSegments: 1 };
+/** Soft caps like the greedy pay rules; "Allow higher pay" (the same switch) raises them. */
+export const GUNNER_LIMITS = { normal: { segment: 20_000, fixed: 200_000 }, higher: { segment: 50_000, fixed: 1_000_000 } };
+export const gunnerLimits = (allowHigher: boolean) => (allowHigher ? GUNNER_LIMITS.higher : GUNNER_LIMITS.normal);
+
+/** A typed amount: whole PoE, at least 1, at most the limit. Null when it isn't a number. */
+export function gunnerAmount(text: string | number, mode: GunnerPayMode, allowHigher: boolean): { value: number; clamped: boolean } | null {
+  const n = Math.floor(Number(String(text).replace(/[,\s]/g, "")));
+  if (!Number.isFinite(n) || n < 1) return null;
+  const max = gunnerLimits(allowHigher)[mode];
+  return n > max ? { value: max, clamped: true } : { value: n, clamped: false };
+}
+
+/** How many segments each pirate was ticked as a gunner for, most first. */
+export function segmentsGunned(log: { gunners?: string[]; skipped?: boolean }[]): { pirate: string; segments: number }[] {
+  const count = new Map<string, { pirate: string; segments: number }>();
+  for (const l of log) for (const k of new Set((l.gunners ?? []).map((g) => g.toLowerCase()))) {
+    const g = l.gunners!.find((x) => x.toLowerCase() === k)!;
+    const c = count.get(k) ?? { pirate: g, segments: 0 };
+    c.segments++;
+    count.set(k, c);
+  }
+  return [...count.values()].sort((a, b) => b.segments - a.segments || a.pirate.localeCompare(b.pirate));
+}
+
+/** Fixed pay: who gunned at least `min` segments gets it; the rest are listed as not paid. */
+export function fixedPayout(log: { gunners?: string[] }[], min: number) {
+  const all = segmentsGunned(log);
+  const need = Math.max(1, Math.floor(min) || 1);
+  return { paid: all.filter((g) => g.segments >= need), short: all.filter((g) => g.segments < need), min: need };
+}
+
+// ---------- Paying by hand and the pay report (1.6.0) ----------
+
+/** The command to pay a gunner by hand, exactly as the app types it (no thousands commas). */
+export const payCommand = (pirate: string, amount: number) => `/pay ${pirate} ${Math.round(amount)}`;
+
+type PaidLog = { amount: number; results: { pirate: string; ok: boolean }[]; skipped?: boolean };
+/** What each gunner has been paid this hunt (confirmed payments only, by the app or by hand), most first. */
+export function huntPaid(log: PaidLog[], bonus?: { amount: number; results: { pirate: string; ok: boolean }[] } | null) {
+  const by = new Map<string, { pirate: string; total: number; segments: number }>();
+  const add = (pirate: string, amount: number, segment: boolean) => {
+    const k = pirate.toLowerCase();
+    const row = by.get(k) ?? { pirate, total: 0, segments: 0 };
+    row.total += amount;
+    if (segment) row.segments++;
+    by.set(k, row);
+  };
+  for (const l of log) for (const r of l.results) if (r.ok) add(r.pirate, l.amount, true);
+  if (bonus) for (const r of bonus.results) if (r.ok) add(r.pirate, bonus.amount, false);
+  const rows = [...by.values()].sort((a, b) => b.total - a.total || a.pirate.localeCompare(b.pirate));
+  return { rows, total: rows.reduce((s, r) => s + r.total, 0), segments: log.length };
+}
+
+/** The report for vessel chat: "Gunner pay so far (6 segments): Nornirishh 30,000, …, total 65,000 PoE". */
+export function huntReportLines(paid: ReturnType<typeof huntPaid>, over: boolean, max = 120): string[] {
+  const seg = `${paid.segments} ${paid.segments === 1 ? "segment" : "segments"}`;
+  const label = `Gunner pay ${over ? "this hunt" : "so far"} (${seg})`;
+  if (!paid.rows.length) return [`${label}: nobody paid yet`];
+  const n = (x: number) => x.toLocaleString("en-US");
+  return chunk(label, [...paid.rows.map((r) => `${r.pirate} ${n(r.total)}`), `total ${n(paid.total)} PoE`], max);
+}

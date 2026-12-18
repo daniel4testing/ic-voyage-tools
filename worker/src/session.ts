@@ -5,7 +5,7 @@ export interface Session {
   name: string;
   exp: number; // Unix seconds
   checked: number; // when channel access was last confirmed
-  kind?: "web" | "app"; // browser cookie or desktop app token
+  kind?: "web" | "app" | "contact" | "admin"; // browser cookie, desktop app token, contact form (help site), admin page
 }
 
 export const SESSION_COOKIE = "ivt_session";

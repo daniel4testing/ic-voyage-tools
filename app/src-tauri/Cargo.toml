@@ -1,7 +1,8 @@
 [package]
 name = "ic-voyage-tools"
-version = "1.5.10"
-description = "IC's Voyage Tools: officer helper for Puzzle Pirates"
+version = "1.6.0"
+description = "Barnacle: YPP voyage tools"
+license-file = "../../LICENSE.md"
 edition = "2021"
 
 [lib]
@@ -32,5 +33,6 @@ windows = { version = "0.58", features = [
   "Win32_System_SystemInformation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_UI_HiDpi",
   "Win32_System_Registry",
 ] }

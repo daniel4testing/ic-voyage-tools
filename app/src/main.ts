@@ -1,9 +1,10 @@
+import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
-import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type Side } from "./damage";
+import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
@@ -11,23 +12,29 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
-import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyCountLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
-import { playTick, playWarning } from "./sound";
+import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
+import { playDock, playTick, playWarning } from "./sound";
+import { barneyReact } from "./barney-react";
+import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 
 import { $, el, load, save } from "./util";
+import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { help } from "./links";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { BREAK_MS, REPORT_MS, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 const poe = (n: number) => n.toLocaleString("en-US");
+/** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
+const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
 
 // ---------- Saved settings and state ----------
 
@@ -48,6 +55,12 @@ const settings = {
   get manualOcean() { return localStorage.getItem("ivt_ocean") ?? ""; },
   set manualOcean(v: string) { localStorage.setItem("ivt_ocean", v); },
   get sound() { return localStorage.getItem("ivt_sound") !== "off"; },
+  /** A click when the window snaps beside the game. */
+  get dockClick() { return localStorage.getItem("ivt_dock_click") !== "off"; },
+  set dockClick(v: boolean) { localStorage.setItem("ivt_dock_click", v ? "on" : "off"); },
+  /** Barney blinks and glances in the header; off: he sits still (he still looks alarmed on warnings). */
+  get animateBarney() { return localStorage.getItem("ivt_animate_barney") !== "off"; },
+  set animateBarney(v: boolean) { localStorage.setItem("ivt_animate_barney", v ? "on" : "off"); },
   set sound(v: boolean) { localStorage.setItem("ivt_sound", v ? "on" : "off"); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
@@ -81,6 +94,9 @@ const settings = {
   get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
   set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
   set postMode(v: "off" | "button" | "auto") { localStorage.setItem("ivt_post", v); },
+  /** The damage post: "full" (shots and %) or "score" (just the score, enemy first: 2-0, max-5, max-max). */
+  get postStyle(): PostStyle { return localStorage.getItem("ivt_post_style") === "score" ? "score" : "full"; },
+  set postStyle(v: PostStyle) { localStorage.setItem("ivt_post_style", v); },
 };
 
 /** The last few problems, for Settings → Copy diagnostics (no log contents, no tokens). */
@@ -108,6 +124,9 @@ let joined: JoinedList[] = load<JoinedList[]>("ivt_joined", []);
 let blocklist = combine(myList, joined);
 let listsSyncedAt: number | null = null;
 let listsError: string | null = null;
+// Kept across restarts, so a banned officer still sees why they were signed out.
+const BANNED_TEXT = "This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this PC. Think it's a mistake? Use the contact form on the help site.";
+if (localStorage.getItem("ivt_banned") === "1") listsError = BANNED_TEXT;
 let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
@@ -120,6 +139,11 @@ let activeTab = "warnings";
 const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
+// Barney's coffee notes (coffee.ts): declared early, because the warnings list can be drawn during start-up
+let coffee = coffeeState(load<unknown>("ivt_coffee", null), Date.now());
+save("ivt_coffee", coffee);
+let coffeeShownKey = "";
+let coffeeReady = false; // set at the end of start-up: renderAlerts can run before everything it reads exists
 let paid: Record<string, number> = {};
 // "Allow higher pay": this PC only, never in a hand-off code (security audit M2)
 let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
@@ -164,7 +188,14 @@ type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: st
  * waits for the one before to finish typing (two at once would interleave their letters).
  */
 let typingQueue: Promise<unknown> = Promise.resolve();
+// ---------- Terms of use (1.6.0) ----------
+/** Raise this when the terms change: everyone is asked to accept them again. */
+export const TERMS_VERSION = "1";
+const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_VERSION;
+
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
+  // Nothing is typed into the game before the terms are accepted.
+  if (!termsAccepted()) return Promise.reject(new Error("terms not accepted"));
   const pirate = client?.pirate ?? null; // the pirate followed when it was asked for
   const run = () => invoke("game_command", { command, bringToFront, pirate });
   const done = typingQueue.then(run, run);
@@ -175,6 +206,8 @@ const gameCommand = (command: GameCommand, bringToFront: boolean) => {
 // ---------- Tabs ----------
 
 function showTab(name: string) {
+  // Coming back to Damage from another tab brings a closed enemy window back (staying on Damage doesn't).
+  if (name === "damage" && activeTab !== "damage") enemyClosedByUser = false;
   activeTab = name;
   for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
@@ -209,11 +242,19 @@ function renderStatusLine() {
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   $("game-log").textContent = clientLogPath
     ? `${fileName(clientLogPath)} (${clientLogPlace === "Steam" ? "Steam folder" : clientLogPlace === "chosen folder" ? "your chosen folder" : clientLogPlace === "older install" ? "older install" : "standard folder"})`
-    : `Not linked yet${clientLogWaiting ? `: ${clientLogWaiting}` : ""}`;
+    : `Not linked yet${clientLogWaiting ? ` (${clientLogWaiting})` : ""}`;
   $("game-log").classList.toggle("warn", !clientLogPath);
   $("game-log-auto-wrap").hidden = !chosenLogFolder();
   $("status-line").replaceChildren(...items.map(([t, ok]) => el("li", { className: ok ? "" : "bad", textContent: t })),
     el("li", { className: clientLogPath ? "" : "off", textContent: clientItem }));
+  // The same at a glance in the header, on every tab: green = reading the game, amber = waiting
+  // (game closed, or no lines yet), red = no chat log or an error. Click it for Settings.
+  const dot = $("status-dot");
+  const state = !settings.logPath || logError ? "bad" : !client || !clientOpen || !lastLineReadAt ? "warn" : "ok";
+  dot.className = `status-dot ${state}`;
+  const why = state === "ok" ? `Reading ${client!.pirate}'s chat log` : [items[0][0], items[1][0]].join(" · ");
+  dot.title = `${why}. Click for Settings.`;
+  dot.setAttribute("aria-label", `Status: ${why}`);
 }
 
 function renderStatus() {
@@ -223,7 +264,8 @@ function renderStatus() {
   $("signin").hidden = signedIn;
   $("signout-btn").hidden = !signedIn;
   $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
-  $("who").textContent = client?.pirate ?? ""; // pirate names only: nothing when no game is open
+  $("who").textContent = client?.pirate ?? "";
+  $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
 
   const clientEl = $("client");
   clientEl.textContent = client
@@ -274,12 +316,12 @@ function renderCrew() {
     if (rates) name.append(rates);
     const action = el("td", { className: "num" });
     if (!listed) {
-      const b = el("button", { className: "link small", textContent: "Block" });
+      const b = el("button", { className: "secondary small-btn", textContent: "Block" });
       b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
       action.append(b);
     }
     return el("tr", { className: listed ? "listed" : "" }, name,
-      el("td", { className: "since", textContent: m.since }),
+      el("td", { className: "since", textContent: hm(m.since), title: m.since }),
       ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
   }));
@@ -293,14 +335,14 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(a.pirate);
     if (rates) name.append(rates);
-    return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: a.at }));
+    return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: hm(a.at), title: a.at }));
   }));
   $("crew-gone-wrap").hidden = left.length === 0;
   $("crew-gone-title").textContent = `Left or planked (${left.length})`;
   $("crew-gone").replaceChildren(...left.map((m) => el("tr", {},
     el("td", { textContent: m.pirate }),
     el("td", { textContent: m.status === "planked" ? "Planked" : "Left" }),
-    el("td", { className: "since", textContent: m.changedAt }))));
+    el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
 }
 
 // ---------- Changing the blocklist from the app ----------
@@ -376,6 +418,45 @@ function rebuildBlocklist() {
 }
 
 /** The Worker's shared-list endpoints (through the app's native side: the window has no internet). */
+/** 1.6.0: the terms' fair-use line, shown where lists are shared. */
+function fairUse(): HTMLElement {
+  const link = el("button", { className: "link", type: "button", textContent: "terms of use" });
+  link.addEventListener("click", () => void openUrl(help("terms")));
+  return el("p", { className: "hint fair-use" },
+    "Shared lists keep crews safe, they don't call people out: keep reasons short and factual, and never post a list in public chat (", link, ").");
+}
+
+/** 1.6.0: members can report a shared list to the maintainer (reviewed under the terms of use). */
+function reportBox(list: JoinedList): HTMLElement {
+  const note = document.createElement("textarea");
+  note.id = "report-note";
+  note.maxLength = 500;
+  note.rows = 3;
+  note.placeholder = "What's wrong with it? (optional)";
+  const send = el("button", { className: "secondary small-btn", textContent: "Send report" });
+  const cancel = el("button", { className: "link", textContent: "Cancel" });
+  const box = el("div", { className: "report-box", id: "report-box" },
+    el("p", { className: "hint", textContent: `Report "${list.name}" if it's used to harass or shame people. The maintainer reviews it under the terms of use; the owner isn't told who reported it.` }),
+    note, el("div", { className: "row" }, send, cancel));
+  box.hidden = true;
+  cancel.addEventListener("click", () => { box.hidden = true; });
+  send.addEventListener("click", async () => {
+    send.disabled = true;
+    try {
+      const r = await listsApi("POST", `/api/lists/${list.id}/report`, { note: note.value.trim() });
+      if (r.status !== 200) { listsMsg(errorOf(r)); return; }
+      box.hidden = true;
+      listsMsg(r.data?.already ? "You've already reported this list: it's waiting for review." : "Thanks. The report was sent for review.");
+    } catch { listsMsg("Couldn't send the report. Try again later."); }
+    finally { send.disabled = false; }
+  });
+  return box;
+}
+function openReport(_list: JoinedList) {
+  const box = document.getElementById("report-box");
+  if (box) { box.hidden = false; document.getElementById("report-note")?.focus(); }
+}
+
 async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, etag?: string | null) {
   const token = getToken();
   if (!token) return { status: 401, data: { error: "Sign in with Discord first." } as any, etag: null as string | null };
@@ -384,6 +465,17 @@ async function listsApi(method: "GET" | "POST" | "DELETE", path: string, body?: 
   });
   let data: any = null;
   try { data = res.body ? JSON.parse(res.body) : null; } catch { /* not JSON */ }
+  if (res.status === 403 && data?.error === "banned") {
+    // 1.6.0: this Discord account is blocked from the online features. Sign out (so nothing keeps
+    // trying), keep every list on this PC, and say why. Reported as "signed out" to the caller, so a
+    // shared list isn't mistaken for "you were removed from it".
+    clearToken();
+    viewerName = null;
+    listsError = BANNED_TEXT;
+    localStorage.setItem("ivt_banned", "1");
+    renderStatus();
+    return { status: 401, data: { error: BANNED_TEXT } as any, etag: null as string | null };
+  }
   return { status: res.status, data, etag: res.etag };
 }
 const errorOf = (r: { status: number; data: any }) => r.data?.error ?? `The server answered ${r.status}.`;
@@ -471,7 +563,7 @@ async function tellPirate(): Promise<boolean> {
 
 /** Brings your lists up to date: which you own or have joined, and their entries. */
 async function syncLists() {
-  if (!getToken()) { listsError = null; renderLists(); return; }
+  if (!getToken()) { if (listsError !== BANNED_TEXT) listsError = null; renderLists(); return; }
   try {
     await tellPirate(); // lists made before 1.5.1 have no pirate names yet
     const r = await listsApi("GET", "/api/lists");
@@ -646,7 +738,8 @@ function offerMode(mode: "pillage" | "smh") {
 
 // confirmed: the game wrote its segment-end line. Only then may gunners be paid automatically (1.5.7):
 // the clock alone kept "ending" segments after a run was over.
-interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean }
+// gunners: who was ticked when it ended (fixed pay counts segments from these).
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[] }
 interface HuntState {
   clock: HuntClock | null;
   startedAt: number | null;
@@ -658,9 +751,21 @@ interface HuntState {
   treasure: number;
   seenGunners: string[]; // left a gun this hunt (so they're aboard, even if they boarded before us)
   leftAt?: number | null; // we left the ship: the hunt is paused, not over (1.5.7)
+  payMode?: GunnerPayMode; // per segment (default) or a fixed amount when the hunt ends
+  fixed?: number;          // the fixed amount per gunner
+  minSegments?: number;    // segments gunned to get the fixed amount
 }
+
+/** The fixed gunner pay of a hunt that just ended: paid after it's in History (or by hand from its card). */
+interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
+  results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
+let huntBonus: HuntBonus | null = null;
+let payCmdsKey = ""; // renderPayCommands: what the "copy each /pay" list last showed
+const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
-  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? 5000, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null });
+  ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
+    payMode: keep?.payMode ?? "segment", fixed: keep?.fixed ?? GUNNER_DEFAULTS.fixed, minSegments: keep?.minSegments ?? GUNNER_DEFAULTS.minSegments });
+const fixedPay = () => hunt.payMode === "fixed";
 /** Away from the ship this long and the hunt really is over. */
 const LEFT_SHIP_ENDS_HUNT_MS = 30 * 60_000;
 const huntActive = () => !!hunt.clock || hunt.log.length > 0;
@@ -669,7 +774,11 @@ let syncKind: "segment" | "break" = "segment";
 let syncSegmentNo = 1;
 let payingGunners = false;
 const saveHunt = () => save(keyed("ivt_hunt"), hunt);
-function loadHunt() { hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) }; }
+function loadHunt() {
+  hunt = { ...newHunt(), ...load<Partial<HuntState>>(keyed("ivt_hunt"), {}) };
+  huntBonus = load<HuntBonus | null>(keyed("ivt_hunt_bonus"), null);
+  if (huntBonus?.done) huntBonus = null;
+}
 
 /**
  * Names seen aboard this ship (boarding, guns and other stations, greedies, chat said aboard): suggestions
@@ -754,8 +863,8 @@ function segmentEnded(segment: number, confirmed: boolean) {
     if (confirmed && !known.confirmed) { known.confirmed = true; saveHunt(); maybeAutoPay(segment); }
     return;
   }
-  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed });
-  hunt.pending = segment;
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners() });
+  if (!fixedPay()) hunt.pending = segment; // fixed pay: nothing to pay until the hunt ends
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
   maybeAutoPay(segment);
@@ -765,12 +874,57 @@ function segmentEnded(segment: number, confirmed: boolean) {
 /** Automatic gunner pay: only for a segment the game itself said had ended. */
 function maybeAutoPay(segment: number) {
   const entry = hunt.log.find((l) => l.segment === segment);
-  if (!hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
+  if (fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
   whenFree("gunner pay", () => void payGunners(segment, false));
 }
 
 function currentAmount(): number {
-  return hunt.amount > 0 ? hunt.amount : 5000;
+  return Math.min(hunt.amount > 0 ? hunt.amount : GUNNER_DEFAULTS.segment, gunnerLimits(allowHigherPay).segment);
+}
+
+/** Fixed gunner pay, once the hunt is over: one /pay each, checked against the game's "Success" lines. */
+async function payBonus(manual: boolean) {
+  const b = huntBonus;
+  if (!b || b.done || paying || payingGunners) return;
+  const who = b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p));
+  if (!who.length) return;
+  if (!manual && (await isIdle())) { $("paycard-status").textContent = "Not paid automatically: you've been away from the keyboard. Use Pay when you're back."; return; }
+  const amount = Math.min(b.amount, gunnerLimits(allowHigherPay).fixed);
+  const okBefore = b.results.filter((r) => r.ok).length;
+  payingGunners = true;
+  paying = true;
+  $("paycard-status").textContent = "Paying…";
+  renderHunt();
+  let stopped = false;
+  for (const pirate of who) {
+    if (huntBonus !== b) break; // Undo or Don't pay meanwhile
+    let result: PayResult;
+    try {
+      // The same safe typing as per-segment pay: waits while you type, skips anyone paid by hand since the hunt ended
+      result = await payOne(pirate, amount, b.endedAt, manual);
+    } catch (e) {
+      result = { ok: false, note: String(e) === "not_in_front" ? "Another program was in front of the game" : String(e), stop: true };
+      noteError("gunner pay", String(e));
+    }
+    b.results = [...b.results.filter((r) => r.pirate !== pirate), { pirate, ok: result.ok, note: result.note }];
+    saveHuntBonus();
+    renderHunt();
+    if (result.stop) { stopped = true; break; }
+  }
+  payingGunners = false;
+  paying = false;
+  const ok = b.results.filter((r) => r.ok);
+  // History: add what was paid to that hunt's gunner pay
+  const entry = historyEntries.find((h) => h.kind === "hunt" && h.endedAt === b.endedAt);
+  if (entry && entry.kind === "hunt" && ok.length > okBefore) { entry.gunnerPay = (entry.gunnerPay ?? 0) + (ok.length - okBefore) * amount; save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  if (ok.length === b.pirates.length) b.done = true;
+  const stopNote = stopped ? b.results.filter((r) => !r.ok).at(-1)?.note : null;
+  $("paycard-status").textContent = b.done ? "" : stopNote ? `Stopped: ${stopNote} The rest wait for Pay.` : "Not everyone was paid. Pay tries the rest again.";
+  noteAway("hunt", `Hunt pay: paid ${ok.length} ${ok.length === 1 ? "gunner" : "gunners"} ${poe(amount)} each`);
+  if (b.done) $("hunt-over-text").textContent += ` Gunners paid: ${ok.map((r) => r.pirate).join(", ")}, ${poe(amount)} each.`;
+  saveHuntBonus();
+  if (b.done) huntBonus = null;
+  renderHunt();
 }
 
 /** Gunners of a segment still to pay: ticked, and not paid for it yet (Pay again never pays anyone twice). */
@@ -828,12 +982,13 @@ const HUNT_UNDO_MS = 10 * 60_000;
  * The hunt is over: the booty was divided, the voyage changed, a ferry, 30 minutes off the ship, the
  * mode switched back, or "End this hunt". It goes to History, and a card says so, with Undo.
  */
-function finishHunt(reason = "Hunt ended") {
+function finishHunt(reason = "Hunt ended", byGame = false) {
   if (!hunt.startedAt && !hunt.log.length && !hunt.clock) return;
+  const endedAt = Date.now();
   let entry: HistoryEntry | null = null;
   if (hunt.log.length) {
     entry = {
-      kind: "hunt", endedAt: Date.now(),
+      kind: "hunt", endedAt,
       minutes: hunt.startedAt ? Math.round((Date.now() - hunt.startedAt) / 60_000) : null,
       segments: hunt.log.length, treasure: hunt.treasure,
       gunnerPay: hunt.log.reduce((s, l) => s + l.results.filter((r) => r.ok).length * l.amount, 0),
@@ -841,6 +996,17 @@ function finishHunt(reason = "Hunt ended") {
     addHistory(entry);
   }
   huntUndo = { hunt: structuredClone(hunt), entry, until: Date.now() + HUNT_UNDO_MS };
+  // Fixed gunner pay: due now, to everyone with the minimum segments. Paid by itself only when the game
+  // ended the hunt (the division or a voyage change), never for a hunt the officer ended or walked away from.
+  if (fixedPay() && hunt.log.length && !huntBonus) {
+    const r = fixedPayout(hunt.log, hunt.minSegments ?? 1);
+    const amount = Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, gunnerLimits(allowHigherPay).fixed);
+    if (r.paid.length) {
+      huntBonus = { amount, pirates: r.paid, short: r.short, min: r.min, results: [], endedAt };
+      saveHuntBonus();
+      if (hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
+    }
+  }
   const segs = hunt.log.length;
   $("hunt-over-text").textContent = `${reason}. Hunt over: ${segs} ${segs === 1 ? "segment" : "segments"}${hunt.treasure ? `, ${poe(hunt.treasure)} PoE treasure` : ""}.${entry ? " Saved to History." : ""}`;
   $("hunt-over").hidden = false;
@@ -855,6 +1021,7 @@ function undoFinishHunt() {
   if (!huntUndo || Date.now() > huntUndo.until) { $("hunt-over").hidden = true; return; }
   const i = huntUndo.entry ? historyEntries.indexOf(huntUndo.entry) : -1;
   if (i >= 0) { historyEntries.splice(i, 1); save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  if (huntBonus && !huntBonus.results.length) { huntBonus = null; saveHuntBonus(); } // not paid yet: it waits for the real end
   hunt = { ...huntUndo.hunt, leftAt: null, clock: aboard === NOT_ABOARD ? null : huntUndo.hunt.clock };
   huntUndo = null;
   $("hunt-over").hidden = true;
@@ -899,9 +1066,16 @@ function renderHunt() {
   $("sync-seg-no").textContent = String(syncSegmentNo);
 
   // Gunners: anyone seen leaving a gun this hunt, whoever came aboard after us, and anyone added by hand.
-  const names = [...new Set([...hunt.gunners, ...hunt.seenGunners, ...aboardNow(crew).map((m) => m.pirate)])]
-    .filter((n) => n.toLowerCase() !== client?.pirate.toLowerCase()).sort((a, b) => a.localeCompare(b));
-  $("gunner-list").replaceChildren(...names.map((n): HTMLLIElement => {
+  // Ticked gunners first, then pirates seen on a gun; everyone else aboard is folded away when there
+  // are many (an SMH ship can carry 50+ jobbers).
+  const me = client?.pirate.toLowerCase();
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const ticked = [...new Set(hunt.gunners)].filter((n) => n.toLowerCase() !== me).sort(byName);
+  const onGun = hunt.seenGunners.filter((n) => !ticked.includes(n) && n.toLowerCase() !== me).sort(byName);
+  const others = aboardNow(crew).map((m) => m.pirate).filter((n) => !ticked.includes(n) && !onGun.includes(n) && n.toLowerCase() !== me).sort(byName);
+  const fold = others.length > 8;
+  const names = [...ticked, ...onGun, ...(fold ? [] : others)];
+  const gunnerItem = (n: string): HTMLLIElement => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = hunt.gunners.includes(n);
@@ -911,21 +1085,40 @@ function renderHunt() {
       renderHunt();
     });
     return el("li", {}, labelWith("check", box, ` ${n}`));
-  }));
-  if (!names.length) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
+  };
+  const items: HTMLElement[] = names.map(gunnerItem);
+  if (fold) {
+    const wasOpen = ($("gunner-list").querySelector("details.others") as HTMLDetailsElement | null)?.open ?? false;
+    const det = el("details", { className: "others" }, el("summary", { textContent: `Others aboard (${others.length})` }),
+      el("ul", { className: "gunners" }, ...others.map(gunnerItem)));
+    det.open = wasOpen;
+    items.push(el("li", { className: "others-wrap" }, det));
+  }
+  $("gunner-list").replaceChildren(...items);
+  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
   renderGunnerNames(names);
 
-  const amountSel = $<HTMLSelectElement>("gunner-amount");
-  const preset = ["5000", "7000", "10000"].includes(String(hunt.amount));
-  if (document.activeElement !== amountSel) amountSel.value = preset ? String(hunt.amount) : "custom";
-  $("gunner-custom-row").hidden = preset;
-  $<HTMLInputElement>("gunner-auto").checked = hunt.auto;
+  renderGunnerPayRules();
 
   // Pay card for the segment that just ended.
   const card = $("hunt-paycard");
   const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
-  card.hidden = !pending;
-  if (pending) {
+  card.hidden = !pending && !huntBonus;
+  $("paycard-skip").textContent = huntBonus ? "Don't pay" : "Skip this segment";
+  if (huntBonus) {
+    // The fixed pay of the hunt that just ended
+    const b = huntBonus;
+    const left = b.pirates.filter((p) => !b.results.some((r) => r.ok && r.pirate === p.pirate));
+    const failed = b.results.filter((r) => !r.ok);
+    $("paycard-title").textContent = "Hunt over: gunner pay";
+    $("paycard-who").textContent = `Pay ${left.map((p) => `${p.pirate} (${p.segments})`).join(", ")} ${poe(b.amount)} each (${poe(b.amount * left.length)} PoE). In brackets: segments gunned.`;
+    $("paycard-note").textContent = [
+      b.short.length ? `Not paid, fewer than ${b.min} segments: ${b.short.map((p) => `${p.pirate} (${p.segments})`).join(", ")}.` : "",
+      failed.length ? `Didn't go through: ${failed.map((r) => r.pirate).join(", ")}.` : "",
+    ].filter(Boolean).join(" ");
+    $<HTMLButtonElement>("paycard-pay").disabled = !left.length || payingGunners || paying;
+    $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${left.length} ${left.length === 1 ? "gunner" : "gunners"}`;
+  } else if (pending) {
     const who = unpaidGunners(pending);
     $("paycard-title").textContent = `Segment ${pending.segment} ended`;
     $("paycard-who").textContent = who.length
@@ -942,11 +1135,65 @@ function renderHunt() {
     const bad = l.results.filter((r) => !r.ok);
     const text = l.skipped ? `Segment ${l.segment}: not paid` : l.results.length
       ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}`
-      : `Segment ${l.segment}: waiting to pay`;
+      : hunt.pending === l.segment ? `Segment ${l.segment}: waiting to pay`
+      : `Segment ${l.segment}: ${l.gunners?.length ? `gunned by ${l.gunners.join(", ")}` : "no gunners ticked"}`;
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
+  renderPayCommands();
 }
+
+// 1.6.0: pay by hand. One /pay per gunner still owed, to copy and paste in the game's chat. A payment made
+// by hand is counted as soon as the game says "Success" (onPaymentEvent), and auto-pay never pays anyone twice.
+function renderPayCommands() {
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const b = huntBonus;
+  const who = b ? b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p)) : pending ? unpaidGunners(pending) : [];
+  const amount = b ? b.amount : pending?.amount ?? 0;
+  $("paycard-cmds-box").hidden = !who.length;
+  const key = `${amount}|${who.join(",")}`;
+  if (key === payCmdsKey) return; // keep "Copied" showing while nothing changed
+  payCmdsKey = key;
+  $("paycard-cmds").replaceChildren(...who.map((pirate) => {
+    const cmd = payCommand(pirate, amount);
+    const copy = el("button", { className: "secondary small-btn", type: "button", textContent: "Copy" });
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; $("paycard-status").textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
+      catch { $("paycard-status").textContent = "Couldn't copy."; }
+    });
+    return el("li", {}, el("code", { textContent: cmd }), copy);
+  }));
+}
+
+/** A gunner paid by hand ("Success" in the log, not typed by the app): counts for the segment or the hunt's pay. */
+function noteHandPaidGunner(pirate: string, amount: number): boolean {
+  if (settings.mode !== "smh" || payingGunners) return false;
+  const k = pirate.toLowerCase();
+  const b = huntBonus;
+  if (b && !b.done && amount === b.amount && b.pirates.some((p) => p.pirate.toLowerCase() === k) && !b.results.some((r) => r.ok && r.pirate.toLowerCase() === k)) {
+    b.results = [...b.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: b.pirates.find((p) => p.pirate.toLowerCase() === k)!.pirate, ok: true, note: "by hand" }];
+    saveHuntBonus();
+    return true;
+  }
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const g = pending && amount === pending.amount ? unpaidGunners(pending).find((x) => x.toLowerCase() === k) : undefined;
+  if (!pending || !g) return false;
+  pending.results = [...pending.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: g, ok: true, note: "by hand" }];
+  if (!unpaidGunners(pending).length) hunt.pending = null;
+  saveHunt();
+  return true;
+}
+
+function huntReport() { return huntReportLines(huntPaid(hunt.log, huntBonus), !hunt.clock); }
+$("hunt-report-post").addEventListener("click", async () => {
+  const lines = huntReport();
+  $("hunt-report-status").textContent = "Posting…";
+  $("hunt-report-status").textContent = await postLines(lines, true);
+});
+$("hunt-report-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(huntReport().join("\n")); $("hunt-report-status").textContent = "Pay report copied."; }
+  catch { $("hunt-report-status").textContent = "Couldn't copy."; }
+});
 let resyncOpen = false;
 
 function syncHunt() {
@@ -1069,7 +1316,7 @@ function wantSkills(pirate: string) {
   if (!skillQueue.includes(k)) skillQueue.push(k);
 }
 
-/** One Yoweb lookup at a time, a couple of seconds apart: a normal, manual-like pace. */
+/** One Yoweb lookup at a time, 6 seconds apart: no faster than an officer clicking through pages. */
 async function lookupNextSkill() {
   if (lookingUp || !skillQueue.length) return;
   lookingUp = true;
@@ -1191,15 +1438,15 @@ function renderAlerts() {
       el("div", { className: "pirate", textContent: a.pirate }),
       el("div", { className: `what ${a.kind}`, textContent: a.kind === "boarded" ? "Came aboard" : "Applied for the job" }),
       el("div", { className: "reason", textContent: a.reason || "The list's owner shares names only." }),
-      el("div", { className: "meta" }, `${a.time} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.`,
+      el("div", { className: "meta", title: `${a.time} in game` }, `${hm(a.time)} in game. On ${a.list ?? "a blocklist"}${a.addedBy ? `, listed by ${a.addedBy}` : ""}.`,
         ...(until ? [" ", el("span", { className: "temp", textContent: `Temporary, ${until}.` })] : [])),
     );
     if (a.kind === "boarded" && a.id !== 0) li.append(plankLine(a)); // no plank button on the test warning
     const target = entry ? editableListFor(entry.pirate, entry.ocean) : null;
     if (entry && target) {
-      const edit = el("button", { className: "link small", textContent: "Edit reason" });
+      const edit = el("button", { className: "secondary small-btn", textContent: "Edit reason" });
       edit.addEventListener("click", () => openBlockForm({ mode: "reason", pirate: entry.pirate, ocean: entry.ocean, reason: entry.reason, list: target }));
-      const remove = el("button", { className: "link small", textContent: `Remove from ${listName(target)}` });
+      const remove = el("button", { className: "secondary small-btn", textContent: `Remove from ${listName(target)}` });
       remove.addEventListener("click", () => void removeFromBlocklist(target, entry.pirate, entry.ocean));
       li.append(el("div", { className: "card-actions" }, edit, remove));
     }
@@ -1208,7 +1455,35 @@ function renderAlerts() {
   $("no-alerts").hidden = alerts.length > 0;
   $("alerts-head").hidden = alerts.length < 2;
   $("alerts-count").textContent = `${alerts.length} warnings`;
+  renderCoffee();
 }
+
+// 1.6.0: Barney's coffee notes (coffee.ts). The dates are kept with the settings (not per pirate), so they
+// survive updates. The card shows only with no warnings and no battle under way, and never as a pop-up.
+function renderCoffee() {
+  const card = document.getElementById("coffee-card");
+  if (!card || !coffeeReady) return;
+  const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
+  const show = coffeeDue(coffee, Date.now()) && !busy;
+  if (show) {
+    const note = coffeeNote(coffee);
+    const key = `${coffee.shown}:${note.key}`;
+    if (key !== coffeeShownKey) { // a new note: draw it and play its little move once
+      coffeeShownKey = key;
+      $("coffee-face").innerHTML = note.face; // our own fixed drawing, no outside text
+      $("coffee-text").textContent = note.text;
+      card.classList.remove("bn-play"); void card.offsetWidth; card.classList.add("bn-play");
+    }
+  }
+  card.hidden = !show;
+  $<HTMLInputElement>("coffee-notes").checked = !coffee.off;
+}
+function setCoffee(next: typeof coffee) { coffee = next; save("ivt_coffee", coffee); coffeeShownKey = ""; renderCoffee(); }
+$("coffee-later").addEventListener("click", () => setCoffee(coffeeLater(coffee, Date.now())));
+$("coffee-buy").addEventListener("click", () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); });
+$("support-btn").addEventListener("click", () => void openUrl(COFFEE_URL));
+$("coffee-notes").addEventListener("change", (e) => setCoffee({ ...coffee, off: !(e.target as HTMLInputElement).checked }));
+setInterval(renderCoffee, 60_000);
 
 /** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
 function closeAlerts(which: (a: Alert) => boolean) {
@@ -1250,6 +1525,7 @@ function raise(alert: Alert) {
   if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
   renderAlerts();
   if (settings.sound) playWarning();
+  barneyAlarm();
   void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
   if (alert.kind === "boarded" && settings.autoPlank && alert.id !== 0) {
     const waiting = whenFree("plank", () => {
@@ -1259,6 +1535,17 @@ function raise(alert: Alert) {
     }, `plank:${alert.id}`);
     if (waiting) setPlank(alert, "skipped", "Waiting until you finish your puzzle to plank. Use Plank now to do it anyway.");
   }
+}
+
+/** Barney's eyes pop for a few seconds when a blocklisted pirate shows up. */
+let barneyTimer: ReturnType<typeof setTimeout> | undefined;
+function barneyAlarm() {
+  const b = document.body;
+  b.classList.remove("barney-alarm");
+  void b.offsetWidth; // restart the animation if a second warning comes in
+  b.classList.add("barney-alarm");
+  clearTimeout(barneyTimer);
+  barneyTimer = setTimeout(() => b.classList.remove("barney-alarm"), 4000);
 }
 
 // ---------- Planking ----------
@@ -1301,13 +1588,13 @@ function checkUnconfirmedPlanks() {
 // ---------- Pillage and greedy pay ----------
 
 const RESULT_TEXT: Record<Battle["result"], string> = {
-  ongoing: "In progress", checking: "Ending…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
+  ongoing: "In progress", checking: "Counting greedies…", won: "Won", lost: "Lost", disengaged: "Disengaged", sunk: "Sunk",
 };
 
 type PayStatus = { state: "sending" | "waiting" | "failed" | "offline"; note?: string };
 /** "Try again" for a pirate who was offline: back in the next payment. */
 function tryAgain(pirate: string) {
-  const b = el("button", { className: "link small", textContent: "Try again" });
+  const b = el("button", { className: "secondary small-btn", textContent: "Try again" });
   b.addEventListener("click", () => { delete payStatus[pirate]; renderPillage(); });
   return b;
 }
@@ -1384,7 +1671,7 @@ function renderPillage() {
     const parts = [`${battles.length} ${battles.length === 1 ? "battle" : "battles"}`];
     if (counts("won")) parts.push(`${counts("won")} won`);
     if (counts("lost")) parts.push(`${counts("lost")} lost`);
-    summary = `Pillage since ${p.startedAt ?? battles[0].startedAt}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
+    summary = `Pillage since ${hm(p.startedAt ?? battles[0].startedAt)}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
   }
   $("pillage-summary").textContent = summary;
 
@@ -1519,6 +1806,7 @@ async function payAll() {
   const offline = Object.values(payStatus).filter((s) => s.state === "offline").length;
   $("pay-status").textContent = `${done} paid${offline ? `, ${offline} offline (not paid)` : ""}${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
   renderPillage();
+  if (done > 0 && !stopPaying && $("pay-btn").textContent === "Nobody left to pay") barneyPaid($("pay-btn"));
 }
 
 function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>) {
@@ -1531,6 +1819,8 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
     if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
     if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
+    // A gunner paid by hand: counted right away, and that Success is used up so auto-pay won't pay them again
+    if (!catchingUp && noteHandPaidGunner(e.pirate, e.amount)) { const r = recentPays[recentPays.length - 1]; if (r) r.used = true; renderHunt(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
   } else if (awaitingPay) {
     awaitingPay.resolve(false, e.reason);
@@ -1538,10 +1828,10 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   renderPillage();
 }
 
-const RULE_FIELDS: [string, keyof PayRules, "num" | "sel" | "box"][] = [
-  ["r-rate", "rate", "num"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "num"],
+const RULE_FIELDS: [string, keyof PayRules, "num" | "poe" | "sel" | "box"][] = [
+  ["r-rate", "rate", "poe"], ["r-min", "minGreedies", "num"], ["r-cap", "cap", "poe"],
   ["r-battles", "battles", "sel"], ["r-planked", "excludePlanked", "box"], ["r-left", "excludeLeft", "box"],
-  ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "num"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
+  ["r-bonus", "bonusOn", "box"], ["r-bonus-amount", "bonusAmount", "poe"], ["r-bonus-when", "bonusWhen", "sel"], ["r-bonus-ties", "bonusTies", "sel"],
 ];
 
 const poeText = (n: number) => n.toLocaleString("en-US");
@@ -1557,11 +1847,61 @@ function showPayLimits(clamped = false) {
   $("r-limit-note").classList.toggle("warn", clamped);
 }
 
+/**
+ * "Allow higher pay": one switch for greedies and gunners, in the Pillage pay rules and the Hunt tab.
+ * Turning it on asks first; turning it off lowers anything above the normal limits.
+ */
+async function setAllowHigherPay(box: HTMLInputElement) {
+  if (box.checked) {
+    const h = PAY_LIMITS.higher, g = GUNNER_LIMITS.higher;
+    const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus, and gunner pay up to ${poeText(g.segment)} per segment or ${poeText(g.fixed)} for a hunt? That's far above usual, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
+    if (!ok) { box.checked = false; return; }
+  }
+  allowHigherPay = box.checked;
+  save("ivt_allow_higher_pay", allowHigherPay);
+  const clamped = overLimits(rules, allowHigherPay).length > 0;
+  rules = withinLimits(rules, allowHigherPay);
+  save("ivt_rules", rules);
+  fillRules();
+  showPayLimits(clamped);
+  renderPillage();
+  const lim = gunnerLimits(allowHigherPay);
+  const huntClamped = hunt.amount > lim.segment || (hunt.fixed ?? 0) > lim.fixed;
+  hunt.amount = Math.min(hunt.amount, lim.segment);
+  hunt.fixed = Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, lim.fixed);
+  saveHunt();
+  renderGunnerPayRules(huntClamped);
+}
+
+/** The Hunt tab's gunner pay rules: the switch, the typed amounts, the limit line. */
+function renderGunnerPayRules(clamped = false, invalid = false) {
+  const fixed = fixedPay();
+  $("gmode-segment").classList.toggle("on", !fixed);
+  $("gmode-fixed").classList.toggle("on", fixed);
+  $("gunner-amount-row").hidden = fixed;
+  $("gunner-fixed-row").hidden = !fixed;
+  $("gunner-min-row").hidden = !fixed;
+  const amount = $<HTMLInputElement>("gunner-amount"), fixedBox = $<HTMLInputElement>("gunner-fixed"), min = $<HTMLInputElement>("gunner-min");
+  if (document.activeElement !== amount) amount.value = poe(currentAmount());
+  if (document.activeElement !== fixedBox) fixedBox.value = poe(Math.min(hunt.fixed ?? GUNNER_DEFAULTS.fixed, gunnerLimits(allowHigherPay).fixed));
+  if (document.activeElement !== min) min.value = String(hunt.minSegments ?? GUNNER_DEFAULTS.minSegments);
+  $<HTMLInputElement>("g-allow-higher").checked = allowHigherPay;
+  $<HTMLInputElement>("gunner-auto").checked = hunt.auto;
+  $("gunner-auto-text").textContent = fixed ? "Pay automatically when the hunt ends" : "Pay automatically at every break";
+  const lim = gunnerLimits(allowHigherPay);
+  const note = $("gunner-limit-note");
+  note.textContent = (invalid ? "Type an amount in PoE, like 5,000. " : clamped ? "Lowered to the limit. " : "") + (fixed
+    ? `Up to ${poe(lim.fixed)} per gunner.${allowHigherPay ? "" : ` Need more? Tick "Allow higher pay".`} Paid when the booty is divided or the ship changes voyage.`
+    : `Up to ${poe(lim.segment)} per gunner each segment.${allowHigherPay ? "" : ` Need more? Tick "Allow higher pay".`}`);
+  note.classList.toggle("warn", clamped || invalid);
+}
+
 /** Shows the current pay rules in the form. */
 function fillRules() {
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
-    if (kind === "box") input.checked = Boolean(rules[key]); else input.value = String(rules[key]);
+    if (kind === "box") input.checked = Boolean(rules[key]);
+    else input.value = kind === "poe" ? poe(Number(rules[key]) || 0) : String(rules[key]); // "5,000", like gunner pay
   }
 }
 
@@ -1569,31 +1909,17 @@ function fillRules() {
 function bindRules() {
   fillRules();
   showPayLimits();
-  $<HTMLInputElement>("r-allow-higher").addEventListener("change", async (ev) => {
-    const box = ev.currentTarget as HTMLInputElement;
-    if (box.checked) {
-      const h = PAY_LIMITS.higher;
-      const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus? That's far above a usual pillage, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
-      if (!ok) { box.checked = false; return; }
-    }
-    allowHigherPay = box.checked;
-    save("ivt_allow_higher_pay", allowHigherPay);
-    const clamped = overLimits(rules, allowHigherPay).length > 0;
-    rules = withinLimits(rules, allowHigherPay);
-    save("ivt_rules", rules);
-    fillRules();
-    showPayLimits(clamped);
-    renderPillage();
-  });
+  $<HTMLInputElement>("r-allow-higher").addEventListener("change", (ev) => void setAllowHigherPay(ev.currentTarget as HTMLInputElement));
   for (const [id, key, kind] of RULE_FIELDS) {
     const input = $<HTMLInputElement>(id);
     input.addEventListener("change", () => {
-      if (kind === "num") (rules as any)[key] = Math.max(0, Math.floor(Number(input.value) || 0));
+      if (kind === "num" || kind === "poe") (rules as any)[key] = Math.max(0, Math.floor(Number(input.value.replace(/[,\s]/g, "")) || 0));
       else if (kind === "box") (rules as any)[key] = input.checked;
       else (rules as any)[key] = input.value;
       const clamped = overLimits(rules, allowHigherPay).length > 0;
       rules = withinLimits(rules, allowHigherPay);
       if (kind === "num") input.value = String(rules[key]);
+      else if (kind === "poe") input.value = poe(Number(rules[key]) || 0);
       save("ivt_rules", rules);
       showPayLimits(clamped);
       renderPillage();
@@ -1650,6 +1976,7 @@ function damageMode(): Mode {
 /** Everything that changes the damage counter goes through here (buttons, enemy window, shortcuts). */
 function dispatch(a: DamageAction) {
   if (!applyAction(damage, a)) return;
+  if (a.type === "hit" && a.kind === "shot") barneyReact(a.side, a.count);
   if (a.type === "pick" && a.side === "us" && currentVessel) { vesselTypes[currentVessel] = a.ship; save("ivt_vessels", vesselTypes); }
   damageChanged(a.type !== "pick");
 }
@@ -1679,10 +2006,13 @@ const enemySide = (): "left" | "right" => {
   return settings.cardsReversed && damageMode() === "split" ? "left" : "right";
 };
 
+let lastBroadcast = "";
 /** Hands the damage state to the native side, which keeps it for the enemy window and passes it on. */
 function broadcast() {
   if (settings.layout !== "split") return;
-  const json = JSON.stringify({ damage, currentVessel, currentCrew, statsHidden, enemySide: enemySide(), pirate: client?.pirate ?? null });
+  const json = JSON.stringify({ damage, currentVessel, currentCrew, statsHidden, enemySide: enemySide(), pirate: client?.pirate ?? null, score: score() });
+  if (json === lastBroadcast) return;
+  lastBroadcast = json;
   void invoke("set_damage_state", { json }).catch(() => {});
 }
 
@@ -1737,6 +2067,7 @@ function renderDamage() {
   const sc = score();
   $("wins").textContent = String(sc.wins);
   $("losses").textContent = String(sc.losses);
+  broadcast(); // the enemy window shows the score too (sent only when something changed)
   const turnEl = $("turn-line");
   const showTurn = !!clientLogPath && clientState.inBattle;
   turnEl.hidden = !showTurn;
@@ -1787,7 +2118,8 @@ async function postDamage(manual: boolean) {
   if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
   try {
     const turn = clientLogPath && clientState.inBattle && clientState.turn ? `Turn ${clientState.turn} ` : "";
-    await gameCommand({ kind: "vessel", text: `${turn}${damageMessage(damage)}` }, manual);
+    const text = settings.postStyle === "score" ? damageMessage(damage, "score") : `${turn}${damageMessage(damage)}`;
+    await gameCommand({ kind: "vessel", text }, manual);
     lastPostAt = Date.now();
     lastPostedVersion = damageVersion;
     status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
@@ -1811,10 +2143,16 @@ async function postLines(lines: string[], manual: boolean): Promise<string> {
   }
 }
 
-async function postGreedyCount(battle: Battle | null, manual: boolean) {
-  const lines = greedyCountLines(tracker.pillage, battle, rules.battles);
+/** After a battle: that battle's greedies only (the total is on the button, when the officer wants it). */
+async function postGreedyCount(battle: Battle, manual: boolean) {
+  $("greedy-post-status").textContent = await postLines(greedyBattleLines(battle), manual);
+}
+
+/** The pillage's running greedy total, on demand. */
+async function postGreedyTotal() {
+  const lines = greedyTotalLines(tracker.pillage, rules.battles);
   if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
-  $("greedy-post-status").textContent = await postLines(lines, manual);
+  $("greedy-post-status").textContent = await postLines(lines, true);
 }
 
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
@@ -1842,6 +2180,7 @@ function setAboard(next: Aboard) {
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
 function battleEnded(battle: Battle) {
   countResult(battle.result);
+  if (!catchingUp && (battle.result === "won" || battle.result === "lost")) barneyBattle(battle.result);
   if (battle.result === "won" || battle.result === "lost") noteAway(battle.result, `${battle.result === "won" ? "Won" : "Lost"} vs ${battle.enemy}${battle.plunder ? `: ${poe(battle.plunder)} PoE` : ""}`);
   void updateEnemyWindow();
   // Swordfights and rumbles both log "A melee breaks out", and both can have greedies.
@@ -1964,11 +2303,27 @@ function renderFollowing() {
 }
 
 let docking = false;
+/** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
+ *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
+let dockedAt = 0;
+let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
   const side = mainDockSide();
-  if (side === "off" || docking) return;
+  if (side === "off") { if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); } return; }
+  if (docking) return;
   docking = true;
-  try { await invoke("dock_to_client", { side, pirate: client?.pirate ?? null }); } catch { /* try again next time */ } finally { docking = false; }
+  let placed = false;
+  try {
+    const status = await invoke<string>("dock_to_client", { side, pirate: client?.pirate ?? null });
+    placed = /^(docked|flipped|overlap)/.test(status);
+  } catch { /* try again next time */ } finally { docking = false; }
+  if (placed && !dockedAt) {
+    dockedAt = Date.now();
+    if (Date.now() - undockedSince >= 2000) {
+      if (settings.dockClick) playDock();
+      barneyDock();
+    }
+  } else if (!placed && dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
 }
 
 // ---------- Chat log ----------
@@ -2085,12 +2440,12 @@ async function readLog() {
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
           break;
         case "pillageStart":
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging");
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging", true);
           if (!catchingUp && settings.mode === "smh") offerMode("pillage");
           break;
         case "voyageChange":
           // "This vessel is now Evading." and the like: the hunt is over (it used to keep counting segments).
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`);
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`, true);
           break;
         // Hunt clock: timed by the time written on the line, not when we read it.
         case "treasure":
@@ -2128,7 +2483,7 @@ async function readLog() {
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
-          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided");
+          if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":
         case "payFailed":
@@ -2286,7 +2641,7 @@ async function findClientLog(force = false) {
       if (linkedPirate() && ownerFromLines(tail) === linkedPirate()) { pick = f.path; break; }
     }
     if (!pick && openClients.length <= 1 && candidates.length) pick = candidates[0].path;
-    clientLogWaiting = pick ? "" : !files.length ? "no game log found: use Choose the file yourself" : "do a duty puzzle so the app can tell your games apart";
+    clientLogWaiting = pick ? "" : !files.length ? "no game log found" : "do a duty puzzle so the app can tell your games apart";
     if (gen !== clientLogGen) return;
     clientLogPlace = files.find((f) => f.path === (pick ?? clientLogPath))?.place ?? clientLogPlace;
     if (!pick || pick === clientLogPath) { renderStatus(); return; }
@@ -2447,7 +2802,7 @@ async function sendLines(lines: string[]): Promise<boolean> {
     const t = new Date().toTimeString().slice(0, 5);
     if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
     fwStatus = data.reason === "dm_closed"
-      ? "Discord didn't deliver it: allow direct messages from members of a server you share with the bot (that server › Privacy Settings), then try again."
+      ? "Discord didn't deliver it. Sign out and in again with \"Join the Barnacle Discord server\" ticked, so you share a server with the bot, and allow direct messages from that server's members (the server › Privacy Settings)."
       : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
     noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
   } catch (e) {
@@ -2488,7 +2843,8 @@ function renderForward() {
   $<HTMLSelectElement>("fw-what").value = fw.what;
   $("fw-channels").replaceChildren(...CHANNEL_LABELS.map((c) => {
     const on = fw.channels.includes(c.key);
-    const b = el("button", { type: "button" }, c.label, ...(c.unconfirmed ? [el("span", { className: "q", textContent: "?" })] : []));
+    // Channels not yet checked against a real chat log get a dashed outline (and say so on hover), not a "?" that reads as part of the name
+    const b = el("button", { type: "button", className: c.unconfirmed ? "unconfirmed" : "", title: c.unconfirmed ? "Not checked against a real chat log yet" : "" }, c.label);
     b.setAttribute("aria-pressed", String(on));
     if (c.unconfirmed) b.title = "Not checked against a real chat log yet";
     if (c.busy) b.title = "Busy: often hundreds of lines an hour";
@@ -2539,7 +2895,11 @@ function askConsent(): Promise<boolean> {
 function renderLists() {
   const rows: HTMLElement[] = [];
   const mine = myList.entries.length;
-  rows.push(el("li", {},
+  // Your own list always warns: a ticked box that can't be changed, so its name lines up with the lists below
+  const always = checkbox(true);
+  always.disabled = true;
+  always.title = "Your own list always warns you";
+  rows.push(el("li", {}, always,
     el("span", { className: "lname" }, el("b", { textContent: MY_LIST }),
       el("small", { textContent: `${mine} ${mine === 1 ? "pirate" : "pirates"} · ${myList.sharedId ? "shared by invitation" : "only on this PC"}` }))));
   for (const l of joined) {
@@ -2581,7 +2941,7 @@ function renderManage() {
 
   // About this list, and its sharing controls
   const box = $("lm-share");
-  const btn = (label: string, run: () => void, cls = "link small") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
+  const btn = (label: string, run: () => void, cls = "secondary small-btn") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
   if (!list && !myList.sharedId) {
     $("lm-about").textContent = "Your own list, kept only on this PC. Share it to let people you invite be warned about the same pirates.";
     const name = textInput(myList.name === MY_LIST && client ? `${client.pirate}'s list` : myList.name, 40);
@@ -2592,6 +2952,7 @@ function renderManage() {
       el("div", { className: "row" }, signedIn
         ? btn("Share this list", () => void shareMyList(name.value, reasons.checked), "primary")
         : el("span", { className: "hint", textContent: "Sign in with Discord (Warnings tab) to share it." })),
+      fairUse(),
       el("p", { className: "hint", textContent: "Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this PC)." }));
     box.hidden = false;
   } else if (!list) {
@@ -2632,16 +2993,19 @@ function renderManage() {
     box.hidden = false;
   } else {
     $("lm-about").textContent = list.role === "owner"
-      ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "officer" : "officers"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
+      ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "person" : "people"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
       : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
     box.replaceChildren(
       labelWith("check", on, " Warn me about pirates on this list"),
-      ...(list.invite ? [el("label", {}, "Invitation link", textInput(list.invite, 200, true))] : []),
-      el("div", { className: "row" }, list.role === "owner"
-        ? btn("Delete this list", () => void leaveOrDelete(list))
-        : btn("Leave this list", () => void leaveOrDelete(list))));
+      // The link with its own Copy button (it's usually wider than the box, so it showed cut off)
+      ...(list.invite ? [el("label", { className: "stack" }, "Invitation link", el("span", { className: "copy-field" }, textInput(list.invite, 200, true),
+        btn("Copy", () => { void navigator.clipboard.writeText(list.invite!).then(() => { $("lm-about").textContent = "Invitation link copied."; }).catch(() => {}); })))] : []),
+      el("div", { className: "row" }, ...(list.role === "owner"
+        ? [btn("Delete this list", () => void leaveOrDelete(list), "secondary small-btn danger")]
+        : [btn("Leave this list", () => void leaveOrDelete(list)), btn("Report this list", () => openReport(list))])),
+      ...(list.role === "owner" ? [fairUse()] : [reportBox(list)]));
     box.hidden = false;
   }
 
@@ -2649,8 +3013,8 @@ function renderManage() {
   $("lm-rows").replaceChildren(...entries.map((e) => {
     const actions = el("td", {});
     if (canEdit) {
-      actions.append(btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
-        " ", btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean)));
+      actions.append(el("span", { className: "btn-row tight" }, btn("Edit", () => openBlockForm({ mode: "reason", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? "", list: manageId })),
+        btn("Remove", () => void removeFromBlocklist(manageId, e.pirate, e.ocean))));
     }
     const until = untilText(e.expiresAt);
     return el("tr", {},
@@ -2753,19 +3117,27 @@ $("signin-btn").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("signin-btn");
   btn.disabled = true;
   btn.textContent = "Waiting for Discord…";
+  barneyWaiting(true);
   try {
-    const result = await signIn();
-    if (result.ok) await syncLists();
+    const join = $<HTMLInputElement>("signin-join").checked;
+    const result = await signIn(join);
+    if (result.ok) {
+      localStorage.removeItem("ivt_banned"); listsError = null; await syncLists();
+      if (result.joined === "joined") listsMsg("Signed in, and you've joined the Barnacle Discord server: Discord DMs can reach you now.");
+      else if (result.joined === "failed") listsMsg("Signed in. Discord didn't let us add you to the Barnacle server, so Discord DMs may not reach you: join it from the help site instead.", true);
+    }
     else {
       $("signin-text").textContent = {
         no_access: "Sign-in didn't finish. Try again.",
         login_failed: "Sign-in didn't finish. Try again.",
         timeout: "Sign-in took too long. Try again.",
+        banned: BANNED_TEXT,
       }[result.error];
     }
   } catch {
     $("signin-text").textContent = "Couldn't open the browser for sign-in. Try again.";
   } finally {
+    barneyWaiting(false);
     btn.disabled = false;
     btn.textContent = "Sign in with Discord";
     renderStatus();
@@ -2824,6 +3196,17 @@ setInterval(() => {
 const soundBox = $<HTMLInputElement>("sound");
 soundBox.checked = settings.sound;
 soundBox.addEventListener("change", () => { settings.sound = soundBox.checked; });
+const dockClickBox = $<HTMLInputElement>("dock-click");
+dockClickBox.checked = settings.dockClick;
+dockClickBox.addEventListener("change", () => { settings.dockClick = dockClickBox.checked; if (dockClickBox.checked) playDock(); });
+const barneyBox = $<HTMLInputElement>("animate-barney");
+barneyBox.checked = settings.animateBarney;
+document.body.classList.toggle("barney-still", !settings.animateBarney);
+barneyDozeIn(["no-alerts", "history-empty", "no-greedies", "hunt-empty", "crew-empty"]);
+barneyBox.addEventListener("change", () => {
+  settings.animateBarney = barneyBox.checked;
+  document.body.classList.toggle("barney-still", !barneyBox.checked);
+});
 
 $("test-btn").addEventListener("click", () => {
   raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",
@@ -2844,40 +3227,92 @@ $("gv-pillage").addEventListener("click", () => { settings.greedyView = "pillage
 const autoTabsBox = $<HTMLInputElement>("auto-tabs");
 autoTabsBox.checked = settings.autoTabs;
 autoTabsBox.addEventListener("change", () => { settings.autoTabs = autoTabsBox.checked; });
-const greedyPostSelect = $<HTMLSelectElement>("greedy-post");
-greedyPostSelect.value = settings.greedyPost ? "auto" : "off";
-greedyPostSelect.addEventListener("change", () => { settings.greedyPost = greedyPostSelect.value === "auto"; });
-$("greedy-post-btn").addEventListener("click", () => {
-  const last = [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
-  void postGreedyCount(last, true);
+const postStyleSelect = $<HTMLSelectElement>("post-style");
+postStyleSelect.value = settings.postStyle;
+postStyleSelect.addEventListener("change", () => { settings.postStyle = postStyleSelect.value as PostStyle; });
+const greedyPostBox = $<HTMLInputElement>("greedy-post");
+greedyPostBox.checked = settings.greedyPost;
+greedyPostBox.addEventListener("change", () => { settings.greedyPost = greedyPostBox.checked; });
+$("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
+/** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
+const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
+$("greedy-battle-btn").addEventListener("click", () => {
+  const b = lastGreedyBattle();
+  if (!b) { $("greedy-post-status").textContent = "No battle with greedies yet."; return; }
+  void postGreedyCount(b, true);
 });
+const copyGreedies = async (lines: string[], what: string) => {
+  if (!lines.length) { $("greedy-post-status").textContent = "No greedies to copy yet."; return; }
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("greedy-post-status").textContent = `${what} copied.`; }
+  catch { $("greedy-post-status").textContent = "Couldn't copy."; }
+};
+$("greedy-battle-copy").addEventListener("click", () => { const b = lastGreedyBattle(); void copyGreedies(b ? greedyBattleLines(b) : [], "This battle's greedies"); });
+$("greedy-total-copy").addEventListener("click", () => void copyGreedies(greedyTotalLines(tracker.pillage, rules.battles), "Greedy total"));
 $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
 $("new-pillage-btn").addEventListener("click", async () => {
-  const unpaid = computePayouts(tracker.pillage, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
-  if (unpaid && !(await confirm("Some greedies haven't been paid yet. Start a new pillage anyway?", { title: "Start a new pillage", kind: "warning" }))) return;
+  // Always ask when there's anything to lose: this wipes the current pillage (it used to ask only about unpaid greedies).
+  const p = tracker.pillage;
+  if (p.battles.length || Object.keys(paid).length) {
+    const unpaid = computePayouts(p, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
+    const n = p.battles.length;
+    const msg = `This clears the current pillage: ${n} ${n === 1 ? "battle" : "battles"}, the greedy counts and who's been paid.`
+      + (unpaid ? "\n\nSome greedies haven't been paid yet." : "")
+      + (p.ended ? "\n\nIt's already saved in History." : "\n\nIt isn't in History yet (that happens when the booty is divided), so it will be lost.");
+    if (!(await confirm(msg, { title: "Start a new pillage?", kind: "warning", okLabel: "Clear and start new", cancelLabel: "Keep this pillage" }))) return;
+  }
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
   $("pay-status").textContent = "";
+  // The Damage tab starts over too: no hits and no enemy (our ship stays), and its score is the new pillage's 0-0
+  if (postTimer) { clearTimeout(postTimer); postTimer = null; } // nothing from the old battle gets posted
+  damage = newDamage({ ourShip: damage.ourShip });
+  damageChanged(false); // saves and redraws the Damage tab and the enemy window
 });
 
 // Officer hand-off: give this pillage to another officer as a code, or take one over
 $("handoff-give").addEventListener("click", async () => {
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "An officer", at: Date.now(), pillage: tracker.pillage, paid, rules });
+  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules });
   $<HTMLTextAreaElement>("handoff-code").value = code;
+  // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
+  // otherwise, or if the Worker can't be reached, the long code as before.
+  handoffShort = null;
+  showHandoffCode(false);
+  // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
+  const empty = !tracker.pillage.battles.length;
+  for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
   $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
+  if (tracker.pillage.battles.length && getToken()) {
+    $("handoff-short").textContent = "Getting a short code…";
+    $("handoff-short").hidden = false;
+    try {
+      const r = await listsApi("POST", "/api/handoff", { code });
+      if (r.status === 200 && typeof r.data?.id === "string") handoffShort = r.data.id;
+    } catch { /* long code below */ }
+    showHandoffCode(Boolean(handoffShort));
+    if (!handoffShort) $("handoff-give-status").textContent += " Couldn't get a short code just now, so here's the long one.";
+  }
 });
+let handoffShort: string | null = null;
+function showHandoffCode(short: boolean) {
+  $("handoff-short").hidden = !short;
+  if (short) $("handoff-short").textContent = handoffShort!;
+  $("handoff-code").hidden = short;
+  $("handoff-long").hidden = !short;
+}
+$("handoff-long").addEventListener("click", () => { handoffShort = null; showHandoffCode(false); });
 $("handoff-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to the officer taking over."; }
+  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
   catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
 let handoffIn: Handoff | null = null;
+let handoffSeq = 0; // the latest paste wins, if an earlier short code is still being fetched
 const rulesText = (r: PayRules) => `${poeText(r.rate)} per greedy${r.bonusOn ? `, ${poeText(r.bonusAmount ?? 0)} top basher bonus` : ""}${r.cap ? `, at most ${poeText(r.cap)} each` : ""}`;
 /** Whether the code's pay rules can be used here: sensible, and within this PC's limits. */
 const handoffRulesProblem = (h: Handoff): string => {
@@ -2911,8 +3346,23 @@ $("handoff-paste").addEventListener("input", async () => {
   handoffIn = null;
   $<HTMLButtonElement>("handoff-go").disabled = true;
   if (!text.trim()) { $("handoff-preview").textContent = ""; return; }
+  const seq = ++handoffSeq;
   try {
-    handoffIn = await readHandoffCode(text);
+    const short = /^\s*(BRN)?[-\s]*[2-9A-HJ-NP-Z]{4}[-\s]*[2-9A-HJ-NP-Z]{4}\s*$/i.test(text) && !/^\s*IVT1-/.test(text);
+    let code = text;
+    if (short) {
+      $("handoff-preview").textContent = "Fetching the hand-off…";
+      $("handoff-preview").classList.remove("warn");
+      const id = text.trim().toUpperCase().replace(/^BRN/, "").replace(/[\s-]/g, "");
+      const res = await invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/handoff/${id}`, method: "GET", token: getToken() ?? "", json: null, etag: null });
+      if (seq !== handoffSeq) return;
+      let data: any = null;
+      try { data = JSON.parse(res.body); } catch { /* not JSON */ }
+      if (res.status !== 200 || typeof data?.code !== "string") throw new Error(data?.error ?? "Couldn't fetch that hand-off. Try again.");
+      code = data.code;
+    }
+    handoffIn = await readHandoffCode(code);
+    if (seq !== handoffSeq) return;
     // The name in a code is whatever its maker typed: say so (security audit M2)
     $("handoff-preview").textContent = `Says it's from ${handoffIn.from}. ${describeHandoff(handoffIn)}`;
     $("handoff-preview").classList.remove("warn");
@@ -2937,6 +3387,7 @@ $("handoff-go").addEventListener("click", async () => {
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage();
   renderPillage();
+  renderDamage(); // the Damage tab shows the taken-over pillage's score
   $("handoff-take-panel").hidden = true;
   $<HTMLTextAreaElement>("handoff-paste").value = "";
   $("pay-status").textContent = `Took over ${handoffIn.from}'s pillage. Pirates they paid show as Paid.${rulesProblem ? ` ${rulesProblem}` : ""}`;
@@ -2969,10 +3420,16 @@ window.addEventListener("resize", () => { if (settings.layout === "auto") render
 
 // Clicks from the enemy window (Split layout), passed on by the native side.
 void listen<string>("damage-action-json", (e) => {
-  let msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom" };
+  let msg: DamageAction | { type: "hello" } | { type: "toggleStats"; side: Side } | { type: "noRoom"; detail?: unknown };
   try { msg = JSON.parse(e.payload); } catch { return; }
-  if (msg.type === "noRoom") { splitNoRoom = true; renderDamage(); return; }
+  if (msg.type === "noRoom") {
+    noteError("enemy window", `no room beside the game: ${typeof msg.detail === "string" ? msg.detail.slice(0, 160) : "?"}`);
+    splitNoRoom = true;
+    renderDamage();
+    return;
+  }
   if (msg.type === "hello") {
+    lastBroadcast = ""; // a new enemy window: send everything again, changed or not
     if (enemyHelloTimer) { clearTimeout(enemyHelloTimer); enemyHelloTimer = null; }
     broadcast();
   } else if (msg.type === "toggleStats") toggleStats(msg.side);
@@ -2992,9 +3449,15 @@ layoutSelect.addEventListener("change", () => {
   enemyClosedByUser = false;
   renderDamage();
 });
-$("reset-btn").addEventListener("click", () => { damage = newDamage(damage); damageChanged(false); });
-$("reset-score-btn").addEventListener("click", () => {
+// Reset can't be undone, so it asks first when there's something to lose (one click in the ⋯ menu
+// used to wipe a whole battle).
+$("reset-btn").addEventListener("click", async () => {
+  if (damage.events.length && !(await confirm(`Reset the damage counter? This clears ${damage.events.length} ${damage.events.length === 1 ? "hit" : "hits"} and can't be undone.`, { title: "Reset damage", kind: "warning" }))) return;
+  damage = newDamage(damage); damageChanged(false);
+});
+$("reset-score-btn").addEventListener("click", async () => {
   const sc = score();
+  if ((sc.wins || sc.losses) && !(await confirm(`Reset the score (${sc.wins} won, ${sc.losses} lost) to 0 – 0? This can't be undone.`, { title: "Reset score", kind: "warning" }))) return;
   fixScore(tracker.pillage, "wins", -sc.wins);
   fixScore(tracker.pillage, "losses", -sc.losses);
   savePillage();
@@ -3030,9 +3493,10 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 }
 
 // Modes, hunt, history, away, skills, tabs
-for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button")) {
+for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
+for (const id of ["mode-more", "roadmap-btn"]) $(id).addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
 $("sync-seg").addEventListener("click", () => { syncKind = "segment"; renderHunt(); });
@@ -3048,8 +3512,11 @@ $("hunt-started").addEventListener("click", () => {
   saveHunt();
   renderHunt();
 });
-$("paycard-pay").addEventListener("click", () => { if (hunt.pending !== null) void payGunners(hunt.pending, true); });
-$("paycard-skip").addEventListener("click", () => { if (hunt.pending !== null) skipSegment(hunt.pending); });
+$("paycard-pay").addEventListener("click", () => { if (huntBonus) void payBonus(true); else if (hunt.pending !== null) void payGunners(hunt.pending, true); });
+$("paycard-skip").addEventListener("click", () => {
+  if (huntBonus) { if (payingGunners) return; huntBonus = null; saveHuntBonus(); $("paycard-status").textContent = ""; renderHunt(); return; }
+  if (hunt.pending !== null) skipSegment(hunt.pending);
+});
 const addGunner = () => {
   const n = $<HTMLInputElement>("gunner-add").value.trim();
   if (!/^[A-Za-z]+(?:-(?:East|West))?$/.test(n)) return;
@@ -3062,17 +3529,25 @@ const addGunner = () => {
 $("gunner-add-btn").addEventListener("click", addGunner);
 $("gunner-add").addEventListener("focus", () => renderGunnerNames()); // names seen since the list was drawn
 $("gunner-add").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") addGunner(); });
-$<HTMLSelectElement>("gunner-amount").addEventListener("change", (e) => {
-  const v = (e.target as HTMLSelectElement).value;
-  if (v !== "custom") hunt.amount = Number(v);
-  $("gunner-custom-row").hidden = v !== "custom";
-  saveHunt();
-  renderHunt();
-});
-$<HTMLInputElement>("gunner-custom").addEventListener("change", (e) => {
+// Gunner pay rules: per segment or fixed, typed amounts within the limits
+for (const mode of ["segment", "fixed"] as const) {
+  $(`gmode-${mode}`).addEventListener("click", () => { hunt.payMode = mode; saveHunt(); renderHunt(); });
+}
+for (const [id, mode] of [["gunner-amount", "segment"], ["gunner-fixed", "fixed"]] as const) {
+  const input = $<HTMLInputElement>(id);
+  input.addEventListener("change", () => {
+    const r = gunnerAmount(input.value, mode, allowHigherPay);
+    if (r) { if (mode === "segment") hunt.amount = r.value; else hunt.fixed = r.value; saveHunt(); }
+    renderGunnerPayRules(r?.clamped ?? false, !r);
+  });
+  input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") input.blur(); });
+}
+$<HTMLInputElement>("gunner-min").addEventListener("change", (e) => {
   const v = Math.floor(Number((e.target as HTMLInputElement).value));
-  if (v > 0) { hunt.amount = v; saveHunt(); renderHunt(); }
+  if (v >= 1 && v <= 99) { hunt.minSegments = v; saveHunt(); }
+  renderGunnerPayRules();
 });
+$<HTMLInputElement>("g-allow-higher").addEventListener("change", (ev) => void setAllowHigherPay(ev.currentTarget as HTMLInputElement));
 $<HTMLInputElement>("gunner-auto").addEventListener("change", (e) => { hunt.auto = (e.target as HTMLInputElement).checked; saveHunt(); });
 $("hunt-end").addEventListener("click", async () => {
   if (!(await confirm("End this hunt? It's added to History and the segment clock stops.", { title: "End hunt", kind: "info" }))) return;
@@ -3099,7 +3574,7 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-showtab]"))
   box.addEventListener("change", () => { settings.showTabs = { ...settings.showTabs, [key]: box.checked }; applyMode(); });
 }
 setInterval(huntTick, 1000);
-setInterval(() => void lookupNextSkill(), 2500);
+setInterval(() => void lookupNextSkill(), 6000);
 setInterval(() => void checkAway(), 20_000);
 
 // Game log: find again, choose by hand, or back to automatic
@@ -3147,7 +3622,7 @@ $("fw-test").addEventListener("click", async () => {
   if (fw.consent === null && !(await askConsent())) return;
   if (fw.consent === null) { fw.consent = Date.now(); saveFw(); }
   fwStatus = "Sending a test…"; renderForward();
-  if (await sendLines(["🧪 Test from IC's Voyage Tools: Discord DMs work."])) { fwStatus = "Test sent: check your Discord DMs."; renderForward(); }
+  if (await sendLines(["🧪 Test from Barnacle: Discord DMs work."])) { fwStatus = "Test sent: check your Discord DMs."; renderForward(); }
 });
 setInterval(() => void checkIdle(), 10_000);
 setInterval(() => void flushForward(), 8_000);
@@ -3184,7 +3659,7 @@ function renderGuide() {
     case "welcome":
       $("guide-title").textContent = "Welcome aboard";
       body.replaceChildren(
-        el("p", { textContent: "IC's Voyage Tools helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
+        el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about two minutes." }));
       break;
     case "chatlog": {
@@ -3280,6 +3755,21 @@ $("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] ===
 $("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
 $("guide-skip").addEventListener("click", closeGuide);
 $("guide-btn").addEventListener("click", () => openGuide());
+$("status-dot").addEventListener("click", () => showTab("settings"));
+// Settings: a row of jump links, one per group, so the long tab is one click from any group.
+$("settings-jump").replaceChildren(...Array.from(document.querySelectorAll<HTMLElement>("#tab-settings h2.group-title")).map((h) => {
+  const b = el("button", { className: "jump", textContent: (h.firstChild?.textContent ?? "").trim() });
+  b.addEventListener("click", () => h.scrollIntoView({ block: "start", behavior: "smooth" }));
+  return b;
+}));
+// Settings tips: hidden by default to keep the cards short (safety notes and status messages always show).
+{
+  const tips = $<HTMLInputElement>("show-tips");
+  const apply = () => document.body.classList.toggle("show-tips", tips.checked);
+  tips.checked = localStorage.getItem("ivt_show_tips") === "1";
+  apply();
+  tips.addEventListener("change", () => { localStorage.setItem("ivt_show_tips", tips.checked ? "1" : "0"); apply(); });
+}
 setInterval(() => { if (!$("guide").hidden) renderGuide(); }, 2000); // shows things working as they happen
 // New users only: never set up, and the guide not seen before
 if (!localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();
@@ -3316,7 +3806,7 @@ $<HTMLSelectElement>("follow").addEventListener("change", (e) => {
 $("diag-btn").addEventListener("click", async () => {
   const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
   const lines = [
-    `IC's Voyage Tools ${await getVersion().catch(() => "?")}`,
+    `Barnacle ${await getVersion().catch(() => "?")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,
@@ -3340,6 +3830,23 @@ $("diag-btn").addEventListener("click", async () => {
 let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutMap());
 const shortcutErrors: Record<string, string> = {};
 let recording: string | null = null;
+
+/** "Ctrl+Alt+Shift+Digit1" → "Ctrl Alt ⇧1", shown on the hit buttons while shortcuts are on. */
+const shortKeys = (keys: string) => keys.split("+").map((k) => k === "Shift" ? "⇧" : k.replace(/^Digit|^Key|^Numpad/, "")).join(" ").replace("⇧ ", "⇧");
+/** Show each hit button's keyboard shortcut on it, so officers learn them by using the app. */
+function markShortcutKeys() {
+  for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-key]"))) b.removeAttribute("data-key");
+  if (!settings.shortcutsOn) return;
+  for (const def of SHORTCUTS) {
+    const keys = shortcutMap[def.id];
+    const a = def.action as { type: string; side?: string; kind?: string; count?: number };
+    if (!keys || a.type !== "hit" || shortcutErrors[def.id]) continue;
+    const icon = a.kind === "shot" ? `shot${a.count}` : a.kind!;
+    const sel = a.kind === "ram" ? `.cmp-btn.ram${a.side === "us" ? "" : ".none"}, #card-${a.side} .act[data-icon="ram"]`
+      : `.cmp-btn.${a.side}[data-icon="${icon}"], #card-${a.side} .act[data-icon="${icon}"]`;
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>(sel))) b.dataset.key = shortKeys(keys);
+  }
+}
 
 async function registerShortcuts() {
   await unregisterAll().catch(() => {});
@@ -3378,6 +3885,7 @@ function renderShortcuts() {
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
+  markShortcutKeys();
 }
 
 function startRecording(id: string) {
@@ -3435,3 +3943,20 @@ setInterval(renderStatus, 30_000);
 setInterval(checkUnconfirmedPlanks, 3000);
 void registerShortcuts();
 void setupUpdates();
+
+/** First run, and again whenever TERMS_VERSION goes up. Saying no closes Barnacle. */
+function showTerms() {
+  if (termsAccepted()) return;
+  const box = $("terms");
+  box.hidden = false;
+  $("terms-yes").focus();
+  $("terms-read").onclick = () => void openUrl(help("terms"));
+  $("terms-privacy").onclick = () => void openUrl(help("privacy"));
+  $("terms-yes").onclick = () => { localStorage.setItem("ivt_terms_version", TERMS_VERSION); box.hidden = true; };
+  $("terms-no").onclick = () => void exit(0);
+}
+showTerms();
+
+// Start-up is done: Barney's coffee note may show now (if one is due)
+coffeeReady = true;
+renderCoffee();

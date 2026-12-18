@@ -6,7 +6,8 @@ export interface World {
   files?: Record<string, string>; // chat log path → contents
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
-  showGuide?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
+  showGuide?: boolean;
+  showTerms?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
@@ -25,6 +26,7 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
+      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "1"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
           entries: w.blocklist.map((e) => ({ ...e, addedBy: "Tester", addedAt: 0 })) }));
@@ -89,6 +91,13 @@ export async function fakeNative(page: Page, world: World) {
             const L: FakeList[] = (g.__lists ??= JSON.parse(JSON.stringify(w.sharedLists ?? [])));
             const body = a.json ? JSON.parse(a.json) : {};
             const reply = (status: number, data?: unknown, etag: string | null = null) => ({ status, body: data === undefined ? "" : JSON.stringify(data), etag });
+            if (g.__banned) return reply(403, { error: "banned" }); // 1.6.0: an account banned under the terms
+            if (a.path.startsWith("/api/handoff")) { // 1.6.0: short hand-off codes
+              const H: Record<string, string> = (g.__handoffs ??= {});
+              if (a.method === "POST") { if (!a.token) return reply(401, { error: "Sign in" }); H["K7Q2M9XD"] = body.code; return reply(200, { ok: true, id: "BRN-K7Q2-M9XD" }); }
+              const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
+              return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
+            }
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
             const [, , id, what] = parts;
             const meta = (l: FakeList) => ({ id: l.id, name: l.name, owner: l.owner, role: l.role, showReasons: l.showReasons, entries: l.entries.length, members: l.members.length, version: l.version, ...(l.role === "owner" ? { invite: l.invite } : {}) });
@@ -117,6 +126,11 @@ export async function fakeNative(page: Page, world: World) {
             }
             const l = find(id);
             if (!l) return reply(404, { error: "That list doesn't exist." });
+            if (what === "report" && a.method === "POST") {
+              const already = (g.__reports ??= []).some((r: any) => r.id === id);
+              g.__reports.push({ id, note: body.note });
+              return reply(200, already ? { ok: true, already: true } : { ok: true });
+            }
             if (!what && a.method === "GET") {
               const etag = `"v${l.version}"`;
               if (a.etag === etag) return reply(304, undefined, etag);
@@ -177,7 +191,7 @@ export async function fakeNative(page: Page, world: World) {
             (g.__dms ??= []).push(JSON.parse(a.json).lines);
             return g.__notifyReply ?? { status: 200, body: JSON.stringify({ ok: true, sent: JSON.parse(a.json).lines.length }) };
           }
-          case "dock_to_client": return "docked";
+          case "dock_to_client": return g.__dockStatus ?? "docked"; // a test can say "none" (game closed)
           case "idle_seconds": return g.__idle ?? 5; // seconds since the last key or click (5: present, not typing)
           case "client_in_front": return g.__front ?? true;
           // The game window in front: the first one open, unless a test brings another forward
@@ -188,8 +202,11 @@ export async function fakeNative(page: Page, world: World) {
             return page;
           }
           case "plugin:app|version": return "1.0.0";
-          case "plugin:dialog|message": return "Ok"; // the person clicks OK on confirm dialogs
+          case "plugin:dialog|message": // the person clicks OK on confirm dialogs (or Cancel when __dialog says so)
+            { const custom = a?.buttons?.OkCancelCustom ?? (a?.buttons?.ok ? [a.buttons.ok, a.buttons.cancel] : null);
+              return g.__dialog === "cancel" ? (custom?.[1] ?? "Cancel") : (custom?.[0] ?? "Ok"); }
           case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
+          case "start_login_listener": return 5123; // sign-in: the app's temporary local port
           default: return null;
         }
       },

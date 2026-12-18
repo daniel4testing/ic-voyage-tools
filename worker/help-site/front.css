@@ -1,0 +1,57 @@
+/* barnacle.here's front page, in the app's 1.6 look; help.css (same tokens) underneath */
+body.front main { max-width: 64rem; }
+body.front footer { max-width: 64rem; }
+.bar .top { margin-left: auto; display: flex; gap: 1.2rem; font-size: 0.95rem; }
+.bar .top a { color: var(--sage-2); text-decoration: none; font-weight: 700; }
+.bar .top a:hover { color: var(--sun); }
+.hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; align-items: center; padding: 2.4rem 0 1.6rem; }
+.kicker { color: var(--salt); font: 1.15rem var(--head); margin: 0; }
+.hero h1 { font-size: 3.4rem; margin: 0.1rem 0 0.6rem; color: var(--sun); }
+.lead { font-size: 1.1rem; max-width: 34rem; }
+.cta { display: flex; flex-wrap: wrap; gap: 0.7rem; margin: 1.4rem 0 0.6rem; }
+.hero-art { display: flex; justify-content: center; }
+.hero-art .barney { width: 100%; max-width: 21rem; height: auto; filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45)); }
+.features { display: grid; gap: 1.2rem; margin: 1.4rem 0; }
+.feature { display: grid; grid-template-columns: 15rem 1fr; gap: 1.6rem; align-items: center; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; padding: 1.2rem; }
+.feature:nth-child(even) { grid-template-columns: 1fr 15rem; }
+.feature:nth-child(even) img { order: 2; }
+.feature img { width: 100%; height: auto; margin: 0; border: 2px solid var(--gold); box-shadow: 0 0 0 1px var(--edge), 0 12px 28px rgba(0, 0, 0, 0.4); border-radius: 8px; }
+.feature h2, .also h2, .start h2, .fair h2 { border-top: 0; margin-top: 0; padding-top: 0; }
+.feature h2 { font-size: 1.6rem; }
+.feature p { margin: 0.5rem 0; }
+.also, .start { margin: 2.4rem 0; }
+.also ul { padding-left: 1.2rem; }
+.steps { list-style: none; counter-reset: step; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
+.steps li { counter-increment: step; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.steps li::before { content: counter(step); font: 2rem/1 var(--head); color: var(--yellow); }
+.steps b { font: 1.1rem var(--head); }
+.steps span { color: var(--salt); font-size: 0.95rem; flex: 1; }
+.fair { margin: 2.4rem 0; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; padding: 1rem 1.3rem; }
+.links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; margin: 2.4rem 0 1rem; }
+.card { display: flex; flex-direction: column; gap: 0.3rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; padding: 0.9rem 1rem; text-decoration: none; color: var(--parchment); }
+.card:hover { border-color: var(--brass); }
+.card b { font: 1.15rem var(--head); color: var(--parchment); }
+.card span { color: var(--salt); font-size: 0.92rem; }
+.bar .top a.nav-coffee { color: var(--navy); background: var(--brass); padding: 0.15rem 0.75rem; border-radius: 14px; box-shadow: 0 0 0 1px var(--edge); }
+.bar .top a.nav-coffee:hover { color: var(--navy); filter: brightness(1.08); }
+.coffee { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1.6rem; align-items: center; margin: 2.4rem 0; padding: 1.3rem 1.6rem;
+  background: linear-gradient(100deg, #24485c, var(--deck) 55%); border: 2px solid var(--gold); box-shadow: 0 0 0 1px var(--edge), 0 14px 30px rgba(0, 0, 0, 0.35); border-radius: 10px; }
+.coffee h2 { border-top: 0; margin: 0 0 0.4rem; padding-top: 0; font-size: 1.7rem; color: var(--sun); }
+.coffee p { margin: 0.3rem 0; }
+.coffee-cta { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; text-align: center; }
+.coffee-cta .button { font-size: 1.1rem; padding: 0.75rem 1.4rem; white-space: nowrap; }
+@media (max-width: 52rem) {
+  .hero { grid-template-columns: 1fr; padding-top: 1.2rem; }
+  .hero-art { order: -1; }
+  .hero-art .barney { max-width: 12rem; }
+  .hero h1 { font-size: 2.6rem; }
+  .feature, .feature:nth-child(even) { grid-template-columns: 1fr; }
+  .feature:nth-child(even) img { order: 0; }
+  .feature img { max-width: 18rem; justify-self: center; }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .links { grid-template-columns: 1fr; }
+  .coffee { grid-template-columns: 8rem 1fr; }
+  .coffee-cta { grid-column: 1 / -1; }
+  .bar .top a.nav-coffee { display: none; }
+}
+@media (max-width: 30rem) { .steps, .links { grid-template-columns: 1fr; } .bar .top { gap: 0.8rem; } .brand { font-size: 1.1rem; } .coffee { grid-template-columns: 1fr; text-align: center; padding: 1.1rem; } .coffee-face { width: 9rem; margin: 0 auto; } }
