@@ -18,4 +18,14 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 
 "In progress" means it's being built now. "Planned" means it's designed but work hasn't started. "Exploring" means we're checking it can work well before promising it. There are no dates yet: each one ships when it works properly in real play.
 
+## Considered, but not planned
+
+Ideas players have suggested that Barnacle can't do well, and why. If something changes (the game logs more, say), they can come back.
+
+| Idea | Why not |
+|---|---|
+| **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log doesn't say when a brigand is knocked out, or even which one was hit: a greedy line only names the enemy ship. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
+| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank` and `/vessel`, as the game's rules for helper tools allow. |
+| **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
+
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).
