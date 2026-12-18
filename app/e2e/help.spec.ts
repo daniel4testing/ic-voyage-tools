@@ -1,4 +1,4 @@
-// 1.5.3: Help at the top and the little ? next to features open the help site in the browser.
+// 1.5.3 (1.6.0: the help index moved to /help): Help at the top and the little ? next to features open the help site in the browser.
 import { expect, test } from "@playwright/test";
 import { PENGYBR, calls, fakeNative } from "./fake-native";
 
@@ -11,7 +11,7 @@ test("Help at the top opens the help home", async ({ page }) => {
   await page.click("#top-help");
   await page.click('.tabs [data-tab="settings"]');
   await page.click("#help-btn");
-  expect(await opened(page)).toEqual(["https://barnacle.here/", "https://barnacle.here/"]);
+  expect(await opened(page)).toEqual(["https://barnacle.here/help", "https://barnacle.here/help"]);
 });
 
 test("each ? opens its own page and section", async ({ page }) => {
