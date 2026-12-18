@@ -116,6 +116,12 @@ export async function fakeNative(page: Page, world: World) {
               for (const l of L) if (l.joined && l.role === "owner" && !l.owner) l.owner = body.pirate;
               return reply(200, { ok: true, pirate: body.pirate });
             }
+            if (id === "check" && a.method === "POST") { // 1.6.1: one check for all your lists
+              if (g.__noCheck) return reply(404, { error: "Not found" }); // a server from before 1.6.1
+              const out: Record<string, string> = {};
+              for (const [i, tag] of Object.entries(body.lists ?? {})) { const x = find(i); out[i] = !x ? "gone" : `"v${x.version}"` === tag ? "same" : "changed"; }
+              return reply(200, { lists: out });
+            }
             if (id === "join") {
               (g.__joins ??= []).push(body);
               const code = String(body.invite).split("/l/").pop();
