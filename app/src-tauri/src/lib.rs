@@ -204,6 +204,13 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     Ok(body.chars().take(400_000).collect())
 }
 
+/// What the Worker answered: its HTTP status and body, for the app to read.
+#[derive(Serialize)]
+struct ChangeResponse {
+    status: u16,
+    body: String,
+}
+
 /// Sends a batch of chat lines the officer chose to forward to the Worker, which DMs them to the
 /// officer on Discord (and stores nothing). Only an https address ending in /api/notify is accepted.
 #[tauri::command]
