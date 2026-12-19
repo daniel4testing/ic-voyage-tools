@@ -49,7 +49,7 @@ test("top basher bonus in the pay rules", async ({ page }) => {
   await expect(page.locator("#greedy-rows tr").nth(1)).toContainText("5,000");
 });
 
-test("tabs switch by themselves: Damage when a battle starts, Pillage 5 s after the grapple", async ({ page }) => {
+test("tabs switch by themselves: Damage when a battle starts, Pillage 10 s after the grapple", async ({ page }) => {
   await page.clock.install();
   await fakeNative(page, base);
   await page.goto("/");
@@ -59,9 +59,9 @@ test("tabs switch by themselves: Damage when a battle starts, Pillage 5 s after 
   await page.clock.runFor(1500);
   await expect(page.locator('.tabs [data-tab="damage"]')).toHaveAttribute("aria-selected", "true");
   await append(page, CHAT, "[19:08:00] Hot Carp has grappled Slow Lamprey. A melee breaks out between the crews!\n");
-  await page.clock.runFor(3000);
-  await expect(page.locator('.tabs [data-tab="damage"]')).toHaveAttribute("aria-selected", "true"); // not yet
-  await page.clock.runFor(3500);
+  await page.clock.runFor(7000);
+  await expect(page.locator('.tabs [data-tab="damage"]')).toHaveAttribute("aria-selected", "true"); // not yet: time to fill in the report
+  await page.clock.runFor(4500);
   await expect(page.locator('.tabs [data-tab="pillage"]')).toHaveAttribute("aria-selected", "true");
   // Never pulled out of Settings, and it can be turned off
   await page.click('.tabs [data-tab="settings"]');

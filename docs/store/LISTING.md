@@ -66,6 +66,6 @@ Testing without the game: the app opens and all tabs and settings can be explore
 
 Buy Barney a coffee: now and then, when nothing is happening, the app shows a small note asking for an optional donation. Its button only opens https://buymeacoffee.com/barnacledev in the browser; no payment happens inside the app, nothing is unlocked by paying, and the switch in Settings › Updates & help › Support Barnacle turns the notes off.
 
-Blockade warnings (1.6.5): the app reads the game's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm) a few times a day; nothing is sent.
+Blockade warnings (1.6.5): the app reads the game's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm) a few times a day, and about every minute while a blockade on the player's ocean is being played; nothing is sent.
 
 runFullTrust is needed because it's a desktop app that reads the game's log files and types into the game window. It doesn't install drivers or services, and has no background tasks after it's closed. Source code: https://github.com/daniel4testing/ic-voyage-tools

@@ -209,7 +209,7 @@ export async function fakeNative(page: Page, world: World) {
             return page;
           }
           case "fetch_blockades": { // 1.6.5
-            const json = (w.blockades ?? {})[String(a.ocean).toLowerCase()];
+            const json = (g.__blockades ?? w.blockades ?? {})[String(a.ocean).toLowerCase()]; // a test can swap the list in
             if (json === undefined) throw new Error("Yoweb answered 404");
             return json;
           }

@@ -32,7 +32,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
-import { dmLine, dueGroups, gameClock, hasBlockades, headline, JOBBING_LEAD_MS, nextCheckIn, parseBlockades, type Blockade, type BlockadeGroup } from "./blockades";
+import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, roundsScore, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
@@ -2476,7 +2476,7 @@ async function readLog() {
         }
         case "melee":
           // Grappled: after a moment, show the Pillage tab to watch the greedies come in
-          if (!catchingUp) autoTab("pillage", 5000);
+          if (!catchingUp) autoTab("pillage", 10_000);
           break;
         case "planked":
           dropSeenGunner(event.pirate);
@@ -2834,16 +2834,21 @@ setInterval(() => {
 
 // ---------- Blockade warnings (1.6.5) ----------
 // The game's public blockade list for your ocean (read a few times a day by the native side; nothing about the
-// player is sent). A card 35 minutes before each blockade starts, 5 minutes before jobbing opens; blockades that
-// start together share one card. No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
+// player is sent; read every minute or so while a blockade on your ocean is being played). A card 35 minutes before
+// each blockade starts, 5 minutes before jobbing opens; blockades that start together share one card. Once they start,
+// the card stays with the round, breaks and score until they're over. Times are the computer's own clock.
+// No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
 
 let blockadeList: Blockade[] = [];
 let blockadeOcean: string | null = null;
 let blockadeNextAt = 0;
 let blockadeBusy = false;
 let blockadeShown: string | null = null; // the group on the card now
+let blockadeShownKeys: string[] = [];     // the groups it covers (several blockades being played at once share it)
 const blockadeClosed = new Set<string>(load<string[]>("ivt_blockade_closed", []));
 let blockadeSmall = load<boolean>("ivt_blockade_small", false);
+// Each blockade's first-round start, by id, seen before it began (during a blockade the list gives the next round's)
+const blockadeStarts = new Map<number, number>(load<[number, number][]>("ivt_blockade_starts", []));
 
 async function refreshBlockades(force = false) {
   const ocean = currentOcean();
@@ -2852,12 +2857,15 @@ async function refreshBlockades(force = false) {
   blockadeBusy = true;
   try {
     const body = await invoke<string>("fetch_blockades", { ocean });
-    blockadeList = parseBlockades(body);
+    blockadeList = parseBlockades(body, blockadeStarts);
+    rememberStarts(blockadeList, blockadeStarts);
+    save("ivt_blockade_starts", [...blockadeStarts].slice(-60));
     blockadeOcean = ocean;
-    blockadeNextAt = Date.now() + nextCheckIn(Date.now());
+    blockadeNextAt = Date.now() + nextCheckIn(Date.now(), blockadeList);
   } catch (e) {
     noteError("blockades", String(e).slice(0, 80));
-    blockadeNextAt = Date.now() + 15 * 60_000; // try again soon; the last list stays
+    // try again soon (sooner while a blockade is on); the last list stays
+    blockadeNextAt = Date.now() + Math.max(2 * 60_000, Math.min(15 * 60_000, nextCheckIn(Date.now(), blockadeList)));
   } finally {
     blockadeBusy = false;
   }
@@ -2868,28 +2876,46 @@ function sideBox(name: string, attacker: boolean, king: boolean) {
   return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}`, textContent: name });
 }
 
+/** The expanded card's live line: "Round 2 under way · rounds won 1–0 · this round's points 340–120" (attacker first). */
+function blockadeScore(b: Blockade) {
+  const rounds = el("b", { textContent: roundsScore(b) });
+  if (b.phase === "round") return el("p", { className: "bk-score" }, `Round ${b.round} under way · rounds won `, rounds,
+    " · points ", el("b", { textContent: `${b.attackerPoints}–${b.defenderPoints}` }));
+  if (b.phase === "break") return el("p", { className: "bk-score" }, "Break between rounds",
+    ...(b.next > Date.now() ? [" · next round at ", el("b", { textContent: localClock(b.next) })] : []), " · rounds won ", rounds);
+  const won = winnerOf(b);
+  return el("p", { className: "bk-score" }, won ? `Over: ${won} won ` : "Over · rounds ", rounds);
+}
+
 function renderBlockades() {
   const card = document.getElementById("blockade-card");
   if (!card) return;
   const ocean = blockadeOcean ?? "";
   const now = Date.now();
-  const g: BlockadeGroup | undefined = settings.blockadeWarnings && blockadeOcean === currentOcean() ? dueGroups(blockadeList, ocean, now, blockadeClosed)[0] : undefined;
-  if (!g) { card.hidden = true; blockadeShown = null; return; }
-  const fresh = blockadeShown !== g.key;
+  const g = settings.blockadeWarnings && blockadeOcean === currentOcean() ? cardGroup(dueGroups(blockadeList, ocean, now, blockadeClosed)) : undefined;
+  if (!g) { card.hidden = true; blockadeShown = null; blockadeShownKeys = []; return; }
+  // A new warning, or the first look at blockades already on; not a live card gaining or losing a blockade
+  const fresh = blockadeShown !== g.key && !(isLive(g) && blockadeShownKeys.some((k) => g.keys.includes(k)));
   blockadeShown = g.key;
+  blockadeShownKeys = g.keys;
   card.hidden = false;
   card.classList.toggle("small", blockadeSmall);
   $("bk-size").textContent = blockadeSmall ? "▸" : "▾";
   $("bk-size").title = blockadeSmall ? "Show more" : "Show less";
   $("bk-size").setAttribute("aria-label", $("bk-size").title);
   $("bk-title").textContent = headline(g, now);
-  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: "bk-item" },
-    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
+  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: `bk-item bk-${b.phase}` },
+    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island }),
+      ...(b.phase === "pending" ? [] : [el("span", { className: "bk-short", textContent: shortStatus(b) })])),
     el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
       el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
-      sideBox(b.defender, false, b.defenderKing)))));
-  $("bk-meta").replaceChildren("Jobbing opens at ", el("b", { textContent: gameClock(g.start - JOBBING_LEAD_MS) }),
-    `, the first round starts at `, el("b", { textContent: gameClock(g.start) }), " game time.");
+      sideBox(b.defender, false, b.defenderKing)),
+    ...(b.phase === "pending" ? [] : [blockadeScore(b)]))));
+  $("bk-meta").replaceChildren(...(isLive(g)
+    ? ["Rounds and points from the game's blockade page, checked every minute during a round."]
+    : ["Jobbing opens at ", el("b", { textContent: localClock(g.start - JOBBING_LEAD_MS) }),
+      `, the first round starts at `, el("b", { textContent: localClock(g.start) }), " (your time)."]));
+  // A card first seen once the blockades are already on (the app opened mid-blockade) appears quietly
   if (fresh) {
     const art = $("bk-art");
     art.innerHTML = BARNEY_WAR_CANNON;
@@ -2899,15 +2925,17 @@ function renderBlockades() {
     setTimeout(() => card.classList.remove("bk-play"), 2600);
     // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
     const list = g.blockades.map(dmLine);
-    if (settings.sound) playWarning();
-    for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)} game time`);
-    if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)}, first round at ${gameClock(g.start)} game time.`);
+    if (!isLive(g) && now < g.start) {
+      if (settings.sound) playWarning();
+      for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}`);
+      if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}, first round at ${localClock(g.start)} (your time).`);
+    }
   }
 }
 
 $("bk-size").addEventListener("click", () => { blockadeSmall = !blockadeSmall; save("ivt_blockade_small", blockadeSmall); renderBlockades(); });
 $("bk-close").addEventListener("click", () => {
-  if (blockadeShown) blockadeClosed.add(blockadeShown);
+  for (const k of blockadeShownKeys) blockadeClosed.add(k);
   // keep only the last few closed keys
   save("ivt_blockade_closed", [...blockadeClosed].slice(-30));
   renderBlockades();

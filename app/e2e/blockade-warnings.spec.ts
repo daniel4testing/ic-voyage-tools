@@ -5,12 +5,16 @@ import { readFileSync } from "node:fs";
 import { PENGYBR, calls, fakeNative } from "./fake-native";
 
 const EMERALD = readFileSync(new URL("../test/fixtures/blockades-emerald-2026-12-18.json", import.meta.url), "utf8");
+// The real list taken mid-blockade, Dec 19 at 21:48 UTC: Bowditch, Caravanserai and Kasidim in their first round
+const LIVE = readFileSync(new URL("../test/fixtures/blockades-emerald-2026-12-19-live.json", import.meta.url), "utf8");
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = (extra = {}) => ({ windows: [PENGYBR], blockades: { emerald: EMERALD }, files: { [CHAT]: "[17:00:00] Going aboard the Hot Carp...\n" },
   settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1" }, ...extra });
 const card = (page: any) => page.locator("#blockade-card");
+// Times are shown on the computer's own clock: here, a PC in Brazil
+test.use({ timezoneId: "America/Sao_Paulo", locale: "en-GB" });
 
-test("one card for the three blockades starting together, 35 minutes before; gone once they start", async ({ page }) => {
+test("one card for the three blockades starting together, 35 minutes before; stays with the rounds and score once they start", async ({ page }) => {
   await page.clock.install({ time: Date.parse("2026-12-19T20:54:30Z") });
   await fakeNative(page, world());
   await page.goto("/");
@@ -19,11 +23,25 @@ test("one card for the three blockades starting together, 35 minutes before; gon
   await expect(page.locator("#bk-title")).toHaveText("3 blockades: jobbing opens in 5 minutes");
   await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Bowditch Island", "Caravanserai Island", "Kasidim Island"]);
   await expect(page.locator("#bk-list .bk-att").first()).toHaveText("Just Good Business");
-  await expect(page.locator("#bk-meta")).toContainText("Jobbing opens at 13:00, the first round starts at 13:30 game time.");
+  await expect(page.locator("#bk-meta")).toContainText("Jobbing opens at 18:00, the first round starts at 18:30 (your time)."); // the PC's clock (Brazil here)
   await expect(page.locator("#bk-art svg.bn-war")).toHaveCount(1);
   await page.clock.runFor(10 * 60_000); // jobbing is open now
   await expect(page.locator("#bk-title")).toContainText("jobbing is open, they start in");
-  await page.clock.runFor(25 * 60_000); // they've started
+  await page.clock.runFor(25 * 60_000); // they've started; the list shows them live
+  await page.evaluate((live) => { (window as any).__blockades = { emerald: live }; }, LIVE);
+  await page.clock.runFor(3 * 60_000);
+  await expect(card(page)).toBeVisible();
+  // every blockade being played on the ocean shares the card: the two from 20:00 UTC (second round) and these three
+  await expect(page.locator("#bk-title")).toHaveText("5 blockades under way");
+  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Blackthorpe Island", "Kakraphoon Island", "Bowditch Island", "Caravanserai Island", "Kasidim Island"]);
+  await expect(page.locator("#bk-meta")).toContainText("checked every minute");
+  await expect(page.locator("#bk-list .bk-score").last()).toHaveText("Round 1 under way · rounds won 0–0 · points 106–0"); // Kasidim
+  await page.click("#bk-size"); // collapsed: just the round and the rounds won
+  await expect(page.locator("#bk-list .bk-short")).toHaveText(["Round 2 · 0–1", "Round 2 · 1–0", "Round 1 · 0–0", "Round 1 · 0–0", "Round 1 · 0–0"]);
+  await expect(page.locator("#bk-list .bk-score").first()).toBeHidden();
+  // over: the card goes away by itself
+  await page.evaluate(() => { (window as any).__blockades = { emerald: JSON.stringify({ blockades: [] }) }; });
+  await page.clock.runFor(2 * 60_000);
   await expect(card(page)).toBeHidden();
   expect((await calls(page, "fetch_blockades")).every((c: any) => c.ocean === "Emerald")).toBe(true);
 });

@@ -1,0 +1,547 @@
+{
+  "generatedAt": 1797716882308,
+  "blockades": [
+    {
+      "blockadeId": 9140,
+      "island": "Cryo Island",
+      "islandId": 89,
+      "event": true,
+      "state": "completed",
+      "round": -1,
+      "roundStarted": false,
+      "roundTime": 1797478603605,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": 0,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10005542,
+          "name": "Sticky Rubber Duckies",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 7,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10006868,
+          "name": "See it - Say it - Sorted",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9141,
+      "island": "Saiph Island",
+      "islandId": 28,
+      "event": true,
+      "state": "completed",
+      "round": -1,
+      "roundStarted": false,
+      "roundTime": 1797514435614,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": 0,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10007105,
+          "name": "High Spirits",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 7,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10005542,
+          "name": "Sticky Rubber Duckies",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 2,
+          "flagId": 10006868,
+          "name": "See it - Say it - Sorted",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9142,
+      "island": "Cryo Island",
+      "islandId": 89,
+      "event": true,
+      "state": "completed",
+      "round": -1,
+      "roundStarted": false,
+      "roundTime": 1797532167610,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": 0,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10005542,
+          "name": "Sticky Rubber Duckies",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 7,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10005875,
+          "name": "Muffin Madness",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 2,
+          "flagId": 10007084,
+          "name": "Do Not Reply",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9143,
+      "island": "Cryo Island",
+      "islandId": 89,
+      "event": true,
+      "state": "completed",
+      "round": -1,
+      "roundStarted": false,
+      "roundTime": 1797622112827,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": 0,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10005542,
+          "name": "Sticky Rubber Duckies",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 7,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9144,
+      "island": "Kiwara Island",
+      "islandId": 69,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797721200000,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10006048,
+          "name": "No Strings Attached",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10000600,
+          "name": "Fleet of his Imperial Scaled Highness",
+          "role": "brigand_king",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "kingPower": 6,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9145,
+      "island": "Kasidim Island",
+      "islandId": 68,
+      "event": false,
+      "state": "active",
+      "round": 0,
+      "roundStarted": true,
+      "roundTime": 1797715800000,
+      "sealedBid": true,
+      "winningBid": 2936640,
+      "skilledSwabbiePay": 1596,
+      "influenceCap": 184,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10007253,
+          "name": "United Armada",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10007129,
+          "name": "Just Good Business",
+          "role": "attacker",
+          "contender": true,
+          "points": 106,
+          "roundsWon": 0,
+          "influenceUsed": 60,
+          "jobOffers": [
+            {
+              "owner": "Sheownsme",
+              "flag": "Just Good Business",
+              "payPerSegment": 1000,
+              "performScale": "even",
+              "loyaltyScale": "even"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9146,
+      "island": "Blackthorpe Island",
+      "islandId": 79,
+      "event": false,
+      "state": "active",
+      "round": 1,
+      "roundStarted": true,
+      "roundTime": 1797714238851,
+      "sealedBid": true,
+      "winningBid": 500000,
+      "skilledSwabbiePay": 1070,
+      "influenceCap": 152,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10006494,
+          "name": "No Bamboozles",
+          "role": "defender",
+          "contender": true,
+          "points": 157,
+          "roundsWon": 1,
+          "influenceUsed": 150,
+          "jobOffers": [
+            {
+              "owner": "Youngsinatra",
+              "flag": "No Bamboozles",
+              "payPerSegment": 9999,
+              "performScale": "elite",
+              "loyaltyScale": "jobbers"
+            }
+          ]
+        },
+        {
+          "teamId": 1,
+          "flagId": 10006048,
+          "name": "No Strings Attached",
+          "role": "attacker",
+          "contender": true,
+          "points": 95,
+          "roundsWon": 0,
+          "influenceUsed": 150,
+          "jobOffers": [
+            {
+              "owner": "Toraken",
+              "flag": "No Strings Attached",
+              "payPerSegment": 9999,
+              "performScale": "elite",
+              "loyaltyScale": "jobbers"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9147,
+      "island": "Kakraphoon Island",
+      "islandId": 53,
+      "event": false,
+      "state": "active",
+      "round": 1,
+      "roundStarted": true,
+      "roundTime": 1797714250821,
+      "sealedBid": true,
+      "winningBid": 750000,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 100,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10006494,
+          "name": "No Bamboozles",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10007170,
+          "name": "Ad Finem Maris",
+          "role": "attacker",
+          "contender": true,
+          "points": 251,
+          "roundsWon": 1,
+          "influenceUsed": 15,
+          "jobOffers": [
+            {
+              "owner": "Captainpork",
+              "flag": "Ad Finem Maris",
+              "payPerSegment": 20,
+              "performScale": "even",
+              "loyaltyScale": "even"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9148,
+      "island": "Pukru Island",
+      "islandId": 26,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797735600000,
+      "sealedBid": true,
+      "winningBid": 2121212,
+      "skilledSwabbiePay": 2566,
+      "influenceCap": 231,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10007129,
+          "name": "Just Good Business",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10006494,
+          "name": "No Bamboozles",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9149,
+      "island": "Bowditch Island",
+      "islandId": 92,
+      "event": false,
+      "state": "active",
+      "round": 0,
+      "roundStarted": true,
+      "roundTime": 1797715800000,
+      "sealedBid": true,
+      "winningBid": 8400000,
+      "skilledSwabbiePay": 4401,
+      "influenceCap": 300,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10006843,
+          "name": "Pandora Box",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10007129,
+          "name": "Just Good Business",
+          "role": "attacker",
+          "contender": true,
+          "points": 58,
+          "roundsWon": 0,
+          "influenceUsed": 40,
+          "jobOffers": [
+            {
+              "owner": "Sheownsme",
+              "flag": "Just Good Business",
+              "payPerSegment": 1000,
+              "performScale": "even",
+              "loyaltyScale": "even"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9150,
+      "island": "Caravanserai Island",
+      "islandId": 67,
+      "event": false,
+      "state": "active",
+      "round": 0,
+      "roundStarted": true,
+      "roundTime": 1797715800000,
+      "sealedBid": true,
+      "winningBid": 12000000,
+      "skilledSwabbiePay": 5047,
+      "influenceCap": 321,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10007253,
+          "name": "United Armada",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10007129,
+          "name": "Just Good Business",
+          "role": "attacker",
+          "contender": true,
+          "points": 100,
+          "roundsWon": 0,
+          "influenceUsed": 40,
+          "jobOffers": [
+            {
+              "owner": "Sheownsme",
+              "flag": "Just Good Business",
+              "payPerSegment": 1000,
+              "performScale": "even",
+              "loyaltyScale": "even"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 9151,
+      "island": "Cryo Island",
+      "islandId": 89,
+      "event": true,
+      "state": "active",
+      "round": 3,
+      "roundStarted": true,
+      "roundTime": 1797714726895,
+      "sealedBid": false,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 0,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10005542,
+          "name": "Sticky Rubber Duckies",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 3,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10007170,
+          "name": "Ad Finem Maris",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": [
+            {
+              "owner": "Captainpork",
+              "flag": "Ad Finem Maris",
+              "payPerSegment": 20,
+              "performScale": "even",
+              "loyaltyScale": "even"
+            }
+          ]
+        }
+      ],
+      "undeclaredJobOffers": []
+    }
+  ]
+}

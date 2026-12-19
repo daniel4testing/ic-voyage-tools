@@ -51,14 +51,16 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 
 ## Blockade warnings
 
-Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names the island and the flags (attacker in red, defender in green, the Brigand King in purple) and says when jobbing opens and when the first round starts, in game time. Blockades that start at the same time share one card.
+Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names the island and the flags (attacker in red, defender in green, the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card.
+
+Once the blockade starts, the card stays: it shows the round being played or the break (with the next round's time), the rounds each side has won, and this round's points. Collapsed, each line shows just the round and the rounds won, for example "Round 2 · 1–0". The card goes away by itself when the blockade is over.
 
 - **▾** shows less: one line per blockade with a small Barney. **▸** shows more again. The app remembers your choice for the next card.
-- **✕** closes the card. It also goes away by itself when the blockade starts.
+- **✕** closes the card whenever you like.
 - Event blockades are left out. Works on Emerald, Meridian and Cerulean.
 - With **Discord DMs** set to **Tells and alerts**, the warning is also sent to your DMs while you're away or in a puzzle.
 
-The app reads the game's public blockade list a few times a day and sends nothing about you. Don't want the warnings? Untick **Blockades** in **Settings › Warnings**.
+The app reads the game's public blockade list a few times a day, and about every minute while a blockade on your ocean is being played, and sends nothing about you. Don't want the warnings? Untick **Blockades** in **Settings › Warnings**.
 
 ## Barney's coffee notes
 
