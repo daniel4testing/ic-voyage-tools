@@ -763,14 +763,14 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 .bk-item.bk-over { opacity: .7; }
 /* collapsed: the small Barney once; each island keeps its name, score and flags, no points */
 .blockade-card.small { flex-direction: row; align-items: flex-start; gap: .55rem; padding: .45rem .6rem .45rem .45rem; }
-.blockade-card.small .bk-head { flex: none; }
+.blockade-card.small .bk-head { flex: none; min-height: calc(40px + .25rem + 26px); } /* room for ▸ ✕ under Barney, even with one blockade */
 .blockade-card.small .bk-art { height: 40px; width: 58px; margin: 0; background: none; }
 .blockade-card.small .bk-head-text, .blockade-card.small .bk-pts { display: none; }
 .blockade-card.small .bk-list { min-width: 0; flex: 1; }
 .blockade-card.small .bk-item { padding: .25rem 0; }
 .blockade-card.small .bk-flags { grid-column: 1 / -1; font-size: .78rem; color: var(--salt); }
 /* collapsed: ▸ and ✕ sit under the small Barney, so the first island keeps the full width */
-.blockade-card.small .bk-tools { top: calc(.45rem + 44px); left: .45rem; right: auto; }
+.blockade-card.small .bk-tools { top: calc(.45rem + 40px + .25rem); left: .45rem; right: auto; }
 
 /* Barney war mode (docs/barney/war-faces.py) */
 .bn-war .bn-eye, .bn-war .bn-pupil, .bn-war .bn-fizz, .bn-war .bn-flash, .bn-war .bn-smoke { transform-box: fill-box; transform-origin: center; }

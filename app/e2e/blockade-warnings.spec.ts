@@ -92,6 +92,9 @@ test("collapsed: one line per blockade, remembered; ✕ closes for good; the Bri
   await expect(card(page)).toHaveClass(/small/);
   await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Kiwara"]);
   await expect(page.locator("#bk-list .bk-att.king")).toHaveText("Brigand King");
+  // one blockade, collapsed: ▸ and ✕ stay inside the card, under Barney (beta.4 had them below the card's edge)
+  const [cardBottom, toolsBottom] = await page.evaluate(() => [document.getElementById("blockade-card")!.getBoundingClientRect().bottom, document.querySelector(".bk-tools")!.getBoundingClientRect().bottom]);
+  expect(toolsBottom).toBeLessThanOrEqual(cardBottom - 4);
 });
 
 test("switched off in Settings: no card and no reading of the list", async ({ page }) => {
