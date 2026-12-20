@@ -9,6 +9,23 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
 
-"In progress" means it's being built now. "Planned" means it's designed but work hasn't started. There are no dates yet: each one ships when it works properly in real play.
+## Also on the list
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Barnacle for Mac** | The same app on macOS, starting with warnings, crew, greedies and damage; typing commands like `/pay` would come after | Exploring |
+| **Barnacle on Steam** | Listed on Steam as a player tool, next to Puzzle Pirates, only if Grey Havens are happy with it | Exploring |
+
+"In progress" means it's being built now. "Planned" means it's designed but work hasn't started. "Exploring" means we're checking it can work well before promising it. There are no dates yet: each one ships when it works properly in real play.
+
+## Considered, but not planned
+
+Ideas players have suggested that Barnacle can't do well, and why. If something changes (the game logs more, say), they can come back.
+
+| Idea | Why not |
+|---|---|
+| **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log does say when a brigand is eliminated, but a greedy line only names the enemy ship, not which brigand was hit, so the two can't be matched up. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
+| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank` and `/vessel`, as the game's rules for helper tools allow. |
+| **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
 
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).
