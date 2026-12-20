@@ -2,7 +2,7 @@
 // before a break, but the clock went on "ending" segments, and with auto-pay on it would have paid
 // gunners for them. The booty division didn't end the hunt; leaving the ship did, silently.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1796852243486.log";
@@ -25,8 +25,8 @@ async function huntWithAutoPay(page: Page, left = "0:20") {
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", left);
   await page.click("#sync-go");
-  await page.locator("#gunner-list label", { hasText: "Freaper" }).click();
-  await page.locator("#gunner-list label", { hasText: "Ohfroggyone" }).click();
+  await tickGunner(page, "Freaper");
+  await tickGunner(page, "Ohfroggyone");
   await page.check("#gunner-auto");
 }
 

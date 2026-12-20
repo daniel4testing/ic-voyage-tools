@@ -138,6 +138,7 @@ let logError: string | null = null;
 const alertMaker = new AlertMaker();
 const alerts: Alert[] = [];
 let unseenAlerts = 0;
+let blockadeUnseen = false; // a blockade warning appeared while another tab was open
 let activeTab = "warnings";
 
 // Each pirate has its own pillage, greedy pay and damage counter, saved under "<key>:<pirate>@<ocean>".
@@ -218,15 +219,16 @@ function showTab(name: string) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
   }
   for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
-  if (name === "warnings") { unseenAlerts = 0; renderBadge(); }
+  if (name === "warnings") { unseenAlerts = 0; blockadeUnseen = false; renderBadge(); }
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
 
 function renderBadge() {
   const badge = $("badge");
-  badge.hidden = unseenAlerts === 0;
-  badge.textContent = String(unseenAlerts);
+  const n = unseenAlerts + (blockadeUnseen ? 1 : 0); // a new blockade warning counts too
+  badge.hidden = n === 0;
+  badge.textContent = String(n);
 }
 
 // ---------- Warnings and settings rendering ----------
@@ -1122,15 +1124,14 @@ function renderHunt() {
   $("sync-break").classList.toggle("on", syncKind === "break");
   $("sync-seg-no").textContent = String(syncSegmentNo);
 
-  // Gunners: anyone seen leaving a gun this hunt, whoever came aboard after us, and anyone added by hand.
-  // Ticked gunners first, then pirates seen on a gun; everyone else aboard is folded away when there
-  // are many (an SMH ship can carry 50+ jobbers).
+  // Gunners: ticked gunners first, then pirates seen leaving a gun since the hunt started. Everyone else
+  // aboard is always folded away under "Others aboard", so the open list only holds real gunners.
   const me = client?.pirate.toLowerCase();
   const byName = (a: string, b: string) => a.localeCompare(b);
   const ticked = [...new Set(hunt.gunners)].filter((n) => n.toLowerCase() !== me).sort(byName);
   const onGun = hunt.seenGunners.filter((n) => !ticked.includes(n) && n.toLowerCase() !== me).sort(byName);
   const others = aboardNow(crew).map((m) => m.pirate).filter((n) => !ticked.includes(n) && !onGun.includes(n) && n.toLowerCase() !== me).sort(byName);
-  const fold = others.length > 8;
+  const fold = others.length > 0;
   const names = [...ticked, ...onGun, ...(fold ? [] : others)];
   const gunnerItem = (n: string): HTMLLIElement => {
     const box = document.createElement("input");
@@ -1152,7 +1153,7 @@ function renderHunt() {
     items.push(el("li", { className: "others-wrap" }, det));
   }
   $("gunner-list").replaceChildren(...items);
-  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
+  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
   renderGunnerNames(names);
 
   renderGunnerPayRules();
@@ -2531,7 +2532,8 @@ async function readLog() {
           break;
         case "stationLeft":
           sawName(event.pirate);
-          if (settings.mode === "smh" && !catchingUp && event.station === "Gunning" && !hunt.seenGunners.includes(event.pirate)
+          // Only once the hunt has started: a station swap on the sail out doesn't make a gunner
+          if (settings.mode === "smh" && !catchingUp && huntActive() && event.station === "Gunning" && !hunt.seenGunners.includes(event.pirate)
             && event.pirate.toLowerCase() !== client?.pirate.toLowerCase()) {
             hunt.seenGunners = [...hunt.seenGunners, event.pirate];
             saveHunt();
@@ -2569,6 +2571,7 @@ async function readLog() {
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
     if (pillageFinished) recordPillage();
     if (crewChanged || pillageChanged) { save(keyed("ivt_crew"), crew); renderCrew(); }
+    if (crewChanged && settings.mode === "smh") renderHunt(); // "Others aboard" on the Hunt tab
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
     if (logError !== message) { logError = message; noteError("chat log", message); renderStatus(); }
@@ -2893,7 +2896,11 @@ function renderBlockades() {
   const ocean = blockadeOcean ?? "";
   const now = Date.now();
   const g = settings.blockadeWarnings && blockadeOcean === currentOcean() ? cardGroup(dueGroups(blockadeList, ocean, now, blockadeClosed)) : undefined;
-  if (!g) { card.hidden = true; blockadeShown = null; blockadeShownKeys = []; return; }
+  if (!g) {
+    card.hidden = true; blockadeShown = null; blockadeShownKeys = [];
+    if (blockadeUnseen) { blockadeUnseen = false; renderBadge(); }
+    return;
+  }
   // A new warning, or the first look at blockades already on; not a live card gaining or losing a blockade
   const fresh = blockadeShown !== g.key && !(isLive(g) && blockadeShownKeys.some((k) => g.keys.includes(k)));
   blockadeShown = g.key;
@@ -2926,6 +2933,7 @@ function renderBlockades() {
     // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
     const list = g.blockades.map(dmLine);
     if (!isLive(g) && now < g.start) {
+      if (activeTab !== "warnings") { blockadeUnseen = true; renderBadge(); } // the Warnings tab shows "1"
       if (settings.sound) playWarning();
       for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}`);
       if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}, first round at ${localClock(g.start)} (your time).`);

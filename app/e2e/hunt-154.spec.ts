@@ -16,6 +16,9 @@ test("a segment end read late still times the break from the line; seen gunners 
   await page.goto("/");
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="hunt"]');
+  // Before the hunt starts (sailing out), a station swap doesn't make a gunner (beta.3)
+  await append(page, CHAT, "[20:19:00] Earlybird abandoned a Gunning station.\n");
+  await page.clock.runFor(1500);
   await page.fill("#sync-time", "0:10");
   await page.click("#sync-go");
   await expect(page.locator("#hunt-seg")).toHaveText("Segment 1");
@@ -36,6 +39,12 @@ test("a segment end read late still times the break from the line; seen gunners 
   await expect(page.locator("#gunner-list")).toContainText("Gunnerhoe");
   await expect(page.locator("#gunner-list")).not.toContainText("Pengybr");
   await expect(page.locator("#gunner-list")).not.toContainText("Saltmarsh"); // carpenter, not a gunner
+  await expect(page.locator("#gunner-list")).not.toContainText("Earlybird"); // only swapped before the hunt
+  // Someone who came aboard but hasn't gunned: folded away under "Others aboard", not in the open list (beta.3)
+  await append(page, CHAT, "[20:20:45] Newbie has come aboard.\n");
+  await page.clock.runFor(1500);
+  await expect(page.locator("#gunner-list details.others summary")).toHaveText("Others aboard (1)");
+  await expect(page.locator("#gunner-list details.others li", { hasText: "Newbie" })).toBeHidden();
   // Names seen in the log are offered in the "Add a pirate" box.
   await page.focus("#gunner-add");
   const options = await page.locator("#gunner-names option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));

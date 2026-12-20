@@ -1,6 +1,6 @@
 // SMH mode: the banner, the Hunt tab, the segment clock, gunner pay, Purser Pete, and History.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = {
@@ -41,9 +41,11 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   await expect(page.locator("#hunt-seg")).toHaveText("Segment 1");
   await expect(page.locator("#hunt-left")).toHaveText("0:20");
 
-  // Tick two gunners (Gingervitus is only a backup today), 7,000 each.
-  await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
-  await page.locator("#gunner-list label", { hasText: "Jackley" }).click();
+  // Tick two gunners (Gingervitus is only a backup today), 7,000 each. Pirates who haven't gunned yet are
+  // folded under "Others aboard" (beta.3).
+  await expect(page.locator("#gunner-list details.others summary")).toHaveText("Others aboard (3)");
+  await tickGunner(page, "Blindbob");
+  await tickGunner(page, "Jackley");
   await page.fill("#gunner-amount", "7,000");
   await page.locator("#gunner-amount").blur();
 
@@ -111,7 +113,7 @@ test("automatic gunner pay never pays while the officer is away from the keyboar
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
+  await tickGunner(page, "Blindbob");
   await page.check("#gunner-auto");
   // Away for 6 minutes when the segment ends (the game confirms it): nothing is typed
   await page.evaluate(() => { (window as any).__idle = 360; });

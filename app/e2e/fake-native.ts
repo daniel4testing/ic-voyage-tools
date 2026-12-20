@@ -245,3 +245,11 @@ export interface FakeList {
   entries: { pirate: string; ocean: string; reason: string; by?: string; expiresAt?: number | null }[];
   members: { id: string; name: string | null; role: string }[];
 }
+
+/** Ticks a gunner on the Hunt tab, opening "Others aboard" first when they're folded there (beta.3). */
+export async function tickGunner(page: Page, pirate: string) {
+  const others = page.locator("#gunner-list details.others");
+  if (await others.count() && !(await others.evaluate((d) => (d as HTMLDetailsElement).open))
+    && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
+  await page.locator("#gunner-list label", { hasText: pirate }).click();
+}

@@ -46,6 +46,20 @@ test("one card for the three blockades starting together, 35 minutes before; sta
   expect((await calls(page, "fetch_blockades")).every((c: any) => c.ocean === "Emerald")).toBe(true);
 });
 
+test("on another tab, the Warnings tab shows 1 for a new blockade warning, until it's opened", async ({ page }) => {
+  await page.clock.install({ time: Date.parse("2026-12-19T20:54:00Z") });
+  await fakeNative(page, world());
+  await page.goto("/");
+  await page.clock.runFor(1500);
+  await page.click('.tabs [data-tab="damage"]');
+  await expect(page.locator("#badge")).toBeHidden();
+  await page.clock.runFor(60_000); // 20:55: the warning
+  await expect(page.locator("#badge")).toHaveText("1");
+  await page.click('.tabs [data-tab="warnings"]');
+  await expect(card(page)).toBeVisible();
+  await expect(page.locator("#badge")).toBeHidden();
+});
+
 test("collapsed: one line per blockade, remembered; ✕ closes for good; the Brigand King next", async ({ page }) => {
   await page.clock.install({ time: Date.parse("2026-12-19T20:56:00Z") });
   await fakeNative(page, world());
