@@ -750,7 +750,7 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 .bk-side.king { color: #c99be6; border-color: #c99be6; background: rgba(201,155,230,.12); }
 .bk-vs { color: var(--salt); font-size: .84rem; }
 .bk-vs .vs-short { display: none; }
-.bk-short { display: none; margin-left: auto; color: var(--yellow); font-size: .8rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bk-short { display: none; margin: 0; color: var(--yellow); font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bk-score { margin: 0; color: var(--salt); font-size: .84rem; font-variant-numeric: tabular-nums; }
 .bk-score b { color: var(--yellow); font-weight: 700; }
 .bk-item.bk-over { opacity: .7; }
@@ -769,7 +769,7 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 .blockade-card.small .bk-vs .vs-short { display: inline; }
 .blockade-card.small .bk-tools { top: .4rem; }
 .blockade-card.small .bk-score { display: none; }
-.blockade-card.small .bk-short { display: inline; }
+.blockade-card.small .bk-short { display: block; }
 
 /* Barney war mode (docs/barney/war-faces.py) */
 .bn-war .bn-eye, .bn-war .bn-pupil, .bn-war .bn-fizz, .bn-war .bn-flash, .bn-war .bn-smoke { transform-box: fill-box; transform-origin: center; }

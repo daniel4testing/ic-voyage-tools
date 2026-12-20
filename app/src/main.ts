@@ -2929,12 +2929,12 @@ function renderBlockades() {
   $("bk-size").setAttribute("aria-label", $("bk-size").title);
   $("bk-title").textContent = headline(g, now);
   $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: `bk-item bk-${b.phase}` },
-    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island }),
-      ...(b.phase === "pending" ? [] : [el("span", { className: "bk-short", textContent: shortStatus(b) })])),
+    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
     el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
       el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
       sideBox(b.defender, false, b.defenderKing)),
-    ...(b.phase === "pending" ? [] : [blockadeScore(b)]))));
+    // Collapsed: its own line under the flags ("Round 1 · 0–0"); expanded: the full score line
+    ...(b.phase === "pending" ? [] : [el("p", { className: "bk-short", textContent: shortStatus(b) }), blockadeScore(b)]))));
   $("bk-meta").replaceChildren(...(isLive(g)
     ? ["Rounds and points from the game's blockade page, checked every minute during a round."]
     : ["Jobbing opens at ", el("b", { textContent: localClock(g.start - JOBBING_LEAD_MS) }),
