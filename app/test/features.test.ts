@@ -55,6 +55,17 @@ describe("pillage tracking", () => {
     expect(t.pillage.ended).toBe(false);
   });
 
+  it("set to Pillaging, then the booty divided with no battle: back to no pillage (1.6.5)", () => {
+    const t = new PillageTracker();
+    feed(t, [
+      "[00:00:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.",
+      "[00:02:00] The booty has been divided!",
+    ]);
+    expect(t.pillage.startedAt).toBeNull();
+    expect(t.pillage.ended).toBe(false);
+    expect(t.pillage.battles).toHaveLength(0);
+  });
+
   // Uses a real chat log when one is available locally (not stored in the repo).
   const realLog = "/mnt/user-data/uploads/Pengybr_emerald_peng";
   it.skipIf(!existsSync(realLog))("finds every greedy in a real log", () => {

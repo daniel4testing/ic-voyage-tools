@@ -170,6 +170,8 @@ export class PillageTracker {
       case "bootyDivided":
         this.settleCheck();
         if (this.pillage.battles.length === 0 && this.pillage.startedAt === null) return false;
+        // Set to Pillaging, then divided with no battle (e.g. docked straight away): nothing to keep, start over
+        if (this.pillage.battles.length === 0) { this.reset(); return true; }
         this.pillage.ended = true;
         this.pillage.endedAt = event.time;
         return true;
