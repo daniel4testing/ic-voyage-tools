@@ -58,10 +58,16 @@ Asked by Pengybr after Saturday's first real blockades:
 - **Expanded:** under each island, "Round 2 under way · rounds won 0–1 · points 95–157" (attacker first, like the
   boxes), or "Break between rounds · next round at 19:55 · rounds won 1–0", or "Over: Black Flag won 2–1".
 - **Collapsed:** each line ends with "Round 2 · 0–1" (or "Break · 1–0").
+- **Barney fires every 45 seconds** while the card is up and the Warnings tab is open, and when you open the tab
+  for a new warning (beta.3; firing only once made him look stuck).
+- **The Warnings tab shows "1"** for a new blockade warning while another tab is open (beta.3).
 - **Times on the computer's own clock**, in its own style ("18:30" or "6:30 PM"), not game time.
 - **Reading the list:** every minute during a round, every 5 minutes in a break (every minute just before the next
   round), every minute around a start. Otherwise as before.
 - **JSON while live** (real copy: `app/test/fixtures/blockades-emerald-2026-12-19-live.json`): `state` "active",
   `roundStarted` true during a round, `round` counted from 0 (0 = first round), `roundTime` the round's start,
-  `teams[].roundsWon` and `teams[].points` (this round's). Not yet seen: a break and the end; the app reads a break
-  as `roundStarted` false, and the end as `state` "completed" or two rounds won.
+  `teams[].roundsWon` and `teams[].points` (this round's). The end (seen Dec 20,
+  `app/test/fixtures/blockades-emerald-2026-12-20-pukru-live.json`): `state` "completed", `round` -1, `winner` = the
+  winning team's `teamId`, two rounds won. Not yet seen: a break; the app reads it as `roundStarted` false.
+- **beta.2 bug, fixed in beta.3:** a list read more than 40 minutes before a start could wait 2 hours, so the card
+  stayed on "starting now". The app now never waits past a blockade's start.

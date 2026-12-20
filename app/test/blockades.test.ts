@@ -137,4 +137,23 @@ describe("blockade warnings: while the blockade is on", () => {
     expect(nextCheckIn(start - 30_000, emerald)).toBe(60_000);
     expect(nextCheckIn(start + 5 * 60_000, emerald)).toBe(60_000);
   });
+
+  it("never sleeps past a start (beta.2: read 1h40 before Pukru, it waited 2 hours and stayed on 'starting now')", () => {
+    const pukru = emerald.filter((b) => b.island === "Pukru Island"); // starts 03:00 UTC
+    expect(nextCheckIn(at("2026-12-20T01:20:00Z"), pukru)).toBe(99 * 60_000);
+  });
+
+  it("reads the real list from 6 minutes into Pukru: live, and the others over with the winners", () => {
+    const later = parseBlockades(readFileSync(new URL("./fixtures/blockades-emerald-2026-12-20-pukru-live.json", import.meta.url), "utf8"), starts);
+    const pukru = later.find((b) => b.island === "Pukru Island")!;
+    expect(pukru).toMatchObject({ phase: "round", round: 1, attackerPoints: 82, defenderPoints: 9 });
+    const kiwara = later.find((b) => b.island === "Kiwara Island")!;
+    expect(kiwara.phase).toBe("over");
+    expect(winnerOf(kiwara)).toBe("No Strings Attached");
+    expect(winnerOf(later.find((b) => b.island === "Kasidim Island")!)).toBe("Just Good Business");
+    const at0309 = at("2026-12-20T03:09:39Z");
+    const g = cardGroup(dueGroups(later, "Emerald", at0309, new Set()))!;
+    expect(g.blockades.map((b) => b.island)).toEqual(["Pukru Island"]);
+    expect(headline(g, at0309)).toBe("Blockade under way");
+  });
 });

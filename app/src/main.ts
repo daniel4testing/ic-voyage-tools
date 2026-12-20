@@ -219,7 +219,10 @@ function showTab(name: string) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
   }
   for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
-  if (name === "warnings") { unseenAlerts = 0; blockadeUnseen = false; renderBadge(); }
+  if (name === "warnings") {
+    if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
+    unseenAlerts = 0; blockadeUnseen = false; renderBadge();
+  }
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -2890,6 +2893,20 @@ function blockadeScore(b: Blockade) {
   return el("p", { className: "bk-score" }, won ? `Over: ${won} won ` : "Over · rounds ", rounds);
 }
 
+/** Barney fires his cannon once (2.4 s). "Barney still" stops it in the CSS. */
+let barneyFireTimer: ReturnType<typeof setTimeout> | null = null;
+function fireBarney() {
+  const card = document.getElementById("blockade-card");
+  if (!card || card.hidden) return;
+  card.classList.remove("bk-play");
+  void card.offsetWidth; // restart the shot
+  card.classList.add("bk-play");
+  if (barneyFireTimer) clearTimeout(barneyFireTimer);
+  barneyFireTimer = setTimeout(() => card.classList.remove("bk-play"), 2600);
+}
+// …and again every 45 seconds while the card is up and the Warnings tab is open, so he never looks stuck
+setInterval(() => { if (activeTab === "warnings" && !document.hidden) fireBarney(); }, 45_000);
+
 function renderBlockades() {
   const card = document.getElementById("blockade-card");
   if (!card) return;
@@ -2924,12 +2941,8 @@ function renderBlockades() {
       `, the first round starts at `, el("b", { textContent: localClock(g.start) }), " (your time)."]));
   // A card first seen once the blockades are already on (the app opened mid-blockade) appears quietly
   if (fresh) {
-    const art = $("bk-art");
-    art.innerHTML = BARNEY_WAR_CANNON;
-    card.classList.remove("bk-play");
-    void card.offsetWidth; // restart the one-time shot
-    card.classList.add("bk-play");
-    setTimeout(() => card.classList.remove("bk-play"), 2600);
+    $("bk-art").innerHTML = BARNEY_WAR_CANNON;
+    fireBarney();
     // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
     const list = g.blockades.map(dmLine);
     if (!isLive(g) && now < g.start) {

@@ -58,6 +58,14 @@ test("on another tab, the Warnings tab shows 1 for a new blockade warning, until
   await page.click('.tabs [data-tab="warnings"]');
   await expect(card(page)).toBeVisible();
   await expect(page.locator("#badge")).toBeHidden();
+  // Barney fires for you when you open the tab, then every 45 seconds so he never looks stuck
+  await page.clock.runFor(500);
+  await expect(card(page)).toHaveClass(/bk-play/);
+  await page.clock.runFor(3000);
+  await expect(card(page)).not.toHaveClass(/bk-play/);
+  let fired = false; // within the next 45 seconds he fires again
+  for (let t = 0; t < 46 && !fired; t++) { await page.clock.runFor(1000); fired = /bk-play/.test(await card(page).getAttribute("class") ?? ""); }
+  expect(fired).toBe(true);
 });
 
 test("collapsed: one line per blockade, remembered; ✕ closes for good; the Brigand King next", async ({ page }) => {

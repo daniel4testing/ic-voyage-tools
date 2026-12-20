@@ -134,8 +134,8 @@ export const isLive = (g: BlockadeGroup) => g.blockades.some((b) => b.phase !== 
 
 /**
  * When to read the list again. While a blockade is being played: every minute during a round, every 5 minutes in a
- * break (every minute just before the next round). Around a start: every minute. Otherwise every 20 minutes on Fridays
- * around the declarations, and every 2 hours the rest of the week.
+ * break (every minute just before the next round). Around a start: every minute, and never a wait that runs past a
+ * blockade's start. Otherwise every 20 minutes on Fridays around the declarations, and every 2 hours the rest of the week.
  */
 export function nextCheckIn(now: number, list: Blockade[] = []): number {
   const MIN = 60_000;
@@ -146,7 +146,7 @@ export function nextCheckIn(now: number, list: Blockade[] = []): number {
     else if (b.phase === "pending") {
       const to = b.start - now;
       if (to <= MIN && to > -LONGEST_MS) wait = Math.min(wait, MIN);                 // starting now: catch the first round
-      else if (to <= WARN_LEAD_MS + 5 * MIN) wait = Math.min(wait, Math.max(MIN, to - MIN));
+      else if (to > 0) wait = Math.min(wait, to - MIN);                               // never sleep past a start (beta.2 did)
     }
   }
   if (wait < Infinity) return wait;
