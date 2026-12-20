@@ -105,3 +105,20 @@ test("switched off in Settings: no card and no reading of the list", async ({ pa
   await expect(card(page)).toBeHidden();
   expect(await calls(page, "fetch_blockades")).toHaveLength(0);
 });
+
+test("a warning for new blockades keeps the one being played on the card, under 'Under way' (Meridian, Dec 20)", async ({ page }) => {
+  // The real Meridian list Pengybr saved (here served as his ocean's list): Stormy Fell live, three starting at 20:00 UTC
+  const MERIDIAN = readFileSync(new URL("../test/fixtures/blockades-meridian-2026-12-20-live-and-soon.json", import.meta.url), "utf8");
+  await page.clock.install({ time: 1797796800000 - 40 * 60_000 });
+  await fakeNative(page, world({ blockades: { emerald: MERIDIAN } }));
+  await page.goto("/");
+  await page.clock.runFor(60_000);
+  await expect(page.locator("#bk-title")).toHaveText("Blockade under way");
+  await page.clock.runFor(6 * 60_000); // the warning for the three at 20:00 UTC
+  await expect(page.locator("#bk-title")).toContainText("3 blockades: jobbing opens in");
+  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Drogeo", "Lilac", "Swampfen", "Stormy Fell"]);
+  await expect(page.locator("#bk-list .bk-sub")).toHaveText("Under way");
+  await expect(page.locator("#bk-list .bk-short").last()).toHaveText("Round 2 · 1–0");
+  await page.click("#bk-size"); // collapsed: both still there
+  await expect(page.locator("#bk-list .bk-isle")).toHaveCount(4);
+});

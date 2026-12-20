@@ -54,7 +54,7 @@ Pengybr's okay as usual.
 Asked by Pengybr after Saturday's first real blockades:
 
 - **The card stays once the blockade starts** and goes away by itself when it's over (or with ✕). Blockades being
-  played at the same time share one card; a new warning for blockades about to start takes the card first.
+  played at the same time share one card; a new warning for blockades about to start takes the card's headline, and any still being played stay listed under an "Under way" heading (Dec 20: beta.4 dropped them; real list `app/test/fixtures/blockades-meridian-2026-12-20-live-and-soon.json`).
 - **Expanded:** under each island, "Round 2 under way · rounds won 0–1 · points 95–157" (attacker first, like the
   boxes), or "Break between rounds · next round at 19:55 · rounds won 1–0", or "Over: Black Flag won 2–1".
 - **Collapsed:** each line ends with "Round 2 · 0–1" (or "Break · 1–0").

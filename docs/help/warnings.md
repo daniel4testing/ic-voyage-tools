@@ -51,7 +51,7 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 
 ## Blockade warnings
 
-Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names each island and the flags, attacker first (the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card.
+Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names each island and the flags, attacker first (the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card. If blockades are still being played when a new warning comes, they stay on the card under **Under way**.
 
 Once the blockade starts, the card stays and Barney shrinks beside the headline. Each island shows the round being played (or the break) and the rounds each side has won, for example "Round 2 · 1–0", and under it the flags and this round's points (or the next round's time during a break). When it's over, the winner's name turns green. The card goes away by itself when the blockade is over.
 

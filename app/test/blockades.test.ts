@@ -96,6 +96,19 @@ describe("blockade warnings: while the blockade is on", () => {
     expect(kiwaraSoon.blockades.map((b) => b.island)).toEqual(["Kiwara Island"]);
   });
 
+  it("a warning for blockades about to start keeps the one being played listed under it (Meridian, Dec 20)", () => {
+    // The real list Pengybr saved: Stormy Fell in its second round, three more starting together 36 minutes later, one over
+    const meridian = parseBlockades(readFileSync(new URL("./fixtures/blockades-meridian-2026-12-20-live-and-soon.json", import.meta.url), "utf8"));
+    const now = 1797796800000 - 34 * 60_000; // 1 minute after the warning
+    const g = cardGroup(dueGroups(meridian, "Meridian", now, new Set()))!;
+    expect(g.blockades.map((b) => b.island)).toEqual(["Drogeo Island", "Lilac Island", "Swampfen Island"]);
+    expect(headline(g, now)).toBe("3 blockades: jobbing opens in 4 minutes");
+    expect(g.alsoLive!.map((b) => b.island)).toEqual(["Stormy Fell"]);
+    expect(shortStatus(g.alsoLive![0])).toBe("Round 2 · 1–0"); // round counted from 0 in the JSON; 1 round won so far
+    expect(g.keys).toHaveLength(2); // ✕ closes both
+    expect(cardGroup(dueGroups(meridian, "Meridian", now, new Set([g.keys[1]])))!.alsoLive).toBeUndefined();
+  });
+
   it("opened mid-blockade (no warning seen): a first round still finds its start; later ones get their own card", () => {
     const cold = parseBlockades(liveJson, new Map());
     expect(cold.find((b) => b.island === "Kasidim Island")!.start).toBe(start);

@@ -2932,7 +2932,7 @@ function renderBlockades() {
   // One block per island: name and round score on top; "attacker vs defender" (plain text, no side is good or bad) and
   // this round's points under it. Collapsed hides the points; the flags stay.
   card.classList.toggle("live", isLive(g));
-  $("bk-list").replaceChildren(...g.blockades.map((b) => {
+  const item = (b: Blockade) => {
     const won = b.phase === "over" ? winnerOf(b) : null;
     return el("div", { className: `bk-item bk-${b.phase}` },
       el("span", { className: "bk-isle", textContent: b.island.replace(/ Island$/, "") }),
@@ -2941,7 +2941,10 @@ function renderBlockades() {
         el("span", { className: "bk-vs", textContent: b.attackerKing ? " attacks " : " vs " }),
         sideBox(b.defender, false, b.defenderKing, won === b.defender)),
       blockadeDetail(b));
-  }));
+  };
+  // Blockades about to start take the card's headline; any still being played stay listed under "Under way"
+  $("bk-list").replaceChildren(...g.blockades.map(item),
+    ...(g.alsoLive?.length ? [el("p", { className: "bk-sub", textContent: "Under way" }), ...g.alsoLive.map(item)] : []));
   $("bk-meta").replaceChildren(...(isLive(g)
     ? ["Updated every minute."]
     : ["Jobbing opens at ", el("b", { textContent: localClock(g.start - JOBBING_LEAD_MS) }),

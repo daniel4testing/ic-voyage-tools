@@ -119,12 +119,14 @@ export function dueGroups(list: Blockade[], ocean: string, now: number, closed: 
 }
 
 /**
- * What the one card shows: a warning for blockades about to start comes first (it's the alarm); otherwise every
- * blockade being played on the ocean, on one card. `keys` are the groups it covers, so ✕ closes them all.
+ * What the one card shows. A warning for blockades about to start comes first (it's the alarm), with every blockade
+ * still being played listed under it (`alsoLive`), so a live one never disappears. Otherwise every blockade being
+ * played on the ocean. `keys` are the groups it covers, so ✕ closes them all.
  */
-export function cardGroup(groups: BlockadeGroup[]): (BlockadeGroup & { keys: string[] }) | undefined {
+export function cardGroup(groups: BlockadeGroup[]): (BlockadeGroup & { keys: string[]; alsoLive?: Blockade[] }) | undefined {
   const soon = groups.find((g) => !isLive(g));
-  if (soon) return { ...soon, keys: [soon.key] };
+  const live = groups.filter(isLive);
+  if (soon) return { ...soon, keys: [soon.key, ...live.map((g) => g.key)], ...(live.length ? { alsoLive: live.flatMap((g) => g.blockades) } : {}) };
   if (!groups.length) return undefined;
   return { key: groups.map((g) => g.key).join("|"), keys: groups.map((g) => g.key), start: groups[0].start, blockades: groups.flatMap((g) => g.blockades) };
 }
