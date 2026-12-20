@@ -149,3 +149,11 @@ test("Start a new pillage saves an un-ended pillage to History before clearing i
   await expect(page.locator("#pillage-now")).toContainText("No pillage yet");
   expect(await history(page)).toHaveLength(1);
 });
+
+test("an empty 'booty divided' pillage saved by an older version shows as no pillage (1.6.5)", async ({ page }) => {
+  await fakeNative(page, { ...world, settings: { ...world.settings,
+    "ivt_pillage:pengybr@emerald": JSON.stringify({ startedAt: "00:00:00", ended: true, endedAt: "00:02:00", battles: [], crew: {} }) } });
+  await page.goto("/");
+  await page.click('.tabs [data-tab="pillage"]');
+  await expect(page.locator("#pillage-summary")).toHaveText("No pillage yet. Tracking starts when the vessel is set to Pillaging or meets a brigand.");
+});

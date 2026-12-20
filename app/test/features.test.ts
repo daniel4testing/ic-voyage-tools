@@ -66,6 +66,16 @@ describe("pillage tracking", () => {
     expect(t.pillage.battles).toHaveLength(0);
   });
 
+  it("an empty divided pillage saved by an older version shows as no pillage; a real one is kept (1.6.5)", () => {
+    const t = new PillageTracker();
+    t.loadPillage({ startedAt: "00:00:00", ended: true, endedAt: "00:02:00", battles: [], crew: {} } as never);
+    expect(t.pillage.startedAt).toBeNull();
+    expect(t.pillage.ended).toBe(false);
+    const kept = { startedAt: "19:00:00", ended: true, battles: [{ id: 1, enemy: "Foo Bar", startedAt: "19:05:00", result: "won" as const, melee: true, greedies: { Seaspray: 1 } }], crew: {} };
+    t.loadPillage(kept);
+    expect(t.pillage).toBe(kept);
+  });
+
   // Uses a real chat log when one is available locally (not stored in the repo).
   const realLog = "/mnt/user-data/uploads/Pengybr_emerald_peng";
   it.skipIf(!existsSync(realLog))("finds every greedy in a real log", () => {
