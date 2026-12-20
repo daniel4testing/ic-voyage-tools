@@ -763,4 +763,17 @@ describe("crew list across leaving and boarding (1.5.9)", () => {
     expect(aboardNow(nextCrew(crew, parseLine(at("20") + "Going aboard the Lunar Mummichog...")!))).toHaveLength(0);
     expect(aboardNow(nextCrew(crew, parseLine(at("30") + "Ye hop on the ferry and are whisked away to Admiral Island.")!))).toHaveLength(0);
   });
+
+  it("a jobber taking the job keeps the ship, so stepping off and back on still carries on (1.6.5)", async () => {
+    const { crewFromLines, aboardNow, nextCrew } = await import("../src/crew");
+    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Freaper has come aboard.",
+      at("02") + "Quillfin has applied for the posted job.", at("03") + "Seaspray has taken a job with 'Imperial Coalition'."]);
+    expect(crew.vessel).toBe("Misty Roach");
+    expect(crew.applicants).toHaveProperty("Quillfin");
+    expect(crew.jobbers).toEqual(["Seaspray"]);
+    crew = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("04") + "Ohfroggyone has taken a job with 'Imperial Coalition'.")!);
+    expect(crew.leftAt).toBe(1);
+    const back = nextCrew(crew, parseLine(at("10") + "Going aboard the Misty Roach...")!);
+    expect(aboardNow(back).map((m) => m.pirate)).toEqual(["Freaper"]);
+  });
 });

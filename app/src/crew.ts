@@ -38,7 +38,7 @@ export function nextCrew(crew: Crew, e: LogEvent): Crew {
       const jobbers = crew.jobbers.includes(e.pirate) ? crew.jobbers : [...crew.jobbers, e.pirate];
       const m = crew.members[e.pirate];
       const members = m && m.role !== "jobber" ? { ...crew.members, [e.pirate]: { ...m, role: "jobber" as const } } : crew.members;
-      return { members, jobbers };
+      return { ...crew, members, jobbers }; // keeps the ship, applicants and leftAt (1.6.5: they were dropped)
     }
     case "boarded": {
       const { [e.pirate]: _gone, ...applicants } = crew.applicants ?? {};
