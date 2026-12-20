@@ -86,5 +86,6 @@ Asked by Pengybr after a design review (mockups approved Dec 20): with 5 blockad
 - **Before it starts:** big Barney with the cannon stays; the opening times sit under the headline.
 - **Once it starts** (`.live`): Barney shrinks to 58 × 40 beside the headline; the line under it is
   "Updated every minute."
-- **Collapsed:** the small Barney with ▸ and ✕ under him (so the first island gets the full width at 280 px);
-  each island keeps its name, round score and flags (Pengybr wants the flags kept), without the points.
+- **Collapsed:** the small Barney on the left, ▸ and ✕ at the top right on the first island's line (Pengybr: they always
+  stay there; the first line keeps room for them). Each island keeps its name, round score and flags (Pengybr wants
+  the flags kept), without the points. Below 340 px wide the small Barney steps aside so names fit.

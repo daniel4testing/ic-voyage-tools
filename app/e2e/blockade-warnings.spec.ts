@@ -92,9 +92,13 @@ test("collapsed: one line per blockade, remembered; ✕ closes for good; the Bri
   await expect(card(page)).toHaveClass(/small/);
   await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Kiwara"]);
   await expect(page.locator("#bk-list .bk-att.king")).toHaveText("Brigand King");
-  // one blockade, collapsed: ▸ and ✕ stay inside the card, under Barney (beta.4 had them below the card's edge)
-  const [cardBottom, toolsBottom] = await page.evaluate(() => [document.getElementById("blockade-card")!.getBoundingClientRect().bottom, document.querySelector(".bk-tools")!.getBoundingClientRect().bottom]);
-  expect(toolsBottom).toBeLessThanOrEqual(cardBottom - 4);
+  // one blockade, collapsed: ▸ and ✕ at the top right, on the island's line, inside the card (beta.4 had them below it)
+  const [c, t, isle] = await page.evaluate(() => [document.getElementById("blockade-card")!, document.querySelector(".bk-tools")!, document.querySelector("#bk-list .bk-isle")!]
+    .map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, right: r.right }; }));
+  expect(t.bottom).toBeLessThanOrEqual(c.bottom - 4);
+  expect(t.top - c.top).toBeLessThan(14);
+  expect(c.right - t.right).toBeLessThan(14);
+  expect(Math.abs((t.top + t.bottom) / 2 - (isle.top + isle.bottom) / 2)).toBeLessThan(8);
 });
 
 test("switched off in Settings: no card and no reading of the list", async ({ page }) => {
