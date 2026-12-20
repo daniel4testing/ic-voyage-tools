@@ -453,6 +453,7 @@ describe("all chat channels", () => {
 });
 
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode } from "../src/handoff";
+import { crewSnapshot, mergeCrew } from "../src/crew";
 import type { Pillage as PillageT } from "../src/pillage";
 describe("officer hand-off codes", () => {
   const pillage: PillageT = {
@@ -483,6 +484,42 @@ describe("officer hand-off codes", () => {
     await expect(readHandoffCode(evil)).rejects.toThrow("doesn't contain a valid pillage");
     const huge = await makeHandoffCode({ ...handoff, paid: { Marrowind: 5e12 } });
     await expect(readHandoffCode(huge)).rejects.toThrow("doesn't contain a valid pillage");
+  });
+
+  it("carries the Crew tab's list (checked like the rest); codes without one still work", async () => {
+    const crew = { vessel: "Hot Carp", jobbers: ["Quillfin"], members: {
+      Seaspray: { role: "crew" as const, status: "aboard" as const, since: "19:01:00" },
+      Quillfin: { role: "jobber" as const, status: "aboard" as const, since: "19:02:00" },
+      Grimwake: { role: "crew" as const, status: "planked" as const, since: "19:03:00" } } };
+    const back = await readHandoffCode(await makeHandoffCode({ ...handoff, crew }));
+    expect(back.crew).toEqual(crew);
+    expect(describeHandoff(back)).toBe("Pengybr's pillage since 19:05: 2 battles, 6 greedies, 1 pirate already paid, 3 pirates on the crew list.");
+    expect((await readHandoffCode(await makeHandoffCode(handoff))).crew).toBeUndefined();
+    const bad = [
+      { ...crew, members: { "<img>": crew.members.Seaspray } },
+      { ...crew, members: { Seaspray: { ...crew.members.Seaspray, status: "captain" } } },
+      { ...crew, members: { Seaspray: { ...crew.members.Seaspray, since: "<b>" } } },
+      { ...crew, jobbers: ["x y"] },
+      { ...crew, vessel: "x".repeat(41) },
+      "everyone",
+    ];
+    for (const c of bad) await expect(readHandoffCode(await makeHandoffCode({ ...handoff, crew: c } as never))).rejects.toThrow("doesn't contain a valid pillage");
+    const extra = await readHandoffCode(await makeHandoffCode({ ...handoff, crew: { ...crew, members: { Seaspray: { ...crew.members.Seaspray, note: "hi" } } } } as never));
+    expect(extra.crew!.members.Seaspray).toEqual(crew.members.Seaspray); // only the checked fields are kept
+  });
+
+  it("their crew list fills in pirates we didn't see board; ours wins; another ship's is ignored", () => {
+    const mine = { vessel: "Hot Carp", jobbers: [], applicants: {}, members: {
+      Seaspray: { pirate: "Seaspray", role: "crew" as const, status: "left" as const, since: "19:31:00", changedAt: "19:40:00" } } };
+    const theirs = { vessel: "hot carp", jobbers: ["Quillfin"], members: {
+      Seaspray: { role: "crew" as const, status: "aboard" as const, since: "19:01:00" },
+      Quillfin: { role: "jobber" as const, status: "aboard" as const, since: "19:02:00" } } };
+    const merged = mergeCrew(mine, theirs);
+    expect(merged.members.Seaspray.status).toBe("left");
+    expect(merged.members.Quillfin).toEqual({ pirate: "Quillfin", role: "jobber", status: "aboard", since: "19:02:00", changedAt: "19:02:00" });
+    expect(merged.jobbers).toEqual(["Quillfin"]);
+    expect(mergeCrew({ ...mine, vessel: "Thick Bass" }, theirs).members.Quillfin).toBeUndefined();
+    expect(crewSnapshot(merged).members.Quillfin).toEqual({ role: "jobber", status: "aboard", since: "19:02:00" });
   });
 
   it("nobody is paid twice: the larger payment per pirate is kept", () => {

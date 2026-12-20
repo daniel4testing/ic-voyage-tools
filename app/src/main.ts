@@ -26,7 +26,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
-import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
+import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
@@ -157,6 +157,7 @@ let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
 let rules: PayRules = withinLimits(parseRules({ ...DEFAULT_RULES, ...load<object>("ivt_rules", {}) }) ?? DEFAULT_RULES, allowHigherPay);
 let damage: DamageState = newDamage();
 let crew: Crew = emptyCrew();
+let crewImport: CrewSnapshot | null = null; // a crew list that came with a taken-over pillage (its ship)
 
 /** Loads the followed pirate's saved state. Data saved before 0.9.5 (one shared copy) goes to the first pirate followed. */
 function loadProfile() {
@@ -170,6 +171,7 @@ function loadProfile() {
   paid = pick("ivt_paid", {});
   damage = pick("ivt_damage", newDamage());
   crew = load<Crew>(keyed("ivt_crew"), emptyCrew());
+  crewImport = load<CrewSnapshot | null>(keyed("ivt_crew_import"), null);
   if (!Array.isArray(damage.events) || damage.events.some((e) => typeof e !== "object")) damage = newDamage(damage);
   if (legacy) localStorage.setItem("ivt_legacy_moved", "1");
 }
@@ -2432,6 +2434,8 @@ async function readLog() {
       if (logHasLines !== hadLines) renderStatus();
       setAboard(aboardFromLines(tail));
       crew = crewFromLines(tail);
+      // a crew list taken over with a pillage is added again, if we're still on that ship
+      if (crewImport && crew.vessel && crewImport.vessel?.toLowerCase() === crew.vessel.toLowerCase()) crew = mergeCrew(crew, crewImport);
       save(keyed("ivt_crew"), crew);
       renderCrew();
       const enemy = enemyFromLines(tail);
@@ -3498,7 +3502,7 @@ $("new-pillage-btn").addEventListener("click", async () => {
 // Officer hand-off: give this pillage to another officer as a code, or take one over
 $("handoff-give").addEventListener("click", async () => {
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules });
+  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) });
   $<HTMLTextAreaElement>("handoff-code").value = code;
   // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
   // otherwise, or if the Worker can't be reached, the long code as before.
@@ -3507,7 +3511,7 @@ $("handoff-give").addEventListener("click", async () => {
   // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
   const empty = !tracker.pillage.battles.length;
   for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
-  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
+  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
   if (tracker.pillage.battles.length && getToken()) {
     $("handoff-short").textContent = "Getting a short code…";
@@ -3608,6 +3612,15 @@ $("handoff-go").addEventListener("click", async () => {
   const tookRules = $<HTMLInputElement>("handoff-rules").checked && !rulesProblem && handoffIn.rules;
   if (tookRules) { rules = { ...handoffIn.rules! }; save("ivt_rules", rules); fillRules(); showPayLimits(); }
   for (const k of Object.keys(payStatus)) delete payStatus[k];
+  // Their crew list fills in pirates who came aboard before we did (our own log wins); kept for this ship,
+  // so it's added again if the app re-reads the log
+  if (handoffIn.crew) {
+    crew = mergeCrew(crew, handoffIn.crew);
+    crewImport = handoffIn.crew.vessel ? handoffIn.crew : null;
+    save(keyed("ivt_crew"), crew);
+    save(keyed("ivt_crew_import"), crewImport);
+    renderCrew();
+  }
   savePillage();
   renderPillage();
   renderDamage(); // the Damage tab shows the taken-over pillage's score

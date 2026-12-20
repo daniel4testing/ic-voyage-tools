@@ -8,6 +8,7 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 | **Evade mode** | A new mode in the mode switch | Planned |
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
+| **SMH hand-off** | SMH mode: pass a hunt to the pirate taking over with a code, like a pillage hand-off: gunners, segments, who's been paid, pay settings and the crew list | Planned |
 
 ## Also on the list
 

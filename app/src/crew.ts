@@ -88,3 +88,28 @@ export const gone = (crew: Crew) =>
 
 export const applicantsNow = (crew: Crew) =>
   Object.entries(crew.applicants ?? {}).map(([pirate, at]) => ({ pirate, at })).sort((a, b) => b.at.localeCompare(a.at));
+
+/** The crew list as a hand-off code carries it: who's aboard, left or planked, and since when, on which ship. */
+export interface CrewSnapshot {
+  vessel?: string;
+  members: Record<string, { role: "crew" | "jobber"; status: "aboard" | "left" | "planked"; since: string }>;
+  jobbers: string[];
+}
+
+export const crewSnapshot = (crew: Crew): CrewSnapshot => ({
+  ...(crew.vessel ? { vessel: crew.vessel } : {}),
+  members: Object.fromEntries(Object.values(crew.members).map((m) => [m.pirate, { role: m.role, status: m.status, since: m.since }])),
+  jobbers: [...crew.jobbers],
+});
+
+/** Someone else's crew list (from a hand-off code) added to ours: it fills in pirates who came aboard before we did.
+ *  Our own log wins for anyone on both lists. Another ship's list is ignored. */
+export function mergeCrew(mine: Crew, theirs: CrewSnapshot): Crew {
+  if (mine.vessel && theirs.vessel && mine.vessel.toLowerCase() !== theirs.vessel.toLowerCase()) return mine;
+  const members = { ...mine.members };
+  for (const [pirate, m] of Object.entries(theirs.members)) {
+    if (!members[pirate]) members[pirate] = { pirate, role: m.role, status: m.status, since: m.since, changedAt: m.since };
+  }
+  const jobbers = [...mine.jobbers, ...theirs.jobbers.filter((j) => !mine.jobbers.includes(j))];
+  return { ...mine, members, jobbers, vessel: mine.vessel ?? theirs.vessel };
+}

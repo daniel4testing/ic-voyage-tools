@@ -1,6 +1,7 @@
-// Officer hand-off: one officer passes a pillage (battles, greedies, crew status, who's been paid,
-// pay rules) to the officer taking over, as a code they send each other. No server, no chat.
+// Hand-off: one pirate passes a pillage (battles, greedies, crew status, who's been paid, pay rules
+// and the Crew tab's list) to the pirate taking over, as a code they send each other. No server, no chat.
 import { parseRules, type PayRules, type Pillage } from "./pillage";
+import type { CrewSnapshot } from "./crew";
 
 export interface Handoff {
   v: 1;
@@ -9,6 +10,7 @@ export interface Handoff {
   pillage: Pillage;
   paid: Record<string, number>;
   rules: PayRules | null; // null: the code's pay rules weren't sensible (or used the old pot mode), so they're ignored
+  crew?: CrewSnapshot; // the Crew tab's list (from 1.6.5); codes from older apps don't have it
 }
 
 /** Most greedy hits one pirate can have in one battle for a code to be believed (security audit M2). */
@@ -61,6 +63,21 @@ export async function readHandoffCode(code: string): Promise<Handoff> {
   if (typeof h.rules !== "object" || h.rules === null) throw bad();
   // Pay rules are checked field by field; rules that don't make sense are dropped, not trusted
   h.rules = parseRules(h.rules);
+  if (h.crew !== undefined) {
+    const c = h.crew;
+    const time = (t: unknown) => typeof t === "string" && /^\d\d:\d\d(:\d\d)?$/.test(t);
+    if (typeof c !== "object" || c === null || typeof c.members !== "object" || c.members === null || !Array.isArray(c.jobbers)) throw bad();
+    if (c.vessel !== undefined && (typeof c.vessel !== "string" || c.vessel.length > 40)) throw bad();
+    const members = Object.entries(c.members);
+    if (members.length > 300 || c.jobbers.length > 300) throw bad();
+    for (const [name, m] of members) {
+      if (!NAME.test(name) || typeof m !== "object" || m === null || !["crew", "jobber"].includes(m.role) || !["aboard", "left", "planked"].includes(m.status) || !time(m.since)) throw bad();
+    }
+    for (const j of c.jobbers) if (typeof j !== "string" || !NAME.test(j)) throw bad();
+    // only the checked fields are kept
+    h.crew = { ...(c.vessel ? { vessel: c.vessel } : {}), jobbers: [...c.jobbers],
+      members: Object.fromEntries(members.map(([n, m]) => [n, { role: m.role, status: m.status, since: m.since }])) };
+  }
   h.from = h.from.slice(0, 40);
   return h;
 }
@@ -71,7 +88,8 @@ export function describeHandoff(h: Handoff): string {
   const paidCount = Object.keys(h.paid).length;
   const battles = h.pillage.battles.length;
   const since = h.pillage.startedAt ? `since ${h.pillage.startedAt.slice(0, 5)}` : "";
-  return `${h.from}'s pillage ${since}: ${battles} ${battles === 1 ? "battle" : "battles"}, ${greedies} ${greedies === 1 ? "greedy" : "greedies"}, ${paidCount} ${paidCount === 1 ? "pirate" : "pirates"} already paid${h.pillage.ended ? " (the booty has been divided)" : ""}.`.replace("  ", " ");
+  const onList = h.crew ? Object.keys(h.crew.members).length : 0;
+  return `${h.from}'s pillage ${since}: ${battles} ${battles === 1 ? "battle" : "battles"}, ${greedies} ${greedies === 1 ? "greedy" : "greedies"}, ${paidCount} ${paidCount === 1 ? "pirate" : "pirates"} already paid${onList ? `, ${onList} ${onList === 1 ? "pirate" : "pirates"} on the crew list` : ""}${h.pillage.ended ? " (the booty has been divided)" : ""}.`.replace("  ", " ");
 }
 
 /** Payments made by either officer: the larger amount per pirate (nobody is paid twice). */
