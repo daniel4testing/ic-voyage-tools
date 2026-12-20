@@ -81,7 +81,7 @@ export function shipPicker(host: HTMLElement, getValue: () => string | null, onP
     if (id === shown) return;
     shown = id;
     const ship = shipById(id);
-    btn.replaceChildren(shipPicture(ship, 36, 26), el("span", { className: "name", textContent: ship?.name ?? "Choose a ship" }), el("span", { className: "caret", textContent: "▾" }));
+    btn.replaceChildren(shipPicture(ship, 36, 26), el("span", { className: "name", textContent: ship?.name ?? "Pick ship" }), el("span", { className: "caret", textContent: "▾" }));
     items.forEach((li, i) => li.setAttribute("aria-selected", String(SHIPS[i].id === ship?.id)));
   };
 }

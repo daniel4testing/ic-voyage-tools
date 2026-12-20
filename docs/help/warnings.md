@@ -51,11 +51,11 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 
 ## Blockade warnings
 
-Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names the island and the flags (attacker in red, defender in green, the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card.
+Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names each island and the flags, attacker first (the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card.
 
-Once the blockade starts, the card stays: it shows the round being played or the break (with the next round's time), the rounds each side has won, and this round's points. Collapsed, each line shows just the round and the rounds won, for example "Round 2 · 1–0". The card goes away by itself when the blockade is over.
+Once the blockade starts, the card stays and Barney shrinks beside the headline. Each island shows the round being played (or the break) and the rounds each side has won, for example "Round 2 · 1–0", and under it the flags and this round's points (or the next round's time during a break). When it's over, the winner's name turns green. The card goes away by itself when the blockade is over.
 
-- **▾** shows less: one line per blockade with a small Barney. **▸** shows more again. The app remembers your choice for the next card.
+- **▾** shows less: each island with its round, rounds won and flags, without the points, and a small Barney. **▸** shows more again. The app remembers your choice for the next card.
 - **✕** closes the card whenever you like.
 - Event blockades are left out. Works on Emerald, Meridian and Cerulean.
 - With **Discord DMs** set to **Tells and alerts**, the warning is also sent to your DMs while you're away or in a puzzle.

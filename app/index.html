@@ -152,10 +152,9 @@
       <p id="setup-hint" class="summary warn" hidden></p>
       <div id="blockade-card" class="coffee-card blockade-card" role="status" hidden>
         <div class="bk-tools"><button id="bk-size" type="button" title="Show less" aria-label="Show less">▾</button><button id="bk-close" type="button" title="Close" aria-label="Close the blockade warning">✕</button></div>
-        <div id="bk-art" class="bk-art"></div>
-        <p id="bk-title" class="bk-title"></p>
+        <div class="bk-head"><div id="bk-art" class="bk-art"></div>
+          <div class="bk-head-text"><p id="bk-title" class="bk-title"></p><p id="bk-meta" class="bk-meta"></p></div></div>
         <div id="bk-list" class="bk-list"></div>
-        <p id="bk-meta" class="bk-meta"></p>
       </div>
       <div id="alerts-head" class="alerts-head" hidden><span class="head-q"><span id="alerts-count" class="quiet small"></span><button class="qhelp" data-help="warnings#closing-warnings" aria-label="Help: warnings" title="How does this work?"></button></span><button id="alerts-clear" class="link small">Clear all</button></div>
       <ol id="alerts" class="cards"></ol>
@@ -573,7 +572,7 @@
           <dt>Chat channels</dt>
           <dd>
             <div id="fw-channels" class="chan-chips" role="group" aria-label="Chat channels to send in full"></div>
-            <p class="hint keep">Everything said in the channels you pick is sent. Global and local chat are busy (hundreds of lines an hour), so the words below are usually the better choice there. Crew and flag chat haven't been checked against a real chat log yet.</p>
+            <p class="hint keep">Sends everything said in these channels. Global and local are busy, so use the words below there instead.</p>
           </dd>
         </div>
         <div>
@@ -589,7 +588,7 @@
             <label class="check"><input id="fw-idle" type="checkbox"> When I've been idle for 3 minutes or more</label>
             <label class="check"><input id="fw-puzzle" type="checkbox"> While I'm in a puzzle</label>
             <label class="check"><input id="fw-logoff" type="checkbox"> Warn me before the game logs me off</label>
-            <p id="fw-when-hint" class="hint">"While I'm in a puzzle" needs the game's own log (see Game log above). The logoff warning is a DM about 3 minutes before Puzzle Pirates logs you off for being idle (after 12 minutes without using the game).</p>
+            <p id="fw-when-hint" class="hint">"While I'm in a puzzle" needs the game log (above). The logoff warning comes about 3 minutes before the game logs you off for being idle.</p>
             <p class="btn-row"><button id="fw-test" class="secondary small-btn">Send a test DM</button><button id="fw-off" class="secondary small-btn">Turn it all off</button></p>
             <p id="fw-status" class="hint"></p>
           </dd>

@@ -32,7 +32,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
-import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, roundsScore, shortStatus, winnerOf, type Blockade } from "./blockades";
+import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
@@ -2878,19 +2878,16 @@ async function refreshBlockades(force = false) {
   renderBlockades();
 }
 
-function sideBox(name: string, attacker: boolean, king: boolean) {
-  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}`, textContent: name });
+function sideBox(name: string, attacker: boolean, king: boolean, won = false) {
+  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}${won ? " won" : ""}`, textContent: name });
 }
 
-/** The expanded card's live line: "Round 2 under way · rounds won 1–0 · this round's points 340–120" (attacker first). */
-function blockadeScore(b: Blockade) {
-  const rounds = el("b", { textContent: roundsScore(b) });
-  if (b.phase === "round") return el("p", { className: "bk-score" }, `Round ${b.round} under way · rounds won `, rounds,
-    " · points ", el("b", { textContent: `${b.attackerPoints}–${b.defenderPoints}` }));
-  if (b.phase === "break") return el("p", { className: "bk-score" }, "Break between rounds",
-    ...(b.next > Date.now() ? [" · next round at ", el("b", { textContent: localClock(b.next) })] : []), " · rounds won ", rounds);
-  const won = winnerOf(b);
-  return el("p", { className: "bk-score" }, won ? `Over: ${won} won ` : "Over · rounds ", rounds);
+/** The expanded card's detail at the right of the flags: this round's points, the next round's time, or who won. */
+function blockadeDetail(b: Blockade) {
+  if (b.phase === "round") return el("span", { className: "bk-pts" }, "pts ", el("b", { textContent: `${b.attackerPoints}–${b.defenderPoints}` }));
+  if (b.phase === "break" && b.next > Date.now()) return el("span", { className: "bk-pts" }, "next ", el("b", { textContent: localClock(b.next) }));
+  if (b.phase === "over") return el("span", { className: "bk-pts", textContent: winnerOf(b) ? "won" : "over" });
+  return el("span", { className: "bk-pts" });
 }
 
 /** Barney fires his cannon once (2.4 s). "Barney still" stops it in the CSS. */
@@ -2928,15 +2925,21 @@ function renderBlockades() {
   $("bk-size").title = blockadeSmall ? "Show more" : "Show less";
   $("bk-size").setAttribute("aria-label", $("bk-size").title);
   $("bk-title").textContent = headline(g, now);
-  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: `bk-item bk-${b.phase}` },
-    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
-    el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
-      el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
-      sideBox(b.defender, false, b.defenderKing)),
-    // Collapsed: its own line under the flags ("Round 1 · 0–0"); expanded: the full score line
-    ...(b.phase === "pending" ? [] : [el("p", { className: "bk-short", textContent: shortStatus(b) }), blockadeScore(b)]))));
+  // One block per island: name and round score on top; "attacker vs defender" (plain text, no side is good or bad) and
+  // this round's points under it. Collapsed hides the points; the flags stay.
+  card.classList.toggle("live", isLive(g));
+  $("bk-list").replaceChildren(...g.blockades.map((b) => {
+    const won = b.phase === "over" ? winnerOf(b) : null;
+    return el("div", { className: `bk-item bk-${b.phase}` },
+      el("span", { className: "bk-isle", textContent: b.island.replace(/ Island$/, "") }),
+      el("span", { className: "bk-short", textContent: shortStatus(b) }),
+      el("span", { className: "bk-flags" }, sideBox(b.attacker, true, b.attackerKing, won === b.attacker),
+        el("span", { className: "bk-vs", textContent: b.attackerKing ? " attacks " : " vs " }),
+        sideBox(b.defender, false, b.defenderKing, won === b.defender)),
+      blockadeDetail(b));
+  }));
   $("bk-meta").replaceChildren(...(isLive(g)
-    ? ["Rounds and points from the game's blockade page, checked every minute during a round."]
+    ? ["Updated every minute."]
     : ["Jobbing opens at ", el("b", { textContent: localClock(g.start - JOBBING_LEAD_MS) }),
       `, the first round starts at `, el("b", { textContent: localClock(g.start) }), " (your time)."]));
   // A card first seen once the blockades are already on (the app opened mid-blockade) appears quietly

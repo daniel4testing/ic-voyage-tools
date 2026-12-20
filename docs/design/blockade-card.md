@@ -71,3 +71,20 @@ Asked by Pengybr after Saturday's first real blockades:
   winning team's `teamId`, two rounds won. Not yet seen: a break; the app reads it as `roundStarted` false.
 - **beta.2 bug, fixed in beta.3:** a list read more than 40 minutes before a start could wait 2 hours, so the card
   stayed on "starting now". The app now never waits past a blockade's start.
+
+## Shorter card (1.6.5, Dec 20)
+
+Asked by Pengybr after a design review (mockups approved Dec 20): with 5 blockades the live card was taller than the window.
+
+- **Flags in plain text**, attacker first: "No Strings Attached vs No Bamboozles". No red or green boxes, because
+  neither side is good or bad for the player (red means danger, green means good). The Brigand King keeps purple
+  text; when a blockade is over, the winner's name turns `--good`.
+- **Island names without "Island"** ("Kasidim"). The Discord DM keeps the full name.
+- **One block per island**, divided by `--rule` lines: the island in bold with the round and rounds won on the right
+  ("Round 2 · 0–1"), then the flags with this round's points on the right ("pts 95–157", in `--yellow`), or
+  "next 19:55" during a break.
+- **Before it starts:** big Barney with the cannon stays; the opening times sit under the headline.
+- **Once it starts** (`.live`): Barney shrinks to 58 × 40 beside the headline; the line under it is
+  "Updated every minute."
+- **Collapsed:** the small Barney with ▸ and ✕ under him (so the first island gets the full width at 280 px);
+  each island keeps its name, round score and flags (Pengybr wants the flags kept), without the points.

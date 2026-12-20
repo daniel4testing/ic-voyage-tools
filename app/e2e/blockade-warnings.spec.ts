@@ -21,7 +21,7 @@ test("one card for the three blockades starting together, 35 minutes before; sta
   await page.clock.runFor(45_000);
   await expect(card(page)).toBeVisible();
   await expect(page.locator("#bk-title")).toHaveText("3 blockades: jobbing opens in 5 minutes");
-  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Bowditch Island", "Caravanserai Island", "Kasidim Island"]);
+  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Bowditch", "Caravanserai", "Kasidim"]);
   await expect(page.locator("#bk-list .bk-att").first()).toHaveText("Just Good Business");
   await expect(page.locator("#bk-meta")).toContainText("Jobbing opens at 18:00, the first round starts at 18:30 (your time)."); // the PC's clock (Brazil here)
   await expect(page.locator("#bk-art svg.bn-war")).toHaveCount(1);
@@ -33,12 +33,15 @@ test("one card for the three blockades starting together, 35 minutes before; sta
   await expect(card(page)).toBeVisible();
   // every blockade being played on the ocean shares the card: the two from 20:00 UTC (second round) and these three
   await expect(page.locator("#bk-title")).toHaveText("5 blockades under way");
-  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Blackthorpe Island", "Kakraphoon Island", "Bowditch Island", "Caravanserai Island", "Kasidim Island"]);
-  await expect(page.locator("#bk-meta")).toContainText("checked every minute");
-  await expect(page.locator("#bk-list .bk-score").last()).toHaveText("Round 1 under way · rounds won 0–0 · points 106–0"); // Kasidim
-  await page.click("#bk-size"); // collapsed: just the round and the rounds won
+  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Blackthorpe", "Kakraphoon", "Bowditch", "Caravanserai", "Kasidim"]);
+  await expect(page.locator("#bk-meta")).toHaveText("Updated every minute.");
+  await expect(page.locator("#bk-list .bk-short").last()).toHaveText("Round 1 · 0–0"); // Kasidim: round, rounds won
+  await expect(page.locator("#bk-list .bk-pts").last()).toHaveText("pts 106–0"); // this round's points, attacker first
+  await expect(card(page)).toHaveClass(/live/); // Barney small beside the headline once they've started
+  await page.click("#bk-size"); // collapsed: the round and the rounds won, the flags, no points
   await expect(page.locator("#bk-list .bk-short")).toHaveText(["Round 2 · 0–1", "Round 2 · 1–0", "Round 1 · 0–0", "Round 1 · 0–0", "Round 1 · 0–0"]);
-  await expect(page.locator("#bk-list .bk-score").first()).toBeHidden();
+  await expect(page.locator("#bk-list .bk-pts").first()).toBeHidden();
+  await expect(page.locator("#bk-list .bk-flags").first()).toHaveText("No Strings Attached vs No Bamboozles");
   // over: the card goes away by itself
   await page.evaluate(() => { (window as any).__blockades = { emerald: JSON.stringify({ blockades: [] }) }; });
   await page.clock.runFor(2 * 60_000);
@@ -76,7 +79,7 @@ test("collapsed: one line per blockade, remembered; ✕ closes for good; the Bri
   await page.click("#bk-size");
   await expect(card(page)).toHaveClass(/small/);
   await expect(page.locator("#bk-list .bk-item")).toHaveCount(3);
-  await expect(page.locator("#bk-list .vs-short").first()).toBeVisible();
+  await expect(page.locator("#bk-list .bk-flags").first()).toBeVisible(); // the flags stay when collapsed
   expect(await page.evaluate(() => localStorage.getItem("ivt_blockade_small"))).toBe("true");
   await page.click("#bk-close");
   await expect(card(page)).toBeHidden();
@@ -87,7 +90,7 @@ test("collapsed: one line per blockade, remembered; ✕ closes for good; the Bri
   await page.clock.runFor(30_000);
   await expect(card(page)).toBeVisible();
   await expect(card(page)).toHaveClass(/small/);
-  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Kiwara Island"]);
+  await expect(page.locator("#bk-list .bk-isle")).toHaveText(["Kiwara"]);
   await expect(page.locator("#bk-list .bk-att.king")).toHaveText("Brigand King");
 });
 
