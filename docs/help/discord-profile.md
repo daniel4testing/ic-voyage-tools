@@ -6,7 +6,7 @@ While Barnacle is open, your Discord profile shows **Playing Barnacle**, the way
 
 **Settings › Discord profile**:
 
-- **Only "Playing Barnacle"**: nothing else. This is how it starts.
+- **Only "Playing Barnacle"**: nothing about what you're doing. Discord adds a timer by itself. This is how it starts.
 - **What I'm doing**: also whether you're pillaging, on an SMH, or watching a blockade.
 - **Everything**: also the ocean, battles won and lost (or the hunt's segment), and how long it's been going.
 
