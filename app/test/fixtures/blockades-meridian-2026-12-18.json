@@ -1,0 +1,205 @@
+{
+  "generatedAt": 1797625121854,
+  "blockades": [
+    {
+      "blockadeId": 4960,
+      "island": "Swampfen Island",
+      "islandId": 32,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797796800000,
+      "sealedBid": true,
+      "winningBid": 750000,
+      "skilledSwabbiePay": 1199,
+      "influenceCap": 160,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10003307,
+          "name": "Malevolence",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10004463,
+          "name": "Meridian's Prime",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 4961,
+      "island": "Lilac Island",
+      "islandId": 77,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797796800000,
+      "sealedBid": true,
+      "winningBid": 500000,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 100,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10003307,
+          "name": "Malevolence",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10004460,
+          "name": "Happy Ending",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 4962,
+      "island": "Stormy Fell",
+      "islandId": 16,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797789600000,
+      "sealedBid": true,
+      "winningBid": 867188,
+      "skilledSwabbiePay": 1788,
+      "influenceCap": 194,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10003307,
+          "name": "Malevolence",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10004460,
+          "name": "Happy Ending",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 4963,
+      "island": "Drogeo Island",
+      "islandId": 103,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797796800000,
+      "sealedBid": true,
+      "winningBid": 500000,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 122,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10003307,
+          "name": "Malevolence",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10004460,
+          "name": "Happy Ending",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    },
+    {
+      "blockadeId": 4964,
+      "island": "Acanthaster Spits",
+      "islandId": 88,
+      "event": false,
+      "state": "pending",
+      "round": 0,
+      "roundStarted": false,
+      "roundTime": 1797712200000,
+      "sealedBid": true,
+      "winningBid": 501069,
+      "skilledSwabbiePay": 1000,
+      "influenceCap": 114,
+      "winner": -1,
+      "teams": [
+        {
+          "teamId": 0,
+          "flagId": 10003307,
+          "name": "Malevolence",
+          "role": "defender",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        },
+        {
+          "teamId": 1,
+          "flagId": 10004378,
+          "name": "The Commission",
+          "role": "attacker",
+          "contender": true,
+          "points": 0,
+          "roundsWon": 0,
+          "influenceUsed": 0,
+          "jobOffers": []
+        }
+      ],
+      "undeclaredJobOffers": []
+    }
+  ]
+}

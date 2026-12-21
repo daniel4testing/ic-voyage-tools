@@ -1,0 +1,81 @@
+// 1.6.0: paying gunners by hand (copy each /pay; a hand payment counts at once and is never paid again)
+// and the hunt's pay report (copy, or post to vessel chat).
+import { expect, test, type Page } from "@playwright/test";
+import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+
+const CHAT = "C:\\logs\\Pengybr_emerald_x";
+const world = {
+  windows: [PENGYBR],
+  files: { [CHAT]: "[21:00:00] Going aboard the Hot Carp...\n" },
+  settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_mode: "smh" },
+};
+
+async function segmentEnds(page: Page) {
+  await page.clock.install();
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.clock.runFor(1500);
+  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n[21:02:05] Jackley has come aboard.\n");
+  await page.clock.runFor(1500);
+  await page.click('.tabs [data-tab="hunt"]');
+  await page.fill("#sync-time", "0:20");
+  await page.click("#sync-go");
+  await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
+  await page.locator("#gunner-list label", { hasText: "Jackley" }).click();
+  await page.fill("#gunner-amount", "7,000");
+  await page.locator("#gunner-amount").blur();
+  await page.clock.runFor(21_000);
+  await expect(page.locator("#paycard-title")).toHaveText("Segment 1 ended");
+}
+
+test("the pay card lists each /pay to copy; a hand payment counts at once and is never paid again", async ({ page }) => {
+  await segmentEnds(page);
+  await page.click("#paycard-cmds-box > summary");
+  const cmds = page.locator("#paycard-cmds li code");
+  await expect(cmds).toHaveText(["/pay Blindbob 7000", "/pay Jackley 7000"]);
+  await page.locator("#paycard-cmds li", { hasText: "Jackley" }).getByRole("button", { name: "Copy" }).click();
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("/pay Jackley 7000");
+  await expect(page.locator("#paycard-status")).toContainText("Copied /pay Jackley 7000");
+
+  // Paid by hand in the game: Jackley drops off the card and is counted in the hunt
+  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Jackley.\n");
+  await page.clock.runFor(1500);
+  await expect(cmds).toHaveText(["/pay Blindbob 7000"]);
+  await expect(page.locator("#paycard-who")).toHaveText("Pay Blindbob 7,000 each (7,000 PoE).");
+
+  // Pay for the rest only types Blindbob's /pay: Jackley is never paid twice
+  await page.click("#paycard-pay");
+  await expect.poll(async () => (await calls(page, "game_command")).length).toBe(1);
+  await append(page, CHAT, "[21:03:05] Success: 7,000 pieces of eight sent to Blindbob.\n");
+  await page.clock.runFor(1500);
+  expect((await calls(page, "game_command")).map((c: any) => c.command)).toEqual([{ kind: "pay", pirate: "Blindbob", amount: 7000 }]);
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Jackley, Blindbob 7,000 each");
+  await expect(page.locator("#hunt-paycard")).toBeHidden();
+});
+
+test("paying everyone by hand closes the card with nothing typed", async ({ page }) => {
+  await segmentEnds(page);
+  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blindbob.\n[21:03:04] Success: 7,000 pieces of eight sent to Jackley.\n");
+  await page.clock.runFor(1500);
+  await expect(page.locator("#hunt-paycard")).toBeHidden();
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Blindbob, Jackley 7,000 each");
+  expect(await calls(page, "game_command")).toHaveLength(0);
+});
+
+test("a different amount paid by hand isn't taken as the gunner pay", async ({ page }) => {
+  await segmentEnds(page);
+  await append(page, CHAT, "[21:03:00] Success: 2,000 pieces of eight sent to Jackley.\n");
+  await page.clock.runFor(1500);
+  await expect(page.locator("#paycard-who")).toHaveText("Pay Blindbob, Jackley 7,000 each (14,000 PoE).");
+});
+
+test("the pay report: copy it, or post it to vessel chat", async ({ page }) => {
+  await segmentEnds(page);
+  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blindbob.\n[21:03:04] Success: 7,000 pieces of eight sent to Jackley.\n");
+  await page.clock.runFor(1500);
+  await page.click("#hunt-report-copy");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Gunner pay so far (1 segment): Blindbob 7,000, Jackley 7,000, total 14,000 PoE");
+  await page.click("#hunt-report-post");
+  await expect.poll(async () => (await calls(page, "game_command")).length).toBe(1);
+  expect((await calls(page, "game_command"))[0].command).toEqual({ kind: "vessel", text: "Gunner pay so far (1 segment): Blindbob 7,000, Jackley 7,000, total 14,000 PoE" });
+});

@@ -18,6 +18,11 @@ on:
         description: "What's new in this version (shown in the app's update banner)"
         required: false
         type: string
+      draft:
+        description: "Stable only: make the GitHub release a draft. Installed apps don't get it until you publish the draft (they update from the latest published release), but the Store package is still made, so certification can start early."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -134,7 +139,7 @@ jobs:
             ---
             New here? Download the file ending in -setup.exe below and run it. Already installed (0.8.0 or later)? The app offers this update by itself.
             If Windows warns about the download, see the install help: https://github.com/${{ github.repository }}/blob/main/docs/help/install.md
-          releaseDraft: false
+          releaseDraft: ${{ inputs.draft == true }}
           # Beta builds are pre-releases: installed apps only ever update to normal releases, so
           # stable users never get a beta. Testers download it from the Releases page.
           prerelease: ${{ inputs.channel == 'beta' }}

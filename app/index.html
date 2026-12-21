@@ -150,9 +150,21 @@
         <p id="lm-empty" class="quiet small" hidden>No pirates on this list yet.</p>
       </section>
       <p id="setup-hint" class="summary warn" hidden></p>
+      <div id="blockade-card" class="coffee-card blockade-card" role="status" hidden>
+        <div class="bk-tools"><button id="bk-size" type="button" title="Show less" aria-label="Show less">▾</button><button id="bk-close" type="button" title="Close" aria-label="Close the blockade warning">✕</button></div>
+        <div id="bk-art" class="bk-art"></div>
+        <p id="bk-title" class="bk-title"></p>
+        <div id="bk-list" class="bk-list"></div>
+        <p id="bk-meta" class="bk-meta"></p>
+      </div>
       <div id="alerts-head" class="alerts-head" hidden><span class="head-q"><span id="alerts-count" class="quiet small"></span><button class="qhelp" data-help="warnings#closing-warnings" aria-label="Help: warnings" title="How does this work?"></button></span><button id="alerts-clear" class="link small">Clear all</button></div>
       <ol id="alerts" class="cards"></ol>
       <p id="no-alerts" class="quiet">Nobody from the blocklist has applied or come aboard.</p>
+      <!-- 1.6.0: Barney's coffee notes (coffee.ts). Only with no warnings and no battle; never a pop-up. -->
+      <div id="coffee-card" class="coffee-card" hidden>
+        <div class="coffee-row"><div id="coffee-face" class="coffee-face"></div><p id="coffee-text"></p></div>
+        <p class="btn-row"><button id="coffee-buy" class="primary small-btn" type="button">Buy Barney a coffee</button><button id="coffee-later" class="secondary small-btn" type="button">Maybe later</button></p>
+      </div>
     </section>
 
     <!-- Pillage -->
@@ -241,12 +253,12 @@
       </div>
       <p class="small handoff-links"><button id="handoff-give" class="secondary small-btn">Hand off this pillage</button> <button id="handoff-take" class="secondary small-btn">Take over a pillage</button></p>
       <div id="handoff-give-panel" class="panel small" hidden>
-        <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send this code to whoever is taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
+        <p id="handoff-give-intro"><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send this code to whoever is taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.</p>
         <p id="handoff-short" class="handoff-short" hidden></p>
         <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
         <span class="row"><button id="handoff-copy" class="primary">Copy the code</button> <button id="handoff-long" class="link" hidden>Long code instead</button> <button id="handoff-give-close" class="link">Close</button></span>
         <p id="handoff-give-status" class="hint"></p>
-        <p class="hint">Your app keeps counting. Once they take over, leave the paying to them: payments made after the hand-off aren't shared between your apps.</p>
+        <p id="handoff-give-note" class="hint">Your app keeps counting. Once they take over, leave the paying to them: payments made after the hand-off aren't shared between your apps.</p>
       </div>
       <div id="handoff-take-panel" class="panel small" hidden>
         <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: taking over" title="How does this work?"></button> Type or paste the code you were sent (a short BRN- code, or a long IVT1- one). Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
@@ -263,8 +275,9 @@
       </p>
       <p id="pay-status" class="summary"></p>
       <div class="new-pillage-row">
+        <button id="end-pillage-btn" class="secondary small-btn" type="button">End pillage</button>
         <button id="new-pillage-btn" class="secondary small-btn danger">Start a new pillage</button>
-        <span class="hint keep">Clears this pillage's battles, greedies and pay.</span>
+        <span class="hint keep">End pillage saves it to History and keeps the counts for paying. Start a new pillage clears them (saving to History first).</span>
       </div>
       </div>
     </section>
@@ -299,6 +312,8 @@
         <h1 id="paycard-title"></h1>
         <p id="paycard-who" class="small"></p>
         <p id="paycard-note" class="hint keep"></p>
+        <!-- 1.6.0: each /pay to copy and paste in the game's chat, for paying by hand -->
+        <details id="paycard-cmds-box" class="pay-cmds-box"><summary>Pay by hand: copy each /pay</summary><ul id="paycard-cmds" class="pay-cmds"></ul></details>
         <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="secondary small-btn">Skip this segment</button></div>
         <p id="paycard-status" class="quiet small"></p>
       </section>
@@ -324,6 +339,9 @@
         <label class="check"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
       </div>
       <h2 data-icon="hourglass">This hunt</h2>
+      <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
+      <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
+      <p id="hunt-report-status" class="quiet small"></p>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
@@ -519,6 +537,13 @@
           </dd>
         </div>
         <div>
+          <dt>Blockades</dt>
+          <dd>
+            <label class="check"><input id="blockade-warn" type="checkbox" checked> Warn me 5 minutes before blockade jobbing opens on my ocean</label>
+            <p class="hint keep">Reads the game's public blockade list for your ocean a few times a day (Emerald, Meridian and Cerulean). Event blockades are left out. With Discord DMs on, the warning is sent there too while you're away.</p>
+          </dd>
+        </div>
+        <div>
           <dt><label for="alert-clear">Old warnings</label></dt>
           <dd>
             <select id="alert-clear">
@@ -541,7 +566,7 @@
               <option value="tells">Tells</option>
               <option value="alerts">Tells and alerts</option>
             </select>
-            <p class="hint">Alerts: someone applied for the job, a blocklisted pirate applied or came aboard, your ship was attacked. Sent to your own Discord DMs by the blocklist bot.</p>
+            <p class="hint">Alerts: someone applied for the job, a blocklisted pirate applied or came aboard, your ship was attacked, a blockade on your ocean is about to open jobbing. Sent to your own Discord DMs by the blocklist bot.</p>
           </dd>
         </div>
         <div>
@@ -588,6 +613,14 @@
             <p class="btn-row"><button id="help-btn" class="secondary small-btn">Help pages</button><button id="guide-btn" class="secondary small-btn">Setup guide</button><button id="diag-btn" class="secondary small-btn">Copy diagnostics</button></p>
             <p class="btn-row"><button id="roadmap-btn" class="link" type="button">What's coming in 2.0</button></p>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Support Barnacle</dt>
+          <dd>
+            <p class="hint keep">Barnacle is free and always will be. If it saves your pillages, you can buy Barney a coffee. It opens Barney's Buy Me a Coffee page in your browser; the app sends nothing.</p>
+            <p class="btn-row"><button id="support-btn" class="secondary small-btn" type="button">Buy Barney a coffee</button></p>
+            <label class="check"><input id="coffee-notes" type="checkbox" checked> Barney's coffee notes on the Warnings tab (now and then)</label>
           </dd>
         </div>
       </dl>

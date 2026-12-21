@@ -2,13 +2,17 @@
 // The Markdown files stay the source: edit them, then run `npm run help` in worker/ and commit
 // worker/help-site/ with them. The Worker serves help-site/ on the help address.
 //
-//   docs/help/README.md   → /            (the help home)
+//   docs/help/README.md   → /help        (the help home; "/" on helpme.* addresses)
+//   scripts/front-page.mjs → /           (barnacle.here's front page, 1.6.0)
+//   docs/site/img/*       → /img/*      (its pictures)
 //   docs/help/<page>.md   → /<page>
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
+import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { FRONT_CSS, frontPage } from "./front-page.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,7 +36,7 @@ export function siteLink(href, from) {
   if (/^(\.\.\/)?PRIVACY\.md$/.test(path) || (from === "root" && path === "PRIVACY.md")) return `/privacy${tail}`;
   if (/^(\.\.\/)?SECURITY\.md$/.test(path) || (from === "root" && path === "SECURITY.md")) return `/security${tail}`;
   const helpPage = from === "help" ? /^[\w-]+\.md$/.test(path) : /^help\/[\w-]+\.md$/.test(path);
-  if (helpPage) return name === "README.md" ? `/${tail}` : `/${name.replace(/\.md$/, "")}${tail}`;
+  if (helpPage) return name === "README.md" ? `/help${tail}` : `/${name.replace(/\.md$/, "")}${tail}`;
   if (from === "help" && path.startsWith("img/")) return `/${path}`;
   // Anything else (code files, folders) lives in the repository
   const repoPath = from === "help" ? `docs/help/${path}` : path.startsWith("../") ? path.slice(3) : `docs/${path}`;
@@ -66,6 +70,8 @@ function converter(from) {
   return marked;
 }
 
+const BARNEY_SMALL = BARNEY_HEADER;
+
 function page(title, body, isHome) {
   const head = isHome ? "Barnacle help" : `${title} · Barnacle help`;
   return `<!doctype html>
@@ -77,71 +83,98 @@ function page(title, body, isHome) {
 <link rel="stylesheet" href="/help.css">
 </head>
 <body>
-<header class="bar"><a class="brand" href="/">Barnacle</a><span class="sub">Help</span></header>
+<header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
 <main>
-${isHome ? "" : '<p class="crumb"><a href="/">← All help</a></p>\n'}<article>
+${isHome ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
 ${body}</article>
 </main>
-<footer><a href="/">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a></footer>
+<footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a></footer>
 </body>
 </html>
 `;
 }
 
-const CSS = `:root { --harbor: #0f2129; --deck: #16303a; --deck-2: #1c3a46; --parchment: #eadfc4; --salt: #9db0b2;
-  --brass: #c8a14b; --rule: #2a4652; color-scheme: dark; }
+const CSS = `/* The help site in the app's 1.6 look ("Calm", DESIGN.md): the same tokens as app/src/look.css */
+@font-face { font-family: "Bree Serif"; src: url(/fonts/bree-serif.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+:root { --harbor: #142f3d; --deck: #1b3d4f; --deck-2: #0f2633; --parchment: #e6ecee; --salt: #9fb3bb; --brass: #d1b82a;
+  --rule: #2b5670; --gold: #b4a135; --edge: #3a2f0c; --sun: #f0d64a; --yellow: #fff262; --navy: #022158; --sage-2: #c4c7ac;
+  --steel: #68839e; --alarm: #ef8a72; --good: #8fc79a; --link: var(--sun); --frame-muted: #7f7442; --outline: #4a6878;
+  --head: "Bree Serif", Georgia, serif; color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
-a { color: var(--brass); }
-.bar { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.7rem 1.1rem; background: var(--deck); border-bottom: 2px solid var(--brass); }
-.brand { font: 1.15rem Georgia, "Times New Roman", serif; color: var(--parchment); text-decoration: none; }
-.sub { color: var(--salt); font-size: 0.9rem; }
+body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 Tahoma, Verdana, "Segoe UI", sans-serif; }
+a { color: var(--link); text-decoration: underline dotted rgba(240, 214, 74, 0.6); text-underline-offset: 3px; }
+a:hover { color: var(--parchment); }
+.bar { display: flex; align-items: center; gap: 0.7rem; padding: 1.15rem 1.1rem 0.6rem; background: var(--deck-2); border-bottom: 1px solid var(--gold); }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 1.3rem var(--head); color: var(--sun); text-decoration: none; }
+.sub { color: var(--salt); font: 1rem var(--head); text-decoration: none; }
 main { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2.5rem; }
 .crumb { margin: 0 0 0.5rem; font-size: 0.9rem; }
-h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; line-height: 1.25; }
-h1 { font-size: 1.8rem; margin: 0.4rem 0 0.8rem; }
-h2 { font-size: 1.35rem; margin: 2rem 0 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
-h3 { font-size: 1.1rem; margin: 1.4rem 0 0.4rem; color: var(--brass); }
+h1, h2, h3 { font-family: var(--head); font-weight: 400; line-height: 1.25; color: var(--parchment); }
+h1 { font-size: 2rem; margin: 0.6rem 0 0.8rem; }
+h2 { font-size: 1.4rem; margin: 2rem 0 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.15rem; margin: 1.4rem 0 0.4rem; color: var(--sun); }
+strong, b { color: var(--parchment); }
 :target { scroll-margin-top: 1rem; animation: flash 2s ease-out; }
-@keyframes flash { from { background: rgba(200, 161, 75, 0.25); } to { background: transparent; } }
-img { display: block; max-width: 100%; height: auto; margin: 0.8rem 0; border: 1px solid var(--rule); border-radius: 6px; }
-code { background: var(--deck); padding: 0.05em 0.3em; border-radius: 3px; font-size: 0.92em; }
-pre { background: var(--deck); padding: 0.7rem 0.9rem; border-radius: 6px; overflow-x: auto; }
+@keyframes flash { from { background: rgba(209, 184, 42, 0.22); } to { background: transparent; } }
+img { display: block; max-width: 100%; height: auto; margin: 0.9rem 0; border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
+code { background: var(--deck-2); padding: 0.05em 0.35em; border-radius: 4px; font-size: 0.92em; }
+pre { background: var(--deck-2); padding: 0.7rem 0.9rem; border-radius: 8px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
-blockquote { margin: 1rem 0; padding: 0.3rem 1rem; border-left: 3px solid var(--brass); background: var(--deck); border-radius: 0 6px 6px 0; }
+blockquote { margin: 1rem 0; padding: 0.4rem 1rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; }
 li { margin: 0.2rem 0; }
-.table { overflow-x: auto; margin: 1rem 0; }
+li::marker { color: var(--gold); }
+.table { overflow-x: auto; margin: 1rem 0; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
 table { border-collapse: collapse; font-size: 0.92rem; min-width: 100%; }
-th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--rule); }
-th { color: var(--salt); font-weight: 600; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--rule); }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--salt); font: 0.95rem var(--head); }
 hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
 footer { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2rem; border-top: 1px solid var(--rule); color: var(--salt); font-size: 0.9rem; }
+/* buttons, like the app's: brass "primary" with navy text, outlined "secondary" */
+a.button, form.contact button { display: inline-block; font: 700 1rem Tahoma, Verdana, sans-serif; color: var(--navy); background: var(--brass); border: 0; box-shadow: 0 0 0 1px var(--edge); border-radius: 14px; padding: 0.6rem 1.2rem; text-decoration: none; cursor: pointer; }
+a.button:hover, form.contact button:hover { filter: brightness(1.08); color: var(--navy); }
+a.button.ghost { background: transparent; color: var(--sage-2); border: 1px solid var(--outline); box-shadow: none; }
+a.button.ghost:hover { background: #22465a; color: var(--parchment); }
+/* "Still stuck? Get help" at the end of Troubleshooting */
+.get-help { margin: 0.8rem 0 1rem; padding: 1rem 1.2rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; }
+.get-help ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+.get-help-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+.get-help-way { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; background: var(--deck-2); border-radius: 8px; }
+.get-help-way b { font: 1.15rem var(--head); color: var(--parchment); }
+.get-help-way span { color: var(--salt); font-size: 0.92rem; flex: 1; }
+.get-help-way .button { align-self: flex-start; margin-top: 0.3rem; }
+@media (max-width: 36rem) { .get-help-ways { grid-template-columns: 1fr; } }
 /* contact form (barnacle.here/contact; filled in by the Worker) */
 form.contact { display: grid; gap: 0.8rem; margin: 1rem 0; }
 form.contact label { display: grid; gap: 0.3rem; color: var(--salt); font-size: 0.92rem; }
-form.contact select, form.contact input, form.contact textarea { font: inherit; color: var(--parchment); background: var(--deck); border: 1px solid var(--rule); border-radius: 6px; padding: 0.45rem 0.6rem; }
+form.contact select, form.contact input, form.contact textarea { font: inherit; color: var(--parchment); background: var(--deck-2); border: 1px solid var(--outline); border-radius: 8px; padding: 0.45rem 0.6rem; }
+form.contact select:focus, form.contact input:focus, form.contact textarea:focus { outline: 2px solid var(--sun); }
 form.contact textarea { resize: vertical; min-height: 9rem; }
-form.contact button, a.button { justify-self: start; display: inline-block; font: 600 1rem "Segoe UI", system-ui, sans-serif; color: #1a1a1a; background: var(--brass); border: 0; border-radius: 999px; padding: 0.55rem 1.3rem; text-decoration: none; cursor: pointer; }
+form.contact button { justify-self: start; }
 .who, .small { color: var(--salt); font-size: 0.9rem; }
-.error { background: #4a2020; border: 1px solid #a55; padding: 0.5rem 0.8rem; border-radius: 6px; }
-.sent { background: #1f4a30; border: 1px solid #3c8a5a; padding: 0.5rem 0.8rem; border-radius: 6px; }
-@media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.5rem; } }
-`;
+.error { background: #4a2020; border: 1px solid var(--alarm); padding: 0.5rem 0.8rem; border-radius: 8px; }
+.sent { background: #1f4a30; border: 1px solid var(--good); padding: 0.5rem 0.8rem; border-radius: 8px; }
+@media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.6rem; } }
+${BARNEY_CSS}`;
 
 /** Everything the site is made of: { "index.html": "...", "img/x.png": Buffer, ... } */
 export function buildSite() {
-  const files = { "help.css": CSS };
+  const files = { "help.css": CSS, "front.css": FRONT_CSS };
   const sources = [
-    ...readdirSync(join(DOCS, "help")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "help", f), from: "help", name: f === "README.md" ? "index" : f.replace(/\.md$/, "") })),
+    ...readdirSync(join(DOCS, "help")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "help", f), from: "help", name: f === "README.md" ? "help" : f.replace(/\.md$/, "") })),
     { file: join(DOCS, "PRIVACY.md"), from: "root", name: "privacy" },
     { file: join(DOCS, "SECURITY.md"), from: "root", name: "security" },
   ];
   for (const s of sources) {
     const md = readFileSync(s.file, "utf8");
     const title = (md.match(/^# (.+)$/m)?.[1] ?? s.name).replace(/[*_`]/g, "");
-    files[`${s.name}.html`] = page(title, converter(s.from).parse(md), s.name === "index");
+    files[`${s.name}.html`] = page(title, converter(s.from).parse(md), s.name === "help");
   }
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
+  // 1.6.0: the front page and its pictures
+  for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
+  files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE);
+  files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   return files;
 }
 

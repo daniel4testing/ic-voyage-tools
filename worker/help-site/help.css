@@ -1,38 +1,134 @@
-:root { --harbor: #0f2129; --deck: #16303a; --deck-2: #1c3a46; --parchment: #eadfc4; --salt: #9db0b2;
-  --brass: #c8a14b; --rule: #2a4652; color-scheme: dark; }
+/* The help site in the app's 1.6 look ("Calm", DESIGN.md): the same tokens as app/src/look.css */
+@font-face { font-family: "Bree Serif"; src: url(/fonts/bree-serif.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+:root { --harbor: #142f3d; --deck: #1b3d4f; --deck-2: #0f2633; --parchment: #e6ecee; --salt: #9fb3bb; --brass: #d1b82a;
+  --rule: #2b5670; --gold: #b4a135; --edge: #3a2f0c; --sun: #f0d64a; --yellow: #fff262; --navy: #022158; --sage-2: #c4c7ac;
+  --steel: #68839e; --alarm: #ef8a72; --good: #8fc79a; --link: var(--sun); --frame-muted: #7f7442; --outline: #4a6878;
+  --head: "Bree Serif", Georgia, serif; color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
-a { color: var(--brass); }
-.bar { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.7rem 1.1rem; background: var(--deck); border-bottom: 2px solid var(--brass); }
-.brand { font: 1.15rem Georgia, "Times New Roman", serif; color: var(--parchment); text-decoration: none; }
-.sub { color: var(--salt); font-size: 0.9rem; }
+body { margin: 0; background: var(--harbor); color: var(--parchment); font: 16px/1.6 Tahoma, Verdana, "Segoe UI", sans-serif; }
+a { color: var(--link); text-decoration: underline dotted rgba(240, 214, 74, 0.6); text-underline-offset: 3px; }
+a:hover { color: var(--parchment); }
+.bar { display: flex; align-items: center; gap: 0.7rem; padding: 1.15rem 1.1rem 0.6rem; background: var(--deck-2); border-bottom: 1px solid var(--gold); }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 1.3rem var(--head); color: var(--sun); text-decoration: none; }
+.sub { color: var(--salt); font: 1rem var(--head); text-decoration: none; }
 main { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2.5rem; }
 .crumb { margin: 0 0 0.5rem; font-size: 0.9rem; }
-h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; line-height: 1.25; }
-h1 { font-size: 1.8rem; margin: 0.4rem 0 0.8rem; }
-h2 { font-size: 1.35rem; margin: 2rem 0 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
-h3 { font-size: 1.1rem; margin: 1.4rem 0 0.4rem; color: var(--brass); }
+h1, h2, h3 { font-family: var(--head); font-weight: 400; line-height: 1.25; color: var(--parchment); }
+h1 { font-size: 2rem; margin: 0.6rem 0 0.8rem; }
+h2 { font-size: 1.4rem; margin: 2rem 0 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.15rem; margin: 1.4rem 0 0.4rem; color: var(--sun); }
+strong, b { color: var(--parchment); }
 :target { scroll-margin-top: 1rem; animation: flash 2s ease-out; }
-@keyframes flash { from { background: rgba(200, 161, 75, 0.25); } to { background: transparent; } }
-img { display: block; max-width: 100%; height: auto; margin: 0.8rem 0; border: 1px solid var(--rule); border-radius: 6px; }
-code { background: var(--deck); padding: 0.05em 0.3em; border-radius: 3px; font-size: 0.92em; }
-pre { background: var(--deck); padding: 0.7rem 0.9rem; border-radius: 6px; overflow-x: auto; }
+@keyframes flash { from { background: rgba(209, 184, 42, 0.22); } to { background: transparent; } }
+img { display: block; max-width: 100%; height: auto; margin: 0.9rem 0; border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
+code { background: var(--deck-2); padding: 0.05em 0.35em; border-radius: 4px; font-size: 0.92em; }
+pre { background: var(--deck-2); padding: 0.7rem 0.9rem; border-radius: 8px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
-blockquote { margin: 1rem 0; padding: 0.3rem 1rem; border-left: 3px solid var(--brass); background: var(--deck); border-radius: 0 6px 6px 0; }
+blockquote { margin: 1rem 0; padding: 0.4rem 1rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; }
 li { margin: 0.2rem 0; }
-.table { overflow-x: auto; margin: 1rem 0; }
+li::marker { color: var(--gold); }
+.table { overflow-x: auto; margin: 1rem 0; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
 table { border-collapse: collapse; font-size: 0.92rem; min-width: 100%; }
-th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--rule); }
-th { color: var(--salt); font-weight: 600; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--rule); }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--salt); font: 0.95rem var(--head); }
 hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
 footer { max-width: 46rem; margin: 0 auto; padding: 1rem 1.1rem 2rem; border-top: 1px solid var(--rule); color: var(--salt); font-size: 0.9rem; }
+/* buttons, like the app's: brass "primary" with navy text, outlined "secondary" */
+a.button, form.contact button { display: inline-block; font: 700 1rem Tahoma, Verdana, sans-serif; color: var(--navy); background: var(--brass); border: 0; box-shadow: 0 0 0 1px var(--edge); border-radius: 14px; padding: 0.6rem 1.2rem; text-decoration: none; cursor: pointer; }
+a.button:hover, form.contact button:hover { filter: brightness(1.08); color: var(--navy); }
+a.button.ghost { background: transparent; color: var(--sage-2); border: 1px solid var(--outline); box-shadow: none; }
+a.button.ghost:hover { background: #22465a; color: var(--parchment); }
+/* "Still stuck? Get help" at the end of Troubleshooting */
+.get-help { margin: 0.8rem 0 1rem; padding: 1rem 1.2rem; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-top: 4px solid var(--brass); border-radius: 10px; }
+.get-help ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+.get-help-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+.get-help-way { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; background: var(--deck-2); border-radius: 8px; }
+.get-help-way b { font: 1.15rem var(--head); color: var(--parchment); }
+.get-help-way span { color: var(--salt); font-size: 0.92rem; flex: 1; }
+.get-help-way .button { align-self: flex-start; margin-top: 0.3rem; }
+@media (max-width: 36rem) { .get-help-ways { grid-template-columns: 1fr; } }
 /* contact form (barnacle.here/contact; filled in by the Worker) */
 form.contact { display: grid; gap: 0.8rem; margin: 1rem 0; }
 form.contact label { display: grid; gap: 0.3rem; color: var(--salt); font-size: 0.92rem; }
-form.contact select, form.contact input, form.contact textarea { font: inherit; color: var(--parchment); background: var(--deck); border: 1px solid var(--rule); border-radius: 6px; padding: 0.45rem 0.6rem; }
+form.contact select, form.contact input, form.contact textarea { font: inherit; color: var(--parchment); background: var(--deck-2); border: 1px solid var(--outline); border-radius: 8px; padding: 0.45rem 0.6rem; }
+form.contact select:focus, form.contact input:focus, form.contact textarea:focus { outline: 2px solid var(--sun); }
 form.contact textarea { resize: vertical; min-height: 9rem; }
-form.contact button, a.button { justify-self: start; display: inline-block; font: 600 1rem "Segoe UI", system-ui, sans-serif; color: #1a1a1a; background: var(--brass); border: 0; border-radius: 999px; padding: 0.55rem 1.3rem; text-decoration: none; cursor: pointer; }
+form.contact button { justify-self: start; }
 .who, .small { color: var(--salt); font-size: 0.9rem; }
-.error { background: #4a2020; border: 1px solid #a55; padding: 0.5rem 0.8rem; border-radius: 6px; }
-.sent { background: #1f4a30; border: 1px solid #3c8a5a; padding: 0.5rem 0.8rem; border-radius: 6px; }
-@media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.5rem; } }
+.error { background: #4a2020; border: 1px solid var(--alarm); padding: 0.5rem 0.8rem; border-radius: 8px; }
+.sent { background: #1f4a30; border: 1px solid var(--good); padding: 0.5rem 0.8rem; border-radius: 8px; }
+@media (max-width: 30rem) { body { font-size: 15px; } h1 { font-size: 1.6rem; } }
+
+/* Barney in the header: his app moments, one by one (scripts/barney-site.mjs) */
+.bn-cycle { position: relative; display: inline-block; flex: none; width: 44px; height: 31px; }
+.bn-l { position: absolute; left: 0.00px; top: 0.00px; width: 44.00px; height: 30.46px; opacity: 0; animation: bn-slot 32s linear infinite both; }
+.bn-cheer, .bn-sad, .bn-doze { left: -3.95px; top: -10.72px; width: 51.90px; height: 41.74px; }
+.bn-coin { left: -3.95px; top: -17.49px; width: 51.90px; height: 48.51px; }
+.bn-in { display: block; width: 100%; height: 100%; }
+.bn-l svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bn-s0 { animation-delay: 0s; }
+.bn-s1 { animation-delay: 4s; }
+.bn-s2 { animation-delay: 8s; }
+.bn-s3 { animation-delay: 12s; }
+.bn-s4 { animation-delay: 16s; }
+.bn-s5 { animation-delay: 20s; }
+.bn-s6 { animation-delay: 24s; }
+.bn-s7 { animation-delay: 28s; }
+@keyframes bn-slot { 0% { opacity: 0; } 1.5%, 12.5% { opacity: 1; } 14%, 100% { opacity: 0; } }
+.bn-cycle .bn-eye, .bn-cycle .bn-pupil, .bn-cycle .coin, .bn-cycle .spark { transform-box: fill-box; transform-origin: center; }
+/* idle: blinks and looks around */
+.bn-idle .bn-eye { animation: bn-blink 2s infinite; }
+.bn-idle .bn-pupil { animation: bn-look 4s infinite; }
+@keyframes bn-blink { 0%, 86%, 100% { transform: scaleY(1); } 92% { transform: scaleY(0.1); } }
+@keyframes bn-look { 0%, 20% { transform: translateX(0); } 28%, 48% { transform: translateX(1.6px); } 56%, 76% { transform: translateX(-2.4px); } 84%, 100% { transform: translateX(0); } }
+/* a blocklisted pirate: eyes pop */
+.bn-alarm .bn-eye { animation: bn-alarm 0.5s ease-in-out infinite; transform: scale(1.45); }
+.bn-alarm .bn-pupil { transform: scale(0.75); }
+@keyframes bn-alarm { 0%, 100% { transform: scale(1.45); } 50% { transform: scale(1.2); } }
+/* docking: a double take toward the game */
+.bn-dock .bn-pupil { animation: bn-take 2s ease-out infinite; }
+.bn-dock .bn-in { animation: bn-nudge 2s ease-out infinite; }
+@keyframes bn-take { 0% { transform: translateX(0); } 12%, 30% { transform: translateX(2.6px); } 38% { transform: translateX(-1px); } 46%, 75% { transform: translateX(2.6px); } 100% { transform: translateX(0); } }
+@keyframes bn-nudge { 0% { transform: translateX(0); } 12% { transform: translateX(-2px); } 30%, 100% { transform: translateX(0); } }
+/* battle won / lost: he swells, then hops or slumps */
+.bn-cheer .bn-in, .bn-sad .bn-in { transform-origin: 80% 85%; animation: bn-swell 4s ease-out infinite; }
+.bn-cheer svg { animation: bn-hop 0.9s ease-out infinite; }
+.bn-cheer .spark { animation: bn-twinkle 1.9s infinite; }
+.bn-sad svg { transform-origin: 50% 100%; animation: bn-slump 4s ease-in-out infinite; }
+@keyframes bn-swell { 0% { transform: scale(1); } 14%, 80% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes bn-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-4px); } 60% { transform: translateY(0); } 75% { transform: translateY(-2px); } }
+@keyframes bn-slump { 0% { transform: rotate(0) translateY(0); } 20%, 80% { transform: rotate(-7deg) translateY(2px); } 100% { transform: rotate(0) translateY(0); } }
+@keyframes bn-twinkle { 0%, 12% { opacity: 0; transform: scale(.3); } 25%, 62% { opacity: 1; transform: scale(1); } 87%, 100% { opacity: 0; transform: scale(.5); } }
+/* waiting for Discord: glances toward the browser */
+.bn-wait .bn-pupil { animation: bn-glance 2s ease-in-out infinite; }
+@keyframes bn-glance { 0%, 100% { transform: translateX(2.6px); } 50% { transform: translateX(1.6px) translateY(-1px); } }
+/* nothing to do: dozing */
+.bn-doze .zz { animation: bn-zz 2s ease-in-out infinite; }
+@keyframes bn-zz { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+/* everyone paid: the coin flips */
+.bn-coin .coin { animation: bn-flip 2s ease-in-out infinite; }
+@keyframes bn-flip { 0%, 20% { transform: scaleX(1); } 32% { transform: scaleX(0.15); } 44% { transform: scaleX(1); } 56% { transform: scaleX(0.15); } 68%, 100% { transform: scaleX(1); } }
+
+/* The coffee faces (front page): hungry → sad → crying → grumpy, 3 s each, each with its move */
+.cf-cycle { position: relative; display: block; width: 100%; aspect-ratio: 108 / 84; }
+.cf-l { position: absolute; inset: 0; opacity: 0; animation: cf-slot 12s linear infinite both; }
+.cf-l svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cf-s1 { animation-delay: 3s; } .cf-s2 { animation-delay: 6s; } .cf-s3 { animation-delay: 9s; }
+@keyframes cf-slot { 0% { opacity: 0; } 3%, 25% { opacity: 1; } 28%, 100% { opacity: 0; } }
+.cf-cycle .bn-eye, .cf-cycle .bn-pupil, .cf-cycle .bn-tear, .cf-cycle .bn-puff { transform-box: fill-box; transform-origin: center; }
+.cf-cycle .bn-hungry .bn-pupil { animation: cf-glance 3s ease-in-out infinite; }
+.cf-cycle .bn-sad .bn-eye { animation: cf-blink 3s ease-in-out infinite; }
+.cf-cycle .bn-crying .bn-tear { animation: cf-tear 1.5s ease-in infinite; }
+.cf-cycle .bn-grumpy .bn-puff { animation: cf-puff 1.5s ease-out infinite; }
+@keyframes cf-glance { 0%, 100% { transform: translateX(0); } 30%, 55% { transform: translateX(-3.6px); } }
+@keyframes cf-blink { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(0.25); } }
+@keyframes cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+
+/* "Reduce motion" on: Barney sits still, and the coffee card shows its first face */
+@media (prefers-reduced-motion: reduce) {
+  .bn-cycle *, .cf-cycle * { animation: none !important; }
+  .bn-l, .cf-l { opacity: 0; }
+  .bn-s0, .cf-s0 { opacity: 1; }
+}

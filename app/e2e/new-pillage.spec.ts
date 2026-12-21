@@ -49,7 +49,7 @@ test("with nothing to lose it just starts; with battles it always asks, and Keep
   const d = (await dialogs(page))[0];
   expect(d.title).toBe("Start a new pillage?");
   expect(d.message).toContain("This clears the current pillage: 1 battle");
-  expect(d.message).toContain("It isn't in History yet");
+  expect(d.message).toContain("It hasn't ended yet, so it's saved to History first"); // 1.6.5
   expect(JSON.stringify(d.buttons)).toContain('"Clear and start new","Keep this pillage"');
   await expect(page.locator("#pillage-now")).not.toContainText("No pillage yet");  // kept
 
@@ -88,4 +88,64 @@ test("Start a new pillage also starts the Damage tab over: score 0-0, no hits, n
   expect(d.enemyName).toBeNull();
   expect(d.enemyShip).toBeNull();
   expect(d.ourShip).toBe("war-frigate");
+});
+
+test("handing off an empty pillage shows only that there's nothing to hand over: no code, no Copy (9.18)", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#handoff-give");
+  await expect(page.locator("#handoff-give-status")).toContainText("There are no battles yet");
+  for (const id of ["#handoff-code", "#handoff-copy", "#handoff-give-intro", "#handoff-give-note", "#handoff-short"]) await expect(page.locator(id)).toBeHidden();
+  await expect(page.locator("#handoff-give-close")).toBeVisible();
+  // with a battle, the code comes back
+  await append(page, CHAT, "[21:04:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n[21:05:00] You intercepted the Xebec 'Thick Bass'!\n");
+  await page.waitForTimeout(1500);
+  await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#handoff-give");
+  for (const id of ["#handoff-code", "#handoff-copy", "#handoff-give-intro", "#handoff-give-note"]) await expect(page.locator(id)).toBeVisible();
+});
+
+// 1.6.5 (#35): End pillage, and Start a new pillage saving an un-ended pillage to History first
+const history = (page: any) => page.evaluate(() => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith("ivt_history") && !x.includes("last"));
+  return k ? JSON.parse(localStorage.getItem(k)!) : [];
+});
+const oneBattle = async (page: any) => {
+  await append(page, CHAT, "[21:04:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n[21:05:00] You intercepted the Xebec 'Thick Bass'!\n"
+    + "[21:06:00] Seaspray swings a devious blow against Thick Bass, jarring some treasure loose!\n"
+    + "[21:09:00] The victors plundered 50,000 pieces of eight and 3 units of goods from the defeated vessel.\n[21:09:00] Ye received 100 pieces of eight as your initial cut of the booty!\n");
+  await page.waitForTimeout(1500);
+  await page.click('.tabs [data-tab="pillage"]');
+};
+
+test("End pillage: saved to History, the counts stay for paying, and the button goes quiet", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await page.click('.tabs [data-tab="pillage"]');
+  await expect(page.locator("#end-pillage-btn")).toBeDisabled(); // nothing to end yet
+  await oneBattle(page);
+  await expect(page.locator("#end-pillage-btn")).toBeEnabled();
+  await page.click("#end-pillage-btn");
+  await expect(page.locator("#pay-status")).toContainText("saved to History");
+  expect(await history(page)).toHaveLength(1);
+  expect((await history(page))[0]).toMatchObject({ kind: "pillage", battles: 1 });
+  await expect(page.locator("#pillage-now")).not.toContainText("No pillage yet"); // still there to pay
+  await expect(page.locator("#end-pillage-btn")).toBeDisabled();
+  await page.click("#new-pillage-btn"); // already in History: not saved twice
+  await expect(page.locator("#pillage-now")).toContainText("No pillage yet");
+  expect(await history(page)).toHaveLength(1);
+});
+
+test("Start a new pillage saves an un-ended pillage to History before clearing it", async ({ page }) => {
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await oneBattle(page);
+  expect(await history(page)).toHaveLength(0);
+  await page.click("#new-pillage-btn");
+  await expect(page.locator("#pillage-now")).toContainText("No pillage yet");
+  expect(await history(page)).toHaveLength(1);
 });

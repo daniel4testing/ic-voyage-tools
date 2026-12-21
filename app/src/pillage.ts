@@ -392,7 +392,7 @@ const listCounts = (counts: Record<string, number>) =>
     .map(([pirate, n]) => `${pirate} ${n}`);
 
 /** Splits "label: a, b, c" into lines short enough to type into chat. */
-function chunk(label: string, items: string[], max: number): string[] {
+export function chunk(label: string, items: string[], max: number): string[] {
   const lines: string[] = [];
   let line = `${label}:`;
   for (const item of items) {

@@ -48,72 +48,6 @@ fn read_log(path: String, offset: Option<u64>) -> Result<LogChunk, String> {
 }
 
 #[derive(Serialize)]
-struct BlocklistResponse {
-    status: u16,
-    etag: Option<String>,
-    refreshed_token: Option<String>,
-    body: Option<String>,
-}
-
-/// Downloads the blocklist from the Worker. Done here rather than in the app window so the window
-/// itself needs no internet access (see the content policy in tauri.conf.json). Only an https
-/// address ending in /api/blocklist is accepted.
-#[tauri::command]
-async fn fetch_blocklist(url: String, token: String, etag: Option<String>) -> Result<BlocklistResponse, String> {
-    if !url.starts_with("https://") || !url.ends_with("/api/blocklist") || url.contains('?') {
-        return Err("That isn't a blocklist address.".into());
-    }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let mut req = client.get(&url).bearer_auth(token);
-    if let Some(tag) = etag {
-        req = req.header("If-None-Match", tag);
-    }
-    let res = req.send().await.map_err(|e| e.to_string())?;
-    let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
-    let status = res.status().as_u16();
-    let etag = header("etag");
-    let refreshed_token = header("x-refreshed-token");
-    let body = if status == 200 { Some(res.text().await.map_err(|e| e.to_string())?) } else { None };
-    Ok(BlocklistResponse { status, etag, refreshed_token, body })
-}
-
-#[derive(Serialize)]
-struct ChangeResponse {
-    status: u16,
-    body: String,
-}
-
-/// Sends a blocklist change (add, remove, restore, reason) to the Worker. Only an https address
-/// ending in /api/blocklist/change is accepted; the Worker checks the sign-in and channel access.
-#[tauri::command]
-async fn blocklist_change(url: String, token: String, json: String) -> Result<ChangeResponse, String> {
-    if !url.starts_with("https://") || !url.ends_with("/api/blocklist/change") || url.contains('?') {
-        return Err("That isn't a blocklist address.".into());
-    }
-    if json.len() > 2000 {
-        return Err("That change is too long.".into());
-    }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let res = client
-        .post(&url)
-        .bearer_auth(token)
-        .header("Content-Type", "application/json")
-        .body(json)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    let status = res.status().as_u16();
-    let body = res.text().await.map_err(|e| e.to_string())?;
-    Ok(ChangeResponse { status, body })
-}
-
-#[derive(Serialize)]
 struct ClientLogFile {
     path: String,
     modified_ms: u64,
@@ -268,6 +202,38 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     }
     let body = res.text().await.map_err(|e| e.to_string())?;
     Ok(body.chars().take(400_000).collect())
+}
+
+/// The oceans that have blockades (Obsidian isn't active).
+const BLOCKADE_OCEANS: [&str; 3] = ["emerald", "meridian", "cerulean"];
+
+/// 1.6.5: downloads an ocean's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm),
+/// for the blockade warnings. That one page only; the app asks a few times a day, sending nothing about the player.
+#[tauri::command]
+async fn fetch_blockades(ocean: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !BLOCKADE_OCEANS.contains(&ocean.as_str()) {
+        return Err("No blockades on that ocean.".into());
+    }
+    let url = format!("https://{ocean}.puzzlepirates.com/yoweb/blockade/json.wm");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("Barnacle/1 (helper app for Puzzle Pirates; blockade times a few times a day)")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("Yoweb answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    Ok(body.chars().take(400_000).collect())
+}
+
+/// What the Worker answered: its HTTP status and body, for the app to read.
+#[derive(Serialize)]
+struct ChangeResponse {
+    status: u16,
+    body: String,
 }
 
 /// Sends a batch of chat lines the officer chose to forward to the Worker, which DMs them to the
@@ -954,16 +920,15 @@ pub fn run() {
             dock_to_client,
             open_enemy_window,
             close_enemy_window,
-            fetch_blocklist,
             find_chat_log,
             search_chat_logs,
             read_log_tail,
             set_damage_state,
             get_damage_state,
             enemy_action,
-            blocklist_change,
             find_client_logs,
             fetch_pirate_page,
+            fetch_blockades,
             discord_notify,
             lists_api
         ])

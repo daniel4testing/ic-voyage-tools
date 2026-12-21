@@ -47,7 +47,7 @@ describe("help site build", () => {
 
   it("turns help file links into site links", () => {
     expect(siteLink("chat-log.md", "help")).toBe("/chat-log");
-    expect(siteLink("README.md", "help")).toBe("/");
+    expect(siteLink("README.md", "help")).toBe("/help");
     expect(siteLink("pillage.md#pay-rules", "help")).toBe("/pillage#pay-rules");
     expect(siteLink("../PRIVACY.md", "help")).toBe("/privacy");
     expect(siteLink("SECURITY.md", "root")).toBe("/security");
@@ -81,7 +81,7 @@ describe("helpme.ostras.net", () => {
     const res = await get("https://helpme.ostras.net/chat-log.md");
     expect(res.status).toBe(301);
     expect(res.headers.get("location")).toBe("https://helpme.ostras.net/chat-log");
-    expect((await get("https://helpme.ostras.net/README.md")).headers.get("location")).toBe("https://helpme.ostras.net/");
+    expect((await get("https://helpme.ostras.net/README.md")).headers.get("location")).toBe("https://helpme.ostras.net/help");
   });
 
   it("only reading: no posting to the help site, and none of the blocklist's addresses work there", async () => {
@@ -96,9 +96,11 @@ describe("helpme.ostras.net", () => {
     expect(await res.text()).toContain("wrangler.toml");
   });
 
-  it("the blocklist address is unchanged", async () => {
+  it("the lists address stays up; its home page now sends people to the help site (1.6.0)", async () => {
     expect((await get("https://blocklist.ostras.net/health")).status).toBe(200);
-    expect(await (await get("https://blocklist.ostras.net/")).text()).toContain("Blocklist");
+    const home = await get("https://blocklist.ostras.net/");
+    expect(home.status).toBe(302);
+    expect(home.headers.get("Location")).toBe("https://barnacle.here/");
     expect((await get("https://blocklist.ostras.net/pillage")).status).toBe(404);
   });
 });
@@ -106,12 +108,38 @@ describe("helpme.ostras.net", () => {
 describe("barnacle.here (1.6.0)", () => {
   it("serves the same help pages as helpme.ostras.net, with the same strict page policy", async () => {
     for (const host of ["barnacle.here"]) {
-      const home = await get(`https://${host}/`);
+      const home = await get(`https://${host}/help`);
       expect(home.status).toBe(200);
       expect(await home.text()).toContain("Barnacle help");
       expect(home.headers.get("content-security-policy")).toContain("default-src 'none'");
       expect((await get(`https://${host}/privacy`)).status).toBe(200);
     }
+  });
+
+  it("helpme.barnacle.here sends the contact form and Discord sign-in to barnacle.here", async () => {
+    for (const path of ["/contact?topic=bug", "/auth/login?next=%2Fcontact"]) {
+      const r = await get(`https://helpme.barnacle.here${path}`);
+      expect(r.status).toBe(302);
+      expect(r.headers.get("location")).toBe(`https://barnacle.here${path}`);
+    }
+  });
+
+  it("the front page on barnacle.here; the help index at /help and on helpme.barnacle.here", async () => {
+    const front = await get("https://barnacle.here/");
+    expect(front.status).toBe(200);
+    const html = await front.text();
+    expect(html).toContain("Free voyage tools for Puzzle Pirates");
+    expect(html).toContain('href="https://github.com/daniel4testing/ic-voyage-tools/releases/latest"');
+    expect(html).toContain('href="https://helpme.barnacle.here"');
+    expect(html).not.toContain("<script");
+    expect(front.headers.get("content-security-policy")).toContain("default-src 'none'");
+    for (const page of ["/warnings", "/pillage", "/damage", "/smh", "/install", "/chat-log", "/sign-in", "/setup", "/terms", "/privacy", "/security", "/help", "/front.css", "/img/app-pillage.webp"]) {
+      expect((await get(`https://barnacle.here${page}`)).status, page).toBe(200);
+    }
+    const helpHome = await (await get("https://helpme.barnacle.here/")).text();
+    expect(helpHome).toContain("Barnacle help");
+    expect(helpHome).not.toContain("Free voyage tools for Puzzle Pirates");
+    expect((await get("https://barnacle.here/README.md")).headers.get("location")).toBe("https://barnacle.here/help");
   });
 
   it("only the help pages: none of the blocklist's addresses answer there", async () => {

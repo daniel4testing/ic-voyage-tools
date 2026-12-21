@@ -6,11 +6,11 @@ The **Pillage** tab follows your pillage from the chat log: every battle, its re
 
 The switch above the greedy list chooses what you see.
 
-**This battle** counts live as greedies happen in the battle being fought:
+**Battle** counts live as greedies happen in the battle being fought:
 
 ![This battle](img/greedies-this-battle.png)
 
-**Whole pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
+**Pillage** shows the totals and the pay. Greedies from the battle being fought show as **+N now**. They count for pay once the battle is won, or once it's over if your rules count all battles.
 
 ![Whole pillage](img/greedies-whole-pillage.png)
 
@@ -66,5 +66,7 @@ The preview shows who the code **says** it's from (anyone can type any name in a
 From then on their app carries on counting from their own chat log. Pirates you already paid show as **Paid**, and **Pay** only pays what's still owed. It works mid-battle too.
 
 ## After the pillage
+
+The game ends a pillage when the booty is divided. If yours stops without that (the voyage was abandoned, you're leaving, or you just want to stop counting), click **End pillage** at the bottom of the tab: the pillage goes into History, its counts stay on screen so you can still pay, and the next pillage starts fresh. **Start a new pillage** clears the tab; a pillage that hasn't ended is saved to History first, so nothing is lost.
 
 When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.

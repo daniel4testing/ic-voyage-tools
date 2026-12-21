@@ -48,3 +48,20 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 - Remember that the **owner** of a shared list is responsible for what's on it.
 
 **Report this list** (in Manage lists, on a list you've joined) sends it to the maintainer for review, with an optional note. The owner isn't told who reported it. A list that breaks the terms can be removed, and the account behind it blocked from Barnacle's online features. Not in the list but think you're on it unfairly? Use the [contact form](contact.md).
+
+## Blockade warnings
+
+Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names the island and the flags (attacker in red, defender in green, the Brigand King in purple) and says when jobbing opens and when the first round starts, in game time. Blockades that start at the same time share one card.
+
+- **▾** shows less: one line per blockade with a small Barney. **▸** shows more again. The app remembers your choice for the next card.
+- **✕** closes the card. It also goes away by itself when the blockade starts.
+- Event blockades are left out. Works on Emerald, Meridian and Cerulean.
+- With **Discord DMs** set to **Tells and alerts**, the warning is also sent to your DMs while you're away or in a puzzle.
+
+The app reads the game's public blockade list a few times a day and sends nothing about you. Don't want the warnings? Untick **Blockades** in **Settings › Warnings**.
+
+## Barney's coffee notes
+
+Barnacle is free and always will be. Now and then, when there are no warnings and no battle, a small note from Barney appears at the bottom of the Warnings tab asking for a coffee. The first comes a few days after you start using 1.6, the next 15 days after you click **Maybe later**, then 30, then about every two months, each with a different Barney. **Buy Barney a coffee** opens [his Buy Me a Coffee page](https://buymeacoffee.com/barnacledev) in your browser.
+
+Don't want them? Untick **Barney's coffee notes** in **Settings › Support Barnacle**. The app sends nothing about this anywhere: the dates are kept on your PC with your settings.

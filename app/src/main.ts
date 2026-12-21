@@ -10,7 +10,7 @@ import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } f
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
-import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent } from "./logparse";
+import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
@@ -18,6 +18,7 @@ import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 
 import { $, el, load, save } from "./util";
+import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { help } from "./links";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
@@ -26,11 +27,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
-import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
+import { dmLine, dueGroups, gameClock, hasBlockades, headline, JOBBING_LEAD_MS, nextCheckIn, parseBlockades, type Blockade, type BlockadeGroup } from "./blockades";
+import { BARNEY_WAR_CANNON } from "./barney-faces";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
@@ -61,6 +64,9 @@ const settings = {
   get animateBarney() { return localStorage.getItem("ivt_animate_barney") !== "off"; },
   set animateBarney(v: boolean) { localStorage.setItem("ivt_animate_barney", v ? "on" : "off"); },
   set sound(v: boolean) { localStorage.setItem("ivt_sound", v ? "on" : "off"); },
+  /** 1.6.5: the blockade warning, 35 minutes before each blockade on your ocean. */
+  get blockadeWarnings() { return localStorage.getItem("ivt_blockade_warn") !== "off"; },
+  set blockadeWarnings(v: boolean) { localStorage.setItem("ivt_blockade_warn", v ? "on" : "off"); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
@@ -138,6 +144,11 @@ let activeTab = "warnings";
 const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
+// Barney's coffee notes (coffee.ts): declared early, because the warnings list can be drawn during start-up
+let coffee = coffeeState(load<unknown>("ivt_coffee", null), Date.now());
+save("ivt_coffee", coffee);
+let coffeeShownKey = "";
+let coffeeReady = false; // set at the end of start-up: renderAlerts can run before everything it reads exists
 let paid: Record<string, number> = {};
 // "Allow higher pay": this PC only, never in a hand-off code (security audit M2)
 let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
@@ -498,30 +509,81 @@ async function refreshList(id: string, rebuild = true): Promise<boolean> {
 }
 
 /**
- * Shared lists, kept close to live (1.5.8: was every 15 minutes, so a pirate added to a list could board
- * another officer's ship unwarned). While the game is running: one ETag check per list every minute
- * (plus a random few seconds, so apps don't all ask at once). Otherwise, and after any server trouble,
- * every 15 minutes. The full sync (names, members, new lists) stays at 15 minutes.
+ * Shared lists, kept close to live where it matters (1.5.8: every 15 minutes let a pirate added to a list
+ * board another officer's ship unwarned; 1.6.1: every minute all day cost too many server requests).
+ * - Every minute (plus a random few seconds, so apps don't all ask at once) only while you're aboard a ship
+ *   and something is happening there: see shipBusy.
+ * - Right away (at most once a minute) when you go aboard, and when a pirate applies or comes aboard; that
+ *   pirate is checked again against the fresh copy, so a warning never rests on an old one.
+ * - Otherwise, and after any server trouble, every 15 minutes. The full sync (names, members, new lists)
+ *   stays at 15 minutes.
+ * One request checks all your lists (POST /api/lists/check); a list is fetched only when it changed.
  */
-const LIST_POLL_MS = 60_000, LIST_SLOW_MS = 15 * 60_000;
+const LIST_POLL_MS = 60_000, LIST_SLOW_MS = 15 * 60_000, SHIP_QUIET_MS = 15 * 60_000;
 let listsBusy = false, listPollAt = 0, listTroubleUntil = 0, lastListTick = Date.now();
+let listCheckedAt = 0;       // the last check that reached the server
+let shipActiveAt = 0;        // the last thing that happened on your ship (chat log or game log)
+let listRecheck: WarningEvent[] = []; // pirates to check again once the fresh copy is in
+
+/**
+ * Aboard a ship with something happening: a duty puzzle, or ship news in the last 15 minutes (going aboard,
+ * pirates boarding, applying or leaving, battles, greedies, pay). The game's own log says when you step off
+ * a ship (the chat log never does): then never. Docked and quiet, in town, or the game closed: no.
+ */
+function shipBusy(now: number): boolean {
+  if (!client) return false;
+  if (clientLogPath && clientState.aboardVessel === false) return false;
+  return inPuzzle() || now - shipActiveAt < SHIP_QUIET_MS;
+}
+const SHIP_NEWS = new Set<LogEvent["kind"]>(["goingAboard", "jobAccepted", "boarded", "applied", "left", "planked", "melee",
+  "battleStart", "greedy", "pillageStart", "plundered", "treasure", "huntStart", "segmentEnd", "paid", "stationLeft", "disengaged", "sunk"]);
+
+/** Check the lists now (at most once a minute), and `e`'s pirate again against the fresh copy. */
+function checkListsNow(e?: WarningEvent) {
+  if (Date.now() - listCheckedAt < LIST_POLL_MS) return; // checked within the last minute: that copy is fresh
+  if (e) listRecheck.push(e);
+  void pollLists(true);
+}
+
+/** Your lists' ids with the copy each has (its ETag). */
+const listIds = () => [myList.sharedId, ...joined.map((j) => j.id)].filter((x): x is string => !!x);
+const etagOf = (id: string) => (id === myList.sharedId ? myList.etag : joined.find((j) => j.id === id)?.etag) ?? null;
+
+/** One request for all your lists; fetches the ones that changed. True if any did. */
+async function checkAllLists(ids: string[]): Promise<boolean> {
+  let changed = false;
+  const r = await listsApi("POST", "/api/lists/check", { lists: Object.fromEntries(ids.map((id) => [id, etagOf(id)])) });
+  if (r.status === 404 || r.status === 405) {
+    for (const id of ids) if (await refreshList(id, false)) changed = true; // a server from before 1.6.1
+  } else if (r.status !== 200) {
+    throw new Error(`server answered ${r.status}`);
+  } else {
+    for (const [id, state] of Object.entries(r.data.lists as Record<string, string>)) {
+      if (state !== "same" && await refreshList(id, false)) changed = true; // "gone" comes back as 404/403 there
+    }
+  }
+  listCheckedAt = Date.now();
+  return changed;
+}
 async function pollLists(force = false) {
   const now = Date.now();
   const asleep = now - lastListTick > 3 * 60_000; // the PC slept (timers stopped): catch up now
   lastListTick = now;
   if (!getToken() || listsBusy) return;
-  const ids = [myList.sharedId, ...joined.map((j) => j.id)].filter((x): x is string => !!x);
-  if (!ids.length) return;
+  const ids = listIds();
+  if (!ids.length) { listRecheck = []; return; }
   if (asleep) { void runListSync(); return; }
   if (now < listTroubleUntil && now < listPollAt) return; // backing off after trouble, even when asked
   if (!force && now < listPollAt) return;
-  const fast = !!client && now >= listTroubleUntil;
+  const fast = shipBusy(now) && now >= listTroubleUntil;
   listPollAt = now + (fast ? LIST_POLL_MS : LIST_SLOW_MS) + Math.floor(Math.random() * 10_000);
   listsBusy = true;
   try {
-    let changed = false;
-    for (const id of ids) if (await refreshList(id, false)) changed = true;
-    if (changed) rebuildBlocklist();
+    if (await checkAllLists(ids)) {
+      rebuildBlocklist();
+      for (const e of listRecheck) { const alert = alertMaker.check(e, blocklist, currentOcean(), client?.pirate ?? null); if (alert) raise(alert); }
+    }
+    listRecheck = [];
     listsError = null;
   } catch (e) {
     listTroubleUntil = Date.now() + LIST_SLOW_MS; // back off: the last copy keeps warning meanwhile
@@ -575,7 +637,8 @@ async function syncLists() {
       return { id: m.id, name: m.name, owner: m.owner, role: m.role, showReasons: m.showReasons, enabled: prev?.enabled ?? true,
         entries: prev?.entries ?? [], etag: prev?.etag ?? null, invite: m.invite, members: m.members };
     });
-    for (const id of [myList.sharedId, ...joined.map((j) => j.id)]) if (id) await refreshList(id, false);
+    const ids = listIds();
+    if (ids.length) await checkAllLists(ids);
     listsSyncedAt = Date.now();
     listsError = null;
     saveLists();
@@ -754,6 +817,7 @@ interface HuntState {
 interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
   results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
 let huntBonus: HuntBonus | null = null;
+let payCmdsKey = ""; // renderPayCommands: what the "copy each /pay" list last showed
 const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
   ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
@@ -1133,7 +1197,60 @@ function renderHunt() {
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
+  renderPayCommands();
 }
+
+// 1.6.0: pay by hand. One /pay per gunner still owed, to copy and paste in the game's chat. A payment made
+// by hand is counted as soon as the game says "Success" (onPaymentEvent), and auto-pay never pays anyone twice.
+function renderPayCommands() {
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const b = huntBonus;
+  const who = b ? b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p)) : pending ? unpaidGunners(pending) : [];
+  const amount = b ? b.amount : pending?.amount ?? 0;
+  $("paycard-cmds-box").hidden = !who.length;
+  const key = `${amount}|${who.join(",")}`;
+  if (key === payCmdsKey) return; // keep "Copied" showing while nothing changed
+  payCmdsKey = key;
+  $("paycard-cmds").replaceChildren(...who.map((pirate) => {
+    const cmd = payCommand(pirate, amount);
+    const copy = el("button", { className: "secondary small-btn", type: "button", textContent: "Copy" });
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; $("paycard-status").textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
+      catch { $("paycard-status").textContent = "Couldn't copy."; }
+    });
+    return el("li", {}, el("code", { textContent: cmd }), copy);
+  }));
+}
+
+/** A gunner paid by hand ("Success" in the log, not typed by the app): counts for the segment or the hunt's pay. */
+function noteHandPaidGunner(pirate: string, amount: number): boolean {
+  if (settings.mode !== "smh" || payingGunners) return false;
+  const k = pirate.toLowerCase();
+  const b = huntBonus;
+  if (b && !b.done && amount === b.amount && b.pirates.some((p) => p.pirate.toLowerCase() === k) && !b.results.some((r) => r.ok && r.pirate.toLowerCase() === k)) {
+    b.results = [...b.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: b.pirates.find((p) => p.pirate.toLowerCase() === k)!.pirate, ok: true, note: "by hand" }];
+    saveHuntBonus();
+    return true;
+  }
+  const pending = hunt.pending !== null ? hunt.log.find((l) => l.segment === hunt.pending) : undefined;
+  const g = pending && amount === pending.amount ? unpaidGunners(pending).find((x) => x.toLowerCase() === k) : undefined;
+  if (!pending || !g) return false;
+  pending.results = [...pending.results.filter((r) => r.pirate.toLowerCase() !== k), { pirate: g, ok: true, note: "by hand" }];
+  if (!unpaidGunners(pending).length) hunt.pending = null;
+  saveHunt();
+  return true;
+}
+
+function huntReport() { return huntReportLines(huntPaid(hunt.log, huntBonus), !hunt.clock); }
+$("hunt-report-post").addEventListener("click", async () => {
+  const lines = huntReport();
+  $("hunt-report-status").textContent = "Posting…";
+  $("hunt-report-status").textContent = await postLines(lines, true);
+});
+$("hunt-report-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(huntReport().join("\n")); $("hunt-report-status").textContent = "Pay report copied."; }
+  catch { $("hunt-report-status").textContent = "Couldn't copy."; }
+});
 let resyncOpen = false;
 
 function syncHunt() {
@@ -1208,9 +1325,9 @@ function renderHistory() {
 // ---------- While you were away ----------
 
 const AWAY_AFTER_S = 180;
-type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt";
+type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt" | "blockade";
 let away: { since: number | null; items: { kind: AwayKind; text: string }[] } = { since: null, items: [] };
-const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt" };
+const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt", blockade: "Blockade" };
 
 function noteAway(kind: AwayKind, text: string) {
   if (away.since === null || catchingUp) return;
@@ -1395,7 +1512,35 @@ function renderAlerts() {
   $("no-alerts").hidden = alerts.length > 0;
   $("alerts-head").hidden = alerts.length < 2;
   $("alerts-count").textContent = `${alerts.length} warnings`;
+  renderCoffee();
 }
+
+// 1.6.0: Barney's coffee notes (coffee.ts). The dates are kept with the settings (not per pirate), so they
+// survive updates. The card shows only with no warnings and no battle under way, and never as a pop-up.
+function renderCoffee() {
+  const card = document.getElementById("coffee-card");
+  if (!card || !coffeeReady) return;
+  const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
+  const show = coffeeDue(coffee, Date.now()) && !busy;
+  if (show) {
+    const note = coffeeNote(coffee);
+    const key = `${coffee.shown}:${note.key}`;
+    if (key !== coffeeShownKey) { // a new note: draw it and play its little move once
+      coffeeShownKey = key;
+      $("coffee-face").innerHTML = note.face; // our own fixed drawing, no outside text
+      $("coffee-text").textContent = note.text;
+      card.classList.remove("bn-play"); void card.offsetWidth; card.classList.add("bn-play");
+    }
+  }
+  card.hidden = !show;
+  $<HTMLInputElement>("coffee-notes").checked = !coffee.off;
+}
+function setCoffee(next: typeof coffee) { coffee = next; save("ivt_coffee", coffee); coffeeShownKey = ""; renderCoffee(); }
+$("coffee-later").addEventListener("click", () => setCoffee(coffeeLater(coffee, Date.now())));
+$("coffee-buy").addEventListener("click", () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); });
+$("support-btn").addEventListener("click", () => void openUrl(COFFEE_URL));
+$("coffee-notes").addEventListener("change", (e) => setCoffee({ ...coffee, off: !(e.target as HTMLInputElement).checked }));
+setInterval(renderCoffee, 60_000);
 
 /** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
 function closeAlerts(which: (a: Alert) => boolean) {
@@ -1573,6 +1718,8 @@ function battleTotals(b: Battle) {
 }
 
 function renderPillage() {
+  { const p = tracker.pillage; const btn = document.getElementById("end-pillage-btn") as HTMLButtonElement | null;
+    if (btn) { btn.disabled = p.ended || !p.battles.length; btn.title = p.ended ? "This pillage has ended (it's in History)." : p.battles.length ? "" : "No battles yet."; } }
   const p = tracker.pillage;
   const battles = p.battles;
   const counts = (r: Battle["result"]) => battles.filter((b) => b.result === r).length;
@@ -1731,6 +1878,8 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
     if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
     if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
+    // A gunner paid by hand: counted right away, and that Success is used up so auto-pay won't pay them again
+    if (!catchingUp && noteHandPaidGunner(e.pirate, e.amount)) { const r = recentPays[recentPays.length - 1]; if (r) r.used = true; renderHunt(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
   } else if (awaitingPay) {
     awaitingPay.resolve(false, e.reason);
@@ -2312,6 +2461,8 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
+      if (!catchingUp && SHIP_NEWS.has(event.kind)) shipActiveAt = Date.now();
+      if (!catchingUp && event.kind === "goingAboard") checkListsNow();
       if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);
       if (event.kind === "left" || event.kind === "planked") namesSeen.delete([...namesSeen.keys()].find((n) => n.toLowerCase() === event.pirate.toLowerCase()) ?? "");
       switch (event.kind) {
@@ -2320,6 +2471,7 @@ async function readLog() {
           const alert = alertMaker.check(event, blocklist, currentOcean(), client?.pirate ?? null);
           if (alert) raise(alert);
           else if (event.kind === "applied") noteAway("job", `${event.pirate} applied for the job`);
+          if (!catchingUp) checkListsNow(event); // and again against a fresh copy of the shared lists
           break;
         }
         case "melee":
@@ -2631,6 +2783,7 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       renderDamage();
       break;
     case "puzzleStart":
+      if (clientState.aboardVessel !== false) shipActiveAt = Date.now();
       renderStatus();
       break;
     case "puzzleEnd":
@@ -2647,6 +2800,7 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
         if (!crew.leftAt) { crew = { ...crew, leftAt: Date.now() }; save(keyed("ivt_crew"), crew); renderCrew(); }
         if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
       }
+      if (e.to >= 0) { shipActiveAt = Date.now(); checkListsNow(); } // aboard a ship: lists fresh right away
       releaseHeld("ship changed");
       break;
   }
@@ -2677,6 +2831,94 @@ setInterval(() => {
   // Safety: never hold for longer than the limit, in case a puzzle's end is ever missed.
   if (held.length && Date.now() - held[0].at > HOLD_LIMIT_MS) { clientState = { ...clientState, puzzle: null }; releaseHeld("time limit"); }
 }, 30_000);
+
+// ---------- Blockade warnings (1.6.5) ----------
+// The game's public blockade list for your ocean (read a few times a day by the native side; nothing about the
+// player is sent). A card 35 minutes before each blockade starts, 5 minutes before jobbing opens; blockades that
+// start together share one card. No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
+
+let blockadeList: Blockade[] = [];
+let blockadeOcean: string | null = null;
+let blockadeNextAt = 0;
+let blockadeBusy = false;
+let blockadeShown: string | null = null; // the group on the card now
+const blockadeClosed = new Set<string>(load<string[]>("ivt_blockade_closed", []));
+let blockadeSmall = load<boolean>("ivt_blockade_small", false);
+
+async function refreshBlockades(force = false) {
+  const ocean = currentOcean();
+  if (!settings.blockadeWarnings || !hasBlockades(ocean) || blockadeBusy) { if (!hasBlockades(ocean)) blockadeList = []; return; }
+  if (!force && ocean === blockadeOcean && Date.now() < blockadeNextAt) return;
+  blockadeBusy = true;
+  try {
+    const body = await invoke<string>("fetch_blockades", { ocean });
+    blockadeList = parseBlockades(body);
+    blockadeOcean = ocean;
+    blockadeNextAt = Date.now() + nextCheckIn(Date.now());
+  } catch (e) {
+    noteError("blockades", String(e).slice(0, 80));
+    blockadeNextAt = Date.now() + 15 * 60_000; // try again soon; the last list stays
+  } finally {
+    blockadeBusy = false;
+  }
+  renderBlockades();
+}
+
+function sideBox(name: string, attacker: boolean, king: boolean) {
+  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}`, textContent: name });
+}
+
+function renderBlockades() {
+  const card = document.getElementById("blockade-card");
+  if (!card) return;
+  const ocean = blockadeOcean ?? "";
+  const now = Date.now();
+  const g: BlockadeGroup | undefined = settings.blockadeWarnings && blockadeOcean === currentOcean() ? dueGroups(blockadeList, ocean, now, blockadeClosed)[0] : undefined;
+  if (!g) { card.hidden = true; blockadeShown = null; return; }
+  const fresh = blockadeShown !== g.key;
+  blockadeShown = g.key;
+  card.hidden = false;
+  card.classList.toggle("small", blockadeSmall);
+  $("bk-size").textContent = blockadeSmall ? "▸" : "▾";
+  $("bk-size").title = blockadeSmall ? "Show more" : "Show less";
+  $("bk-size").setAttribute("aria-label", $("bk-size").title);
+  $("bk-title").textContent = headline(g, now);
+  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: "bk-item" },
+    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
+    el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
+      el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
+      sideBox(b.defender, false, b.defenderKing)))));
+  $("bk-meta").replaceChildren("Jobbing opens at ", el("b", { textContent: gameClock(g.start - JOBBING_LEAD_MS) }),
+    `, the first round starts at `, el("b", { textContent: gameClock(g.start) }), " game time.");
+  if (fresh) {
+    const art = $("bk-art");
+    art.innerHTML = BARNEY_WAR_CANNON;
+    card.classList.remove("bk-play");
+    void card.offsetWidth; // restart the one-time shot
+    card.classList.add("bk-play");
+    setTimeout(() => card.classList.remove("bk-play"), 2600);
+    // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
+    const list = g.blockades.map(dmLine);
+    if (settings.sound) playWarning();
+    for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)} game time`);
+    if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)}, first round at ${gameClock(g.start)} game time.`);
+  }
+}
+
+$("bk-size").addEventListener("click", () => { blockadeSmall = !blockadeSmall; save("ivt_blockade_small", blockadeSmall); renderBlockades(); });
+$("bk-close").addEventListener("click", () => {
+  if (blockadeShown) blockadeClosed.add(blockadeShown);
+  // keep only the last few closed keys
+  save("ivt_blockade_closed", [...blockadeClosed].slice(-30));
+  renderBlockades();
+});
+$<HTMLInputElement>("blockade-warn").checked = settings.blockadeWarnings;
+$("blockade-warn").addEventListener("change", (e) => {
+  settings.blockadeWarnings = (e.target as HTMLInputElement).checked;
+  if (settings.blockadeWarnings) void refreshBlockades(true); else renderBlockades();
+});
+setInterval(() => { void refreshBlockades(); renderBlockades(); }, 20_000);
+setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and so the ocean) is known
 
 // ---------- Sending chat to Discord DMs (opt-in) ----------
 // Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
@@ -3162,16 +3404,35 @@ $("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; 
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
+/** 1.6.5: ends the pillage by hand, as if the booty had been divided: it goes into History, the counts stay for
+ *  paying, and the next pillage starts fresh. */
+function endPillageByHand(): boolean {
+  const p = tracker.pillage;
+  if (p.ended || !p.battles.length) return false;
+  p.ended = true;
+  p.endedAt = new Date().toTimeString().slice(0, 8); // the chat log's clock is this PC's
+  savePillage();
+  recordPillage();
+  renderPillage();
+  return true;
+}
+
+$("end-pillage-btn").addEventListener("click", () => {
+  if (endPillageByHand()) $("pay-status").textContent = "Pillage ended and saved to History. You can still pay from here.";
+});
+
 $("new-pillage-btn").addEventListener("click", async () => {
   // Always ask when there's anything to lose: this wipes the current pillage (it used to ask only about unpaid greedies).
   const p = tracker.pillage;
   if (p.battles.length || Object.keys(paid).length) {
     const unpaid = computePayouts(p, rules, client?.pirate ?? null).some((r) => owedOf(r, paid) > 0);
     const n = p.battles.length;
+    // 1.6.5: a pillage that hasn't ended is saved to History first, so nothing is lost
     const msg = `This clears the current pillage: ${n} ${n === 1 ? "battle" : "battles"}, the greedy counts and who's been paid.`
       + (unpaid ? "\n\nSome greedies haven't been paid yet." : "")
-      + (p.ended ? "\n\nIt's already saved in History." : "\n\nIt isn't in History yet (that happens when the booty is divided), so it will be lost.");
+      + (p.ended || !n ? "\n\nIt's already saved in History." : "\n\nIt hasn't ended yet, so it's saved to History first.");
     if (!(await confirm(msg, { title: "Start a new pillage?", kind: "warning", okLabel: "Clear and start new", cancelLabel: "Keep this pillage" }))) return;
+    endPillageByHand();
   }
   tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
@@ -3191,6 +3452,9 @@ $("handoff-give").addEventListener("click", async () => {
   // otherwise, or if the Worker can't be reached, the long code as before.
   handoffShort = null;
   showHandoffCode(false);
+  // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
+  const empty = !tracker.pillage.battles.length;
+  for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
   $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
   if (tracker.pillage.battles.length && getToken()) {
@@ -3863,3 +4127,7 @@ function showTerms() {
   $("terms-no").onclick = () => void exit(0);
 }
 showTerms();
+
+// Start-up is done: Barney's coffee note may show now (if one is due)
+coffeeReady = true;
+renderCoffee();

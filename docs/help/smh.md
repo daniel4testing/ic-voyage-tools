@@ -36,6 +36,10 @@ Automatic pay also:
 - **types a payment again, once,** if the game couldn't read it ("Unknown command");
 - **stops if nobody answers:** if the game hasn't confirmed a payment after 15 seconds and nobody has touched the keyboard or mouse, the game's "Are ye sure?" box is probably waiting. The rest are left for **Pay**, which only pays the gunners not paid yet.
 
+**Paying by hand.** While you're gunning, your mouse keeps moving, so automatic pay may wait until you stop. To pay yourself instead, open **Pay by hand: copy each /pay** on the pay card: each gunner still owed has their `/pay` ready to copy. Paste it in the game's chat and press Enter. As soon as the game says "Success", that gunner is counted as paid for the segment, and Barnacle never pays them again.
+
+**Pay report.** Under **This hunt**, **Post pay report** sends what each gunner has been paid so far to vessel chat (for example "Gunner pay so far (6 segments): Nornirishh 30,000, Deathtoplums 30,000, total 60,000 PoE"); **Copy report** copies it instead. It counts payments the game confirmed, by Barnacle or by hand.
+
 ## When the hunt ends
 
 The hunt ends by itself, and goes to History, when:

@@ -1,7 +1,7 @@
 // Minimal Discord interaction types and helpers. Discord sends slash commands to the
 // Worker as HTTP POSTs ("interactions endpoint"), so no always-on bot process is needed.
 
-export const InteractionType = { PING: 1, APPLICATION_COMMAND: 2 } as const;
+export const InteractionType = { PING: 1, APPLICATION_COMMAND: 2, MESSAGE_COMPONENT: 3 } as const;
 export const ResponseType = { PONG: 1, CHANNEL_MESSAGE: 4 } as const;
 export const EPHEMERAL = 1 << 6;
 
@@ -22,9 +22,10 @@ export interface Interaction {
   type: number;
   guild_id?: string;
   channel_id?: string;
-  member?: { user: DiscordUser; nick?: string | null };
+  member?: { user: DiscordUser; nick?: string | null; roles?: string[] };
   user?: DiscordUser;
-  data?: { name: string; options?: CommandOption[] };
+  /** Slash commands carry name and options; button presses carry custom_id. */
+  data?: { name?: string; options?: CommandOption[]; custom_id?: string; component_type?: number };
 }
 
 export interface InteractionResponse {

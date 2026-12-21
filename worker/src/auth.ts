@@ -1,8 +1,7 @@
-import { userCanViewChannel } from "./access";
-import type { Db } from "./blocklist";
+import type { Db } from "./db";
 import { isBanned } from "./moderation";
 import {
-  APP_TOKEN_TTL, RECHECK_AFTER, SESSION_COOKIE, SESSION_TTL, cookie, parseCookies, readSession, signSession, type Session,
+  APP_TOKEN_TTL, SESSION_COOKIE, SESSION_TTL, cookie, parseCookies, readSession, signSession, type Session,
 } from "./session";
 
 export interface AuthEnv {
@@ -15,8 +14,9 @@ export interface AuthEnv {
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
   SESSION_SECRET: string;
-  GUILD_ID: string;
-  BLOCKLIST_CHANNEL_ID: string;
+  /** No longer used (1.6.0): the old flag blocklist channel check is gone. */
+  GUILD_ID?: string;
+  BLOCKLIST_CHANNEL_ID?: string;
 }
 
 const STATE_COOKIE = "ivt_oauth_state";
@@ -124,23 +124,16 @@ export async function finishLogin(request: Request, env: AuthEnv): Promise<Respo
       return redirect(`/${purpose}`, [...clear, cookie(SESSION_COOKIE, await signSession(s, env.SESSION_SECRET), { maxAge: SESSION_TTL })]);
     }
 
-    const allowed = await userCanViewChannel(user.id, env.GUILD_ID, env.BLOCKLIST_CHANNEL_ID, env.DISCORD_BOT_TOKEN);
-    // The web page shows the old flag list: only for people who can see its channel. The app can be
-    // used by anyone (shared lists are checked per list); for someone without channel access the
-    // token is marked unchecked, so the old flag list endpoint checks again and refuses them.
-    if (!allowed && !appReturn) return fail("no_access");
+    // 1.6.0: no flag channel check any more (the old flag blocklist and its page are gone). Without the
+    // app or a purpose (contact form, admin page) there's nothing to sign in to: back to the help site.
+    if (!appReturn) return redirect("https://barnacle.here/", clear);
 
     const now = nowSeconds();
     const name = user.global_name || user.username;
-    if (appReturn) {
-      const token = await signSession({ uid: user.id, name, exp: now + APP_TOKEN_TTL, checked: allowed ? now : 0, kind: "app" }, env.SESSION_SECRET);
-      const back = new URLSearchParams({ token, state: appReturn[2] });
-      if (cookies[JOIN_COOKIE] === "1" && env.BARNACLE_GUILD_ID) back.set("joined", await joinBarnacleServer(env, user.id, access_token));
-      return redirect(`http://127.0.0.1:${appReturn[1]}/callback?${back}`, clear);
-    }
-    const session: Session = { uid: user.id, name, exp: now + SESSION_TTL, checked: now, kind: "web" };
-    const token = await signSession(session, env.SESSION_SECRET);
-    return redirect("/", [...clear, cookie(SESSION_COOKIE, token, { maxAge: SESSION_TTL })]);
+    const token = await signSession({ uid: user.id, name, exp: now + APP_TOKEN_TTL, checked: now, kind: "app" }, env.SESSION_SECRET);
+    const back = new URLSearchParams({ token, state: appReturn[2] });
+    if (cookies[JOIN_COOKIE] === "1" && env.BARNACLE_GUILD_ID) back.set("joined", await joinBarnacleServer(env, user.id, access_token));
+    return redirect(`http://127.0.0.1:${appReturn[1]}/callback?${back}`, clear);
   } catch {
     return fail("login_failed");
   }
@@ -171,30 +164,9 @@ export function logout(): Response {
   return redirect("/", [cookie(SESSION_COOKIE, "", { maxAge: 0 })]);
 }
 
-export type ViewerResult =
-  | { ok: true; session: Session; refreshedToken?: string }
-  | { ok: false; status: 401 | 403 };
-
-/** Re-confirms channel access with Discord when the last check is older than 15 minutes. */
-async function confirm(session: Session, env: AuthEnv, now: number): Promise<ViewerResult> {
-  if (now - session.checked < RECHECK_AFTER) return { ok: true, session };
-  const allowed = await userCanViewChannel(session.uid, env.GUILD_ID, env.BLOCKLIST_CHANNEL_ID, env.DISCORD_BOT_TOKEN);
-  if (!allowed) return { ok: false, status: 403 };
-  const refreshed = { ...session, checked: now };
-  return { ok: true, session: refreshed, refreshedToken: await signSession(refreshed, env.SESSION_SECRET) };
-}
-
-/** Web page visitor, from the session cookie. */
-export async function getViewer(request: Request, env: AuthEnv, now = nowSeconds()): Promise<ViewerResult> {
-  const session = await readSession(parseCookies(request.headers.get("Cookie"))[SESSION_COOKIE], env.SESSION_SECRET, now);
-  if (!session || session.kind === "app") return { ok: false, status: 401 };
-  return confirm(session, env, now);
-}
-
 /** Desktop app, from "Authorization: Bearer <token>". */
 /**
- * Anyone signed in to the app (for shared lists, which check membership themselves). Unlike
- * getAppViewer, this doesn't require access to the old flag blocklist channel.
+ * Anyone signed in to the app (shared lists check membership themselves).
  */
 export async function getAppUser(request: Request, env: AuthEnv, now = nowSeconds()): Promise<{ uid: string; name: string } | null> {
   const auth = request.headers.get("Authorization") ?? "";
@@ -203,17 +175,3 @@ export async function getAppUser(request: Request, env: AuthEnv, now = nowSecond
   return session && session.kind === "app" ? { uid: session.uid, name: session.name } : null;
 }
 
-export async function getAppViewer(request: Request, env: AuthEnv, now = nowSeconds()): Promise<ViewerResult> {
-  const auth = request.headers.get("Authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : undefined;
-  const session = await readSession(token, env.SESSION_SECRET, now);
-  if (!session || session.kind !== "app") return { ok: false, status: 401 };
-  return confirm(session, env, now);
-}
-
-/** Cookie header that keeps the web session going after a re-check (or ends it). */
-export function viewerCookie(result: ViewerResult, now = nowSeconds()): string | undefined {
-  if (!result.ok && result.status === 403) return cookie(SESSION_COOKIE, "", { maxAge: 0 });
-  if (result.ok && result.refreshedToken) return cookie(SESSION_COOKIE, result.refreshedToken, { maxAge: result.session.exp - now });
-  return undefined;
-}

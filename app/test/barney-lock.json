@@ -1,9 +1,5 @@
 {
   "app/index.html#barney": "cb305ad9dca4e56b44ee256dd4ca4b9c8a3081239002f19e650de756e8053ad0",
-  "app/src/barney-faces.ts#BARNEY_CHEER": "d357290ef8935ccebbfdc284af9e13d3463fec3feb3405ea942260785efe94cc",
-  "app/src/barney-faces.ts#BARNEY_COIN": "ea69f2b78c9547b4fea03329156e923b64282ed92924ce202d8928d6c12b70c5",
-  "app/src/barney-faces.ts#BARNEY_SAD": "2b698915cdb906e71cbd69abbfa8539f41b7c90938085fa7ab947b5935c6d716",
-  "app/src/barney-faces.ts#BARNEY_SLEEPY": "2a873ea421497722cab1e52dc85a431eda798f8a885db2fd4b8dbc56777fb7ef",
   "app/src-tauri/icons/128x128.png": "f76e2b3f73fe4675332fd6aa079083542bed974b3019226332c3301e3fbc666d",
   "app/src-tauri/icons/128x128@2x.png": "e779f0be5ab9eee91f2a8efd4ba9e438b915a34de350ad31a65cba312046de1b",
   "app/src-tauri/icons/32x32.png": "7f150c3229dc1e7570c78aa440065bb1f8a64129a072b6b924654ae998dda0e9",
@@ -23,5 +19,14 @@
   "app/src-tauri/icons/store/Square44x44Logo.targetsize-48.png": "d135394882a44ffc24cef09fe66338dc2585d1fb79f61fad32b3bd93509d9f75",
   "app/src-tauri/icons/store/Square44x44Logo.targetsize-48_altform-unplated.png": "d135394882a44ffc24cef09fe66338dc2585d1fb79f61fad32b3bd93509d9f75",
   "app/src-tauri/icons/store/StoreLogo.png": "69a7d30250fbfbbe715d532494ce3cd48eb83502f2b24595645ffe1c5e96c65c",
+  "app/src/barney-faces.ts#BARNEY_CHEER": "d357290ef8935ccebbfdc284af9e13d3463fec3feb3405ea942260785efe94cc",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_CRYING": "5bb5049d2b7679c0894c1507bb0fadb6d0522f1b6bea846e6f574a86e5782dd4",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_GRUMPY": "1c49a3974302b4034005c985e3ced1f6ced89d6be357fba0985dbba077d3ba89",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_HUNGRY": "359e1aebb92a1ba1a03e64c6726dbe94c5e2283262db37ec9c0797b5d8a71df0",
+  "app/src/barney-faces.ts#BARNEY_COFFEE_SAD": "12b18f93a6530c762f25c44956dd0f2fca4bcb961e392207752a63d51f86ae97",
+  "app/src/barney-faces.ts#BARNEY_COIN": "ea69f2b78c9547b4fea03329156e923b64282ed92924ce202d8928d6c12b70c5",
+  "app/src/barney-faces.ts#BARNEY_SAD": "2b698915cdb906e71cbd69abbfa8539f41b7c90938085fa7ab947b5935c6d716",
+  "app/src/barney-faces.ts#BARNEY_SLEEPY": "2a873ea421497722cab1e52dc85a431eda798f8a885db2fd4b8dbc56777fb7ef",
+  "app/src/barney-faces.ts#BARNEY_WAR_CANNON": "befbe64191f90ff0814d6094486334c373ed9c94364ad6c63b0a43cd496999a1",
   "docs/barney/barney-master.svg": "1eac34a0841ae9299f60be8b5bee577abe727d99970793c6d64c5b17fee76c63"
 }

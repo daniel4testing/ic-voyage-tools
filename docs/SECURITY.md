@@ -7,10 +7,10 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 - The desktop app **reads the Puzzle Pirates chat log** you choose, to spot events such as "Tbarry has come aboard", and, from 1.1, **the game's own client log** (`yohoho_*.log`, which Grey Havens' rules also allow), to know battle turns, which puzzle you're in, and when you leave a ship. It never uploads either.
 - The app **types into Puzzle Pirates only three kinds of command**: `/plank Name`, `/pay Name amount`, and `/vessel <damage score>`. Anything else is refused by the app's own native code before a key is pressed.
 - It only types **when you click a button**, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, automatic gunner pay in sea monster hunts) **only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes**.
+- **Blocklists are kept and changed in the app only:** your own list, and shared lists you can edit.
 - From 1.5 each person has **their own blocklist**, kept **only on their PC** unless they share it. A shared list is stored by the Worker and can only be joined with its **invitation link** (lists can't be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag's old Discord-based list (below) is kept read-only for older app versions until it's switched off.
-- From 1.0 the app can also **change the blocklist** (add, remove, restore, change a reason), with exactly the same rules as the Discord `/block` commands. Only people who can see the blocklist channel can do it (checked with Discord on every change), every change is recorded in the history and **posted in the blocklist channel**, and removals can be undone. *(The old flag list, before 1.5.)*
 - From 1.2 it can also read **public Yoweb pirate pages** (`<ocean>.puzzlepirates.com/yoweb/pirate.wm`) to show jobbers' duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. Grey Havens' rules allow reading public ocean pages at a normal pace.
-- The only server of ours it talks to is **our own Cloudflare Worker**, to download and change the blocklist, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
+- The only server of ours it talks to is **our own Cloudflare Worker**, for shared lists, sign-in and the Discord DMs you turn on, plus this repository's GitHub releases to check for updates. It also shows ship pictures loaded from **YPPedia**, the official Puzzle Pirates wiki. The app window itself is **blocked from connecting to the internet** by its content policy; those downloads are made by the app's native code, which only accepts those addresses. Sign-in is through Discord and asks only for your **basic Discord identity** (username and ID): not your email, messages, or server list.
 - **Gunner pay has limits** too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with "Allow higher pay" (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.
 - **Automatic gunner pay never types over you** (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered "Unknown command" (nothing was paid), and stops rather than typing on when a payment gets no answer.
 - **Greedy pay has limits** (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on "Allow higher pay" on their own PC. A **hand-off code** from someone else can't change those limits: its pay rules are checked field by field and only used if they're within the receiver's limits, and the preview shows who the code says it's from, its rules and who it marks as paid.
@@ -26,19 +26,19 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 
 ```
 Your PC                                  Cloudflare (our Worker)             Discord
-┌──────────────────────────┐   HTTPS    ┌──────────────────────────┐        ┌─────────┐
-│ Barnacle app    │──────────▶│ /api/blocklist           │        │ /block  │
-│  • reads your chat log   │  blocklist │ blocklist database (D1)  │◀──────│ commands│
-│  • shows warnings        │  download  │ web page + sign-in       │        └─────────┘
-│  • types /plank /pay     │            └──────────────────────────┘
-│    /vessel into the game │
+┌──────────────────────────┐   HTTPS    ┌──────────────────────────┐        ┌──────────┐
+│ Barnacle app             │──────────▶│ /api/lists (shared lists)│        │ sign-in  │
+│  • reads your chat log   │            │ database (D1)            │◀──────▶│ bot DMs  │
+│  • shows warnings        │            │ sign-in, hand-off codes  │        └──────────┘
+│  • types /plank /pay     │            │ help site, contact form  │
+│    /vessel into the game │            └──────────────────────────┘
 └──────────────────────────┘
    chat log never leaves your PC
 ```
 
 There are two parts:
 
-1. **The Worker** (`worker/`) runs on Cloudflare. It stores the blocklist, answers the Discord `/block` commands, serves the read-only blocklist web page, and hands the list to signed-in players' apps.
+1. **The Worker** (`worker/`) runs on Cloudflare. It stores shared lists, signs players in with Discord, sends the Discord DMs players turn on, keeps hand-off codes for 24 hours, and serves the help site, the contact form and the admin page.
 2. **The desktop app** (`app/`) runs on your Windows PC. It's built with [Tauri](https://tauri.app): the window is a web page (HTML, CSS and TypeScript in `app/src/`), and a small native part written in Rust (`app/src-tauri/src/lib.rs`) does the few things a web page can't: read the chat log, find the game window, type into it, and dock beside it.
 
 ## What data goes where
@@ -47,11 +47,9 @@ There are two parts:
 |---|---|---|
 | The game's client log (`yohoho_*.log`) | Only on your PC. The app only uses battle-turn lines, puzzle start/end lines and "Vessel change" lines from it. The file also contains your **account login name** and technical details; the app ignores them and never stores or sends them. | Only you |
 | Your chat log | Only on your PC. The app reads new lines and keeps nothing from it except the pillage counts below. | Only you |
-| Blocklist entries: pirate name, ocean, reason, who added or removed it (Discord name and ID), dates | The Worker's database on Cloudflare | Anyone who can see the blocklist channel on Discord, through the commands, the web page or the app. Changes made in the app are posted in that channel too. |
 | Shared lists (1.5): their name, owner (Discord name and ID; from 1.5.1 also their pirate name, the only name shown), invitation code, whether reasons are shown; their pirates (name, ocean, reason, when a temporary entry ends, who added them: their pirate name, plus their Discord name kept on the server and never sent to the app, from 1.5.1, `0005_list_extras.sql`); members (Discord name and ID, from 1.5.1 their pirate name, editor or not); from 1.5.6, people the owner removed (Discord ID, pirate name, when), so the invitation link doesn't let them back in (`0006_list_removed.sql`) | The Worker's database on Cloudflare (`migrations/0004_shared_lists.sql`) | The owner and the members who joined with the invitation link (reasons only if the owner allows). Deleted entirely when the owner deletes the list, or automatically when nobody has used it for over 2 years (1.6.0: `last_used`, noted at most once a day, `0009_retention.sql`). |
 | Your own list ("My list"), and copies of lists you joined | Only on your PC (the app's storage) | Only you |
-| Change history (every add, remove, restore and reason edit) | The Worker's database. From 1.6.0, history older than 12 months is deleted, and so are entries removed or ended over 12 months ago (`src/retention.ts`). | Server admins with Cloudflare access |
-| Your Discord sign-in | A signed token in the app's local storage on your PC (lasts 30 days), or a browser cookie for the web page (12 hours) | Only you. It can't be used to read your Discord account; it only proves to the Worker who you are. |
+| Your Discord sign-in | A signed token in the app's local storage on your PC (lasts 30 days), or a browser cookie for the contact form or admin page (12 hours) | Only you. It can't be used to read your Discord account; it only proves to the Worker who you are. |
 | Settings, pay rules, pillage and greedy counts, damage counter, which ship type each vessel is, which chat log belongs to which pirate | The app's local storage on your PC | Only you |
 | Chat you chose to forward to Discord (only if you turned it on and agreed) | Never stored by the app or our server. Lines wait a few seconds in the app's memory, go to the Worker, which DMs them to you and keeps nothing (not the messages, not a log of them). Discord keeps the DMs in your DM history. | Only you |
 | History of your pillages and hunts; the current hunt (segments, gunners, pay); "While you were away" notes; looked-up Yoweb standings | The app's local storage on your PC | Only you. "While you were away" includes tells you received; it's only shown on your screen and never sent anywhere. |
@@ -59,9 +57,9 @@ There are two parts:
 
 **What the Worker never receives:** your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.
 
-**Sign-in scope:** the Discord sign-in uses the `identify` scope (`worker/src/auth.ts`), which gives the Worker your Discord user ID and name. In the app, when **Join the Barnacle Discord server** is ticked, it adds `guilds.join`: the Worker uses that sign-in's access token once, right away, to add you to the Barnacle server (`BARNACLE_GUILD_ID`), and doesn't keep it. That shared server is what lets the bot send your Discord DMs. Whether you may see the list is checked by the Worker's own bot: it asks Discord whether your account can view the blocklist channel (`worker/src/access.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.
+**Sign-in scope:** the Discord sign-in uses the `identify` scope (`worker/src/auth.ts`), which gives the Worker your Discord user ID and name. In the app, when **Join the Barnacle Discord server** is ticked, it adds `guilds.join`: the Worker uses that sign-in's access token once, right away, to add you to the Barnacle server (`BARNACLE_GUILD_ID`), and doesn't keep it. That shared server is what lets the bot send your Discord DMs.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.
 
-**Who can sign in (1.5):** anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). The flag's old list still requires access to its channel: a token for someone without that access is marked unchecked at sign-in, so the old list's endpoint checks with Discord again and refuses them (`worker/src/auth.ts`, tested in `worker/test/lists.test.ts`). Shared lists check membership on every request instead (`getAppUser`).
+**Who can sign in:** anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). From 1.6.0 there's no flag channel check any more; shared lists check membership on every request (`getAppUser`, tested in `worker/test/lists.test.ts`).
 
 ## Moderation (1.6.0)
 
@@ -69,7 +67,8 @@ There are two parts:
 - **Bans.** `banned_users` (Worker database) lists Discord accounts blocked under the terms. Every `/api/` call from a banned account gets `403 {"error":"banned"}`, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.
 - **Reports.** Members of a shared list can report it (`POST /api/lists/<id>/report`): one open report per person and list, kept in `list_reports` until the admin marks it dealt with, then deleted 90 days later (1.6.0, `src/retention.ts`). The admin gets a bot DM.
 - **Contact form** on the help site (`/contact`). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn't stored; `contact_sent` keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can't send it for you.
-- **Admin page** (`/admin` on the lists address). Only the Discord account in the `ADMIN_DISCORD_ID` secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.
+- **Admin page** (`/admin` on the lists address). Only the Discord account in the `ADMIN_DISCORD_ID` secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, and post the rules button in the Barnacle server's #rules. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.
+- **Rules button** in the Barnacle Discord server (`worker/src/rules.ts`). Pressing **I agree to the rules** in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in `BARNACLE_MEMBER_ROLE_ID`, only in the server in `BARNACLE_GUILD_ID`, and answers only the person who pressed. Nothing is stored. For this the bot needs **Manage Roles** in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app's sign-in gives no role: new members press the button like everyone else.
 
 ## What the app can do on your PC
 
@@ -88,8 +87,6 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 | `dock_to_client` | Moves the app's own window beside the followed pirate's game window, and says whether there was room | Moves only its own window |
 | `open_enemy_window`, `close_enemy_window` | Opens or closes the second window used by the Split damage layout | It's the same app, with the same permissions. Never more than one at a time. |
 | `set_damage_state`, `get_damage_state`, `enemy_action` | Pass the damage counter between the main window and the enemy window | Held in the app's memory only (not saved, not sent anywhere). The enemy window holds no data of its own; its clicks are applied by the main window. |
-| `fetch_blocklist` | Downloads the blocklist from the Worker | Only an `https://` address ending in `/api/blocklist`. Sends your app sign-in token, and nothing else about you. |
-| `blocklist_change` | Sends a blocklist change you make in the app (add, remove, restore, reason) to the Worker | Only an `https://…/api/blocklist/change` address. Sends your app sign-in token and the change itself. The Worker checks with Discord that you can see the blocklist channel before applying it, applies the same rules as `/block`, records it in the history and posts it in the channel. |
 | `lists_api` | Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit | Only `https://` addresses whose path is `/api/lists` or starts with `/api/lists/` (letters, digits, `/`, `_`, `-` only); GET, POST or DELETE; sends your app sign-in token. |
 | `fetch_pirate_page` | Downloads one pirate's public Yoweb page | Only `https://<ocean>.puzzlepirates.com/yoweb/pirate.wm?target=<pirate>`, for the four oceans and a valid pirate name. The app only asks for pirates on your crew list or who applied, only if you've ticked skills to show, at most once a day each, one every few seconds. Nothing about you is sent. |
 | `discord_notify` | Sends a batch of chat lines you chose to forward, to the Worker's `/api/notify`, which DMs them to you | Only an `https://…/api/notify` address, at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you're idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines. |
@@ -99,7 +96,7 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 
 The app window's permissions are listed in `app/src-tauri/capabilities/default.json`: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register **global keyboard shortcuts**, which is how the damage counter shortcuts work while you're in the game. Windows only tells the app when one of those exact combinations is pressed; the app can't see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell, process or clipboard-reading access.
 
-**Network:** the app window's content policy (`app/src-tauri/tauri.conf.json`) allows **no internet connections** from the window at all; it may only load images from YPPedia (`yppedia.puzzlepirates.com`) for the ship pictures. The two downloads the app makes are done by its native code: the blocklist (`fetch_blocklist`, which only accepts an `https://…/api/blocklist` address, the Worker address in `app/src/config.ts`) and the update check (see Updates). So the "only talks to our server" promise doesn't depend on reading the app's TypeScript.
+**Network:** the app window's content policy (`app/src-tauri/tauri.conf.json`) allows **no internet connections** from the window at all; it may only load images from YPPedia (`yppedia.puzzlepirates.com`) for the ship pictures. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (`lists_api`), Discord DMs (`discord_notify`), Yoweb pages (`fetch_pirate_page`) and the update check (see Updates). So the "only talks to our server" promise doesn't depend on reading the app's TypeScript.
 
 ## Updates
 
@@ -132,11 +129,10 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 
 ## Honest limits and risks
 
-- **Anyone with access to your Windows account** could read the app's local storage, including your sign-in token. That token only allows downloading the blocklist, and it expires after 30 days.
-- **Anyone who can see the blocklist channel can edit the list.** That's by design. Every change is posted in the channel and recorded in the history, and removals can be undone with `/block restore`.
+- **Anyone with access to your Windows account** could read the app's local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days.
 - **The app trusts the game's window title.** If another program named its window "Puzzle Pirates - …", an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.
 - **Typing goes to the game's chat box.** If you've half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn't confirmed.
-- **Server secrets** (the Discord bot token, the sign-in signing key and the command registration key) are stored as encrypted secrets in Cloudflare, not in this repository.
+- **Server secrets** (the Discord bot token, the sign-in signing key and the admin key) are stored as encrypted secrets in Cloudflare, not in this repository.
 - **The update signing key** is the most sensitive secret: anyone holding it *and* able to publish releases on this repository could push an update. It's stored only as a GitHub repository secret. If it's ever exposed, generate a new pair, put the new public key in `tauri.conf.json`, and release; older versions will then need one manual install.
 
 ## File by file
@@ -165,22 +161,19 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `migrations/0002_audit_detail.sql` | Lets the history record reason edits, keeping the old reason |
 | `migrations/0003_list_version.sql` | Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list |
 | `migrations/0004_shared_lists.sql` | The shared lists, their pirates and their members (1.5) |
+| `migrations/0010_drop_flag_blocklist.sql` | Deletes the old flag blocklist and its history (1.6.0): its pirates were copied into the flag's shared list first |
+| `src/db.ts` | The parts of the database the Worker uses, so the tests run the same code on SQLite |
 | `migrations/0009_retention.sql` | Adds when each shared list was last used, so lists unused for over 2 years can be deleted (1.6.0) |
 | `src/retention.ts` | How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes shared lists unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request. |
-| `src/lists.ts` | Shared lists: create, view, change, settings, members, join by invitation, leave, delete; the invitation page's details (never the pirates); the one-time move of the flag's old list. Every request checks the person's role in that list. |
-| `src/index.ts` | The entry point. Routes the shared list endpoints (`/api/lists…`), the invitation page (`/l/…`, which shows a list's name and owner, never its pirates, and isn't indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (`/api/notify`): DMs the signed-in player, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord's status is logged if a DM fails). And blocklist changes from the app (`/api/blocklist/change`): checks the app sign-in, re-checks channel access with Discord on every change, applies it and posts it in the blocklist channel. Routes each web address: Discord commands, the app's blocklist download, the web page, sign-in, and the command registration link. Checks Discord's signature on every command and the app's sign-in token on every download, and only accepts the app's window as a cross-site caller. |
+| `src/lists.ts` | Shared lists: create, view, change, settings, members, join by invitation, leave, delete; the invitation page's details (never the pirates). Every request checks the person's role in that list. |
+| `src/index.ts` | The entry point. Routes the shared list endpoints (`/api/lists…`), the invitation page (`/l/…`, which shows a list's name and owner, never its pirates, and isn't indexed by search engines). (The one-time link that moved the old flag list in 1.5 has been removed.) Also handles chat forwarding from the app (`/api/notify`): DMs the signed-in player, and only them, the lines their app sent, without storing them or writing them to the logs (only Discord's status is logged if a DM fails). The old `/block` command only answers that it's retired; the lists address's home page sends people to barnacle.here (1.6.0). |
 | `src/handoff.ts` | Short hand-off codes (1.6.0). A signed-in player uploads a hand-off code (at most 300 KB, 20 an hour) and gets an 8-character random code (40 bits; letters and digits that can't be misread); anyone with it can fetch it for 24 hours, then it's deleted. The Worker never reads what's inside. |
 | `src/discord.ts` | Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can't inject formatting |
-| `src/commands.ts` | The `/block add`, `remove`, `restore`, `reason`, `info` and `list` commands. The add/remove/restore/reason rules live in one function shared with the app's changes. Only works in the blocklist channel, and checks names, reasons and expiry days. |
-| `src/command-definitions.ts` | The `/block` command's options as shown in Discord |
-| `src/blocklist.ts` | All database reads and writes for the blocklist. Removals are reversible, and every change is written to the history. |
+| `src/rules.ts` | The **I agree to the rules** button in the Barnacle server's #rules (1.6.0): gives the presser the Barnacle User role and answers only them; also posts the message with the button, from the admin page. Stores nothing. |
 | `src/names.ts` | Checks and tidies pirate names (one word, optional -East/-West) and the list of oceans |
-| `src/access.ts` | Works out whether a Discord user can see the blocklist channel, following Discord's own permission rules |
 | `src/auth.ts` | Discord sign-in for the web page, the app, the contact form and the admin page (`identify`, plus `guilds.join` once when the app asks to join the Barnacle server), bans at sign-in, and the 15-minute access re-check |
 | `src/session.ts` | Creates and checks signed sign-in tokens and cookies (HMAC-SHA256). A tampered or expired token is rejected. |
-| `src/page.ts` | The read-only blocklist web page and its script. Shows names using plain text only (no HTML injection) under a strict content policy. |
 | `test/lists.test.ts` | 6 automated tests for shared lists: invitations, roles, hidden reasons, new links, leaving, deleting (everything is removed), the invitation page, sign-in for people outside the flag, and moving the old list |
-| `test/blocklist.test.ts` | 37 automated tests: duplicates, removal and restore, expiry, channel restriction, signature checks, permissions, forged cookies, the app sign-in and download |
 
 ### Desktop app (`app/`), what players install
 
@@ -196,6 +189,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/auth.ts` | Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address |
 | `src/logparse.ts` | Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can't fake them. |
 | `src/hunt.ts` | The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game's segment-end lines |
+| `src/coffee.ts` | Barney's coffee notes (1.6.0): when the small "Buy Barney a coffee" card shows on the Warnings tab. Keeps a few dates in the app's storage; the button only opens https://buymeacoffee.com/barnacledev in the browser, and nothing is sent anywhere. Off with a switch in Settings. |
 | `src/history.ts` | History of finished pillages and hunts, weekly totals, and the copy-as-a-table text |
 | `src/skills.ts` | Reads duty-puzzle standings from a Yoweb pirate page (on Yoweb, each skill is named by its icon's label; the ocean-wide standing is used, and the archipelago one kept alongside) |
 | `test/fixtures/yoweb-piracy-skills.html` | The skills table from a real Yoweb page (layout only, no name or other details), so the reader is tested against the real format |

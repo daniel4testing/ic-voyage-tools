@@ -4,10 +4,11 @@
 // - the contact form on the help site (barnacle.here/contact), delivered to the admin as a bot DM;
 // - the admin page (/admin on the lists address), for the admin's Discord account only.
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
-import type { Db } from "./blocklist";
+import type { Db } from "./db";
+import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
 
-export interface ModEnv {
+export interface ModEnv extends RulesEnv {
   DB: Db;
   SESSION_SECRET: string;
   DISCORD_BOT_TOKEN: string;
@@ -127,7 +128,7 @@ const CONTACT_PER_DAY = 10;
 const CONTACT_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self' https://discord.com; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self' https://discord.com; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
 };
@@ -258,6 +259,10 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       const reason = String(form.get("reason") ?? "").slice(0, 300);
       await env.DB.prepare("INSERT OR REPLACE INTO banned_users (user_id, name, reason, banned_at) VALUES (?, ?, ?, ?)").bind(id, name || null, reason || null, now).run();
       done = "Account banned from the online features.";
+    } else if (action === "post-rules") {
+      const posted = await postRulesMessage(env, String(form.get("text") ?? ""));
+      if (!posted.ok) return adminPage(`<p>Nothing was posted. ${esc(posted.message)} <a href="/admin">Back</a></p>`, 400);
+      done = "Posted the message with the button in #rules. If an older one is there, delete it in Discord.";
     } else if (action === "unban") {
       await env.DB.prepare("DELETE FROM banned_users WHERE user_id = ?").bind(id).run();
       done = "Ban lifted.";
@@ -315,5 +320,18 @@ ${lists.length ? `<table><tr><th>List</th><th>Owner</th><th>Members</th><th>Entr
 ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th></tr>${bans.map((b) => `<tr><td>${esc(b.name ?? "")} <span class="quiet small">${esc(b.user_id)}</span></td><td class="reason">${esc(b.reason ?? "")}</td><td>${when(b.banned_at)}</td><td>${btn("Lift the ban", { action: "unban", id: b.user_id })}</td></tr>`).join("")}</table>` : `<p class="quiet">None.</p>`}
 <form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="ban">
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
-<p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>`);
+<p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
+${rulesSection(env, token)}`);
+}
+
+/** Admin page: post the "I agree to the rules" message in the Barnacle server's #rules (src/rules.ts). */
+function rulesSection(env: ModEnv, token: string): string {
+  const setting = (name: string, value: string | undefined, optional = false) =>
+    `<li><code>${name}</code>: ${value && /^\d{15,22}$/.test(value) ? "set" : `<b style="color:#f4a492">${optional ? "not set (optional)" : "not set"}</b>`}</li>`;
+  return `<h2>Discord: rules button</h2>
+<p>Posts a message in #rules with an <b>I agree to the rules</b> button. Pressing it gives the Barnacle User role. Each press of <b>Post</b> makes a new message, so delete an older one in Discord.</p>
+<ul class="small">${setting("BARNACLE_GUILD_ID", env.BARNACLE_GUILD_ID)}${setting("BARNACLE_MEMBER_ROLE_ID", env.BARNACLE_MEMBER_ROLE_ID)}${setting("BARNACLE_RULES_CHANNEL_ID", env.BARNACLE_RULES_CHANNEL_ID)}${setting("BARNACLE_GET_STARTED_CHANNEL_ID", env.BARNACLE_GET_STARTED_CHANNEL_ID, true)}</ul>
+<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="post-rules">
+<p><textarea name="text" rows="5" maxlength="1900" style="width:100%;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee">${esc(DEFAULT_RULES_TEXT)}</textarea></p>
+<p><button>Post in #rules</button> <span class="quiet small">The text above the button. Discord formatting works; it never pings anyone.</span></p></form>`;
 }
