@@ -16,6 +16,7 @@ import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parse
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
+import { startSantaHat } from "./santa-hat";
 
 import { $, el, load, save } from "./util";
 import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
@@ -3413,6 +3414,7 @@ dockClickBox.addEventListener("change", () => { settings.dockClick = dockClickBo
 const barneyBox = $<HTMLInputElement>("animate-barney");
 barneyBox.checked = settings.animateBarney;
 document.body.classList.toggle("barney-still", !settings.animateBarney);
+startSantaHat();
 barneyDozeIn(["no-alerts", "history-empty", "no-greedies", "hunt-empty", "crew-empty"]);
 barneyBox.addEventListener("change", () => {
   settings.animateBarney = barneyBox.checked;

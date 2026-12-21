@@ -67,6 +67,8 @@ shapes and colours):
 - Where the pupils look, how the eyes open, blink or pop (scale), and the expression drawn
   with them.
 - Small props around him: the coin, sparkles, sleep Zs.
+- Seasonal props drawn as a separate layer on top of him: the Santa hat (Dec 15 to Jan 6, `app/src/santa-hat.ts`,
+  `.bn-hat` in `app/index.html`). While he wears it he is shown 12% smaller and 1.5px lower to make room.
 - Animation (hop, slump, nudge, glance), size on screen and cropping (viewBox).
 
 **Never changes:**

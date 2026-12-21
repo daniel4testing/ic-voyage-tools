@@ -613,6 +613,18 @@ body.barney-still.barney-alarm .barney .bn-eye { transform: scale(1.45); }
 @media (max-width: 380px) { header.bar .barney-wrap, header.bar .barney { width: 36px; height: 25px; } header.bar .barney-wrap { margin: -2px -0.15rem -2px 0; } }
 @media (max-width: 320px) { header.bar .barney-wrap { display: none; } }
 
+/* 1.6.5: Santa hat, Dec 15 to Jan 6 (santa-hat.ts sets body.bn-santa). The hat is its own SVG over Barney, in his drawing
+   space; his eyes nearly touch the top of the window, so while he wears it he's 12% smaller and 1.5px lower to make room.
+   Only the pom-pom swings; it hides while a cheering/sad Barney stands in for him, and nudges with him when docking. */
+header.bar .bn-hat { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+body.bn-santa header.bar .bn-hat { display: block; }
+body.bn-santa header.bar .barney-wrap { transform: translateY(1.5px) scale(0.88); transform-origin: 50% 100%; }
+.bn-hat .bn-hat-tip { transform-box: view-box; transform-origin: 68px 37px; animation: bn-hat-swing 2.4s ease-in-out infinite; }
+@keyframes bn-hat-swing { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(10deg); } }
+body.barney-still .bn-hat .bn-hat-tip { animation: none; }
+.barney-wrap.bn-reacting .bn-hat { visibility: hidden; }
+body.bn-m-dock header.bar .bn-hat { animation: bn-nudge 1.4s ease-out 1; }
+
 /* Barney moments (1.6.0). Each plays once; "Animate Barney" off (body.barney-still) turns them off in code,
    and the dozing faces sit still. */
 /* battle won / lost: a cheering or sad Barney drawn 1.6x over the content, for REACT_MS */
