@@ -6,7 +6,7 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 
 **Getting started**
 
-1. [Install the app](install.md) (including what to do if Windows warns about it)
+1. [Download Barnacle](download.md) and [install it](install.md) (including what to do if Windows warns about it)
 2. [Find your chat log](chat-log.md) and choose it in the app
 3. [Sign in with Discord](sign-in.md) (optional) to share blocklists and get Discord DMs
 4. [Set up the window](setup.md): docking beside the game, tabs, layouts

@@ -28,6 +28,7 @@ export const SITE = "https://barnacle.here";
 /** The line search engines show under each page's title. A new help page needs one here (the tests check). */
 export const DESCRIPTIONS = {
   help: "Help for Barnacle, the free Puzzle Pirates app for Windows: install it, find your chat log, and use every tab on pillages and sea monster hunts.",
+  download: "Download Barnacle, the free Puzzle Pirates (YPP) helper app for Windows 10 and 11: the latest version, what you need and what's new.",
   install: "Install Barnacle, the free Puzzle Pirates helper for Windows 10 and 11, from the Microsoft Store or GitHub, and what to do if Windows warns you.",
   "chat-log": "How to turn on chat logging in Puzzle Pirates, where the chat log is saved, and how to choose it in Barnacle.",
   "sign-in": "Sign in to Barnacle with Discord to share blocklists and get Puzzle Pirates tells in your DMs. Optional: most of the app needs no account.",

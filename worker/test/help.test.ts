@@ -83,6 +83,15 @@ describe("search engines", () => {
     expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => address(n)).sort());
   });
 
+  it("/download offers the Store and always the newest GitHub version, never one fixed file", async () => {
+    const res = await get("https://barnacle.here/download");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('href="https://apps.microsoft.com/detail/9NTN6SD06B56"');
+    expect(html).toContain('href="https://github.com/daniel4testing/ic-voyage-tools/releases/latest"');
+    expect(html).not.toMatch(/href="[^"]*\.exe"/);
+  });
+
   it("the share picture and icon the pages name are really there", async () => {
     expect((await get("https://barnacle.here/img/social-card.png")).status).toBe(200);
     expect((await get("https://barnacle.here/img/barnacle-icon.png")).status).toBe(200);
