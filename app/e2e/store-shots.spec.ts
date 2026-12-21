@@ -1,7 +1,7 @@
 // Store screenshots (1.6.0): the real app with made-up pirates, one PNG per tab, for docs/store/.
 // Off by default; run with STORE_SHOTS=<folder> npx playwright test e2e/store-shots.spec.ts
 import { test, type Page } from "@playwright/test";
-import { PENGYBR, append, fakeNative } from "./fake-native";
+import { PENGYBR, append, fakeNative, tickGunner } from "./fake-native";
 
 const OUT = process.env.STORE_SHOTS;
 test.skip(!OUT, "only when making Store screenshots");
@@ -78,7 +78,7 @@ test("smh", async ({ page }) => {
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", "6:42");
   await page.click("#sync-go");
-  for (const p of ["Seaspray", "Marrowind", "Tidewell"]) await page.locator("#gunner-list label", { hasText: p }).click();
+  for (const p of ["Seaspray", "Marrowind", "Tidewell"]) await tickGunner(page, p);
   await page.waitForTimeout(800);
   await shot(page, "smh");
 });

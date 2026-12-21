@@ -1,7 +1,7 @@
 // 1.5.10: auto-pay watched live (Dec 14 2026). It typed over the officer's own typing ("Unknown command
 // '/shout/pay'"), typed a /pay for a gunner just paid by hand, and a lost command held the rest for a minute.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1796852243486.log";
@@ -24,7 +24,7 @@ async function hunt(page: Page) {
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  for (const p of ["Basenji", "Bobjanova", "Hacksawe"]) await page.locator("#gunner-list label", { hasText: p }).click();
+  for (const p of ["Basenji", "Bobjanova", "Hacksawe"]) await tickGunner(page, p);
   await page.check("#gunner-auto");
 }
 /** The segment ends and the game confirms it. */

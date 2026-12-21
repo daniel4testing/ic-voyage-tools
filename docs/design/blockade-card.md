@@ -48,3 +48,44 @@ from the master drawing, with the slanted "fierce" lids (same technique as the g
 faces' arm holding a lit match to a small deck cannon. Fuse fizz, flash, recoil, cannonball, smoke, and Barney
 blinks at the bang. When it goes into the app: add it to docs/BARNEY.md's table and the fingerprint test, with
 Pengybr's okay as usual.
+
+## Live rounds, local time (1.6.5-beta.2, Dec 19)
+
+Asked by Pengybr after Saturday's first real blockades:
+
+- **The card stays once the blockade starts** and goes away by itself when it's over (or with ✕). Blockades being
+  played at the same time share one card; a new warning for blockades about to start takes the card's headline, and any still being played stay listed under an "Under way" heading (Dec 20: beta.4 dropped them; real list `app/test/fixtures/blockades-meridian-2026-12-20-live-and-soon.json`).
+- **Expanded:** under each island, "Round 2 under way · rounds won 0–1 · points 95–157" (attacker first, like the
+  boxes), or "Break between rounds · next round at 19:55 · rounds won 1–0", or "Over: Black Flag won 2–1".
+- **Collapsed:** each line ends with "Round 2 · 0–1" (or "Break · 1–0").
+- **Barney fires every 45 seconds** while the card is up and the Warnings tab is open, and when you open the tab
+  for a new warning (beta.3; firing only once made him look stuck).
+- **The Warnings tab shows "1"** for a new blockade warning while another tab is open (beta.3).
+- **Times on the computer's own clock**, in its own style ("18:30" or "6:30 PM"), not game time.
+- **Reading the list:** every minute during a round, every 5 minutes in a break (every minute just before the next
+  round), every minute around a start. Otherwise as before.
+- **JSON while live** (real copy: `app/test/fixtures/blockades-emerald-2026-12-19-live.json`): `state` "active",
+  `roundStarted` true during a round, `round` counted from 0 (0 = first round), `roundTime` the round's start,
+  `teams[].roundsWon` and `teams[].points` (this round's). The end (seen Dec 20,
+  `app/test/fixtures/blockades-emerald-2026-12-20-pukru-live.json`): `state` "completed", `round` -1, `winner` = the
+  winning team's `teamId`, two rounds won. Not yet seen: a break; the app reads it as `roundStarted` false.
+- **beta.2 bug, fixed in beta.3:** a list read more than 40 minutes before a start could wait 2 hours, so the card
+  stayed on "starting now". The app now never waits past a blockade's start.
+
+## Shorter card (1.6.5, Dec 20)
+
+Asked by Pengybr after a design review (mockups approved Dec 20): with 5 blockades the live card was taller than the window.
+
+- **Flags in plain text**, attacker first: "No Strings Attached vs No Bamboozles". No red or green boxes, because
+  neither side is good or bad for the player (red means danger, green means good). The Brigand King keeps purple
+  text; when a blockade is over, the winner's name turns `--good`.
+- **Island names without "Island"** ("Kasidim"). The Discord DM keeps the full name.
+- **One block per island**, divided by `--rule` lines: the island in bold with the round and rounds won on the right
+  ("Round 2 · 0–1"), then the flags with this round's points on the right ("pts 95–157", in `--yellow`), or
+  "next 19:55" during a break.
+- **Before it starts:** big Barney with the cannon stays; the opening times sit under the headline.
+- **Once it starts** (`.live`): Barney shrinks to 58 × 40 beside the headline; the line under it is
+  "Updated every minute."
+- **Collapsed:** the small Barney on the left, ▸ and ✕ at the top right on the first island's line (Pengybr: they always
+  stay there; the first line keeps room for them). Each island keeps its name, round score and flags (Pengybr wants
+  the flags kept), without the points. Below 340 px wide the small Barney steps aside so names fit.

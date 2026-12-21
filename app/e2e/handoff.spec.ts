@@ -79,3 +79,36 @@ test("signed in: a short BRN- code instead of the long one, and the other office
   await expect(b.locator("#handoff-preview")).toContainText("Says it's from Pengybr.");
   await expect(b.locator("#handoff-go")).toBeEnabled();
 });
+
+test("the code brings the Crew tab's list: pirates who boarded before the new pirate did show up", async ({ browser }) => {
+  const a = await (await browser.newContext()).newPage();
+  await fakeNative(a, { windows: [PENGYBR], files: { [CHAT_A]: start + "[19:01:00] Seaspray has come aboard.\n[19:02:00] Marrowind has come aboard.\n[19:03:00] Brinehart has come aboard.\n" },
+    settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT_A }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off",
+      "ivt_pillage:pengybr@emerald": JSON.stringify({ startedAt: "19:00:05", ended: false, crew: {}, battles: [
+        { id: 1, enemy: "Cowardly Lamprey", startedAt: "19:05:00", result: "won", melee: true, greedies: { Seaspray: 1 }, plunder: 50000 }] }) } });
+  await a.goto("/");
+  await a.waitForTimeout(1500);
+  await a.click('.tabs [data-tab="pillage"]');
+  await a.click("#handoff-give");
+  await expect(a.locator("#handoff-give-status")).toContainText("3 pirates on the crew list");
+  const code = await a.locator("#handoff-code").inputValue();
+
+  // B boarded later: their own log only saw Quillfin come aboard
+  const b = await (await browser.newContext()).newPage();
+  await fakeNative(b, { windows: [TANGE], files: { [CHAT_B]: "[19:30:00] Going aboard the Hot Carp...\n[19:31:00] Quillfin has come aboard.\n" },
+    settings: { ivt_log_paths: JSON.stringify({ "tange@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
+  await b.goto("/");
+  await b.waitForTimeout(1500);
+  await b.click('.tabs [data-tab="crew"]');
+  await expect(b.locator("#crew-rows tr")).toHaveCount(1);
+  await b.click('.tabs [data-tab="pillage"]');
+  await b.click("#handoff-take");
+  await b.fill("#handoff-paste", code);
+  await expect(b.locator("#handoff-preview")).toContainText("3 pirates on the crew list");
+  await b.click("#handoff-go");
+  await b.click('.tabs [data-tab="crew"]');
+  for (const p of ["Seaspray", "Marrowind", "Brinehart", "Quillfin"]) await expect(b.locator("#crew-rows")).toContainText(p);
+  // B's own log carries on: Marrowind leaves
+  await append(b, CHAT_B, "[19:45:00] Marrowind has left the vessel.\n");
+  await expect(b.locator("#crew-rows")).not.toContainText("Marrowind");
+});

@@ -1,7 +1,7 @@
 // 1.6.0: paying gunners by hand (copy each /pay; a hand payment counts at once and is never paid again)
 // and the hunt's pay report (copy, or post to vessel chat).
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = {
@@ -20,8 +20,8 @@ async function segmentEnds(page: Page) {
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  await page.locator("#gunner-list label", { hasText: "Blindbob" }).click();
-  await page.locator("#gunner-list label", { hasText: "Jackley" }).click();
+  await tickGunner(page, "Blindbob");
+  await tickGunner(page, "Jackley");
   await page.fill("#gunner-amount", "7,000");
   await page.locator("#gunner-amount").blur();
   await page.clock.runFor(21_000);

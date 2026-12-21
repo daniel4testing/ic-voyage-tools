@@ -16,6 +16,7 @@ import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parse
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
+import { startSantaHat } from "./santa-hat";
 
 import { $, el, load, save } from "./util";
 import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
@@ -26,13 +27,13 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
-import { aboardNow, applicantsNow, crewFromLines, emptyCrew, gone, nextCrew, type Crew } from "./crew";
+import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
-import { dmLine, dueGroups, gameClock, hasBlockades, headline, JOBBING_LEAD_MS, nextCheckIn, parseBlockades, type Blockade, type BlockadeGroup } from "./blockades";
+import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
@@ -138,6 +139,7 @@ let logError: string | null = null;
 const alertMaker = new AlertMaker();
 const alerts: Alert[] = [];
 let unseenAlerts = 0;
+let blockadeUnseen = false; // a blockade warning appeared while another tab was open
 let activeTab = "warnings";
 
 // Each pirate has its own pillage, greedy pay and damage counter, saved under "<key>:<pirate>@<ocean>".
@@ -156,6 +158,7 @@ let allowHigherPay: boolean = load("ivt_allow_higher_pay", false);
 let rules: PayRules = withinLimits(parseRules({ ...DEFAULT_RULES, ...load<object>("ivt_rules", {}) }) ?? DEFAULT_RULES, allowHigherPay);
 let damage: DamageState = newDamage();
 let crew: Crew = emptyCrew();
+let crewImport: CrewSnapshot | null = null; // a crew list that came with a taken-over pillage (its ship)
 
 /** Loads the followed pirate's saved state. Data saved before 0.9.5 (one shared copy) goes to the first pirate followed. */
 function loadProfile() {
@@ -169,6 +172,7 @@ function loadProfile() {
   paid = pick("ivt_paid", {});
   damage = pick("ivt_damage", newDamage());
   crew = load<Crew>(keyed("ivt_crew"), emptyCrew());
+  crewImport = load<CrewSnapshot | null>(keyed("ivt_crew_import"), null);
   if (!Array.isArray(damage.events) || damage.events.some((e) => typeof e !== "object")) damage = newDamage(damage);
   if (legacy) localStorage.setItem("ivt_legacy_moved", "1");
 }
@@ -218,15 +222,19 @@ function showTab(name: string) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
   }
   for (const tab of document.querySelectorAll<HTMLElement>(".tab")) tab.hidden = tab.id !== `tab-${name}`;
-  if (name === "warnings") { unseenAlerts = 0; renderBadge(); }
+  if (name === "warnings") {
+    if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
+    unseenAlerts = 0; blockadeUnseen = false; renderBadge();
+  }
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
 
 function renderBadge() {
   const badge = $("badge");
-  badge.hidden = unseenAlerts === 0;
-  badge.textContent = String(unseenAlerts);
+  const n = unseenAlerts + (blockadeUnseen ? 1 : 0); // a new blockade warning counts too
+  badge.hidden = n === 0;
+  badge.textContent = String(n);
 }
 
 // ---------- Warnings and settings rendering ----------
@@ -1122,15 +1130,14 @@ function renderHunt() {
   $("sync-break").classList.toggle("on", syncKind === "break");
   $("sync-seg-no").textContent = String(syncSegmentNo);
 
-  // Gunners: anyone seen leaving a gun this hunt, whoever came aboard after us, and anyone added by hand.
-  // Ticked gunners first, then pirates seen on a gun; everyone else aboard is folded away when there
-  // are many (an SMH ship can carry 50+ jobbers).
+  // Gunners: ticked gunners first, then pirates seen leaving a gun since the hunt started. Everyone else
+  // aboard is always folded away under "Others aboard", so the open list only holds real gunners.
   const me = client?.pirate.toLowerCase();
   const byName = (a: string, b: string) => a.localeCompare(b);
   const ticked = [...new Set(hunt.gunners)].filter((n) => n.toLowerCase() !== me).sort(byName);
   const onGun = hunt.seenGunners.filter((n) => !ticked.includes(n) && n.toLowerCase() !== me).sort(byName);
   const others = aboardNow(crew).map((m) => m.pirate).filter((n) => !ticked.includes(n) && !onGun.includes(n) && n.toLowerCase() !== me).sort(byName);
-  const fold = others.length > 8;
+  const fold = others.length > 0;
   const names = [...ticked, ...onGun, ...(fold ? [] : others)];
   const gunnerItem = (n: string): HTMLLIElement => {
     const box = document.createElement("input");
@@ -1152,7 +1159,7 @@ function renderHunt() {
     items.push(el("li", { className: "others-wrap" }, det));
   }
   $("gunner-list").replaceChildren(...items);
-  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun or come aboard; add anyone by name below." }));
+  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
   renderGunnerNames(names);
 
   renderGunnerPayRules();
@@ -2428,6 +2435,8 @@ async function readLog() {
       if (logHasLines !== hadLines) renderStatus();
       setAboard(aboardFromLines(tail));
       crew = crewFromLines(tail);
+      // a crew list taken over with a pillage is added again, if we're still on that ship
+      if (crewImport && crew.vessel && crewImport.vessel?.toLowerCase() === crew.vessel.toLowerCase()) crew = mergeCrew(crew, crewImport);
       save(keyed("ivt_crew"), crew);
       renderCrew();
       const enemy = enemyFromLines(tail);
@@ -2476,7 +2485,7 @@ async function readLog() {
         }
         case "melee":
           // Grappled: after a moment, show the Pillage tab to watch the greedies come in
-          if (!catchingUp) autoTab("pillage", 5000);
+          if (!catchingUp) autoTab("pillage", 10_000);
           break;
         case "planked":
           dropSeenGunner(event.pirate);
@@ -2531,7 +2540,8 @@ async function readLog() {
           break;
         case "stationLeft":
           sawName(event.pirate);
-          if (settings.mode === "smh" && !catchingUp && event.station === "Gunning" && !hunt.seenGunners.includes(event.pirate)
+          // Only once the hunt has started: a station swap on the sail out doesn't make a gunner
+          if (settings.mode === "smh" && !catchingUp && huntActive() && event.station === "Gunning" && !hunt.seenGunners.includes(event.pirate)
             && event.pirate.toLowerCase() !== client?.pirate.toLowerCase()) {
             hunt.seenGunners = [...hunt.seenGunners, event.pirate];
             saveHunt();
@@ -2569,6 +2579,7 @@ async function readLog() {
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
     if (pillageFinished) recordPillage();
     if (crewChanged || pillageChanged) { save(keyed("ivt_crew"), crew); renderCrew(); }
+    if (crewChanged && settings.mode === "smh") renderHunt(); // "Others aboard" on the Hunt tab
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
     if (logError !== message) { logError = message; noteError("chat log", message); renderStatus(); }
@@ -2834,16 +2845,21 @@ setInterval(() => {
 
 // ---------- Blockade warnings (1.6.5) ----------
 // The game's public blockade list for your ocean (read a few times a day by the native side; nothing about the
-// player is sent). A card 35 minutes before each blockade starts, 5 minutes before jobbing opens; blockades that
-// start together share one card. No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
+// player is sent; read every minute or so while a blockade on your ocean is being played). A card 35 minutes before
+// each blockade starts, 5 minutes before jobbing opens; blockades that start together share one card. Once they start,
+// the card stays with the round, breaks and score until they're over. Times are the computer's own clock.
+// No buttons: ▾/▸ collapses (remembered), ✕ closes. Design: docs/design/blockade-card.md.
 
 let blockadeList: Blockade[] = [];
 let blockadeOcean: string | null = null;
 let blockadeNextAt = 0;
 let blockadeBusy = false;
 let blockadeShown: string | null = null; // the group on the card now
+let blockadeShownKeys: string[] = [];     // the groups it covers (several blockades being played at once share it)
 const blockadeClosed = new Set<string>(load<string[]>("ivt_blockade_closed", []));
 let blockadeSmall = load<boolean>("ivt_blockade_small", false);
+// Each blockade's first-round start, by id, seen before it began (during a blockade the list gives the next round's)
+const blockadeStarts = new Map<number, number>(load<[number, number][]>("ivt_blockade_starts", []));
 
 async function refreshBlockades(force = false) {
   const ocean = currentOcean();
@@ -2852,62 +2868,106 @@ async function refreshBlockades(force = false) {
   blockadeBusy = true;
   try {
     const body = await invoke<string>("fetch_blockades", { ocean });
-    blockadeList = parseBlockades(body);
+    blockadeList = parseBlockades(body, blockadeStarts);
+    rememberStarts(blockadeList, blockadeStarts);
+    save("ivt_blockade_starts", [...blockadeStarts].slice(-60));
     blockadeOcean = ocean;
-    blockadeNextAt = Date.now() + nextCheckIn(Date.now());
+    blockadeNextAt = Date.now() + nextCheckIn(Date.now(), blockadeList);
   } catch (e) {
     noteError("blockades", String(e).slice(0, 80));
-    blockadeNextAt = Date.now() + 15 * 60_000; // try again soon; the last list stays
+    // try again soon (sooner while a blockade is on); the last list stays
+    blockadeNextAt = Date.now() + Math.max(2 * 60_000, Math.min(15 * 60_000, nextCheckIn(Date.now(), blockadeList)));
   } finally {
     blockadeBusy = false;
   }
   renderBlockades();
 }
 
-function sideBox(name: string, attacker: boolean, king: boolean) {
-  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}`, textContent: name });
+function sideBox(name: string, attacker: boolean, king: boolean, won = false) {
+  return el("span", { className: `bk-side ${attacker ? "bk-att" : "bk-def"}${king ? " king" : ""}${won ? " won" : ""}`, textContent: name });
 }
+
+/** The expanded card's detail at the right of the flags: this round's points, the next round's time, or who won. */
+function blockadeDetail(b: Blockade) {
+  if (b.phase === "round") return el("span", { className: "bk-pts" }, "pts ", el("b", { textContent: `${b.attackerPoints}–${b.defenderPoints}` }));
+  if (b.phase === "break" && b.next > Date.now()) return el("span", { className: "bk-pts" }, "next ", el("b", { textContent: localClock(b.next) }));
+  if (b.phase === "over") return el("span", { className: "bk-pts", textContent: winnerOf(b) ? "won" : "over" });
+  return el("span", { className: "bk-pts" });
+}
+
+/** Barney fires his cannon once (2.4 s). "Barney still" stops it in the CSS. */
+let barneyFireTimer: ReturnType<typeof setTimeout> | null = null;
+function fireBarney() {
+  const card = document.getElementById("blockade-card");
+  if (!card || card.hidden) return;
+  card.classList.remove("bk-play");
+  void card.offsetWidth; // restart the shot
+  card.classList.add("bk-play");
+  if (barneyFireTimer) clearTimeout(barneyFireTimer);
+  barneyFireTimer = setTimeout(() => card.classList.remove("bk-play"), 2600);
+}
+// …and again every 45 seconds while the card is up and the Warnings tab is open, so he never looks stuck
+setInterval(() => { if (activeTab === "warnings" && !document.hidden) fireBarney(); }, 45_000);
 
 function renderBlockades() {
   const card = document.getElementById("blockade-card");
   if (!card) return;
   const ocean = blockadeOcean ?? "";
   const now = Date.now();
-  const g: BlockadeGroup | undefined = settings.blockadeWarnings && blockadeOcean === currentOcean() ? dueGroups(blockadeList, ocean, now, blockadeClosed)[0] : undefined;
-  if (!g) { card.hidden = true; blockadeShown = null; return; }
-  const fresh = blockadeShown !== g.key;
+  const g = settings.blockadeWarnings && blockadeOcean === currentOcean() ? cardGroup(dueGroups(blockadeList, ocean, now, blockadeClosed)) : undefined;
+  if (!g) {
+    card.hidden = true; blockadeShown = null; blockadeShownKeys = [];
+    if (blockadeUnseen) { blockadeUnseen = false; renderBadge(); }
+    return;
+  }
+  // A new warning, or the first look at blockades already on; not a live card gaining or losing a blockade
+  const fresh = blockadeShown !== g.key && !(isLive(g) && blockadeShownKeys.some((k) => g.keys.includes(k)));
   blockadeShown = g.key;
+  blockadeShownKeys = g.keys;
   card.hidden = false;
   card.classList.toggle("small", blockadeSmall);
   $("bk-size").textContent = blockadeSmall ? "▸" : "▾";
   $("bk-size").title = blockadeSmall ? "Show more" : "Show less";
   $("bk-size").setAttribute("aria-label", $("bk-size").title);
   $("bk-title").textContent = headline(g, now);
-  $("bk-list").replaceChildren(...g.blockades.map((b) => el("div", { className: "bk-item" },
-    el("p", { className: "bk-line" }, el("span", { className: "bk-isle", textContent: b.island })),
-    el("p", { className: "bk-line" }, sideBox(b.attacker, true, b.attackerKing),
-      el("span", { className: "bk-vs" }, el("span", { className: "vs-long", textContent: b.attackerKing ? "attacks" : "attack" }), el("span", { className: "vs-short", textContent: "vs" })),
-      sideBox(b.defender, false, b.defenderKing)))));
-  $("bk-meta").replaceChildren("Jobbing opens at ", el("b", { textContent: gameClock(g.start - JOBBING_LEAD_MS) }),
-    `, the first round starts at `, el("b", { textContent: gameClock(g.start) }), " game time.");
+  // One block per island: name and round score on top; "attacker vs defender" (plain text, no side is good or bad) and
+  // this round's points under it. Collapsed hides the points; the flags stay.
+  card.classList.toggle("live", isLive(g));
+  const item = (b: Blockade) => {
+    const won = b.phase === "over" ? winnerOf(b) : null;
+    return el("div", { className: `bk-item bk-${b.phase}` },
+      el("span", { className: "bk-isle", textContent: b.island.replace(/ Island$/, "") }),
+      el("span", { className: "bk-short", textContent: shortStatus(b) }),
+      el("span", { className: "bk-flags" }, sideBox(b.attacker, true, b.attackerKing, won === b.attacker),
+        el("span", { className: "bk-vs", textContent: b.attackerKing ? " attacks " : " vs " }),
+        sideBox(b.defender, false, b.defenderKing, won === b.defender)),
+      blockadeDetail(b));
+  };
+  // Blockades about to start take the card's headline; any still being played stay listed under "Under way"
+  $("bk-list").replaceChildren(...g.blockades.map(item),
+    ...(g.alsoLive?.length ? [el("p", { className: "bk-sub", textContent: "Under way" }), ...g.alsoLive.map(item)] : []));
+  $("bk-meta").replaceChildren(...(isLive(g)
+    ? ["Updated every minute."]
+    : ["Jobbing opens at ", el("b", { textContent: localClock(g.start - JOBBING_LEAD_MS) }),
+      `, the first round starts at `, el("b", { textContent: localClock(g.start) }), " (your time)."]));
+  // A card first seen once the blockades are already on (the app opened mid-blockade) appears quietly
   if (fresh) {
-    const art = $("bk-art");
-    art.innerHTML = BARNEY_WAR_CANNON;
-    card.classList.remove("bk-play");
-    void card.offsetWidth; // restart the one-time shot
-    card.classList.add("bk-play");
-    setTimeout(() => card.classList.remove("bk-play"), 2600);
+    $("bk-art").innerHTML = BARNEY_WAR_CANNON;
+    fireBarney();
     // Like other warnings: the sound, the "while you were away" list and, if chosen, a Discord DM
     const list = g.blockades.map(dmLine);
-    if (settings.sound) playWarning();
-    for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)} game time`);
-    if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${gameClock(g.start - JOBBING_LEAD_MS)}, first round at ${gameClock(g.start)} game time.`);
+    if (!isLive(g) && now < g.start) {
+      if (activeTab !== "warnings") { blockadeUnseen = true; renderBadge(); } // the Warnings tab shows "1"
+      if (settings.sound) playWarning();
+      for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}`);
+      if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}, first round at ${localClock(g.start)} (your time).`);
+    }
   }
 }
 
 $("bk-size").addEventListener("click", () => { blockadeSmall = !blockadeSmall; save("ivt_blockade_small", blockadeSmall); renderBlockades(); });
 $("bk-close").addEventListener("click", () => {
-  if (blockadeShown) blockadeClosed.add(blockadeShown);
+  for (const k of blockadeShownKeys) blockadeClosed.add(k);
   // keep only the last few closed keys
   save("ivt_blockade_closed", [...blockadeClosed].slice(-30));
   renderBlockades();
@@ -3354,6 +3414,7 @@ dockClickBox.addEventListener("change", () => { settings.dockClick = dockClickBo
 const barneyBox = $<HTMLInputElement>("animate-barney");
 barneyBox.checked = settings.animateBarney;
 document.body.classList.toggle("barney-still", !settings.animateBarney);
+startSantaHat();
 barneyDozeIn(["no-alerts", "history-empty", "no-greedies", "hunt-empty", "crew-empty"]);
 barneyBox.addEventListener("change", () => {
   settings.animateBarney = barneyBox.checked;
@@ -3446,7 +3507,7 @@ $("new-pillage-btn").addEventListener("click", async () => {
 // Officer hand-off: give this pillage to another officer as a code, or take one over
 $("handoff-give").addEventListener("click", async () => {
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules });
+  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) });
   $<HTMLTextAreaElement>("handoff-code").value = code;
   // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
   // otherwise, or if the Worker can't be reached, the long code as before.
@@ -3455,7 +3516,7 @@ $("handoff-give").addEventListener("click", async () => {
   // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
   const empty = !tracker.pillage.battles.length;
   for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
-  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules }) : "There are no battles yet, so there's nothing to hand over.";
+  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) }) : "There are no battles yet, so there's nothing to hand over.";
   $("handoff-give-panel").hidden = false;
   if (tracker.pillage.battles.length && getToken()) {
     $("handoff-short").textContent = "Getting a short code…";
@@ -3556,6 +3617,15 @@ $("handoff-go").addEventListener("click", async () => {
   const tookRules = $<HTMLInputElement>("handoff-rules").checked && !rulesProblem && handoffIn.rules;
   if (tookRules) { rules = { ...handoffIn.rules! }; save("ivt_rules", rules); fillRules(); showPayLimits(); }
   for (const k of Object.keys(payStatus)) delete payStatus[k];
+  // Their crew list fills in pirates who came aboard before we did (our own log wins); kept for this ship,
+  // so it's added again if the app re-reads the log
+  if (handoffIn.crew) {
+    crew = mergeCrew(crew, handoffIn.crew);
+    crewImport = handoffIn.crew.vessel ? handoffIn.crew : null;
+    save(keyed("ivt_crew"), crew);
+    save(keyed("ivt_crew_import"), crewImport);
+    renderCrew();
+  }
   savePillage();
   renderPillage();
   renderDamage(); // the Damage tab shows the taken-over pillage's score

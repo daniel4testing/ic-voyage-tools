@@ -208,7 +208,8 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
 const BLOCKADE_OCEANS: [&str; 3] = ["emerald", "meridian", "cerulean"];
 
 /// 1.6.5: downloads an ocean's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm),
-/// for the blockade warnings. That one page only; the app asks a few times a day, sending nothing about the player.
+/// for the blockade warnings. That one page only, sending nothing about the player: a few times a day, and about every
+/// minute while a blockade on the player's ocean is being played (for the rounds and score on the card).
 #[tauri::command]
 async fn fetch_blockades(ocean: String) -> Result<String, String> {
     let ocean = ocean.to_lowercase();
@@ -218,7 +219,7 @@ async fn fetch_blockades(ocean: String) -> Result<String, String> {
     let url = format!("https://{ocean}.puzzlepirates.com/yoweb/blockade/json.wm");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Barnacle/1 (helper app for Puzzle Pirates; blockade times a few times a day)")
+        .user_agent("Barnacle/1 (helper app for Puzzle Pirates; blockade times and scores)")
         .build()
         .map_err(|e| e.to_string())?;
     let res = client.get(&url).send().await.map_err(|e| e.to_string())?;

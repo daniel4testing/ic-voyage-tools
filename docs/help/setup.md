@@ -28,7 +28,7 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 - **Crew**: who's aboard.
 - **Settings**.
 
-**Settings › Tabs** hides tabs you don't use. **Settings › Battles › Switch tabs automatically** opens the Damage tab when a battle starts, and the Pillage tab 5 seconds after the grapple. It never pulls you out of Settings.
+**Settings › Tabs** hides tabs you don't use. **Settings › Battles › Switch tabs automatically** opens the Damage tab when a battle starts, and the Pillage tab 10 seconds after the grapple. It never pulls you out of Settings.
 
 ## Pillage or SMH
 

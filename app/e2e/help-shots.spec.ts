@@ -3,7 +3,7 @@
 // Each picture is the app's window at 380 px wide (or one card of it), the size the help pages show.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { PENGYBR, append, fakeNative, type World } from "./fake-native";
+import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
 test.skip(!OUT, "only when making help pictures");
@@ -182,7 +182,7 @@ test("hunt-pay", async ({ page }) => {
   await hunt(page);
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  for (const p of ["Blindbob", "Jackley"]) await page.locator("#gunner-list label", { hasText: p }).click();
+  for (const p of ["Blindbob", "Jackley"]) await tickGunner(page, p);
   await page.clock.runFor(21_000);
   await expect(page.locator("#paycard-title")).toHaveText("Segment 1 ended");
   await page.clock.runFor(30_000);
