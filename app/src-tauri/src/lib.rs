@@ -1,3 +1,5 @@
+mod discord;
+
 use serde::Serialize;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -830,6 +832,25 @@ mod win {
     }
 }
 
+/// What to show on the player's Discord profile (see discord.rs).
+#[tauri::command]
+fn set_discord_activity(sender: tauri::State<DiscordSender>, activity: discord::Activity) -> Result<(), String> {
+    if !activity.is_valid() {
+        return Err("Not a valid activity.".into());
+    }
+    let mut sender = sender.0.lock().map_err(|e| e.to_string())?;
+    let tx = sender.get_or_insert_with(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || discord::run(rx, discord::connect));
+        tx
+    });
+    tx.send(activity).map_err(|e| e.to_string())
+}
+
+/// The way to the Discord thread, started the first time there's something to show.
+#[derive(Default)]
+struct DiscordSender(Mutex<Option<std::sync::mpsc::Sender<discord::Activity>>>);
+
 /// Starts a one-time local web address for the Discord sign-in to return to. Returns its port;
 /// the result arrives as a "login-callback" event with the query string.
 #[tauri::command]
@@ -895,6 +916,7 @@ pub fn run() {
             }
         }))
         .manage(SharedDamage::default())
+        .manage(DiscordSender::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -931,7 +953,8 @@ pub fn run() {
             fetch_pirate_page,
             fetch_blockades,
             discord_notify,
-            lists_api
+            lists_api,
+            set_discord_activity
         ])
         .run(tauri::generate_context!())
         .expect("error while running Barnacle");

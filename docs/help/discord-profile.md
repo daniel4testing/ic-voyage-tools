@@ -1,0 +1,24 @@
+# Barnacle on your Discord profile
+
+While Barnacle is open, your Discord profile shows **Playing Barnacle**, the way games show up, with Barney and a **Get Barnacle** button that opens barnacle.here.
+
+## Choose how much it shows
+
+**Settings › Discord profile**:
+
+- **Only "Playing Barnacle"**: nothing else. This is how it starts.
+- **What I'm doing**: also whether you're pillaging, on an SMH, or watching a blockade.
+- **Everything**: also the ocean, battles won and lost (or the hunt's segment), and how long it's been going.
+
+It never shows your pirate, your ship, your crew or anyone else's name. A blockade only shows while one is being played on your ocean and you're not on a pillage or hunt.
+
+## Hide it
+
+Discord decides whether your activity is shared. In Discord, open **User Settings**, find the activity privacy settings and turn off sharing your activity. This hides your other games too.
+
+## It doesn't show up?
+
+- Barnacle talks to the **Discord desktop app** on the same PC. Discord in a browser doesn't work.
+- Check that sharing your activity is on in Discord's settings.
+- Opened Discord after Barnacle? Give it about 15 seconds.
+- You can't see your own **Get Barnacle** button. Discord only shows it to other people.

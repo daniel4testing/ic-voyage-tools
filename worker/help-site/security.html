@@ -198,6 +198,11 @@
 <td>Only an <code>https://…/api/notify</code> address, at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
 </tr>
 <tr>
+<td><code>set_discord_activity</code></td>
+<td>Shows Barnacle on your Discord profile (from 1.7, <code>src/discord.rs</code>), through the pipe the Discord app opens on your PC (<code>\\.\pipe\discord-ipc-0</code> to <code>9</code>)</td>
+<td>The window can only choose two lines of up to 128 characters, a start time and one of three pictures of Barney; the app&#39;s name, the pictures&#39; addresses and the button (barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship or crew name. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
+</tr>
+<tr>
 <td><code>find_chat_log</code></td>
 <td>When you switch to another pirate, looks for that pirate&#39;s chat log next to the log you chose before</td>
 <td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
@@ -579,6 +584,10 @@
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
 <td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/discord.rs</code></td>
+<td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>

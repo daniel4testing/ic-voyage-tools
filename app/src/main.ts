@@ -16,7 +16,8 @@ import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parse
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
-import { startSantaHat } from "./santa-hat";
+import { inSantaSeason, startSantaHat } from "./santa-hat";
+import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { $, el, load, save } from "./util";
 import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
@@ -68,6 +69,9 @@ const settings = {
   /** 1.6.5: the blockade warning, 35 minutes before each blockade on your ocean. */
   get blockadeWarnings() { return localStorage.getItem("ivt_blockade_warn") !== "off"; },
   set blockadeWarnings(v: boolean) { localStorage.setItem("ivt_blockade_warn", v ? "on" : "off"); },
+  /** 1.7: how much Barnacle shows on your Discord profile. */
+  get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
+  set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
@@ -2979,6 +2983,39 @@ $("blockade-warn").addEventListener("change", (e) => {
 });
 setInterval(() => { void refreshBlockades(); renderBlockades(); }, 20_000);
 setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and so the ocean) is known
+
+// ---------- Barnacle on your Discord profile (1.7) ----------
+// What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
+
+let presenceSent = "";
+function updatePresence() {
+  const now = Date.now();
+  const ocean = currentOcean();
+  const p = tracker.pillage;
+  const smh = settings.mode === "smh";
+  const { wins, losses } = score();
+  // Only blockades being played (not ones about to start), and not on a card you closed
+  const live = settings.blockadeWarnings && ocean && blockadeOcean === ocean ? dueGroups(blockadeList, ocean, now, blockadeClosed).filter(isLive) : [];
+  const playing = live.flatMap((g) => g.blockades).filter((b) => b.phase === "round" || b.phase === "break");
+  const activity = presenceFor(settings.presence, {
+    ocean,
+    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
+    pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
+      ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
+    blockade: playing.length ? { start: Math.min(...playing.map((b) => b.start)), count: playing.length } : null,
+    santa: inSantaSeason(),
+  }, now);
+  const text = JSON.stringify(activity);
+  if (text === presenceSent) return;
+  presenceSent = text;
+  invoke("set_discord_activity", { activity }).catch((e) => noteError("discord profile", String(e).slice(0, 80)));
+}
+for (const r of document.querySelectorAll<HTMLInputElement>("input[name=presence]")) {
+  r.checked = r.value === settings.presence;
+  r.addEventListener("change", () => { settings.presence = presenceLevel(r.value); updatePresence(); });
+}
+setInterval(updatePresence, 5_000);
+setTimeout(updatePresence, 3_000); // once the game window and the logs have been looked at
 
 // ---------- Sending chat to Discord DMs (opt-in) ----------
 // Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
