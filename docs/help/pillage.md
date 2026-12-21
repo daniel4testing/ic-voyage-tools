@@ -52,7 +52,7 @@ Tick **Post each battle's greedies automatically when it ends** to post the gree
 
 When someone else takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
 
-1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. Signed in, it's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Otherwise it's a long code: send that one in a Discord DM. It holds the battles, greedies, who was planked or left, who's been paid, and your pay rules. No chat.
+1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. Signed in, it's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Otherwise it's a long code: send that one in a Discord DM. It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat. The Crew tab only lists pirates who came aboard after you, so the code fills in the ones the other pirate saw first.
 2. Them: **Take over a pillage**, type or paste the code, check the preview, and click **Take over**.
 
 The code is a snapshot. Both apps keep counting from their own chat logs, but payments made after the hand-off aren't shared, so from then on only the pirate who took over should pay. (Live shared pillages are [planned](roadmap.md).)
@@ -66,5 +66,7 @@ The preview shows who the code **says** it's from (anyone can type any name in a
 From then on their app carries on counting from their own chat log. Pirates you already paid show as **Paid**, and **Pay** only pays what's still owed. It works mid-battle too.
 
 ## After the pillage
+
+The game ends a pillage when the booty is divided. If yours stops without that (the voyage was abandoned, you're leaving, or you just want to stop counting), click **End pillage** at the bottom of the tab: the pillage goes into History, its counts stay on screen so you can still pay, and the next pillage starts fresh. **Start a new pillage** clears the tab; a pillage that hasn't ended is saved to History first, so nothing is lost.
 
 When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.

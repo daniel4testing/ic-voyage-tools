@@ -55,6 +55,27 @@ describe("pillage tracking", () => {
     expect(t.pillage.ended).toBe(false);
   });
 
+  it("set to Pillaging, then the booty divided with no battle: back to no pillage (1.6.5)", () => {
+    const t = new PillageTracker();
+    feed(t, [
+      "[00:00:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.",
+      "[00:02:00] The booty has been divided!",
+    ]);
+    expect(t.pillage.startedAt).toBeNull();
+    expect(t.pillage.ended).toBe(false);
+    expect(t.pillage.battles).toHaveLength(0);
+  });
+
+  it("an empty divided pillage saved by an older version shows as no pillage; a real one is kept (1.6.5)", () => {
+    const t = new PillageTracker();
+    t.loadPillage({ startedAt: "00:00:00", ended: true, endedAt: "00:02:00", battles: [], crew: {} } as never);
+    expect(t.pillage.startedAt).toBeNull();
+    expect(t.pillage.ended).toBe(false);
+    const kept = { startedAt: "19:00:00", ended: true, battles: [{ id: 1, enemy: "Foo Bar", startedAt: "19:05:00", result: "won" as const, melee: true, greedies: { Seaspray: 1 } }], crew: {} };
+    t.loadPillage(kept);
+    expect(t.pillage).toBe(kept);
+  });
+
   // Uses a real chat log when one is available locally (not stored in the repo).
   const realLog = "/mnt/user-data/uploads/Pengybr_emerald_peng";
   it.skipIf(!existsSync(realLog))("finds every greedy in a real log", () => {
@@ -442,6 +463,7 @@ describe("all chat channels", () => {
 });
 
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode } from "../src/handoff";
+import { crewSnapshot, mergeCrew } from "../src/crew";
 import type { Pillage as PillageT } from "../src/pillage";
 describe("officer hand-off codes", () => {
   const pillage: PillageT = {
@@ -472,6 +494,42 @@ describe("officer hand-off codes", () => {
     await expect(readHandoffCode(evil)).rejects.toThrow("doesn't contain a valid pillage");
     const huge = await makeHandoffCode({ ...handoff, paid: { Marrowind: 5e12 } });
     await expect(readHandoffCode(huge)).rejects.toThrow("doesn't contain a valid pillage");
+  });
+
+  it("carries the Crew tab's list (checked like the rest); codes without one still work", async () => {
+    const crew = { vessel: "Hot Carp", jobbers: ["Quillfin"], members: {
+      Seaspray: { role: "crew" as const, status: "aboard" as const, since: "19:01:00" },
+      Quillfin: { role: "jobber" as const, status: "aboard" as const, since: "19:02:00" },
+      Grimwake: { role: "crew" as const, status: "planked" as const, since: "19:03:00" } } };
+    const back = await readHandoffCode(await makeHandoffCode({ ...handoff, crew }));
+    expect(back.crew).toEqual(crew);
+    expect(describeHandoff(back)).toBe("Pengybr's pillage since 19:05: 2 battles, 6 greedies, 1 pirate already paid, 3 pirates on the crew list.");
+    expect((await readHandoffCode(await makeHandoffCode(handoff))).crew).toBeUndefined();
+    const bad = [
+      { ...crew, members: { "<img>": crew.members.Seaspray } },
+      { ...crew, members: { Seaspray: { ...crew.members.Seaspray, status: "captain" } } },
+      { ...crew, members: { Seaspray: { ...crew.members.Seaspray, since: "<b>" } } },
+      { ...crew, jobbers: ["x y"] },
+      { ...crew, vessel: "x".repeat(41) },
+      "everyone",
+    ];
+    for (const c of bad) await expect(readHandoffCode(await makeHandoffCode({ ...handoff, crew: c } as never))).rejects.toThrow("doesn't contain a valid pillage");
+    const extra = await readHandoffCode(await makeHandoffCode({ ...handoff, crew: { ...crew, members: { Seaspray: { ...crew.members.Seaspray, note: "hi" } } } } as never));
+    expect(extra.crew!.members.Seaspray).toEqual(crew.members.Seaspray); // only the checked fields are kept
+  });
+
+  it("their crew list fills in pirates we didn't see board; ours wins; another ship's is ignored", () => {
+    const mine = { vessel: "Hot Carp", jobbers: [], applicants: {}, members: {
+      Seaspray: { pirate: "Seaspray", role: "crew" as const, status: "left" as const, since: "19:31:00", changedAt: "19:40:00" } } };
+    const theirs = { vessel: "hot carp", jobbers: ["Quillfin"], members: {
+      Seaspray: { role: "crew" as const, status: "aboard" as const, since: "19:01:00" },
+      Quillfin: { role: "jobber" as const, status: "aboard" as const, since: "19:02:00" } } };
+    const merged = mergeCrew(mine, theirs);
+    expect(merged.members.Seaspray.status).toBe("left");
+    expect(merged.members.Quillfin).toEqual({ pirate: "Quillfin", role: "jobber", status: "aboard", since: "19:02:00", changedAt: "19:02:00" });
+    expect(merged.jobbers).toEqual(["Quillfin"]);
+    expect(mergeCrew({ ...mine, vessel: "Thick Bass" }, theirs).members.Quillfin).toBeUndefined();
+    expect(crewSnapshot(merged).members.Quillfin).toEqual({ role: "jobber", status: "aboard", since: "19:02:00" });
   });
 
   it("nobody is paid twice: the larger payment per pirate is kept", () => {
@@ -714,5 +772,18 @@ describe("crew list across leaving and boarding (1.5.9)", () => {
     expect(aboardNow(nextCrew(crew, { kind: "session", time: "" }))).toHaveLength(2);
     expect(aboardNow(nextCrew(crew, parseLine(at("20") + "Going aboard the Lunar Mummichog...")!))).toHaveLength(0);
     expect(aboardNow(nextCrew(crew, parseLine(at("30") + "Ye hop on the ferry and are whisked away to Admiral Island.")!))).toHaveLength(0);
+  });
+
+  it("a jobber taking the job keeps the ship, so stepping off and back on still carries on (1.6.5)", async () => {
+    const { crewFromLines, aboardNow, nextCrew } = await import("../src/crew");
+    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Freaper has come aboard.",
+      at("02") + "Quillfin has applied for the posted job.", at("03") + "Seaspray has taken a job with 'Imperial Coalition'."]);
+    expect(crew.vessel).toBe("Misty Roach");
+    expect(crew.applicants).toHaveProperty("Quillfin");
+    expect(crew.jobbers).toEqual(["Seaspray"]);
+    crew = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("04") + "Ohfroggyone has taken a job with 'Imperial Coalition'.")!);
+    expect(crew.leftAt).toBe(1);
+    const back = nextCrew(crew, parseLine(at("10") + "Going aboard the Misty Roach...")!);
+    expect(aboardNow(back).map((m) => m.pirate)).toEqual(["Freaper"]);
   });
 });

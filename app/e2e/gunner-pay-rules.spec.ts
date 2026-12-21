@@ -1,7 +1,7 @@
 // Gunner pay rules (beta.9): per segment or a fixed amount for the hunt, typed amounts, soft caps,
 // and a minimum number of segments gunned for the fixed amount.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1796852243486.log";
@@ -24,8 +24,8 @@ async function hunt(page: Page, left = "0:20") {
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", left);
   await page.click("#sync-go");
-  await page.locator("#gunner-list label", { hasText: "Freaper" }).click();
-  await page.locator("#gunner-list label", { hasText: "Ohfroggyone" }).click();
+  await tickGunner(page, "Freaper");
+  await tickGunner(page, "Ohfroggyone");
 }
 /** A segment ends: the clock reaches it and the game confirms it. */
 async function segmentEnds(page: Page) {
@@ -88,7 +88,7 @@ test("fixed for the hunt: nothing at the breaks; at the division, gunners with t
   await expect(page.locator("#hunt-paycard")).toBeHidden();
   await expect(page.locator("#hunt-log")).toContainText("Segment 1: gunned by Freaper, Ohfroggyone");
   // Ohfroggyone stops gunning
-  await page.locator("#gunner-list label", { hasText: "Ohfroggyone" }).click();
+  await tickGunner(page, "Ohfroggyone");
   await page.clock.runFor(74_000 + 630_000 - 21_000);
   await segmentEnds(page); // segment 2: Freaper only
   await expect(page.locator("#hunt-log")).toContainText("Segment 2: gunned by Freaper");

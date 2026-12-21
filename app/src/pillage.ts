@@ -63,7 +63,9 @@ export class PillageTracker {
   private fresh = false;
 
   constructor(saved?: Pillage) {
-    this.pillage = saved ?? emptyPillage();
+    // A pillage saved by 1.6.5-beta.3 or older that ended with no battles (set to Pillaging, then the booty divided):
+    // nothing to keep, so it shows as no pillage
+    this.pillage = saved && !(saved.ended && saved.battles.length === 0) ? saved : emptyPillage();
     this.nextId = Math.max(0, ...this.pillage.battles.map((b) => b.id)) + 1;
   }
 
@@ -73,7 +75,9 @@ export class PillageTracker {
 
   /** Switches to another pirate's saved pillage (or a fresh one). */
   loadPillage(saved?: Pillage | null) {
-    this.pillage = saved ?? emptyPillage();
+    // A pillage saved by 1.6.5-beta.3 or older that ended with no battles (set to Pillaging, then the booty divided):
+    // nothing to keep, so it shows as no pillage
+    this.pillage = saved && !(saved.ended && saved.battles.length === 0) ? saved : emptyPillage();
     this.nextId = Math.max(0, ...this.pillage.battles.map((b) => b.id)) + 1;
   }
 
@@ -170,6 +174,8 @@ export class PillageTracker {
       case "bootyDivided":
         this.settleCheck();
         if (this.pillage.battles.length === 0 && this.pillage.startedAt === null) return false;
+        // Set to Pillaging, then divided with no battle (e.g. docked straight away): nothing to keep, start over
+        if (this.pillage.battles.length === 0) { this.reset(); return true; }
         this.pillage.ended = true;
         this.pillage.endedAt = event.time;
         return true;

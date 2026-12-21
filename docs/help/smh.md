@@ -21,7 +21,7 @@ Tick who's gunning, then choose how they're paid:
 
 ![Paying gunners at a break](img/hunt-pay.png)
 
-The list shows everyone the game has seen leave a gun this hunt (including pirates who were aboard before you), and anyone who came aboard after you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
+The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
 ### Gunner pay limits
 

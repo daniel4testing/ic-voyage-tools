@@ -15,6 +15,7 @@ export interface World {
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
+  blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
 }
 
 export const PENGYBR = "Puzzle Pirates - Pengybr on the Emerald ocean";
@@ -207,6 +208,11 @@ export async function fakeNative(page: Page, world: World) {
             if (!page) throw new Error("Yoweb answered 404");
             return page;
           }
+          case "fetch_blockades": { // 1.6.5
+            const json = (g.__blockades ?? w.blockades ?? {})[String(a.ocean).toLowerCase()]; // a test can swap the list in
+            if (json === undefined) throw new Error("Yoweb answered 404");
+            return json;
+          }
           case "plugin:app|version": return "1.0.0";
           case "plugin:dialog|message": // the person clicks OK on confirm dialogs (or Cancel when __dialog says so)
             { const custom = a?.buttons?.OkCancelCustom ?? (a?.buttons?.ok ? [a.buttons.ok, a.buttons.cancel] : null);
@@ -238,4 +244,12 @@ export interface FakeList {
   version: number;
   entries: { pirate: string; ocean: string; reason: string; by?: string; expiresAt?: number | null }[];
   members: { id: string; name: string | null; role: string }[];
+}
+
+/** Ticks a gunner on the Hunt tab, opening "Others aboard" first when they're folded there (beta.3). */
+export async function tickGunner(page: Page, pirate: string) {
+  const others = page.locator("#gunner-list details.others");
+  if (await others.count() && !(await others.evaluate((d) => (d as HTMLDetailsElement).open))
+    && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
+  await page.locator("#gunner-list label", { hasText: pirate }).click();
 }

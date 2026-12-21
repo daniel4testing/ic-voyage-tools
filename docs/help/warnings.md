@@ -49,6 +49,19 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 
 **Report this list** (in Manage lists, on a list you've joined) sends it to the maintainer for review, with an optional note. The owner isn't told who reported it. A list that breaks the terms can be removed, and the account behind it blocked from Barnacle's online features. Not in the list but think you're on it unfairly? Use the [contact form](contact.md).
 
+## Blockade warnings
+
+Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names each island and the flags, attacker first (the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card. If blockades are still being played when a new warning comes, they stay on the card under **Under way**.
+
+Once the blockade starts, the card stays and Barney shrinks beside the headline. Each island shows the round being played (or the break) and the rounds each side has won, for example "Round 2 · 1–0", and under it the flags and this round's points (or the next round's time during a break). When it's over, the winner's name turns green. The card goes away by itself when the blockade is over.
+
+- **▾** shows less: each island with its round, rounds won and flags, without the points, and a small Barney. **▸** shows more again. The app remembers your choice for the next card.
+- **✕** closes the card whenever you like.
+- Event blockades are left out. Works on Emerald, Meridian and Cerulean.
+- With **Discord DMs** set to **Tells and alerts**, the warning is also sent to your DMs while you're away or in a puzzle.
+
+The app reads the game's public blockade list a few times a day, and about every minute while a blockade on your ocean is being played, and sends nothing about you. Don't want the warnings? Untick **Blockades** in **Settings › Warnings**.
+
 ## Barney's coffee notes
 
 Barnacle is free and always will be. Now and then, when there are no warnings and no battle, a small note from Barney appears at the bottom of the Warnings tab asking for a coffee. The first comes a few days after you start using 1.6, the next 15 days after you click **Maybe later**, then 30, then about every two months, each with a different Barney. **Buy Barney a coffee** opens [his Buy Me a Coffee page](https://buymeacoffee.com/barnacledev) in your browser.
