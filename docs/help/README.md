@@ -20,6 +20,8 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 
+**Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).
+
 **What's next?** See [what's coming in 2.0](roadmap.md).
 
 **Something wrong?** See [Troubleshooting](troubleshooting.md), ask in the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx), or write to us with the [contact form](contact.md).
