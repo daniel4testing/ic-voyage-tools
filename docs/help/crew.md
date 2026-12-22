@@ -4,6 +4,15 @@ Who's aboard since you boarded, marked **crew** or **jobber**, when they came ab
 
 ![The Crew tab with skills](img/crew-skills.png)
 
+## Block and Plank
+
+Each pirate has two buttons:
+
+- **Block** puts them on **My list** straight away, with the reason "Blocked from the Crew tab". The message at the top has **Undo**, and **Edit reason** if you want to say more. If you share My list, the people in it get the change too.
+- **Plank** types `/plank Name` into the game for you. It asks **Sure?** first: click again to plank them. It doesn't put them on a list. If the game doesn't confirm it, the app says so under their name.
+
+Pirates already on a blocklist only have **Plank**.
+
 ## Jobbers' skills
 
 Open **Skills shown** and tick the duty puzzles you're hiring for (Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble). The app shows those standings beside everyone aboard and everyone who applied, read from their public Yoweb page at most once a day.

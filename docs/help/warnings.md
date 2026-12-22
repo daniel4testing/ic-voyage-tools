@@ -20,6 +20,8 @@ When a pirate on one of your blocklists **applies for a job** or **comes aboard*
 **My list** is your own, kept only on your PC. It works without signing in.
 
 - **Add a pirate** (Warnings tab), **Block** next to someone on the [Crew tab](crew.md), or **Edit reason** / **Remove** on a warning. **Undo** brings back a removed pirate.
+- **Block** on the Crew tab adds them in one click, with a standard reason. **Add a pirate** lets you write your own.
+- **Add and plank**, beside Add, puts them on the list and types `/plank Name` into the game. It asks for a second click first, and only works on the ocean you're playing on.
 - **Manage lists** shows every pirate on a list, with Edit and Remove.
 - **Days** (optional) makes an entry temporary: give a number from 1 to 365. The warning says "Temporary, until …", and the pirate drops off the list by themselves when it ends. Leave Days empty to keep them until you remove them. Editing a reason keeps the end date.
 

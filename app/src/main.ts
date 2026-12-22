@@ -325,23 +325,33 @@ function renderCrew() {
     ? `${here.length} aboard${where}: ${here.length - jobbers} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}.`
     : `Nobody listed yet${where}.`;
   $("crew-empty").hidden = here.length > 0;
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.crewBtn; // the rows are rebuilt: keep the keyboard's place
   $("crew-rows").replaceChildren(...here.map((m) => {
     const listed = ocean ? blocklist.find(ocean, m.pirate) : null;
     const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.role }));
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
-    const action = el("td", { className: "num" });
-    if (!listed) {
-      const b = el("button", { className: "secondary small-btn", textContent: "Block" });
-      b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
-      action.append(b);
+    const isMe = m.pirate.toLowerCase() === client?.pirate.toLowerCase(); // a hand-off's crew list can include you
+    const planking = plankTargetFor(m.pirate);
+    if (planking?.plank?.state === "failed" || (planking && planking.id === HAND_PLANK && planking.plank?.state === "skipped")) {
+      name.append(el("span", { className: "plank-note", textContent: planking.plank!.note }));
     }
+    const buttons = el("div", { className: "crew-actions" });
+    if (!listed && !isMe) {
+      const b = el("button", { className: "secondary small-btn", textContent: "Block", title: `Add ${m.pirate} to ${MY_LIST}` });
+      b.dataset.crewBtn = `block:${m.pirate}`;
+      b.addEventListener("click", () => { b.disabled = true; void quickBlock(m.pirate).finally(() => { b.disabled = false; }); });
+      buttons.append(b);
+    }
+    if (!isMe) buttons.append(crewPlankButton(m.pirate, planking?.plank?.state));
+    const action = el("td", { className: "num" }, buttons);
     return el("tr", { className: listed ? "listed" : "" }, name,
       el("td", { className: "since", textContent: hm(m.since), title: m.since }),
       ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
   }));
+  if (focused) [...document.querySelectorAll<HTMLElement>("#crew-rows [data-crew-btn]")].find((b) => b.dataset.crewBtn === focused)?.focus();
   document.querySelector("#tab-crew thead th.num")?.toggleAttribute("hidden", smhMode);
   // People who applied for the posted job, with the skills you're hiring for.
   const apps = applicantsNow(crew);
@@ -362,7 +372,70 @@ function renderCrew() {
     el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
 }
 
+/** Plank, under Block. The first click asks, the second one planks. */
+function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement {
+  const key = `crew:${pirate}`;
+  const busy = state === "sending" || state === "sent";
+  const asking = !busy && plankAsked?.key === key;
+  const b = el("button", { className: `secondary small-btn${asking ? " danger" : ""}`, disabled: busy,
+    textContent: busy ? "Planking…" : asking ? "Sure?" : "Plank", title: asking ? `Click again to plank ${pirate}` : `Plank ${pirate}` });
+  b.dataset.crewBtn = `plank:${pirate}`;
+  b.addEventListener("click", () => { if (secondClick(key)) void plankByHand(pirate); });
+  return b;
+}
+
+/** Planking by hand takes two clicks, so nobody walks the plank by a slip of the mouse. */
+const PLANK_ASK_MS = 4000;
+let plankAsked: { key: string; at: number } | null = null;
+let plankAskTimer: ReturnType<typeof setTimeout> | undefined;
+/** True on the second click. A double-click counts as one: the second must come a moment later. */
+function secondClick(key: string): boolean {
+  const now = Date.now();
+  if (plankAsked?.key === key) {
+    if (now - plankAsked.at < 400) return false;
+    stopAsking();
+    return true;
+  }
+  plankAsked = { key, at: now };
+  clearTimeout(plankAskTimer);
+  plankAskTimer = setTimeout(stopAsking, PLANK_ASK_MS);
+  renderPlankAsk();
+  return false;
+}
+function stopAsking() {
+  clearTimeout(plankAskTimer);
+  if (!plankAsked) return;
+  plankAsked = null;
+  renderPlankAsk();
+}
+function renderPlankAsk() {
+  const asking = plankAsked?.key === "form";
+  $("bf-plank").textContent = asking ? "Sure? Click again" : "Add and plank";
+  $("bf-plank").classList.toggle("danger", asking);
+  renderCrew();
+}
+
 // ---------- Changing the blocklist from the app ----------
+
+const CREW_BLOCK_REASON = "Blocked from the Crew tab";
+
+/** Block on the Crew tab: straight onto My list, with a standard reason that can be changed afterwards. */
+async function quickBlock(pirate: string) {
+  const ocean = currentOcean();
+  if (!ocean) return openBlockForm({ mode: "add", pirate }); // the ocean isn't known: ask
+  const error = await setOnList("my", { pirate, ocean, reason: CREW_BLOCK_REASON }, { expiresAt: null });
+  if (error) { toast(error, true); return; }
+  dropRecheck(pirate);
+  toast(`${pirate} is on ${MY_LIST}.`, false, async () => {
+    const failed = await removeFromList("my", pirate, ocean);
+    toast(failed ?? `${pirate} was removed from ${MY_LIST}.`, !!failed);
+  }, { text: "Edit reason", run: () => openBlockForm({ mode: "reason", pirate, ocean, reason: CREW_BLOCK_REASON, list: "my" }) });
+}
+
+/** You just listed them yourself: no "came aboard" warning (or auto-plank) for a boarding you already saw. */
+function dropRecheck(pirate: string) {
+  listRecheck = listRecheck.filter((e) => e.pirate.toLowerCase() !== pirate.toLowerCase());
+}
 
 type FormMode = { mode: "add"; pirate?: string } | { mode: "reason"; pirate: string; ocean: string; reason: string; list: string };
 let formMode: FormMode | null = null;
@@ -391,6 +464,8 @@ function openBlockForm(m: FormMode) {
   $("bf-list-row").hidden = choices.length < 2;
   $("bf-title").textContent = m.mode === "add" ? "Add to a blocklist" : `Change the reason for ${m.pirate}`;
   $("bf-save").textContent = m.mode === "add" ? "Add" : "Save reason";
+  $("bf-plank").hidden = m.mode === "reason";
+  stopAsking();
   $("bf-error").textContent = "";
   (m.pirate ? $("bf-reason") : pirate).focus();
   $("main-area").scrollTop = 0;
@@ -399,17 +474,19 @@ function openBlockForm(m: FormMode) {
 function closeBlockForm() {
   formMode = null;
   $("block-form").hidden = true;
+  stopAsking();
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-function toast(text: string, bad = false, undo?: () => void) {
+function toast(text: string, bad = false, undo?: () => void, more?: { text: string; run: () => void }) {
   const t = $("toast");
   t.hidden = false;
   t.className = `toast${bad ? " bad" : ""}`;
   t.replaceChildren(text);
-  if (undo) {
-    const b = el("button", { className: "link small", textContent: "Undo" });
-    b.addEventListener("click", () => { t.hidden = true; undo(); });
+  for (const link of [undo && { text: "Undo", run: undo }, more]) {
+    if (!link) continue;
+    const b = el("button", { className: "link small", textContent: link.text });
+    b.addEventListener("click", () => { t.hidden = true; link.run(); });
     t.append(" ", b);
   }
   if (toastTimer) clearTimeout(toastTimer);
@@ -718,7 +795,7 @@ function editableListFor(pirate: string, ocean: string): string | null {
   return joined.find((j) => j.role !== "member" && has(j.entries, pirate, ocean))?.id ?? null;
 }
 
-async function saveBlockForm() {
+async function saveBlockForm(andPlank = false) {
   if (!formMode) return;
   const raw = $<HTMLInputElement>("bf-pirate").value.trim();
   const ocean = $<HTMLSelectElement>("bf-ocean").value;
@@ -731,16 +808,25 @@ async function saveBlockForm() {
   const daysRaw = formMode.mode === "add" ? $<HTMLInputElement>("bf-days").value.trim() : "";
   const days = daysRaw ? Number(daysRaw) : null;
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) { $("bf-error").textContent = `Days is a whole number from 1 to ${MAX_DAYS}, or empty to keep them until you remove them.`; return; }
-  const btn = $<HTMLButtonElement>("bf-save");
-  btn.disabled = true;
+  if (andPlank) {
+    const here = currentOcean();
+    const cant = !client || !clientOpen ? "Open Puzzle Pirates to plank someone, or use Add to only list them."
+      : ocean !== here ? `You're on the ${here} ocean, so you can't plank someone on ${ocean}. Use Add to only list them.`
+      : pirate.toLowerCase() === client.pirate.toLowerCase() ? "That's you! Barney won't let you plank yourself." : "";
+    $("bf-error").textContent = cant;
+    if (cant || !secondClick("form")) return;
+  }
+  const btn = $<HTMLButtonElement>("bf-save"), plankBtn = $<HTMLButtonElement>("bf-plank");
+  btn.disabled = plankBtn.disabled = true;
   const error = await setOnList(target, { pirate, ocean, reason },
     formMode.mode === "add" ? { expiresAt: days === null ? null : Date.now() + days * DAY_MS } : { edit: true });
-  btn.disabled = false;
+  btn.disabled = plankBtn.disabled = false;
   if (error) { $("bf-error").textContent = error; return; }
   const wasAdd = formMode.mode === "add";
-  if (wasAdd) localStorage.setItem("ivt_add_to", target);
+  if (wasAdd) { localStorage.setItem("ivt_add_to", target); dropRecheck(pirate); }
   closeBlockForm();
   toast(wasAdd ? `${pirate} is on ${listName(target)}${days ? ` for ${days} ${days === 1 ? "day" : "days"}` : ""}.` : `Reason updated for ${pirate}.`);
+  if (andPlank) void plankByHand(pirate, true);
 }
 
 async function removeFromBlocklist(target: string, pirate: string, ocean: string) {
@@ -1618,13 +1704,38 @@ function barneyAlarm() {
 
 // ---------- Planking ----------
 
-function setPlank(a: Alert, state: PlankState, note = "") {
-  if (a.plank?.state === "done" && state !== "done") return; // the game already confirmed it
-  a.plank = { state, note, at: Date.now() };
-  renderAlerts();
+/** Someone being planked: a warning, or a pirate without one, planked from the Crew tab or the Add form. */
+type PlankTarget = Pick<Alert, "id" | "pirate" | "plank"> & { tell?: boolean };
+const HAND_PLANK = -1; // the id of those without a warning
+const handPlanks = new Map<string, PlankTarget>();
+
+/** Their open warning if they have one (its card then shows the plank too), else the plank asked for by hand. */
+function plankTargetFor(pirate: string): PlankTarget | undefined {
+  const p = pirate.toLowerCase();
+  return alerts.find((a) => a.kind === "boarded" && a.id !== 0 && a.pirate.toLowerCase() === p && a.plank?.state !== "done") ?? handPlanks.get(p);
 }
 
-async function plank(a: Alert, manual: boolean) {
+/** Planks someone at a click. `tell`: say how it went in a message, for when no Crew row or warning shows it. */
+async function plankByHand(pirate: string, tell = false) {
+  let t = plankTargetFor(pirate);
+  if (t?.plank?.state === "sending" || t?.plank?.state === "sent") return; // already on its way
+  if (!t) handPlanks.set(pirate.toLowerCase(), t = { id: HAND_PLANK, pirate });
+  t.tell = tell;
+  await plank(t, true);
+}
+
+function setPlank(a: PlankTarget, state: PlankState, note = "") {
+  if (a.plank?.state === "done" && state !== "done") return; // the game already confirmed it
+  a.plank = { state, note, at: Date.now() };
+  if (a.tell && (state === "done" || state === "failed" || state === "skipped")) {
+    a.tell = false;
+    toast(`${a.pirate}: ${note}`, state !== "done");
+  }
+  renderAlerts();
+  renderCrew();
+}
+
+async function plank(a: PlankTarget, manual: boolean) {
   if (manual) { // planking by hand replaces any automatic plank still waiting
     for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1);
   }
@@ -1643,10 +1754,15 @@ async function plank(a: Alert, manual: boolean) {
 function confirmPlank(pirate: string, by: string) {
   const a = alerts.find((x) => x.kind === "boarded" && x.pirate.toLowerCase() === pirate.toLowerCase() && Date.now() - x.at < 30 * 60_000);
   if (a) setPlank(a, "done", `Walked the plank (by ${by})`);
+  const hand = handPlanks.get(pirate.toLowerCase());
+  if (hand) { setPlank(hand, "done", `Walked the plank (by ${by})`); handPlanks.delete(pirate.toLowerCase()); renderCrew(); }
 }
 
 function checkUnconfirmedPlanks() {
-  for (const a of alerts) {
+  for (const [key, t] of handPlanks) { // a note about a plank that didn't work goes after a minute
+    if ((t.plank?.state === "failed" || t.plank?.state === "skipped") && Date.now() - t.plank.at > 60_000) { handPlanks.delete(key); renderCrew(); }
+  }
+  for (const a of [...alerts, ...handPlanks.values()]) {
     if (a.plank?.state === "sent" && Date.now() - a.plank.at > PLANK_CONFIRM_MS) {
       setPlank(a, "failed", "The game didn't confirm the plank. Check you can plank on this ship, and that the chat box was empty.");
     }
@@ -2499,6 +2615,7 @@ async function readLog() {
           break;
         case "left":
           alertMaker.forget(event.pirate);
+          handPlanks.delete(event.pirate.toLowerCase());
           dropSeenGunner(event.pirate);
           break;
         case "battleStart":
@@ -3805,6 +3922,8 @@ $("join-go").addEventListener("click", () => void joinByLink());
 $("join-link").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void joinByLink(); });
 $("bf-cancel").addEventListener("click", closeBlockForm);
 $("bf-save").addEventListener("click", () => void saveBlockForm());
+$("bf-plank").addEventListener("click", () => void saveBlockForm(true));
+$("block-form").addEventListener("input", stopAsking); // a different name or reason: ask again
 for (const id of ["bf-pirate", "bf-reason"]) {
   $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void saveBlockForm(); });
 }

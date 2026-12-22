@@ -815,3 +815,11 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 @keyframes bn-war-shot { 0%, 58% { opacity: 0; transform: translate(0, 0); } 60% { opacity: 1; transform: translate(0, 0); } 80% { opacity: 1; transform: translate(40px, -12px); } 81%, 100% { opacity: 0; } }
 @keyframes bn-war-flinch { 0%, 58%, 72%, 100% { transform: scaleY(1); } 62% { transform: scaleY(.55); } }
 body.barney-still .blockade-card .bk-art * { animation: none !important; }
+
+/* Crew: Block with Plank right under it, same width so they line up */
+.crew-actions { display: inline-flex; flex-direction: column; align-items: stretch; gap: 0.25rem; min-width: 4.6rem; }
+.crew .plank-note { display: block; font-size: 0.75rem; font-weight: 400; color: #f4a492; }
+@media (max-width: 330px) {
+  .crew-actions { min-width: 0; }
+  .crew-actions .secondary.small-btn { padding-inline: 0.35rem; }
+}
