@@ -17,6 +17,7 @@ drawing space (viewBox `11 35 78 54`).
 | Cheer, sad, sleepy, coin | `app/src/barney-faces.ts` |
 | Coffee notes: hungry, sad, crying, grumpy (approved Dec 17) | `app/src/barney-faces.ts`, made by `docs/barney/coffee-faces.py` |
 | War mode: the cannon, for blockade warnings (approved Dec 18) | `app/src/barney-faces.ts`, made by `docs/barney/war-faces.py` |
+| The website's bigger moments: hiding in his shell, the flag, the ✓ sign (approved Dec 22) | `worker/scripts/barney-scenes.mjs`, cut from the master copy |
 | App and Store icons | `app/src-tauri/icons/` (PNG and ICO) |
 | Master copy | `docs/barney/barney-master.svg` |
 
@@ -67,6 +68,7 @@ shapes and colours):
 - Where the pupils look, how the eyes open, blink or pop (scale), and the expression drawn
   with them.
 - Small props around him: the coin, sparkles, sleep Zs.
+- His small beige arm, holding a prop (coffee, cannon, flag, sign). It ends in a round tip: never a hand or fingers.
 - Seasonal props drawn as a separate layer on top of him: the Santa hat (Dec 15 to Jan 6, `app/src/santa-hat.ts`,
   `.bn-hat` in `app/index.html`). While he wears it he is shown 12% smaller and 1.5px lower to make room.
 - Animation (hop, slump, nudge, glance), size on screen and cropping (viewBox).
