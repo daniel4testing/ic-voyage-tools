@@ -6,6 +6,7 @@ import { cleanupIfDue } from "./retention";
 import type { Db } from "./db";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { handleHelp, isHelpHost } from "./help";
+import { handleBarney } from "./barneys";
 import { AGREE_BUTTON_ID, handleAgreeButton } from "./rules";
 
 export interface Env {
@@ -264,6 +265,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/logout") return logout();
+    // 1.7: Barney on players' Discord profiles (loaded by Discord, not by the app)
+    if (pathname.startsWith("/barney/")) {
+      const barney = await handleBarney(request, env.DB, env.ASSETS);
+      if (barney) return barney;
+    }
     return handleHelp(request, env.ASSETS);
   }
   // 1.6.0: accounts banned under the terms of use get no online features
