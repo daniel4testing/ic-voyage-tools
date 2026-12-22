@@ -98,8 +98,8 @@ test("crew-skills", async ({ page }) => {
 });
 
 // ---- pillage ----
-async function pillage(page: Page, height = 760) {
-  await open(page, { ...base, settings: { ...linked, ivt_auto_tabs: "off",
+async function pillage(page: Page, height = 760, signedIn = false) {
+  await open(page, { ...base, signedIn, settings: { ...linked, ivt_auto_tabs: "off",
     "ivt_damage:pengybr@emerald": JSON.stringify({ ourShip: "war-brig", enemyShip: null, enemyName: null, events: [] }) } }, height);
   const at = (t: string, s: string) => `[${t}] ${s}\n`;
   const g = (t: string, p: string, who: string) => at(t, `${p} swings a devious blow against ${who}, jarring some treasure loose!`);
@@ -138,7 +138,7 @@ test("pay-rules", async ({ page }) => {
 });
 
 test("handoff-give", async ({ page }) => {
-  await pillage(page);
+  await pillage(page, 760, true);
   await page.click("#handoff-give");
   await expect(page.locator("#handoff-give-panel")).toBeVisible();
   await page.waitForTimeout(800);

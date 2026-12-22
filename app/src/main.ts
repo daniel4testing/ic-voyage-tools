@@ -3497,7 +3497,9 @@ const copyGreedies = async (lines: string[], what: string) => {
 };
 $("greedy-battle-copy").addEventListener("click", () => { const b = lastGreedyBattle(); void copyGreedies(b ? greedyBattleLines(b) : [], "This battle's greedies"); });
 $("greedy-total-copy").addEventListener("click", () => void copyGreedies(greedyTotalLines(tracker.pillage, rules.battles), "Greedy total"));
-$("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
+/** Shows a panel and scrolls just enough to see all of it: on a short window it could open off screen. */
+const openPanel = (id: string) => { $(id).hidden = false; $(id).scrollIntoView({ block: "nearest" }); };
+$("pay-btn").addEventListener("click", () => openPanel("pay-confirm")); // above the button, so nobody misses it
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
@@ -3540,42 +3542,80 @@ $("new-pillage-btn").addEventListener("click", async () => {
   damageChanged(false); // saves and redraws the Damage tab and the enemy window
 });
 
-// Officer hand-off: give this pillage to another officer as a code, or take one over
-$("handoff-give").addEventListener("click", async () => {
+// Hand-off: give this pillage to another pirate as a code, or take one over.
+// The code given is always the short one (BRN-XXXX-XXXX), kept by the Worker for 24 hours. Making one needs a
+// Discord sign-in; when it can't be made, the panel says why and what to do. (Long IVT1- codes from older apps
+// can still be pasted under "Take over a pillage".)
+let handoffShort: string | null = null;
+let handoffBusy = false;
+function showHandoffGive(state: { code?: string; busy?: string; problem?: string; action?: "signin" | "retry" }) {
+  handoffShort = state.code ?? null;
+  $("handoff-short").textContent = state.code ?? state.busy ?? "";
+  $("handoff-short").hidden = !(state.code || state.busy);
+  $("handoff-give-problem").textContent = state.problem ?? "";
+  $("handoff-give-problem").hidden = !state.problem;
+  $("handoff-copy").hidden = !state.code;
+  $("handoff-signin").hidden = state.action !== "signin";
+  $("handoff-retry").hidden = state.action !== "retry";
+  openPanel("handoff-give-panel");
+}
+async function giveHandoff() {
+  if (handoffBusy) return; // one click, one code
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) });
-  $<HTMLTextAreaElement>("handoff-code").value = code;
-  // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
-  // otherwise, or if the Worker can't be reached, the long code as before.
-  handoffShort = null;
-  showHandoffCode(false);
   // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
   const empty = !tracker.pillage.battles.length;
-  for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
-  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) }) : "There are no battles yet, so there's nothing to hand over.";
-  $("handoff-give-panel").hidden = false;
-  if (tracker.pillage.battles.length && getToken()) {
-    $("handoff-short").textContent = "Getting a short code…";
-    $("handoff-short").hidden = false;
-    try {
-      const r = await listsApi("POST", "/api/handoff", { code });
-      if (r.status === 200 && typeof r.data?.id === "string") handoffShort = r.data.id;
-    } catch { /* long code below */ }
-    showHandoffCode(Boolean(handoffShort));
-    if (!handoffShort) $("handoff-give-status").textContent += " Couldn't get a short code just now, so here's the long one.";
+  for (const id of ["handoff-give-intro", "handoff-give-note"]) $(id).hidden = empty;
+  if (empty) {
+    $("handoff-give-status").textContent = "There are no battles yet, so there's nothing to hand over.";
+    return showHandoffGive({});
+  }
+  const handoff = { from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) };
+  $("handoff-give-status").textContent = describeHandoff({ v: 1, ...handoff, from: client?.pirate ?? "Your" });
+  if (!getToken()) return showHandoffGive({ problem: "Sign in with Discord to get your code. Your browser opens; the code shows here once you're done.", action: "signin" });
+  handoffBusy = true;
+  showHandoffGive({ busy: "Getting your code…" });
+  try {
+    const r = await listsApi("POST", "/api/handoff", { code: await makeHandoffCode(handoff) });
+    if (r.status === 200 && typeof r.data?.id === "string") showHandoffGive({ code: r.data.id });
+    else if (r.status === 401 && localStorage.getItem("ivt_banned")) showHandoffGive({ problem: errorOf(r) });
+    else if (r.status === 401) { // the sign-in ran out (it lasts 30 days)
+      clearToken();
+      renderStatus();
+      showHandoffGive({ problem: "Your Discord sign-in has run out. Sign in again to get your code.", action: "signin" });
+    } else showHandoffGive({ problem: `${errorOf(r)} Your pillage is still here.`, action: "retry" });
+  } catch {
+    showHandoffGive({ problem: "Couldn't reach Barnacle's server. Check your internet and try again. Your pillage is still here.", action: "retry" });
+  } finally { handoffBusy = false; }
+}
+$("handoff-give").addEventListener("click", () => void giveHandoff());
+$("handoff-retry").addEventListener("click", () => void giveHandoff());
+$("handoff-signin").addEventListener("click", async () => {
+  const btn = $<HTMLButtonElement>("handoff-signin");
+  btn.disabled = true;
+  btn.textContent = "Waiting for Discord…";
+  try {
+    const result = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+    if (result.ok) {
+      localStorage.removeItem("ivt_banned");
+      listsError = null;
+      renderStatus();
+      void syncLists().catch(() => { /* the lists try again by themselves */ });
+      if (!$("handoff-give-panel").hidden) await giveHandoff();
+    } else {
+      $("handoff-give-problem").textContent = result.error === "banned" ? BANNED_TEXT
+        : result.error === "timeout" ? "Sign-in took too long. Try again." : "Sign-in didn't finish. Try again.";
+    }
+  } catch {
+    $("handoff-give-problem").textContent = "Couldn't open the browser for sign-in. Try again.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign in with Discord";
   }
 });
-let handoffShort: string | null = null;
-function showHandoffCode(short: boolean) {
-  $("handoff-short").hidden = !short;
-  if (short) $("handoff-short").textContent = handoffShort!;
-  $("handoff-code").hidden = short;
-  $("handoff-long").hidden = !short;
-}
-$("handoff-long").addEventListener("click", () => { handoffShort = null; showHandoffCode(false); });
 $("handoff-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
-  catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
+  if (!handoffShort) return;
+  try { await navigator.clipboard.writeText(handoffShort); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
+  catch { $("handoff-give-status").textContent = "Couldn't copy. Select the code and press Ctrl+C, or type it out."; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
@@ -3606,7 +3646,7 @@ function showHandoffDetails(h: Handoff) {
 }
 $("handoff-take").addEventListener("click", () => {
   $("handoff-give-panel").hidden = true;
-  $("handoff-take-panel").hidden = false;
+  openPanel("handoff-take-panel");
   $<HTMLTextAreaElement>("handoff-paste").focus();
 });
 $("handoff-paste").addEventListener("input", async () => {

@@ -714,7 +714,9 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 .report-box textarea { width: 100%; box-sizing: border-box; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; resize: vertical; }
 
 /* 1.6.0: short hand-off code */
-.handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; color: var(--gold); user-select: all; }
+.handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; user-select: all; }
+.panel .handoff-short { color: var(--gold); }
+.panel #handoff-give-problem { color: var(--parchment); }
 
 /* 1.6.0: Barney's coffee notes (coffee.ts), at the bottom of the Warnings tab. A card like the others, never a
    pop-up. Each face plays one short move when its note appears (2 s at most); "Animate Barney" off keeps it still. */
