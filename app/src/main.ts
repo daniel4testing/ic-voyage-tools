@@ -1258,10 +1258,8 @@ $("hunt-report-post").addEventListener("click", async () => {
   $("hunt-report-status").textContent = "Posting…";
   $("hunt-report-status").textContent = await postLines(lines, true);
 });
-$("hunt-report-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(huntReport().join("\n")); $("hunt-report-status").textContent = "Pay report copied."; }
-  catch { $("hunt-report-status").textContent = "Couldn't copy."; }
-});
+$("hunt-report-copy").addEventListener("click", () => void copyLines("hunt-lines", $("hunt-report-status"), huntReport(), "Pay report"));
+$("hunt-lines-hide").addEventListener("click", () => { $("hunt-lines").hidden = true; $("hunt-report-status").textContent = ""; });
 let resyncOpen = false;
 
 function syncHunt() {
@@ -3492,10 +3490,8 @@ $("greedy-battle-btn").addEventListener("click", () => {
 });
 /** The game's chat takes one short line at a time, so a long list is copied line by line: Copy takes the first
  *  line and shows them all, each with its own Copy button. The lines stay as they were when Copy was clicked. */
-const copyGreedies = async (lines: string[], what: string) => {
-  const status = $("greedy-post-status");
-  $("greedy-lines").hidden = true;
-  if (!lines.length) { status.textContent = "No greedies to copy yet."; return; }
+async function copyLines(box: "greedy-lines" | "hunt-lines", status: HTMLElement, lines: string[], what: string) {
+  $(box).hidden = true;
   if (lines.length === 1) {
     try { await navigator.clipboard.writeText(lines[0]); status.textContent = `${what} copied.`; }
     catch { status.textContent = "Couldn't copy."; }
@@ -3512,10 +3508,15 @@ const copyGreedies = async (lines: string[], what: string) => {
     status.textContent = `Line ${i + 1} of ${lines.length} copied. ${next < 0 ? "That's all of them." : `Paste it in the game's chat, then copy line ${next + 1}.`}`;
   };
   buttons.forEach((b, i) => b.addEventListener("click", () => void copyLine(i)));
-  $("greedy-lines-title").textContent = `${what}: ${lines.length} chat lines`;
-  $("greedy-lines-list").replaceChildren(...lines.map((line, i) => el("li", {}, el("span", { textContent: line }), buttons[i])));
-  $("greedy-lines").hidden = false;
+  $(`${box}-title`).textContent = `${what}: ${lines.length} chat lines`;
+  $(`${box}-list`).replaceChildren(...lines.map((line, i) => el("li", {}, el("span", { textContent: line }), buttons[i])));
+  $(box).hidden = false;
   await copyLine(0);
+}
+const copyGreedies = async (lines: string[], what: string) => {
+  if (lines.length) { await copyLines("greedy-lines", $("greedy-post-status"), lines, what); return; }
+  $("greedy-lines").hidden = true;
+  $("greedy-post-status").textContent = "No greedies to copy yet.";
 };
 $("greedy-lines-hide").addEventListener("click", () => { $("greedy-lines").hidden = true; $("greedy-post-status").textContent = ""; });
 $("greedy-battle-copy").addEventListener("click", () => { const b = lastGreedyBattle(); void copyGreedies(b ? greedyBattleLines(b) : [], "This battle's greedies"); });
