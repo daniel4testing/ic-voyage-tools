@@ -48,6 +48,8 @@ You can pay after every battle: the app remembers how much each pirate has been 
 
 Tick **Post each battle's greedies automatically when it ends** to post the greedies from the battle just fought. Under **Post to vessel chat now**, **Post this battle** and **Post pillage total** post either one whenever you want (with the tickbox off too), and **Copy** next to each puts it on the clipboard instead. A long list carries on over the next lines, without repeating the label.
 
+The game's chat only takes a short line at a time, so when you **Copy** a long list, Barnacle copies the first line and shows the rest underneath. Paste the first one in the game, then press **Copy** next to line 2, and so on.
+
 ## Handing over the pillage
 
 When someone else takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
