@@ -181,9 +181,9 @@
 <td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
 </tr>
 <tr>
-<td><code>dock_to_client</code></td>
-<td>Moves the app&#39;s own window beside the followed pirate&#39;s game window, and says whether there was room</td>
-<td>Moves only its own window</td>
+<td><code>dock_to_client</code>, <code>undock</code></td>
+<td>Moves the app&#39;s own window beside the followed pirate&#39;s game window, and says whether there was room. From 1.7 it also keeps the window just above the game (instead of on top of everything) and minimises and reopens it with the game; <code>undock</code> puts &quot;always on top&quot; back</td>
+<td>Moves, minimises and reopens only its own window. Of the game, it reads only where its window is and whether it&#39;s minimised; of other programs, only whether their windows are in front of the game.</td>
 </tr>
 <tr>
 <td><code>open_enemy_window</code>, <code>close_enemy_window</code></td>
@@ -588,7 +588,7 @@
 </tr>
 <tr>
 <td><code>src-tauri/tauri.conf.json</code></td>
-<td>App name, version, window settings (always on top, size), content security policy, installer settings (per-user install), and the updater&#39;s public key and update address</td>
+<td>App name, version, window settings (always on top unless docked, size), content security policy, installer settings (per-user install), and the updater&#39;s public key and update address</td>
 </tr>
 <tr>
 <td><code>src-tauri/capabilities/default.json</code></td>
