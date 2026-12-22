@@ -2,10 +2,11 @@
 // face comes from app/src/barney-faces.ts, so the site always matches the app (and the Barney lock).
 // The site's policy allows no scripts and no inline styles, so his moments play from CSS alone, one after another:
 // idle (blink, look) → warning (eyes pop) → docking (double take) → cheer → waiting (glance) → sad → doze → coin.
-// Each moment has a 4 s slot in a 32 s loop. "Reduce motion" in the visitor's system keeps him still.
+// Each moment has a 4 s slot in a 32 s loop. His moves are small, so they play for everyone (see barney-scenes.mjs).
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { STEAM } from "./barney-scenes.mjs";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "../../app");
 
@@ -33,7 +34,7 @@ export const BARNEY_HEADER = `<span class="bn-cycle" aria-hidden="true">${MOMENT
 /** The four coffee faces, cycling, each with its own move (as on the app's coffee notes). */
 const COFFEE = ["HUNGRY", "SAD", "CRYING", "GRUMPY"];
 export const BARNEY_COFFEE = `<span class="cf-cycle" aria-hidden="true">${COFFEE.map((k, i) =>
-  `<span class="cf-l cf-s${i}">${clean(faces[`BARNEY_COFFEE_${k}`])}</span>`).join("")}</span>`;
+  `<span class="cf-l cf-s${i}">${clean(faces[`BARNEY_COFFEE_${k}`]).replace("</svg>", k === "HUNGRY" ? `${STEAM}</svg>` : "</svg>")}</span>`).join("")}</span>`;
 
 // Sizes: the header Barney's viewBox is 78 × 54 units at 44 × 31 px (0.5641 px a unit). The faces share his body's
 // coordinates, so each sits at its own viewBox offset from his.
@@ -101,11 +102,4 @@ ${SLOTS}
 @keyframes cf-blink { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(0.25); } }
 @keyframes cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
-
-/* "Reduce motion" on: Barney sits still, and the coffee card shows its first face */
-@media (prefers-reduced-motion: reduce) {
-  .bn-cycle *, .cf-cycle * { animation: none !important; }
-  .bn-l, .cf-l { opacity: 0; }
-  .bn-s0, .cf-s0 { opacity: 1; }
-}
 `;
