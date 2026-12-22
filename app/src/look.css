@@ -66,6 +66,9 @@ header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
   border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0; margin-bottom: 0; padding: 0.3rem 0.1rem; }
 .tabs button[aria-selected="true"] { background: var(--brass); color: var(--navy); border-bottom-color: var(--edge); }
 .tabs .badge { font-family: Tahoma, sans-serif; }
+/* A tab being dragged to a new place (taborder.ts) */
+.tabs button { touch-action: none; }
+.tabs button.dragging { position: relative; z-index: 1; cursor: grabbing; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 
 /* Cards and panels: gold frame with a dark edge */
 .panel, .score-panel, .ship-card, .cmp-col, .cards li, .hunt-clock, dl.status, .modal-box, .rules, .skillpick {

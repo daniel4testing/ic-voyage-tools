@@ -32,6 +32,8 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 - **Crew**: who's aboard.
 - **Settings**.
 
+**Moving tabs** (from 1.7): drag a tab left or right to put the tabs in your own order. With the keyboard, select a tab and press **Ctrl+Shift+Left** or **Ctrl+Shift+Right**. Barnacle remembers the order on your PC, and a hidden tab comes back in its own place. **Settings › Tabs › Reset tab order** puts them back as they were.
+
 **Settings › Tabs** hides tabs you don't use. **Settings › Battles › Switch tabs automatically** opens the Damage tab when a battle starts, and the Pillage tab 10 seconds after the grapple. It never pulls you out of Settings.
 
 ## Pillage or SMH

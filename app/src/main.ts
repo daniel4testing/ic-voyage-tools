@@ -18,6 +18,7 @@ import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 import { startSantaHat } from "./santa-hat";
+import { setupTabOrder } from "./taborder";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { $, el, load, save } from "./util";
@@ -3541,6 +3542,8 @@ async function joinByLink() {
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
   btn.addEventListener("click", () => showTab(btn.dataset.tab!));
 }
+const tabRow = setupTabOrder(document.querySelector<HTMLElement>(".tabs")!, () => { $("tab-order-msg").textContent = ""; });
+$("tab-order-reset").addEventListener("click", () => { tabRow.reset(); $("tab-order-msg").textContent = "Tabs are back in their usual order."; });
 
 $("signin-btn").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("signin-btn");
