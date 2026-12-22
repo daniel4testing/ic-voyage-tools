@@ -106,7 +106,7 @@ Greedy hits are counted per pirate per battle. **Pay rules** (saved per computer
 
 When a battle ends (swordfight or rumble), the app can post the greedy count to vessel chat (this battle, then the pillage total), or you can post it with **Post greedy count now**. Long lists are split over several lines.
 
-When the booty is divided, a **Pillage summary** shows battles won and lost, plunder from wins, greedies (and the top greedier), the pillage's length and greedy pay sent, with **Copy** and **Post to vessel**.
+When the booty is divided, a **Pillage summary** shows battles won and lost, plunder from wins, greedies (and the top greedier), the pillage's length and greedy pay sent, with **Copy** and **Post to vessel**. If you divided it, the app also thanks the crew in vessel chat with one line that mentions Barnacle (untick **Thank the crew at the end** to stop it, or **Copy** it).
 
 You never pay yourself. **Pay greedies** shows the total, asks once, then types `/pay Name amount` for each pirate in turn, waiting for the game's "Success" line (up to a minute, in case the game asks you to confirm) before the next. Payments that fail are listed with the game's reason, and anyone already paid is skipped if you run it again. The pillage is saved, so closing the app doesn't lose the counts.
 

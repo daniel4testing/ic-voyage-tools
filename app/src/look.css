@@ -442,6 +442,11 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 #tab-pillage .handoff-links .small-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 0.3rem; }
 .new-pillage-row { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f4b5a; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .new-pillage-row .hint { margin: 0; font-size: 0.8rem; }
+/* 1.7: the end-of-pillage thank-you, one quiet line */
+.thanks-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.85rem; }
+.thanks-row .check { color: var(--salt); }
+#thanks-status { margin: 0.2rem 0 0; }
+#thanks-status:empty { display: none; }
 .secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
 .secondary.small-btn.danger:hover { background: #4a2a26 !important; color: #ffd0c4 !important; }
 

@@ -444,6 +444,9 @@ fn front_client() -> Option<String> {
     win::front_client()
 }
 
+/// The one line the app may type that is longer than other vessel messages (the same as in src/thanks.ts).
+const THANKS_LINE: &str = "/vessel /shout Thanks for jobbing, mates! This pillage was powered by Barnacle, the definitive Voyage Tools for YPP. Get it here: https://barnacle.here/download";
+
 /// A chat command the app may type into the game. Only these, and only in this shape.
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -451,6 +454,8 @@ enum GameCommand {
     Plank { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
+    /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
+    Thanks,
 }
 
 impl GameCommand {
@@ -461,6 +466,7 @@ impl GameCommand {
                 Ok(format!("/pay {pirate} {amount}"))
             }
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
+            GameCommand::Thanks => Ok(THANKS_LINE.into()),
             _ => Err("That command isn't allowed.".into()),
         }
     }

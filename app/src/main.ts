@@ -6,6 +6,7 @@ import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
+import { THANKS_LINE, thanksAfterDivision } from "./thanks";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
@@ -78,6 +79,9 @@ const settings = {
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
   get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
   set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
+  /** 1.7: thank the crew in vessel chat after you divide the booty (thanks.ts). On unless switched off. */
+  get thanks() { return localStorage.getItem("ivt_thanks") !== "off"; },
+  set thanks(v: boolean) { localStorage.setItem("ivt_thanks", v ? "on" : "off"); },
   get layout() { return (localStorage.getItem("ivt_layout") ?? "auto") as Layout; },
   set layout(v: Layout) { localStorage.setItem("ivt_layout", v); },
   get shortcutsOn() { return localStorage.getItem("ivt_shortcuts_on") === "1"; },
@@ -195,7 +199,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -2339,6 +2343,37 @@ async function postGreedyTotal() {
   $("greedy-post-status").textContent = await postLines(lines, true);
 }
 
+/** Who the log last said "is dividing the booty": only that pirate's app posts the thank-you. */
+let divider: string | null = null;
+
+/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
+function thankCrew() {
+  const pirate = clientKey();
+  const vessel = aboard.vessel;
+  const post = async () => {
+    const status = $("thanks-status");
+    if (!settings.thanks) { status.textContent = ""; return; } // unticked while it waited
+    const why = async () => {
+      if (await isIdle()) return "you've been away from the keyboard.";
+      if (!(await waitQuiet())) return "you kept typing or clicking in the game.";
+      // Another pirate or another ship by now: this isn't the crew to thank
+      return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+    };
+    const no = await why();
+    if (no) { status.textContent = `Thank-you not posted: ${no}`; return; }
+    try {
+      await gameCommand({ kind: "thanks" }, false);
+      status.textContent = `Thank-you posted at ${new Date().toTimeString().slice(0, 5)}.`;
+    } catch (e) {
+      if (String(e) !== "not_in_front") noteError("thank-you", String(e));
+      status.textContent = `Thank-you not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`;
+    }
+  };
+  setTimeout(() => {
+    if (whenFree("thank-you", () => void post(), "thanks")) $("thanks-status").textContent = "Waiting until you finish your puzzle to thank the crew.";
+  }, 3000);
+}
+
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
 function startBattleDamage(shipType: string, enemy: string) {
   damage = newDamage({ ourShip: damage.ourShip, enemyShip: shipFromLogType(shipType)?.id ?? damage.enemyShip, enemyName: enemy });
@@ -2533,7 +2568,7 @@ window.addEventListener("beforeunload", () => rememberOffset(true));
  * (that replayed old lines as new ones in 0.9.4).
  */
 let logGeneration = 0;
-const restartLog = () => { logGeneration++; logOffset = null; needsResume = true; };
+const restartLog = () => { logGeneration++; divider = null; logOffset = null; needsResume = true; };
 
 let reading = false;
 async function readLog() {
@@ -2584,6 +2619,7 @@ async function readLog() {
       const before = tracker.pillage;
       const last = before.battles.at(-1);
       const lastResult = last?.result;
+      const endedBefore = before.ended;
       if (tracker.line(event)) pillageChanged = true;
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
@@ -2671,9 +2707,17 @@ async function readLog() {
           noteAway("tell", `${event.pirate}: ${event.text}`);
           break;
 
+        case "bootyDividing":
+          divider = event.pirate;
+          break;
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
+          if (!catchingUp && settings.mode === "pillage" && settings.thanks) {
+            const say = thanksAfterDivision(before, endedBefore, divider, client?.pirate ?? null);
+            if (say === "post") thankCrew(); else if (say) $("thanks-status").textContent = say;
+          }
+          divider = null;
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":
@@ -3597,6 +3641,14 @@ postStyleSelect.addEventListener("change", () => { settings.postStyle = postStyl
 const greedyPostBox = $<HTMLInputElement>("greedy-post");
 greedyPostBox.checked = settings.greedyPost;
 greedyPostBox.addEventListener("change", () => { settings.greedyPost = greedyPostBox.checked; });
+const thanksBox = $<HTMLInputElement>("thanks-on");
+thanksBox.checked = settings.thanks;
+thanksBox.addEventListener("change", () => { settings.thanks = thanksBox.checked; $("thanks-status").textContent = ""; });
+$("thanks-copy").title = THANKS_LINE;
+$("thanks-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
+  catch { $("thanks-status").textContent = "Couldn't copy."; }
+});
 $("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
 /** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
 const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
@@ -4275,7 +4327,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Aboard: ${currentVessel ? "named vessel" : currentCrew ? "jobbing, name not known yet" : "no"}; catching up: ${catchingUp ? "yes" : "no"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
     `Signed in: ${getToken() ? "yes" : "no"}; blocklists: my list ${myList.entries.length} (${myList.sharedId ? "shared" : "on this PC"}), ${joined.length} joined (${joined.filter((j) => j.enabled).length} on), ${blocklist.size} pirates in all${listsSyncedAt ? `, synced ${ago(listsSyncedAt)}` : ""}${listsError ? `, ${listsError}` : ""}`,
-    `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
+    `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, thank-you ${settings.thanks ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
     `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.channels.length ? ` + ${fw.channels.join("/")}` : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}${fw.logoffWarning ? " + logoff warning" : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
     `Game client log: ${clientLogPath ? `linked; ${clientState.inBattle ? `battle turn ${clientState.turn}` : "no battle"}; ${clientState.puzzle ? `in ${clientState.puzzle} puzzle` : "no puzzle"}; ${held.length} held` : "not linked"}`,

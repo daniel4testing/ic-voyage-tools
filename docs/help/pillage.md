@@ -71,4 +71,12 @@ From then on their app carries on counting from their own chat log. Pirates you 
 
 The game ends a pillage when the booty is divided. If yours stops without that (the voyage was abandoned, you're leaving, or you just want to stop counting), click **End pillage** at the bottom of the tab: the pillage goes into History, its counts stay on screen so you can still pay, and the next pillage starts fresh. **Start a new pillage** clears the tab; a pillage that hasn't ended is saved to History first, so nothing is lost.
 
-When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.
+When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either.
+
+**Thank the crew at the end**, at the bottom of the tab, is on unless you untick it. When **you** divide the booty after a pillage with at least one battle, Barnacle posts one line in vessel chat a few seconds later:
+
+> Thanks for jobbing, mates! This pillage was powered by Barnacle, the definitive Voyage Tools for YPP. Get it here: https://barnacle.here/download
+
+It's posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
+
+**History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.

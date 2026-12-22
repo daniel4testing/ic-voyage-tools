@@ -29,8 +29,8 @@
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel &lt;damage score&gt;</code>. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
-<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
+<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
 <li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
@@ -178,7 +178,7 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, or <code>/vessel</code> with up to 120 plain characters. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
+<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
 </tr>
 <tr>
 <td><code>dock_to_client</code></td>
@@ -513,6 +513,10 @@
 <tr>
 <td><code>src/pillage.ts</code></td>
 <td>Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary</td>
+</tr>
+<tr>
+<td><code>src/thanks.ts</code></td>
+<td>The end-of-pillage thank-you line (1.7), and when it&#39;s posted: once, only by the pirate who divided the booty</td>
 </tr>
 <tr>
 <td><code>src/damage.ts</code></td>
