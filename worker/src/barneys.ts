@@ -168,8 +168,8 @@ export async function barneyAction(db: Db, action: string, form: FormData, now: 
 }
 
 export const BARNEY_CSS = `
-.pics{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0}.pic{display:flex;flex-direction:column;gap:6px;width:180px;align-items:flex-start}
-.pic img{width:110px;height:110px;border-radius:8px}h3{margin:20px 0 4px;font-size:15px;color:#d1b82a}label{margin-right:10px;white-space:nowrap}
+.pics{display:flex;flex-wrap:wrap;gap:18px;margin:8px 0}.pic{display:flex;flex-direction:column;gap:6px;width:200px;align-items:flex-start}
+.flash{margin:8px 0}.pic img{width:110px;height:110px;border-radius:8px}h3{margin:20px 0 4px;font-size:15px;color:#d1b82a}label{margin-right:10px;white-space:nowrap}
 select{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}input,select{color-scheme:dark}
 `;
 
@@ -203,8 +203,8 @@ export async function barneySection(db: Db, token: string, btn: Button, esc: (s:
 <p>Which Barney players' Discord profiles show, from version 1.7. A change reaches everyone within about an hour, and beta versions within about 5 minutes.</p>
 <h3>Showing now</h3>
 <div class="pics">${showing("usual")}${showing("blockade")}</div>
-${all ? `<p class="flash">${nameOf(all.barney)} is showing to <b>everyone</b>, instead of the schedule. ${btn("Stop", { action: "barney-stop", id: "all" })}</p>` : ""}
-${beta ? `<p class="flash">${nameOf(beta.barney)} is showing in <b>beta versions</b> until ${new Date(beta.until! * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC. ${btn("Stop", { action: "barney-stop", id: "beta" })}</p>` : ""}
+${all ? `<div class="flash">${nameOf(all.barney)} is showing to <b>everyone</b>, instead of the schedule. ${btn("Stop", { action: "barney-stop", id: "all" })}</div>` : ""}
+${beta ? `<div class="flash">${nameOf(beta.barney)} is showing in <b>beta versions</b> until ${new Date(beta.until! * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC. ${btn("Stop", { action: "barney-stop", id: "beta" })}</div>` : ""}
 <h3>Schedule</h3>
 ${schedule.length ? `<table><tr><th>Barney</th><th>Shows</th><th>First day</th><th>Last day</th><th>Every year</th><th></th></tr>${schedule.map((r) => `<tr><td>${nameOf(r.barney)}</td><td>${esc(SLOTS[r.slot] ?? r.slot)}</td><td>${nice(r.from_day)}</td><td>${nice(r.to_day)}</td><td>${r.yearly ? "Yes" : "No"}</td><td>${btn("Remove", { action: "barney-unschedule", id: String(r.id) }, "danger")}</td></tr>`).join("")}</table>` : `<p class="quiet">Nothing scheduled.</p>`}
 <p class="quiet small">Outside these dates: ${BUILT_IN[DEFAULTS.usual]} as usual, ${BUILT_IN[DEFAULTS.blockade]} during a blockade. If two overlap, the one added last shows. Dates follow each player's own PC.</p>
