@@ -1,6 +1,8 @@
 // The game client's own log (yohoho_<number>.log). It has no damage in it, but it does log each
-// battle turn, which puzzle you're in, and when you leave a ship. Only the plain-text messages are
+// battle turn, which puzzle you're in, when you leave a ship, and which ship you boarded. Only the plain-text messages are
 // used: the internal class names in it change from one game version to the next.
+
+import { shipFromGameCode } from "./ships";
 
 export type ClientEvent =
   | { kind: "skirmishStart"; time: string }
@@ -9,7 +11,12 @@ export type ClientEvent =
   | { kind: "skirmishEnd"; time: string }
   | { kind: "puzzleStart"; game: string; players: string[]; time: string }
   | { kind: "puzzleEnd"; time: string }
-  | { kind: "vesselChange"; from: number; to: number; time: string };
+  | { kind: "vesselChange"; from: number; to: number; time: string }
+  // Once per boarding: "Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]"
+  | { kind: "vesselObject"; name: string; id: number; crew: string; code: string; time: string };
+
+/** The ship you're aboard, from the game log. `ship` is the Damage counter's type id. */
+export interface LogVessel { id: number; name: string; ship: string }
 
 // "2026/12/09 18:42:44:789 INFO hn.doLog: Skirmish did start."  (older lines have no "xx.doLog:")
 const LINE = /^\d{4}\/\d{2}\/\d{2} (\d{2}:\d{2}:\d{2}):\d{3} [A-Z]+ (?:[A-Za-z]+\.doLog: )?(.*?)\r?$/;
@@ -25,6 +32,9 @@ export function parseClientLine(line: string): ClientEvent | null {
   if (text === "Skirmish did finish." || text === "Skirmish did shutdown.") return { kind: "skirmishEnd", time };
   let r = /^Vessel change \[ovid=(-?\d+), nvid=(-?\d+)\]$/.exec(text);
   if (r) return { kind: "vesselChange", from: Number(r[1]), to: Number(r[2]), time };
+  // The crew name can hold commas ("- Virtute et Armis -" doesn't, but play safe): the id is first, the code last.
+  r = /^Got vessel object \[vobj=(.+) \((\d+), (.*), ([A-Za-z0-9_]+)\)\]$/.exec(text);
+  if (r) return { kind: "vesselObject", name: r[1], id: Number(r[2]), crew: r[3], code: r[4], time };
   r = GAME.exec(text);
   if (r) return { kind: "puzzleStart", game: r[1].toLowerCase(), players: r[2].split(", ").map((p) => p.trim()), time };
   // A puzzle's panel is swapped back for the ship or island view when the puzzle ends.
@@ -40,9 +50,11 @@ export interface ClientState {
   turnRunning: boolean;
   puzzle: string | null; // e.g. "navi", "gunnery", "sword" while you're in it
   aboardVessel: boolean | null; // null until the log says
+  vesselId: number | null; // the vessel you're on (a kraken boat counts), from "Vessel change"
+  vessel: LogVessel | null; // the last real ship you boarded (kraken boats are skipped), until you leave it
 }
 
-export const emptyClientState = (): ClientState => ({ inBattle: false, turn: 0, turnRunning: false, puzzle: null, aboardVessel: null });
+export const emptyClientState = (): ClientState => ({ inBattle: false, turn: 0, turnRunning: false, puzzle: null, aboardVessel: null, vesselId: null, vessel: null });
 
 export function nextClientState(s: ClientState, e: ClientEvent): ClientState {
   switch (e.kind) {
@@ -52,7 +64,14 @@ export function nextClientState(s: ClientState, e: ClientEvent): ClientState {
     case "skirmishEnd": return { ...s, inBattle: false, turnRunning: false };
     case "puzzleStart": return { ...s, puzzle: e.game };
     case "puzzleEnd": return { ...s, puzzle: null };
-    case "vesselChange": return { ...s, aboardVessel: e.to >= 0, ...(e.to < 0 ? { inBattle: false, turnRunning: false } : {}) };
+    case "vesselChange":
+      return { ...s, aboardVessel: e.to >= 0, vesselId: e.to >= 0 ? e.to : null,
+        ...(e.to < 0 ? { inBattle: false, turnRunning: false, vessel: null } : {}) };
+    case "vesselObject": {
+      // A kraken boat (or anything the Damage counter doesn't know) keeps the ship you came from.
+      const ship = shipFromGameCode(e.code);
+      return ship ? { ...s, vessel: { id: e.id, name: e.name, ship: ship.id } } : s;
+    }
   }
 }
 

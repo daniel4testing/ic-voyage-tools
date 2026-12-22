@@ -190,6 +190,11 @@ const score = () => pillageScore(tracker.pillage);
 const statsHidden: Record<Side, boolean> = load("ivt_stats_hidden", { us: false, them: false });
 /** Which ship type each of your vessels is, remembered when you pick "Our ship". */
 const vesselTypes: Record<string, string> = load("ivt_vessels", {});
+/**
+ * 1.7: the same, by the game's vessel id (two ships can share a name). Filled from the game log's boarding line,
+ * so Barnacle still knows the type when it's opened long after you boarded and that line is out of reach.
+ */
+const vesselTypesById: Record<string, string> = load("ivt_vessel_ids", {});
 /** Where you are, worked out from the log (the game doesn't log you leaving a ship). */
 let aboard: Aboard = NOT_ABOARD;
 let currentVessel: string | null = null;
@@ -2178,6 +2183,10 @@ function dispatch(a: DamageAction) {
   if (!applyAction(damage, a)) return;
   if (a.type === "hit" && a.kind === "shot") barneyReact(a.side, a.count);
   if (a.type === "pick" && a.side === "us" && currentVessel) { vesselTypes[currentVessel] = a.ship; save("ivt_vessels", vesselTypes); }
+  // Picked by hand when the game log didn't name the type (a cutter's code isn't confirmed yet): remember it by id too.
+  if (a.type === "pick" && a.side === "us" && !clientState.vessel && clientState.vesselId !== null) {
+    vesselTypesById[clientState.vesselId] = a.ship; save("ivt_vessel_ids", vesselTypesById);
+  }
   damageChanged(a.type !== "pick");
 }
 
@@ -2403,9 +2412,32 @@ function setAboard(next: Aboard) {
   if (hunt.leftAt && next !== NOT_ABOARD && (next.vessel || next.crew)) { hunt.leftAt = null; hunt.clock = null; saveHunt(); renderHunt(); }
   currentVessel = next.vessel;
   currentCrew = next.crew;
-  const known = currentVessel ? vesselTypes[currentVessel] : undefined;
+  // The game log's type wins over one remembered by name (a pick by hand there could be out of date).
+  const fromLog = clientState.vessel && clientState.vessel.name === currentVessel ? clientState.vessel.ship : undefined;
+  const known = fromLog ?? (currentVessel ? vesselTypes[currentVessel] : undefined);
   if (known && known !== damage.ourShip) { damage.ourShip = known; damageChanged(false); }
   else renderDamage();
+}
+
+/**
+ * 1.7: "Our ship" fills itself in from the game log, which names the ship and its type once per boarding
+ * ("Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]"). Done once per boarding,
+ * so a pick by hand after that stands until you board again. Without that line (Barnacle opened long after you
+ * boarded), the type last seen for that vessel id is used.
+ */
+let logShipFor: number | null = null; // the vessel id whose type was last filled in
+function shipFromGameLog() {
+  const v = clientState.vessel;
+  const id = v?.id ?? clientState.vesselId;
+  if (id === null || id === logShipFor) return;
+  const type = v ? v.ship : vesselTypesById[id];
+  if (!type) return;
+  logShipFor = id;
+  if (v && (vesselTypesById[v.id] !== v.ship || vesselTypes[v.name] !== v.ship)) {
+    vesselTypesById[v.id] = v.ship; save("ivt_vessel_ids", vesselTypesById);
+    vesselTypes[v.name] = v.ship; save("ivt_vessels", vesselTypes);
+  }
+  if (type !== damage.ourShip) { damage.ourShip = type; damageChanged(false); }
 }
 
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
@@ -2908,6 +2940,8 @@ async function findClientLog(force = false) {
     clientLogPath = pick;
     clientState = clientStateFromLines(splitLines(chunk.text));
     clientLogOffset = chunk.offset;
+    logShipFor = null;
+    shipFromGameLog();
     renderStatus();
     renderDamage();
   } catch (e) {
@@ -2923,6 +2957,7 @@ function resetClientLog() {
   clientLogPath = null;
   clientLogOffset = null;
   clientState = emptyClientState();
+  logShipFor = null;
   lastClientLogSearch = 0;
   releaseHeld("pirate changed");
 }
@@ -2983,7 +3018,12 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       if (before.puzzle) releaseHeld("puzzle finished");
       renderStatus();
       break;
+    case "vesselObject":
+      shipFromGameLog();
+      break;
     case "vesselChange":
+      if (e.to < 0) logShipFor = null; // boarding the same ship again fills it in again
+      else shipFromGameLog();
       if (e.to < 0) {
         // You left the ship (the chat log never says so). The hunt waits rather than ending: stepping off to
         // restock, or a crash, used to wipe it. The division, a voyage change or 30 minutes away end it.
