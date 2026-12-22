@@ -108,3 +108,35 @@ test("automatic damage posts never repeat: once per turn, also after waiting for
   await page.waitForTimeout(3000);
   expect(await calls(page, "game_command")).toHaveLength(1);
 });
+
+test("1.7: boarding fills in Our ship from the game log, skips kraken boats, and remembers the vessel id", async ({ page }) => {
+  await fakeNative(page, base);
+  await page.goto("/");
+  await expect(page.locator("#status-line")).toContainText("Game log: linked");
+  const ourShip = () => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_damage:pengybr@emerald") ?? "{}").ourShip);
+  expect(await ourShip()).toBe("war-frigate");
+  await append(page, GAME, line("19:10:00", "Vessel change [ovid=-1, nvid=6713577]") +
+    line("19:10:01", "Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]"));
+  await expect.poll(ourShip).toBe("sloop");
+  // A kraken boat doesn't change it
+  await append(page, GAME, line("19:20:00", "Vessel change [ovid=6713577, nvid=9000001]") +
+    line("19:20:01", "Got vessel object [vobj=Pengybr (9000001, Midnight Aurora, harpoonboat)]"));
+  await page.waitForTimeout(800);
+  expect(await ourShip()).toBe("sloop");
+  // Off the ship, then onto a grand frigate
+  await append(page, GAME, line("19:30:00", "Vessel change [ovid=9000001, nvid=-1]") +
+    line("19:31:00", "Vessel change [ovid=-1, nvid=6131310]") +
+    line("19:31:01", "Got vessel object [vobj=Generous Eel (6131310, Midnight Aurora, grandfrig)]"));
+  await expect.poll(ourShip).toBe("grand-frigate");
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_vessel_ids") ?? "{}"));
+  expect(ids).toMatchObject({ 6713577: "sloop", 6131310: "grand-frigate" });
+});
+
+test("1.7: opened long after boarding (no boarding line left), the type remembered for that vessel id is used", async ({ page }) => {
+  await fakeNative(page, { ...base,
+    files: { ...base.files, [GAME]: base.files[GAME] + line("18:30:00", "Vessel change [ovid=-1, nvid=6713577]") },
+    settings: { ...base.settings, ivt_vessel_ids: JSON.stringify({ 6713577: "sloop" }) } });
+  await page.goto("/");
+  await expect(page.locator("#status-line")).toContainText("Game log: linked");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_damage:pengybr@emerald") ?? "{}").ourShip)).toBe("sloop");
+});

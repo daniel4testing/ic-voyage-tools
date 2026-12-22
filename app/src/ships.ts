@@ -52,6 +52,37 @@ export function shipImageUrl(ship: ShipType, width: number): string {
   return `https://yppedia.puzzlepirates.com/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
 }
 
+/**
+ * The game's own code for each ship type, as the game log names it when you board
+ * ("Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]").
+ * The codes are the game's ship art folders (rsrc/bundles/components/vessel/components/navsail).
+ * Anything after "_" is only the paint ("_rogue", "_dark"). Codes not listed here (rowboat,
+ * harpoonboat and powderboat from kraken trips, cursed and ghost ships, sea monsters) aren't a ship
+ * the Damage counter knows, so they're ignored.
+ */
+const GAME_CODES: Record<string, string> = {
+  smsloop: "sloop",
+  lgsloop: "cutter", // the game's "large sloop": not yet seen in a log
+  dhow: "dhow",
+  fanchuan: "fanchuan",
+  longship: "longship",
+  baghlah: "baghlah",
+  merchbrig: "merchant-brig",
+  junk: "junk",
+  warbrig: "war-brig",
+  merchgal: "merchant-galleon",
+  xebec: "xebec",
+  wargal: "war-galleon",
+  warfrig: "war-frigate",
+  grandfrig: "grand-frigate",
+};
+
+/** "smsloop_rogue" → the sloop; "harpoonboat" (a kraken boat) → null. */
+export function shipFromGameCode(code: string): ShipType | null {
+  const base = code.trim().toLowerCase().split("_")[0];
+  return shipById(GAME_CODES[base] ?? null);
+}
+
 /** Matches the type in "You intercepted the Grand Frigate 'Relaxed Roach'!" */
 export function shipFromLogType(type: string): ShipType | null {
   const t = type.trim().toLowerCase();
