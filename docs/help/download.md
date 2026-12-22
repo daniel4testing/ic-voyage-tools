@@ -1,3 +1,6 @@
+<div class="dl-hero">
+<div>
+
 # Download Barnacle for Puzzle Pirates
 
 Barnacle is a free helper app for pillages and sea monster hunts in Puzzle Pirates (YPP). It sits beside your game window.
@@ -17,6 +20,10 @@ Barnacle is a free helper app for pillages and sea monster hunts in Puzzle Pirat
 </div>
 </div>
 
+</div>
+<!-- barney:flag -->
+</div>
+
 ## What you need
 
 - **Windows 10 or 11**, 64-bit. There's no Mac version yet: it's on the [list of ideas](roadmap.md#also-on-the-list).
@@ -27,10 +34,17 @@ It's free, with no ads.
 
 ## After you install it
 
+<div class="dl-next">
+<div>
+
 1. [Turn on chat logging](chat-log.md) in Puzzle Pirates, so Barnacle can follow your voyage.
 2. [Set up the window](setup.md) beside the game.
 
 Did Windows warn you about the GitHub installer? See [what to do](install.md#if-windows-warns-you-github-download).
+
+</div>
+<!-- barney:sign -->
+</div>
 
 ## What's new in 1.6.5
 

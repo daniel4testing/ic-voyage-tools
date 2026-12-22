@@ -11,6 +11,7 @@
 //   docs/help/img/*       → /img/*
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
+import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
@@ -118,9 +119,21 @@ function converter(from) {
 }
 
 const BARNEY_SMALL = BARNEY_HEADER;
+const MASTER = readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8");
+
+/** Pictures a help file asks for with a comment such as <!-- barney:flag --> (GitHub shows the file without them). */
+const { flag, sign } = scenes(MASTER);
+const PICTURES = {
+  flag: `<div class="dl-art">${flag}<img src="/img/app-pillage.webp" alt="Barnacle's Pillage tab: greedy hits counted per pirate, with pay owed" width="645" height="912"></div>`,
+  sign,
+};
+const pictures = (html) => html.replace(/<!-- barney:(\w+) -->/g, (_, k) => {
+  if (!PICTURES[k]) throw new Error(`No Barney picture called "${k}"`);
+  return PICTURES[k];
+});
 
 function page(name, title, body) {
-  const isHome = name === "help";
+  const isHome = name === "help", isDownload = name === "download"; // /download is a landing page: its own look, no "All help"
   const head = isHome ? "Barnacle help: Puzzle Pirates voyage tools" : /Puzzle Pirates/.test(title) ? `${title} · Barnacle` : /Barnacle/.test(title) ? `${title} · Puzzle Pirates` : `${title} · Barnacle for Puzzle Pirates`;
   return `<!doctype html>
 <html lang="en">
@@ -129,15 +142,15 @@ function page(name, title, body) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(head)}</title>
 ${searchTags(name, head, DESCRIPTIONS[name] ?? "")}
-<link rel="stylesheet" href="/help.css">
+<link rel="stylesheet" href="/help.css">${isDownload ? '\n<link rel="stylesheet" href="/download.css">' : ""}
 </head>
-<body>
+<body${isDownload ? ' class="download"' : ""}>
 <header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
 <main>
-${isHome ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
+${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
 ${body}</article>
 </main>
-<footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a></footer>
+<footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
 </body>
 </html>
 `;
@@ -208,7 +221,7 @@ ${BARNEY_CSS}`;
 
 /** Everything the site is made of: { "index.html": "...", "img/x.png": Buffer, ... } */
 export function buildSite() {
-  const files = { "help.css": CSS, "front.css": FRONT_CSS };
+  const files = { "help.css": CSS, "front.css": FRONT_CSS, "download.css": DOWNLOAD_CSS };
   const sources = [
     ...readdirSync(join(DOCS, "help")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "help", f), from: "help", name: f === "README.md" ? "help" : f.replace(/\.md$/, "") })),
     { file: join(DOCS, "PRIVACY.md"), from: "root", name: "privacy" },
@@ -217,12 +230,12 @@ export function buildSite() {
   for (const s of sources) {
     const md = readFileSync(s.file, "utf8");
     const title = (md.match(/^# (.+)$/m)?.[1] ?? s.name).replace(/[*_`]/g, "");
-    files[`${s.name}.html`] = page(s.name, title, converter(s.from).parse(md));
+    files[`${s.name}.html`] = page(s.name, title, pictures(converter(s.from).parse(md)));
   }
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
   // 1.6.0: the front page and its pictures
   for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
-  files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
+  files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
