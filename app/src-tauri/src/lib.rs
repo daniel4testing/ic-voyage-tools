@@ -538,11 +538,7 @@ struct DockFollow {
 #[derive(Default)]
 struct DockFollows(Mutex<std::collections::HashMap<String, DockFollow>>);
 
-/// Must be the same as additionalBrowserArgs in tauri.conf.json: both windows share one WebView2,
-/// which refuses a second window with different arguments.
-/// The timer and occlusion ones keep the log, blockade and docking checks running at full speed
-/// while the window is minimised or covered by another program.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 /// The latest damage-counter state from the main window, kept here so the enemy window can ask for
 /// it when it loads (rather than relying on both windows being ready to exchange messages).
