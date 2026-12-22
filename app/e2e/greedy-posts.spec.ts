@@ -43,6 +43,39 @@ test("auto-post off: Post and Copy buttons for this battle and for the total", a
   await expect(page.locator("#greedy-post-status")).toHaveText("Greedy total copied.");
 });
 
+test("a long list is copied one chat line at a time", async ({ page }) => {
+  const names = Array.from({ length: 20 }, (_, i) => `Pirate${"abcdefghijklmnopqrst"[i]}name`);
+  const big = "[00:05:00] You intercepted the War Frigate 'One'!\n" + names.map((n) => g("00:06:00", n, 2)).join("") + won("00:08:00");
+  await fakeNative(page, { windows: [PENGYBR], files: { [CHAT]: start },
+    settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_greedy_post: "off", ivt_auto_tabs: "off" } });
+  await page.setViewportSize({ width: 280, height: 900 });
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await append(page, CHAT, big);
+  await page.click('.tabs [data-tab="pillage"]');
+  await expect(page.locator("#greedy-rows tr")).toHaveCount(20, { timeout: 15000 });
+  const clip = () => page.evaluate(() => (window as any).__clipboard as string);
+  for (const [id, label] of [["greedy-battle-copy", "Greedies this battle: "], ["greedy-total-copy", "Greedy total: "]]) {
+    await page.click(`#${id}`);
+    const rows = page.locator("#greedy-lines-list li");
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(1);
+    await expect(page.locator("#greedy-post-status")).toHaveText(`Line 1 of ${count} copied. Paste it in the game's chat, then copy line 2.`);
+    const got = [await clip()]; // Copy already took line 1
+    for (let i = 1; i < count; i++) {
+      await rows.nth(i).locator("button").click();
+      await expect(rows.nth(i).locator("button")).toHaveText("Copied");
+      got.push(await clip());
+    }
+    await expect(page.locator("#greedy-post-status")).toHaveText(`Line ${count} of ${count} copied. That's all of them.`);
+    for (const line of got) { expect(line.length).toBeLessThanOrEqual(120); expect(line).not.toContain("\n"); }
+    expect(got.join(", ")).toBe(label + names.map((n) => `${n} 2`).join(", ")); // nobody lost or repeated
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+  await page.click("#greedy-lines-hide");
+  await expect(page.locator("#greedy-lines")).toBeHidden();
+});
+
 test("the four greedy buttons fit a 280 px docked window", async ({ page }) => {
   await fakeNative(page, { windows: [PENGYBR], settings: { ivt_checklist_hidden: "1" } });
   await page.setViewportSize({ width: 280, height: 900 });
