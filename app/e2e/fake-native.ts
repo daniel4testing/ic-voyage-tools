@@ -101,6 +101,7 @@ export async function fakeNative(page: Page, world: World) {
               const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
               return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
             }
+            if (a.path === "/api/signout-everywhere") return g.__signoutDown ? reply(500, { error: "Something went wrong." }) : reply(200, { ok: true });
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
             const [, , id, what] = parts;
             const meta = (l: FakeList) => ({ id: l.id, name: l.name, owner: l.owner, role: l.role, showReasons: l.showReasons, entries: l.entries.length, members: l.members.length, version: l.version, ...(l.role === "owner" ? { invite: l.invite } : {}) });

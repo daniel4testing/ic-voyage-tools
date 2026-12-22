@@ -93,7 +93,7 @@
 </tr>
 <tr>
 <td>Your Discord sign-in</td>
-<td>A signed token in the app&#39;s local storage on your PC (lasts 30 days), or a browser cookie for the contact form or admin page (12 hours)</td>
+<td>A signed token in the app&#39;s local storage on your PC (lasts 30 days, or until you use <strong>Sign out everywhere</strong>), or a browser cookie for the contact form or admin page (12 hours)</td>
 <td>Only you. It can&#39;t be used to read your Discord account; it only proves to the Worker who you are.</td>
 </tr>
 <tr>
@@ -119,15 +119,18 @@
 </tbody></table>
 </div>
 <p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.</p>
-<p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.</p>
+<p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.</p>
 <p><strong>Who can sign in:</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). From 1.6.0 there&#39;s no flag channel check any more; shared lists check membership on every request (<code>getAppUser</code>, tested in <code>worker/test/lists.test.ts</code>).</p>
+<p><strong>Sign out everywhere</strong> (from 1.7, Settings › Account): the Worker notes when you pressed it (<code>sign_outs</code>, <code>0012_sign_outs.sql</code>: your Discord ID and the time, deleted after 30 days) and refuses every sign-in made before that, on any PC and on the web pages. A PC signed out this way keeps the copies of joined lists it already had. Plain <strong>Sign out</strong> only forgets the sign-in on that PC.</p>
+<p><strong>Speed limits</strong> (from 1.7, <code>worker/src/gate.ts</code>): each account can send about 20 batches of Discord DMs and 120 other requests a minute; past that the Worker answers &quot;wait a minute&quot;. Cloudflare counts them in memory, and nothing is stored.</p>
+<p><strong>Pirate names on shared lists aren&#39;t checked.</strong> Each person&#39;s app says which pirate they play, and the Worker has no way to confirm it. So the invitation page and the app say &quot;someone who says they&#39;re …&quot;. Trust the person who sent you the link, not the name.</p>
 <h2 id="moderation-160">Moderation (1.6.0)</h2>
 <ul>
 <li><strong>Terms of use.</strong> The app asks for them on first run and again when they change (<code>TERMS_VERSION</code> in <code>app/src/main.ts</code>); it types nothing into the game before they&#39;re accepted.</li>
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
-<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
 <h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
@@ -197,8 +200,8 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit</td>
-<td>Only <code>https://</code> addresses whose path is <code>/api/lists</code> or starts with <code>/api/lists/</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; sends your app sign-in token.</td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes and <strong>Sign out everywhere</strong></td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -208,7 +211,7 @@
 <tr>
 <td><code>discord_notify</code></td>
 <td>Sends a batch of chat lines you chose to forward, to the Worker&#39;s <code>/api/notify</code>, which DMs them to you</td>
-<td>Only an <code>https://…/api/notify</code> address, at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
+<td>Only our own server&#39;s <code>/api/notify</code> (fixed in the native code from 1.7), at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
 </tr>
 <tr>
 <td><code>set_discord_activity</code></td>
@@ -283,10 +286,10 @@
 </ul>
 <h2 id="honest-limits-and-risks">Honest limits and risks</h2>
 <ul>
-<li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days.</li>
+<li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days. If you think someone has it, use <strong>Settings › Account › Sign out everywhere</strong> (from 1.7).</li>
 <li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
 <li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed.</li>
-<li><strong>Server secrets</strong> (the Discord bot token, the sign-in signing key and the admin key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
+<li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
 <li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
 </ul>
 <h2 id="file-by-file">File by file</h2>
@@ -312,7 +315,7 @@
 </tr>
 <tr>
 <td><code>.github/workflows/build-app.yml</code></td>
-<td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes</td>
+<td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes. The ready-made steps it uses are pinned to exact commits, so changed code can&#39;t slip in</td>
 </tr>
 <tr>
 <td><code>docs/SECURITY.md</code></td>
@@ -373,6 +376,10 @@
 <td>Deletes the old flag blocklist and its history (1.6.0): its pirates were copied into the flag&#39;s shared list first</td>
 </tr>
 <tr>
+<td><code>migrations/0012_sign_outs.sql</code></td>
+<td>When each account last used <strong>Sign out everywhere</strong> (1.7)</td>
+</tr>
+<tr>
 <td><code>src/db.ts</code></td>
 <td>The parts of the database the Worker uses, so the tests run the same code on SQLite</td>
 </tr>
@@ -398,7 +405,11 @@
 </tr>
 <tr>
 <td><code>src/discord.ts</code></td>
-<td>Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+<td>Checks that Discord commands really come from Discord (Ed25519 signatures) and were sent in the last 5 minutes, and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+</tr>
+<tr>
+<td><code>src/gate.ts</code></td>
+<td><strong>Sign out everywhere</strong> and the speed limits (from 1.7)</td>
 </tr>
 <tr>
 <td><code>src/rules.ts</code></td>
@@ -410,7 +421,7 @@
 </tr>
 <tr>
 <td><code>src/auth.ts</code></td>
-<td>Discord sign-in for the web page, the app, the contact form and the admin page (<code>identify</code>, plus <code>guilds.join</code> once when the app asks to join the Barnacle server), bans at sign-in, and the 15-minute access re-check</td>
+<td>Discord sign-in for the web page, the app, the contact form and the admin page (<code>identify</code>, plus <code>guilds.join</code> once when the app asks to join the Barnacle server), and bans at sign-in</td>
 </tr>
 <tr>
 <td><code>src/session.ts</code></td>

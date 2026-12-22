@@ -232,6 +232,10 @@ async fn fetch_blockades(ocean: String) -> Result<String, String> {
     Ok(body.chars().take(400_000).collect())
 }
 
+/// The only server that ever gets the player's sign-in (security audit, second line of defence): the same address as
+/// WORKER_URL in src/config.ts. Anything else the window asks for is refused, and redirects aren't followed.
+const SERVER: &str = "https://lists.barnacle.here";
+
 /// What the Worker answered: its HTTP status and body, for the app to read.
 #[derive(Serialize)]
 struct ChangeResponse {
@@ -240,10 +244,10 @@ struct ChangeResponse {
 }
 
 /// Sends a batch of chat lines the officer chose to forward to the Worker, which DMs them to the
-/// officer on Discord (and stores nothing). Only an https address ending in /api/notify is accepted.
+/// officer on Discord (and stores nothing). Only our own server's /api/notify is accepted.
 #[tauri::command]
 async fn discord_notify(url: String, token: String, json: String) -> Result<ChangeResponse, String> {
-    if !url.starts_with("https://") || !url.ends_with("/api/notify") || url.contains('?') {
+    if url.strip_prefix(SERVER) != Some("/api/notify") {
         return Err("That isn't the forwarding address.".into());
     }
     if json.len() > 12_000 {
@@ -251,6 +255,7 @@ async fn discord_notify(url: String, token: String, json: String) -> Result<Chan
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
     let res = client
@@ -274,15 +279,17 @@ struct ListsResponse {
 }
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
-/// and changes to lists you own or edit. Only https addresses whose path starts with /api/lists.
+/// and changes to lists you own or edit. Also hand-off codes and
+/// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
-    if !base.starts_with("https://") || base.contains('?') || base.ends_with('/') {
+    if base != SERVER {
         return Err("That isn't the lists address.".into());
     }
     let safe = |p: &str| p.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c));
     let path_ok = path == "/api/lists"
         || (path.starts_with("/api/lists/") && safe(&path))
+        || path == "/api/signout-everywhere"
         || path == "/api/handoff"
         || (path.starts_with("/api/handoff/") && safe(&path));
     if !path_ok {
@@ -293,6 +300,7 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
     let url = format!("{base}{path}");

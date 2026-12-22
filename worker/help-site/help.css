@@ -55,6 +55,7 @@ form.contact select, form.contact input, form.contact textarea { font: inherit; 
 form.contact select:focus, form.contact input:focus, form.contact textarea:focus { outline: 2px solid var(--sun); }
 form.contact textarea { resize: vertical; min-height: 9rem; }
 form.contact button { justify-self: start; }
+form.contact button.link { font: inherit; color: var(--link); background: none; border: 0; box-shadow: none; padding: 0; text-decoration: underline; }
 .who, .small { color: var(--salt); font-size: 0.9rem; }
 .error { background: #4a2020; border: 1px solid var(--alarm); padding: 0.5rem 0.8rem; border-radius: 8px; }
 .sent { background: #1f4a30; border: 1px solid var(--good); padding: 0.5rem 0.8rem; border-radius: 8px; }

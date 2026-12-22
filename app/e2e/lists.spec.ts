@@ -85,7 +85,7 @@ test("join a list by invitation: warned about its pirates, names only, can't edi
   // Leave
   await page.click("#lists-manage-btn");
   await page.selectOption("#lm-list", "S1");
-  await expect(page.locator("#lm-about")).toContainText("Shared by Pengy. The owner shows names only");
+  await expect(page.locator("#lm-about")).toContainText("Shared by someone who says they're Pengy. The owner shows names only");
   await expect(page.locator("#lm-rows tr").first()).toContainText("(hidden by the owner)");
   await page.locator("#lm-share button", { hasText: "Leave this list" }).click();
   await expect(page.locator("#lists-msg")).toContainText('You left "IC blocklist"');

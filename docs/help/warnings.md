@@ -39,7 +39,7 @@ In **Manage lists**, choose **Share this list** (you need to be [signed in](sign
 
 Lists and their members always show **pirate names**, never Discord names. A list made before 1.5.1 says "shared with you" until its owner opens 1.5.1 with the game running.
 
-**Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form.
+**Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form. The pirate name on an invitation is what the sender's app says, and Barnacle can't check it, so only join if you trust whoever sent you the link.
 
 ### Using lists fairly
 

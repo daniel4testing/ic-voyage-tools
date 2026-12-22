@@ -283,7 +283,8 @@ function renderStatus() {
   renderStatusLine();
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
-  $("signout-btn").hidden = !signedIn;
+  $("signout-btn").hidden = $("signout-all-btn").hidden = !signedIn;
+  if (!signedIn) $("signout-msg").hidden = true;
   $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
   $("who").textContent = client?.pirate ?? "";
   $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
@@ -3219,6 +3220,7 @@ async function sendLines(lines: string[]): Promise<boolean> {
     if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
     fwStatus = data.reason === "dm_closed"
       ? "Discord didn't deliver it. Sign out and in again with \"Join the Barnacle Discord server\" ticked, so you share a server with the bot, and allow direct messages from that server's members (the server › Privacy Settings)."
+      : data.reason === "too_fast" ? "That was a lot of messages at once, so the last ones weren't sent. It carries on in a minute."
       : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
     noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
   } catch (e) {
@@ -3404,13 +3406,13 @@ function renderManage() {
       el("b", { textContent: "People in this list" }),
       members,
       removedHead, removedRows,
-      el("p", { className: "hint", textContent: "Someone you remove can't rejoin with the link until you let them back in. People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
+      el("p", { className: "hint", textContent: "Pirate names are what each person's app says: Barnacle can't check them. Someone you remove can't rejoin with the link until you let them back in. People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
       el("div", { className: "row" }, btn("Stop sharing", () => void stopSharing())));
     box.hidden = false;
   } else {
     $("lm-about").textContent = list.role === "owner"
       ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "person" : "people"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
-      : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
+      : `${list.owner ? `Shared by someone who says they're ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
     box.replaceChildren(
@@ -3560,7 +3562,7 @@ $("signin-btn").addEventListener("click", async () => {
   }
 });
 
-$("signout-btn").addEventListener("click", () => {
+function signOut() {
   clearToken();
   // Lists joined with this account are forgotten on this PC; your own list stays
   joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
@@ -3569,6 +3571,18 @@ $("signout-btn").addEventListener("click", () => {
   $("signin-text").textContent = "Sign in with Discord to share your list or join other people's. Your own list works without signing in.";
   renderStatus();
   showTab("warnings");
+}
+$("signout-btn").addEventListener("click", signOut);
+// Every PC, this one included (security audit L3). If the server can't be told, nothing changes and it says so.
+$("signout-all-btn").addEventListener("click", async () => {
+  if (!(await confirm("Sign out on every PC, this one included? Use it if someone else may have got into your PC or your sign-in. You can sign in again right away.", { title: "Sign out everywhere", kind: "warning" }))) return;
+  const btn = $<HTMLButtonElement>("signout-all-btn");
+  btn.disabled = true;
+  const r = await listsApi("POST", "/api/signout-everywhere").catch(() => null);
+  btn.disabled = false;
+  if (r?.status === 200 || r?.status === 401) return signOut(); // 401: this sign-in had already ended
+  $("signout-msg").textContent = `You're still signed in everywhere. ${r ? errorOf(r) : "Couldn't reach the server. Try again."}`;
+  $("signout-msg").hidden = false;
 });
 
 $("log-btn").addEventListener("click", () => void chooseLog());

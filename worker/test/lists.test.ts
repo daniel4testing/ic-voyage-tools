@@ -215,7 +215,7 @@ describe("shared blocklists", () => {
     expect(ann.owner).toBe("Pengybr");
     expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).data.owner).toBe("Pengybr");
     page = await (await worker.fetch(new Request(made.invite), env as never)).text();
-    expect(page).toContain("shared by Pengybr");
+    expect(page).toContain("shared by someone who says they're Pengybr");
     // The first pirate given stays (playing an alt doesn't rename you)
     await call(D, "POST", "/api/lists/me", { pirate: "Altpirate" });
     expect((await call(people.ann, "GET", "/api/lists")).data.lists[0].owner).toBe("Pengybr");

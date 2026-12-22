@@ -6,13 +6,17 @@
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
 import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
+import { isSignedOut, tooFast, type LimitEnv } from "./gate";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
 
-export interface ModEnv extends RulesEnv {
+export interface ModEnv extends RulesEnv, LimitEnv {
   DB: Db;
   SESSION_SECRET: string;
   DISCORD_BOT_TOKEN: string;
+  DISCORD_APP_ID?: string;
+  /** The Imperial Coalition server, where the old /block command was. */
+  GUILD_ID?: string;
   /** The admin's Discord user ID: gets contact messages and reports, and can open /admin. */
   ADMIN_DISCORD_ID?: string;
   /** The site's files, for the built-in Barneys' pictures. */
@@ -46,11 +50,20 @@ export async function requestSession(request: Request, secret: string): Promise<
     ?? (await readSession(parseCookies(request.headers.get("Cookie"))[SESSION_COOKIE], secret, nowSeconds()));
 }
 
-/** For every /api/ call: a banned account gets a plain "banned" answer the app can explain. */
-export async function bannedAnswer(request: Request, env: ModEnv): Promise<Response | null> {
+/**
+ * For every /api/ call, before it's handled; null lets it through. A banned account gets a plain "banned" answer
+ * the app can explain. 1.7: a sign-in ended with "Sign out everywhere" counts as signed out, and an account
+ * calling too fast is told to wait.
+ */
+export async function apiGate(request: Request, env: ModEnv, pathname: string): Promise<Response | null> {
   const session = await requestSession(request, env.SESSION_SECRET);
-  if (!session || !(await isBanned(env.DB, session.uid))) return null;
-  return json({ error: "banned", ok: false, reason: "banned" }, 403);
+  if (!session) return null; // not signed in: each address decides
+  if (await tooFast(env, pathname, session.uid)) return json({ error: "That's a lot of requests at once. Wait a minute and try again.", ok: false, reason: "too_fast" }, 429);
+  if (await isBanned(env.DB, session.uid)) return json({ error: "banned", ok: false, reason: "banned" }, 403);
+  // Opening a hand-off code needs no sign-in, so an ended one doesn't stop it
+  const open = request.method === "GET" && pathname.startsWith("/api/handoff/");
+  if (!open && (await isSignedOut(env.DB, session))) return json({ error: "You were signed out. Sign in with Discord again.", ok: false, reason: "signin" }, 401);
+  return null;
 }
 
 // ---------- Bot DMs to the admin ----------
@@ -112,7 +125,7 @@ async function formTokenOk(env: ModEnv, s: Session, given: unknown): Promise<boo
 
 const cookieSession = async (request: Request, env: ModEnv, kind: Session["kind"]) => {
   const s = await readSession(parseCookies(request.headers.get("Cookie"))[SESSION_COOKIE], env.SESSION_SECRET, nowSeconds());
-  return s && s.kind === kind ? s : null;
+  return s && s.kind === kind && !(await isSignedOut(env.DB, s)) ? s : null;
 };
 
 // ---------- Contact form (help site) ----------
@@ -150,8 +163,9 @@ async function contactPage(request: Request, assets: Fetcher | undefined, inner:
 
 function contactForm(s: Session, token: string, values: Record<string, string> = {}, error = ""): string {
   const opts = Object.entries(CONTACT_TOPICS).map(([k, v]) => `<option value="${k}"${values.topic === k ? " selected" : ""}>${esc(v)}</option>`).join("");
-  return `<form method="post" action="/contact" class="contact">
-<p class="who">Signed in as <b>${esc(s.name)}</b>. Your message goes to the maintainer as a Discord message, so they can reply to you there. <a href="/auth/logout">Sign out</a></p>
+  return `<form method="post" action="/auth/logout" id="signout"></form>
+<form method="post" action="/contact" class="contact">
+<p class="who">Signed in as <b>${esc(s.name)}</b>. Your message goes to the maintainer as a Discord message, so they can reply to you there. <button type="submit" form="signout" class="link" formnovalidate>Sign out</button></p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
 <input type="hidden" name="t" value="${token}">
 <label>What is it about?<select name="topic">${opts}</select></label>
@@ -272,6 +286,10 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       const posted = await postRulesMessage(env, String(form.get("text") ?? ""));
       if (!posted.ok) return adminPage(`<p>Nothing was posted. ${esc(posted.message)} <a href="/admin">Back</a></p>`, 400);
       done = "Posted the message with the button in #rules. If an older one is there, delete it in Discord.";
+    } else if (action === "remove-block") {
+      const problem = await removeBlockCommand(env);
+      if (problem) return adminPage(`<p>${esc(problem)} <a href="/admin">Back</a></p>`, 502);
+      done = "The old /block command is removed from the server.";
     } else if (action === "unban") {
       await env.DB.prepare("DELETE FROM banned_users WHERE user_id = ?").bind(id).run();
       done = "Ban lifted.";
@@ -292,7 +310,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
 
   const flash = new URL(request.url).searchParams.get("done");
   const flashHtml = flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "";
-  const head = `<div class="top"><h1>Barnacle admin</h1><span class="quiet small">Signed in as ${esc(s.name)} · <a href="/auth/logout">Sign out</a></span></div>${flashHtml}`;
+  const head = `<div class="top"><h1>Barnacle admin</h1><span class="quiet small">Signed in as ${esc(s.name)} · <form class="inline" method="post" action="/auth/logout"><button>Sign out</button></form></span></div>${flashHtml}`;
 
   // One list, in full
   const one = pathname.match(/^\/admin\/list\/([\w-]+)$/);
@@ -338,7 +356,22 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await barneySection(env.DB, token, btn, esc, nowSeconds())}
-${rulesSection(env, token)}`);
+${rulesSection(env, token)}
+<h2>Discord: old /block command</h2>
+<p class="quiet small">Retired in 1.6. If it still shows in the Imperial Coalition server, this removes it. Pressing it again does no harm.</p>
+<p>${btn("Remove /block", { action: "remove-block" })}</p>`);
+}
+
+/** Removes the retired /block command (it gives Discord an empty command list). What went wrong, or null. */
+async function removeBlockCommand(env: ModEnv): Promise<string | null> {
+  if (!env.GUILD_ID || !env.DISCORD_APP_ID) return "GUILD_ID or DISCORD_APP_ID isn't set on the Worker.";
+  const res = await fetch(`https://discord.com/api/v10/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, {
+    method: "PUT",
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
+    body: "[]",
+  }).catch(() => null);
+  if (!res) return "Discord couldn't be reached. Try again.";
+  return res.ok ? null : `Discord answered ${res.status}, so nothing changed.`;
 }
 
 /** Admin page: post the "I agree to the rules" message in the Barnacle server's #rules (src/rules.ts). */
