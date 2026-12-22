@@ -4,6 +4,7 @@
 // - the contact form on the help site (barnacle.here/contact), delivered to the admin as a bot DM;
 // - the admin page (/admin on the lists address), for the admin's Discord account only.
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
+import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
@@ -14,6 +15,8 @@ export interface ModEnv extends RulesEnv {
   DISCORD_BOT_TOKEN: string;
   /** The admin's Discord user ID: gets contact messages and reports, and can open /admin. */
   ADMIN_DISCORD_ID?: string;
+  /** The site's files, for the built-in Barneys' pictures. */
+  ASSETS?: Fetcher;
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -205,11 +208,11 @@ th{color:#d1b82a;font-weight:700}td.reason{max-width:26rem;overflow-wrap:anywher
 form.inline{display:inline}button{font:inherit;padding:4px 12px;border-radius:12px;border:1px solid #7f7442;background:#2b5670;color:#e6ecee;cursor:pointer}
 button.danger{background:#7a2e2e;border-color:#b55}input{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}
 .flash{background:#1f4a30;border:1px solid #3c8a5a;padding:8px 12px;border-radius:8px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-`;
+${BARNEY_CSS}`;
 const ADMIN_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
 };
@@ -222,7 +225,7 @@ const whenMs = (ms: number | null | undefined) => ms ? new Date(ms).toISOString(
 interface ListRow { id: string; name: string; owner: string; owner_name: string; owner_pirate: string | null; created_at: number; show_reasons: number }
 
 export async function handleAdmin(request: Request, env: ModEnv, pathname: string): Promise<Response> {
-  if (!/^\/admin(\/do|\/list\/[\w-]+)?$/.test(pathname)) return new Response("Not found", { status: 404 });
+  if (!/^\/admin(\/do|\/list\/[\w-]+|\/barney\/\w+\.gif)?$/.test(pathname)) return new Response("Not found", { status: 404 });
   if (!env.ADMIN_DISCORD_ID) return adminPage(`<h1>Barnacle admin</h1><p>Not set up: the Worker needs the ADMIN_DISCORD_ID setting.</p>`, 503);
   const s = await cookieSession(request, env, "admin");
   if (!s) return adminPage(`<h1>Barnacle admin</h1><p><a href="/auth/login?for=admin">Sign in with Discord</a> (the admin's account only).</p>`, 401);
@@ -237,11 +240,17 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     const action = String(form.get("action") ?? "");
     const id = String(form.get("id") ?? "");
     const now = nowSeconds();
-    // Deleting and banning ask once more, on a page of their own (no scripts on this page)
-    if ((action === "delete-list" || action === "ban") && form.get("sure") !== "1") {
+    // Deleting, banning and changing every profile ask once more, on a page of their own (no scripts on this page)
+    const ask: Record<string, [string, string]> = {
+      "delete-list": ["Delete this list for everyone? Its entries and members are removed and it can't be undone.", "Yes, delete it"],
+      ban: [`Ban ${esc(form.get("name") || id)} from Barnacle's online features?`, "Yes, ban"],
+      "barney-all": [`Show ${esc(form.get("name") || "this Barney")} on every player's Discord profile, until you stop it?`, "Yes, show it"],
+      "barney-delete": [`Delete ${esc(form.get("name") || "this Barney")}? It also leaves the schedule, and it can't be undone.`, "Yes, delete it"],
+    };
+    if (Object.hasOwn(ask, action) && form.get("sure") !== "1") {
       const fields = Object.fromEntries([...form.entries()].filter(([k]) => k !== "t").map(([k, v]) => [k, String(v)]));
-      const what = action === "delete-list" ? "Delete this list for everyone? Its entries and members are removed and it can't be undone." : `Ban ${esc(fields.name || id)} from Barnacle's online features?`;
-      return adminPage(`<h1>Barnacle admin</h1><p>${what}</p><p>${btn(action === "delete-list" ? "Yes, delete it" : "Yes, ban", { ...fields, sure: "1" }, "danger")} <a href="${esc(String(form.get("back") ?? "/admin"))}">Cancel</a></p>`);
+      const [what, yes] = ask[action];
+      return adminPage(`<h1>Barnacle admin</h1><p>${what}</p><p>${btn(yes, { ...fields, sure: "1" }, "danger")} <a href="${esc(String(form.get("back") ?? "/admin"))}">Cancel</a></p>`);
     }
     let done = "";
     if (action === "resolve") {
@@ -266,6 +275,10 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     } else if (action === "unban") {
       await env.DB.prepare("DELETE FROM banned_users WHERE user_id = ?").bind(id).run();
       done = "Ban lifted.";
+    } else if (action.startsWith("barney-")) {
+      const r = await barneyAction(env.DB, action, form, now);
+      if (r.error) return adminPage(`<h1>Barnacle admin</h1><p>${esc(r.error)} <a href="/admin#barneys">Back</a></p>`, 400);
+      done = r.done!;
     } else {
       return adminPage(`<p>Unknown action. <a href="/admin">Back</a></p>`, 400);
     }
@@ -273,6 +286,9 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     return new Response(null, { status: 303, headers: { Location: `${back.startsWith("/admin") ? back : "/admin"}${back.includes("?") ? "&" : "?"}done=${encodeURIComponent(done)}` } });
   }
   if (request.method !== "GET") return new Response("Not allowed", { status: 405 });
+
+  const preview = pathname.match(/^\/admin\/barney\/(\w+)\.gif$/);
+  if (preview) return barneyPreview(env.DB, env.ASSETS, new URL(request.url).origin, preview[1]);
 
   const flash = new URL(request.url).searchParams.get("done");
   const flashHtml = flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "";
@@ -321,6 +337,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="ban">
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
+${await barneySection(env.DB, token, btn, esc, nowSeconds())}
 ${rulesSection(env, token)}`);
 }
 
