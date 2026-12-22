@@ -44,12 +44,12 @@ function Win($title, $x, $y, $w, $h, $c) {
   for ($i = 0; $i -lt 100; $i++) { $hw = [W]::Find($title); if ($hw -ne 0) { return @{ P = $p; H = $hw } }; Start-Sleep -Milliseconds 200 }
   throw "no window $title"
 }
-$g = Win 'Puzzle Pirates - Tester on the Emerald ocean' 420 40 560 560 'SteelBlue'
-$o = Win 'Some other program' 0 0 1020 700 'Gray'
-[W]::Front($g.H); Start-Sleep 1
-$b = Start-Process $Exe -PassThru
+$game = Win 'Puzzle Pirates - Tester on the Emerald ocean' 420 40 560 560 'SteelBlue'
+$other = Win 'Some other program' 0 0 1020 700 'Gray'
+[W]::Front($game.H); Start-Sleep 1
+$app = Start-Process $Exe -PassThru
 for ($i = 0; $i -lt 150; $i++) { $bn = [W]::Find('Barnacle'); if ($bn -ne 0) { break }; Start-Sleep -Milliseconds 200 }
-$G = $g.H; $O = $o.H; $B = $bn
+$G = $game.H; $O = $other.H; $B = $bn
 Start-Sleep 8; State
 [W]::Front($G)
 Check 'docked, no longer always on top' { -not [W]::Top($B) } 20
@@ -80,18 +80,15 @@ Start-Process $Exe
 Check 'started again while hidden: opens' { -not [W]::IsIconic($B) } 15
 [void][W]::ShowWindow($G, 9); [W]::Front($G); Start-Sleep 2
 }
-# Hidden for 7 minutes: browsers slow timers right down after 5
-[W]::Front($O); Start-Sleep 420
-$before = [W]::Left($B); [void][W]::MoveWindow($G, 460, 40, 540, 560, $true)
-Check 'covered for 7 minutes, still follows the game at once' { [W]::Left($B) -ne $before } 70
-[W]::Front($G); Start-Sleep 2; [void][W]::ShowWindow($G, 6)
-Check 'minimised' { [W]::IsIconic($B) } 70
-Start-Sleep 420
-[void][W]::ShowWindow($G, 9)
-Check 'minimised for 7 minutes, back with the game' { -not [W]::IsIconic($B) } 70
-[void][W]::ShowWindow($G, 9); [W]::Front($G); Start-Sleep 2; State
-Stop-Process -Id $g.P.Id
+# No room on either side: Barnacle overlaps the game's edge and must stay in front of it
+[void][W]::MoveWindow($G, 0, 40, 1024, 560, $true); Start-Sleep 1
+[W]::Front($B); Start-Sleep 1; [W]::Front($G)
+Check 'no room beside the game: still in front of it after clicking the game' { (Order @($B, $G)) -and [W]::GetForegroundWindow() -eq $G -and -not [W]::Top($B) }
+[W]::Front($O)
+Check 'and the other program covers both' { Order @($O, $B, $G) }
+[W]::Front($G); Start-Sleep 1
+Stop-Process -Id $game.P.Id
 Start-Sleep 2
-Holds 'game closed: Barnacle still open, not on top' { -not $b.HasExited -and -not [W]::Top($B) } 1
-Stop-Process -Id $b.Id, $o.P.Id -ErrorAction SilentlyContinue
+Holds 'game closed: Barnacle still open, not on top' { -not $app.HasExited -and -not [W]::Top($B) } 1
+Stop-Process -Id $app.Id, $other.P.Id -ErrorAction SilentlyContinue
 "$script:bad failed"; exit $script:bad

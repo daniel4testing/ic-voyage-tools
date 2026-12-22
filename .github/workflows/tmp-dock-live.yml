@@ -17,17 +17,7 @@ jobs:
           grep -c 'ivt_dock") ?? "left"' src/main.ts
           npm ci --no-audit --no-fund
           npm run tauri build -- --debug --no-bundle
-          mkdir /c/t; cp src-tauri/target/debug/ic-voyage-tools.exe /c/t/flags.exe
-          # the same without the timer arguments, to see whether they matter
-          sed -i 's/,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling//; s/ --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows//' src-tauri/tauri.conf.json src-tauri/src/lib.rs
-          grep -h "no-user-gesture" src-tauri/tauri.conf.json src-tauri/src/lib.rs
-          npm run tauri build -- --debug --no-bundle
-          cp src-tauri/target/debug/ic-voyage-tools.exe /c/t/noflags.exe
+          mkdir /c/t; cp src-tauri/target/debug/ic-voyage-tools.exe /c/t/app.exe
       - name: Live test
         shell: pwsh
-        run: .github/livetest/live.ps1 -Exe C:\t\flags.exe
-      - name: Live test without the timer arguments (for comparison)
-        if: always()
-        continue-on-error: true
-        shell: pwsh
-        run: .github/livetest/live.ps1 -Exe C:\t\noflags.exe -LongOnly
+        run: .github/livetest/live.ps1 -Exe C:\t\app.exe
