@@ -9,10 +9,11 @@
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
+//   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { FRONT_CSS, frontPage } from "./front-page.mjs";
+import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,52 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const DOCS = resolve(HERE, "../../docs");
 export const OUT = resolve(HERE, "../help-site");
 const REPO_URL = "https://github.com/daniel4testing/ic-voyage-tools";
+
+/** The one address search engines should list: helpme.* serves the same pages, so each page names this one as the original. */
+export const SITE = "https://barnacle.here";
+
+/** The line search engines show under each page's title. A new help page needs one here (the tests check). */
+export const DESCRIPTIONS = {
+  help: "Help for Barnacle, the free Puzzle Pirates app for Windows: install it, find your chat log, and use every tab on pillages and sea monster hunts.",
+  download: "Download Barnacle, the free Puzzle Pirates (YPP) helper app for Windows 10 and 11: the latest version, what you need and what's new.",
+  install: "Install Barnacle, the free Puzzle Pirates helper for Windows 10 and 11, from the Microsoft Store or GitHub, and what to do if Windows warns you.",
+  "chat-log": "How to turn on chat logging in Puzzle Pirates, where the chat log is saved, and how to choose it in Barnacle.",
+  "sign-in": "Sign in to Barnacle with Discord to share blocklists and get Puzzle Pirates tells in your DMs. Optional: most of the app needs no account.",
+  setup: "Set up Barnacle beside your Puzzle Pirates window: the setup guide, docking, tabs and layouts.",
+  warnings: "Keep a Puzzle Pirates blocklist, share it, and get a warning when a listed pirate applies or comes aboard. Blockade warnings too.",
+  pillage: "Count greedy hits live on a Puzzle Pirates pillage, set your own pay rules and top basher bonus, and pay everyone with /pay.",
+  damage: "Count sea battle damage in Puzzle Pirates: shots, rocks and rams on both ships, how close each is to max, and the score for vessel chat.",
+  smh: "A segment timer and gunner pay for Puzzle Pirates sea monster hunts (SMH), kept in step with the game.",
+  crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
+  "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
+  quartermaster: "QuarterMaster (QM) for Puzzle Pirates no longer works. See which of its jobs Barnacle, a free Windows app, does today: planking, pay, damage and crew.",
+  roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, Evade mode, expeditions and shared live pillages.",
+  troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
+  terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
+  contact: "Report a bug, share an idea or ask a question about Barnacle, the free Puzzle Pirates app.",
+  privacy: "What Barnacle, the free Puzzle Pirates helper app, does with your information.",
+  security: "What Barnacle can and can't do on your PC and in Puzzle Pirates, what data goes where, and how to check it.",
+};
+
+/** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
+const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
+
+/** The tags search engines and link previews (Discord, Reddit) read. */
+function searchTags(name, title, description) {
+  return `<meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${address(name)}">
+<link rel="icon" type="image/png" href="/img/barnacle-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Barnacle">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${address(name)}">
+<meta property="og:image" content="${SITE}/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Barnacle: voyage tools for Puzzle Pirates">
+<meta name="twitter:card" content="summary_large_image">`;
+}
 
 /** "Turn it on" → "turn-it-on" (the same rule the app uses for its ? links) */
 export const slug = (text) =>
@@ -72,14 +119,16 @@ function converter(from) {
 
 const BARNEY_SMALL = BARNEY_HEADER;
 
-function page(title, body, isHome) {
-  const head = isHome ? "Barnacle help" : `${title} · Barnacle help`;
+function page(name, title, body) {
+  const isHome = name === "help";
+  const head = isHome ? "Barnacle help: Puzzle Pirates voyage tools" : /Puzzle Pirates/.test(title) ? `${title} · Barnacle` : /Barnacle/.test(title) ? `${title} · Puzzle Pirates` : `${title} · Barnacle for Puzzle Pirates`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(head)}</title>
+${searchTags(name, head, DESCRIPTIONS[name] ?? "")}
 <link rel="stylesheet" href="/help.css">
 </head>
 <body>
@@ -168,13 +217,17 @@ export function buildSite() {
   for (const s of sources) {
     const md = readFileSync(s.file, "utf8");
     const title = (md.match(/^# (.+)$/m)?.[1] ?? s.name).replace(/[*_`]/g, "");
-    files[`${s.name}.html`] = page(title, converter(s.from).parse(md), s.name === "help");
+    files[`${s.name}.html`] = page(s.name, title, converter(s.from).parse(md));
   }
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
   // 1.6.0: the front page and its pictures
   for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
-  files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE);
+  files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
+  // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
+  files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
+  const pages = ["index", ...sources.map((s) => s.name)];
+  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${address(p)}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
 

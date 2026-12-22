@@ -3782,7 +3782,9 @@ $("reset-score-btn").addEventListener("click", async () => {
 });
 $("copy-btn").addEventListener("click", async () => {
   const sc = score();
-  const text = `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
+  // Follows the Message choice, like Post to vessel.
+  const text = settings.postStyle === "score" ? damageMessage(damage, "score")
+    : `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
   try { await navigator.clipboard.writeText(text); $("post-status").textContent = "Score copied."; }
   catch { $("post-status").textContent = text; }
 });
