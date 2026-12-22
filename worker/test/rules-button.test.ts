@@ -16,6 +16,9 @@ const ADMIN = "100000000000000009";
 const PLAYER = "100000000000000002";
 const SECRET = "session-secret";
 const now = () => Math.floor(Date.now() / 1000);
+// One sign-in for the whole file: the form token depends on when the sign-in ends, so signing in
+// again for each request failed whenever the clock moved to the next second in between.
+const SIGNED_IN_UNTIL = now() + 3600;
 
 function fakeD1(): Db {
   const raw = new Database(":memory:");
@@ -165,7 +168,7 @@ describe("pressing I agree to the rules", () => {
 
 describe("posting the message from the admin page", () => {
   async function adminPage(env: ReturnType<typeof makeEnv>, method: string, path: string, form?: Record<string, string>) {
-    const token = await signSession({ uid: ADMIN, name: "Primer", exp: now() + 3600, checked: now(), kind: "admin" }, SECRET);
+    const token = await signSession({ uid: ADMIN, name: "Primer", exp: SIGNED_IN_UNTIL, checked: now(), kind: "admin" }, SECRET);
     const res = await worker.fetch(new Request(`https://lists.example${path}`, {
       method, headers: { Cookie: `ivt_session=${encodeURIComponent(token)}` }, body: form ? new URLSearchParams(form) : undefined, redirect: "manual",
     }), env as never);
