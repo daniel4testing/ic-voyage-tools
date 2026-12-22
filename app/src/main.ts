@@ -2522,15 +2522,22 @@ function renderFollowing() {
 }
 
 let docking = false;
+/** Docked: not always on top, but just above the game, minimising and coming back with it (the native side does it). */
+let followingGame = false;
 /** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
  *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
 let dockedAt = 0;
 let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
   const side = mainDockSide();
-  if (side === "off") { if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); } return; }
+  if (side === "off") {
+    if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
+    if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
+    return;
+  }
   if (docking) return;
   docking = true;
+  followingGame = true;
   let placed = false;
   try {
     const status = await invoke<string>("dock_to_client", { side, pirate: client?.pirate ?? null });
@@ -3122,6 +3129,8 @@ function renderBlockades() {
     if (!isLive(g) && now < g.start) {
       if (activeTab !== "warnings") { blockadeUnseen = true; renderBadge(); } // the Warnings tab shows "1"
       if (settings.sound) playWarning();
+      // Docked, the app can be minimised with the game or behind another program: flash in the taskbar too
+      void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
       for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}`);
       if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}, first round at ${localClock(g.start)} (your time).`);
     }

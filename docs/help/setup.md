@@ -16,6 +16,10 @@ On first run, the **Warnings** tab shows a short list. Each step ticks itself of
 
 **Settings › Dock** keeps the app against the left or right edge of the game window and moves it along with the game. You can resize its width; the height follows the game.
 
+While it's docked, the app stays with the game (from 1.7): other programs cover both, and when you minimise the game, the app minimises too and comes back with it. It keeps reading the log and warning you meanwhile, with the sound and a flash in the taskbar. To look at it while the game is minimised, click it in the taskbar.
+
+With **Don't dock**, the app stays on top of other programs.
+
 ## More than one game open
 
 The app follows the pirate you're playing, switching about 10 seconds after another game window comes to the front. **Settings › Following** can instead keep it on one pirate.

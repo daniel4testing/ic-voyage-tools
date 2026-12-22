@@ -498,12 +498,45 @@ static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// Moves this window to sit against the game window's left or right edge, matching its height.
 /// Returns "docked", "flipped" (no room on that side, so the other side was used), "overlap"
 /// (no room on either side, so it overlaps the game's edge) or "none" (game not open or minimised).
+/// While docked the window isn't always on top (1.7): it sits just above the game window, so other
+/// programs cover both, and it minimises and comes back with the game.
 #[tauri::command]
-fn dock_to_client(window: tauri::WebviewWindow, side: String, pirate: Option<String>) -> Result<String, String> {
+fn dock_to_client(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, side: String, pirate: Option<String>) -> Result<String, String> {
     let own = window.hwnd().map_err(|e| e.to_string())?;
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    win::dock(own.0 as isize, side == "left", pirate.as_deref())
+    let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
+    let follow = follows.entry(window.label().to_string()).or_insert_with(|| DockFollow {
+        // Docking the main window (or starting the app) while the game is already minimised leaves
+        // it open; the enemy window opens by itself, so it joins the game right away.
+        game_minimised: window.label() == "main",
+        ..Default::default()
+    });
+    win::dock(own.0 as isize, side == "left", pirate.as_deref(), follow)
 }
+
+/// Docking was switched off: the window goes back to staying on top.
+#[tauri::command]
+fn undock(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>) -> Result<(), String> {
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    follows.0.lock().unwrap_or_else(|e| e.into_inner()).remove(window.label());
+    win::set_topmost(own.0 as isize, true);
+    Ok(())
+}
+
+/// What a docked window remembers between checks, to minimise and come back with the game.
+#[derive(Default)]
+struct DockFollow {
+    /// The game was minimised at the last check.
+    game_minimised: bool,
+    /// This window was minimised at the last check with the game open: the player's own choice.
+    own_minimised: bool,
+    /// This window went down with the game, so it comes back with it.
+    went_with_game: bool,
+}
+
+/// One per docked window, by its label.
+#[derive(Default)]
+struct DockFollows(Mutex<std::collections::HashMap<String, DockFollow>>);
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
@@ -551,11 +584,12 @@ async fn open_enemy_window(app: AppHandle) -> Result<(), String> {
 }
 
 fn build_enemy_window(app: &AppHandle) -> Result<(), String> {
+    app.state::<DockFollows>().0.lock().unwrap_or_else(|e| e.into_inner()).remove("enemy"); // a new window starts afresh
     tauri::WebviewWindowBuilder::new(app, "enemy", tauri::WebviewUrl::App("enemy.html".into()))
         .title("Barnacle - Enemy")
         .inner_size(340.0, 640.0)
         .min_inner_size(280.0, 380.0)
-        .always_on_top(true)
+        .always_on_top(false) // always docked, so it sits just above the game (win::dock)
         .resizable(true)
         .focused(false)
         .additional_browser_args(BROWSER_ARGS)
@@ -592,9 +626,10 @@ mod win {
         VK_RETURN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+        EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
-        SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
+        GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_NOZORDER, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
     };
 
     const PREFIX: &str = "Puzzle Pirates - ";
@@ -699,13 +734,109 @@ mod win {
     /// Narrowest a docked window may get when squeezing it into the space beside the game (logical px).
     const MIN_DOCK_WIDTH: f64 = 280.0;
 
-    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>) -> Result<String, String> {
+    unsafe fn is_topmost(hwnd: HWND) -> bool {
+        GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0
+    }
+
+    unsafe fn is_ours(hwnd: HWND) -> bool {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        pid == std::process::id()
+    }
+
+    /// Changes only what's in front of what, never the active window.
+    unsafe fn restack(own: HWND, after: HWND) {
+        let _ = SetWindowPos(own, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    pub fn set_topmost(own_raw: isize, on: bool) {
         let own = HWND(own_raw as *mut _);
-        let Some(client) = client_for(pirate) else { return Ok("none".into()) };
         unsafe {
-            if IsIconic(client).as_bool() || IsIconic(own).as_bool() {
+            if is_topmost(own) != on {
+                restack(own, if on { HWND_TOPMOST } else { HWND_NOTOPMOST });
+            }
+        }
+    }
+
+    /// Opens a minimised window without taking the keyboard from the game.
+    pub fn reopen(own_raw: isize) {
+        let own = HWND(own_raw as *mut _);
+        unsafe {
+            if IsIconic(own).as_bool() {
+                let _ = ShowWindow(own, SW_SHOWNOACTIVATE);
+            }
+        }
+    }
+
+    /// Keeps a docked window just above the game window, below any program in front of the game.
+    unsafe fn sit_above(own: HWND, client: HWND) {
+        // Something made the game itself always on top: only another always-on-top window can be above it
+        if is_topmost(client) {
+            return set_topmost(own.0 as isize, true);
+        }
+        set_topmost(own.0 as isize, false);
+
+        // Walk up from the game: is this window above it, and is another program in between?
+        let mut above = false;
+        let mut other: Option<HWND> = None; // the nearest other program's window above the game
+        let mut at = client;
+        for _ in 0..2000 { // the order can change while walking it, so never walk forever
+            let Ok(prev) = GetWindow(at, GW_HWNDPREV) else { break };
+            if prev == own {
+                above = true;
+                break;
+            }
+            if other.is_none() && IsWindowVisible(prev).as_bool() && !IsIconic(prev).as_bool() && !is_ours(prev) {
+                other = Some(prev);
+            }
+            at = prev;
+        }
+        let front = GetForegroundWindow();
+        // While the player uses the game or this app, being anywhere above the game is right
+        if above && (other.is_none() || front == client || is_ours(front)) {
+            return;
+        }
+        match other {
+            // Under the other program, above the game. (Placing a window under an always-on-top one
+            // would make it always on top too.)
+            Some(o) if front != client && !is_topmost(o) => restack(own, o),
+            // The game is the front program. Windows ignores HWND_TOP from a program in the
+            // background, but on top and off again puts it above every normal window.
+            _ => {
+                restack(own, HWND_TOPMOST);
+                restack(own, HWND_NOTOPMOST);
+            }
+        }
+    }
+
+    pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>, follow: &mut super::DockFollow) -> Result<String, String> {
+        let own = HWND(own_raw as *mut _);
+        let Some(client) = client_for(pirate) else {
+            set_topmost(own_raw, false);
+            return Ok("none".into());
+        };
+        unsafe {
+            if IsIconic(client).as_bool() {
+                // Only at the moment the game goes down: if the player opens this window from the
+                // taskbar meanwhile, it stays open.
+                if !follow.game_minimised {
+                    follow.game_minimised = true;
+                    follow.went_with_game = !follow.own_minimised;
+                    if !IsIconic(own).as_bool() {
+                        let _ = ShowWindow(own, SW_SHOWMINNOACTIVE);
+                    }
+                }
                 return Ok("none".into());
             }
+            follow.game_minimised = false;
+            if std::mem::take(&mut follow.went_with_game) {
+                reopen(own_raw);
+            }
+            follow.own_minimised = IsIconic(own).as_bool();
+            if follow.own_minimised {
+                return Ok("none".into());
+            }
+            sit_above(own, client);
             let c = visible_rect(client).ok_or("Can't read the game window's position.")?;
             let mut full = RECT::default();
             GetWindowRect(own, &mut full).map_err(|e| e.to_string())?;
@@ -804,7 +935,9 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>) -> Result<String, String> {
+    pub fn set_topmost(_own: isize, _on: bool) {}
+    pub fn reopen(_own: isize) {}
+    pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>, _follow: &mut super::DockFollow) -> Result<String, String> {
         Ok("none".into())
     }
     pub fn client_windows() -> Vec<((), String)> {
@@ -915,12 +1048,17 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
+                // Minimised along with the game (win::dock), which Tauri doesn't know about
+                if let Ok(own) = w.hwnd() {
+                    win::reopen(own.0 as isize);
+                }
                 let _ = w.show();
                 let _ = w.set_focus();
             }
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
+        .manage(DockFollows::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -945,6 +1083,7 @@ pub fn run() {
             front_client,
             game_command,
             dock_to_client,
+            undock,
             open_enemy_window,
             close_enemy_window,
             find_chat_log,
