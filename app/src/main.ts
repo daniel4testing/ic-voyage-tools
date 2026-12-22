@@ -1847,6 +1847,11 @@ function battleTotals(b: Battle) {
   return Object.values(b.greedies).reduce((s, n) => s + n, 0);
 }
 
+/** The battle list shows the latest few; the button above it brings the earlier ones back. */
+const BATTLES_SHOWN = 5;
+let allBattles = false;
+$("battles-more").addEventListener("click", () => { allBattles = !allBattles; renderPillage(); });
+
 function renderPillage() {
   { const p = tracker.pillage; const btn = document.getElementById("end-pillage-btn") as HTMLButtonElement | null;
     if (btn) { btn.disabled = p.ended || !p.battles.length; btn.title = p.ended ? "This pillage has ended (it's in History)." : p.battles.length ? "" : "No battles yet."; } }
@@ -1879,7 +1884,13 @@ function renderPillage() {
     $("summary-list").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
   }
 
-  $("battles").replaceChildren(...battles.map((b) => {
+  const older = Math.max(0, battles.length - BATTLES_SHOWN);
+  if (!older) allBattles = false; // the next long pillage starts short again
+  const more = $("battles-more");
+  more.hidden = !older;
+  more.setAttribute("aria-expanded", String(allBattles));
+  more.textContent = allBattles ? `Show only the last ${BATTLES_SHOWN}` : `Show ${older} earlier ${older === 1 ? "battle" : "battles"}`;
+  $("battles").replaceChildren(...(allBattles ? battles : battles.slice(-BATTLES_SHOWN)).map((b) => {
     const unfinished = b === battles.at(-1) ? false : b.result === "ongoing" || b.result === "checking";
     const cls = unfinished ? "unfinished" : b.result;
     const label = unfinished ? "Unfinished" : RESULT_TEXT[b.result];

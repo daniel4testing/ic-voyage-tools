@@ -439,6 +439,7 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* beta.8: the pillage tab's bottom. Hand-off buttons share one even row; "Start a new pillage" wipes data,
    so it sits apart below a divider, in red, and always asks first. */
 #tab-pillage .handoff-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+#battles-more { width: 100%; margin: 0 0 0.3rem; }
 #tab-pillage .handoff-links .small-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 0.3rem; }
 .new-pillage-row { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f4b5a; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .new-pillage-row .hint { margin: 0; font-size: 0.8rem; }

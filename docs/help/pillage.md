@@ -1,6 +1,6 @@
 # Pillages and greedy pay
 
-The **Pillage** tab follows your pillage from the chat log: every battle, its result, and every greedy hit.
+The **Pillage** tab follows your pillage from the chat log: every battle, its result, and every greedy hit. The list shows the last 5 battles; **Show earlier battles** above it brings back the rest. The totals always count every battle.
 
 ## Greedies: this battle or the whole pillage
 
