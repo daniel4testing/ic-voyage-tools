@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addHit, damageMessage, newDamage, sideView, undoHit } from "../src/damage";
-import { shipById, shipFromLogType, shipImageUrl } from "../src/ships";
+import { SHIPS, shipById, shipFromLogType, shipImageUrl } from "../src/ships";
 import { parseLine } from "../src/logparse";
 import { DEFAULT_RULES, PillageTracker, computePayouts, greedyBattleLines, greedyTotalLines, type Pillage } from "../src/pillage";
 import { fixedPayout, gunnerAmount, segmentsGunned } from "../src/hunt";
@@ -169,8 +169,8 @@ describe("greedy count posts", () => {
 });
 
 describe("ship pictures", () => {
-  it("points at the ship's dock image on YPPedia", () => {
-    expect(shipImageUrl(shipById("war-frigate")!, 160)).toBe("https://yppedia.puzzlepirates.com/Special:FilePath/War_frigate_dock.png?width=160");
+  it("has a picture stored in the app for every ship", () => {
+    for (const s of SHIPS) expect(shipImageUrl(s), s.name).toContain(`ship-pics/${s.id}.png`);
   });
 });
 

@@ -247,7 +247,7 @@ All icons are our own pixel drawings on a 12 × 12 grid, so they match the game'
 
 **The app icon is Barney the barnacle** (`app/src-tauri/icons/`, made from the brand kit). It is the one exception to the frame rule: its tile is ringed in `--brass` #d1b82a with a thin dark `--edge` line, so it stands out on the taskbar and in the Store. Inside the app, cards keep the muted #7f7442 frame. In the header Barney blinks and glances; on a blocklist warning his eyes pop. On the One shot and Two shots buttons he cheers ("Yay!") or looks sad ("Barnacles!"). Only the app's "Animate Barney" setting keeps him still; Windows' animation setting doesn't, because many players turn that off for speed.
 
-Ship pictures come from YPPedia (`<Ship>_dock.png`), loaded when shown. Every ship sits in the same frame: 96 × 66 px with the picture fitted inside 84 × 52 (58 × 42 thumbnails on compact cards), so a war frigate and a sloop look the same size. Never scale ships to their real size: players read that as a bug.
+Ship pictures are the game's own dock pictures (© Grey Havens), stored in `app/src/ship-pics/`. Every ship sits in the same frame: 96 × 66 px with the picture fitted inside 84 × 52 (58 × 42 thumbnails on compact cards), so a war frigate and a sloop look the same size. Never scale ships to their real size: players read that as a bug.
 
 ## Writing
 

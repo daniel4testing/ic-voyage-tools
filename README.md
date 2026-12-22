@@ -168,6 +168,6 @@ The app signs in through `/auth/app` (Discord sign-in) and gets a 30-day token. 
 
 Barnacle's code is public so anyone can see what the app does, but it isn't open source. It's under the [PolyForm Strict License 1.0.0](LICENSE.md): you can use the app and read the code for noncommercial purposes, but you can't share copies of it, change it or build other works from it.
 
-The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved.
+The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved. The ship pictures (`app/src/ship-pics/`) come from Puzzle Pirates and are © Grey Havens.
 
 Barnacle is made by players. It isn't made or endorsed by Grey Havens.
