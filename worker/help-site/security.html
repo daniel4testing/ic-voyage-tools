@@ -146,12 +146,12 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
 <td>Reads the last part of the same chat log when the app starts or you switch pirates</td>
-<td>Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
+<td>The same files only as <code>read_log</code>. Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
 </tr>
 <tr>
 <td><code>find_client_logs</code></td>
@@ -612,6 +612,10 @@
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
 <td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/logpath.rs</code></td>
+<td>Which files the app may open: only the game&#39;s logs, only on this PC (1.7)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>

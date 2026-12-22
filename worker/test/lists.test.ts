@@ -15,7 +15,11 @@ function fakeD1(): { db: Db; raw: Database.Database } {
     all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
     run: async () => { const r = raw.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
   });
-  return { db: { prepare: (sql) => statement(sql) }, raw };
+  const batch = async (all: DbStatement[]) => { // all or nothing, like D1's
+    raw.exec("BEGIN");
+    try { for (const s of all) await s.run(); raw.exec("COMMIT"); } catch (e) { raw.exec("ROLLBACK"); throw e; }
+  };
+  return { db: { prepare: (sql) => statement(sql), batch }, raw };
 }
 
 const SECRET = "session-secret";
@@ -40,6 +44,28 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("shared blocklists", () => {
+  const many = Array.from({ length: 2000 }, (_, i) => ({ pirate: "Pir" + [...String(i).padStart(4, "0")].map((d) => "abcdefghij"[Number(d)]).join(""), ocean: "Emerald", reason: "x" }));
+
+  it("1.7: a full list of 2,000 is shared in one go, well under Cloudflare's 50 queries a request", async () => {
+    const { env, call } = setup();
+    let queries = 0;
+    const real = env.DB;
+    const count = (s: DbStatement): DbStatement => ({ ...s, bind: (...v) => ({ ...count(s.bind(...v)) }), first: (...a) => (queries++, s.first(...a)) as never, all: (...a) => (queries++, s.all(...a)) as never, run: () => (queries++, s.run()) });
+    env.DB = { prepare: (sql) => count(real.prepare(sql)), batch: (all) => { const before = queries; return real.batch(all).finally(() => { queries = before + 1; }); } };
+    const made = await call(people.owner, "POST", "/api/lists", { name: "Big", entries: many });
+    expect(made.status).toBe(200);
+    expect(queries).toBeLessThan(10);
+    expect((await call(people.owner, "GET", `/api/lists/${made.data.id}`)).data.entries).toHaveLength(2000);
+  });
+
+  it("1.7: if saving fails partway, no half list is left behind", async () => {
+    const { raw, call } = setup();
+    raw.exec("CREATE TRIGGER fail BEFORE INSERT ON shared_list_entries WHEN NEW.pirate_key = 'pirabjj' BEGIN SELECT RAISE(ABORT, 'stopped'); END");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(people.owner, "POST", "/api/lists", { name: "Big", entries: many })).status).toBe(500);
+    for (const t of ["shared_lists", "shared_list_entries"]) expect(raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+  });
+
   it("1.6.1: one check for all your lists says same, changed or gone", async () => {
     const { call } = setup();
     const a = (await call(people.owner, "POST", "/api/lists", { name: "A", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;

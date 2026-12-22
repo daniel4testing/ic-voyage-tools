@@ -23,7 +23,7 @@ function fakeD1(skip = "") {
     all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
     run: async () => { const r = raw.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
   });
-  return { raw, db: { prepare: (sql: string) => statement(sql) } as Db };
+  return { raw, db: { prepare: (sql: string) => statement(sql), batch: async (all: DbStatement[]) => { for (const s of all) await s.run(); } } as Db };
 }
 /** Like Cloudflare's limiter: `limit` calls per key, then no more. */
 const limiter = (limit: number) => { const n: Record<string, number> = {}; return { limit: async ({ key }: { key: string }) => ({ success: (n[key] = (n[key] ?? 0) + 1) <= limit }) }; };

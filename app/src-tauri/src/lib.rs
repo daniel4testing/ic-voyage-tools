@@ -1,7 +1,7 @@
 mod discord;
+mod logpath;
 
 use serde::Serialize;
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,7 +25,7 @@ struct LogChunk {
 /// history doesn't trigger warnings.
 #[tauri::command]
 fn read_log(path: String, offset: Option<u64>) -> Result<LogChunk, String> {
-    let mut file = File::open(&path).map_err(|e| format!("Can't open the chat log: {e}"))?;
+    let mut file = logpath::open_log(&path)?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
     let start = match offset {
         Some(o) if o <= size => o,
@@ -148,7 +148,7 @@ fn client_log_folders(extra: Option<&str>) -> Vec<(std::path::PathBuf, &'static 
 #[tauri::command]
 fn find_client_logs(extra: Option<String>) -> Vec<ClientLogFile> {
     let mut files: Vec<ClientLogFile> = Vec::new();
-    for (folder, place) in client_log_folders(extra.as_deref()) {
+    for (folder, place) in client_log_folders(extra.as_deref().filter(|e| logpath::is_local(e))) {
         let Ok(entries) = std::fs::read_dir(&folder) else { continue };
         for e in entries.filter_map(Result::ok) {
             let name = e.file_name().to_string_lossy().to_lowercase();
@@ -328,7 +328,7 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
 #[tauri::command]
 fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> {
-    if !is_pirate_name(&pirate) || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
+    if !is_pirate_name(&pirate) || !ocean.chars().all(|c| c.is_ascii_alphabetic()) || !logpath::is_local(&near) {
         return None;
     }
     let folder = std::path::Path::new(&near).parent()?;
@@ -362,7 +362,7 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
     }
     let prefix = format!("{}_{}_", pirate.to_lowercase(), ocean.to_lowercase());
     let mut folders: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
-    if let Some(parent) = near.as_deref().and_then(|n| std::path::Path::new(n).parent()) {
+    if let Some(parent) = near.as_deref().filter(|n| logpath::is_local(n)).and_then(|n| std::path::Path::new(n).parent()) {
         folders.push((parent.to_path_buf(), "the folder of your other chat log"));
     }
     if let Ok(home) = std::env::var("USERPROFILE") {
@@ -416,7 +416,7 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
 /// you're aboard. Used only for that; warnings and pillage tracking start from the end of the file.
 #[tauri::command]
 fn read_log_tail(path: String, max_bytes: u64) -> Result<String, String> {
-    let mut file = File::open(&path).map_err(|e| format!("Can't open the chat log: {e}"))?;
+    let mut file = logpath::open_log(&path)?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
     let start = size.saturating_sub(max_bytes.min(4 << 20));
     let mut buf = Vec::with_capacity((size - start) as usize);

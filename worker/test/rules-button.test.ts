@@ -29,7 +29,7 @@ function fakeD1(): Db {
     all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
     run: async () => { const r = raw.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
   });
-  return { prepare: (sql) => statement(sql) };
+  return { prepare: (sql) => statement(sql), batch: async (all: DbStatement[]) => { for (const s of all) await s.run(); } };
 }
 
 // A real Ed25519 key, so the interactions go through the same signature check as Discord's

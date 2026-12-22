@@ -82,8 +82,8 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 
 | Function | What it does | Limits |
 |---|---|---|
-| `read_log` | Reads new lines from the chat log file | Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn't missed while you were on another pirate or the app was closed; older history isn't processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts. |
-| `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard (or which crew you're jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC. |
+| `read_log` | Reads new lines from the chat log file | Read-only, and from 1.7 the native code itself opens only game logs on this PC (`src/logpath.rs`): a file named like the game's logs (`yohoho*.log` or `<Pirate>_<ocean>_…`), or one with chat log lines in it. Network addresses (`\\server\…`) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn't missed while you were on another pirate or the app was closed; older history isn't processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts. |
+| `read_log_tail` | Reads the last part of the same chat log when the app starts or you switch pirates | The same files only as `read_log`. Up to the last 512 KB of the file you chose, read once, only to work out which vessel you're aboard (or which crew you're jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC. |
 | `find_client_logs` | Lists the game's own log files (`yohoho*.log`) in the folders the game can be installed in: `%LOCALAPPDATA%\Puzzle Pirates\app` (standard), `%APPDATA%\Three Rings Design\Puzzle Pirates` (older installs), the Puzzle Pirates folders of your Steam libraries, and a folder you chose yourself | Only file names, sizes and dates in those folders. To find Steam, it reads where Steam is installed from Windows' registry (`Software\Valve\Steam`), and Steam's own list of library folders (`steamapps\libraryfolders.vdf`); it changes nothing. The app then reads the newest logs (with `read_log` / `read_log_tail`) to find the one belonging to the pirate you follow. |
 | `find_client_windows` | Lists the titles of open windows starting with "Puzzle Pirates - " | Titles only, e.g. "Puzzle Pirates - Pengybr on the Emerald ocean". No screenshots or window contents. |
 | `client_in_front` | Checks whether the game window is the active window | Yes or no only |
@@ -231,6 +231,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src-tauri/capabilities/default.json` | The exact list of permissions the app window has (see above) |
 | `src-tauri/src/main.rs` | Starts the app |
 | `src-tauri/src/lib.rs` | The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener |
+| `src-tauri/src/logpath.rs` | Which files the app may open: only the game's logs, only on this PC (1.7) |
 | `src-tauri/src/discord.rs` | Barnacle on your Discord profile: talks to the Discord app on your PC |
 | `src-tauri/icons/` | The app's icons at different sizes |
 

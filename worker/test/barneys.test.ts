@@ -26,7 +26,7 @@ function setup(migrated = true) {
     const m = new URL(r.url).pathname.match(/^\/img\/discord-barney-(\w+)\.gif$/);
     return m ? new Response(builtIn(m[1])) : new Response("nope", { status: 404 });
   } };
-  const env = { DB: { prepare: (sql: string) => statement(sql) } as Db, SESSION_SECRET: SECRET, ADMIN_DISCORD_ID: ADMIN, ASSETS };
+  const env = { DB: { prepare: (sql: string) => statement(sql), batch: async (all: DbStatement[]) => { for (const s of all) await s.run(); } } as Db, SESSION_SECRET: SECRET, ADMIN_DISCORD_ID: ADMIN, ASSETS };
   const cookie = (uid: string) => signSession({ uid, name: "Primer", exp: secs() + 3600, checked: secs(), kind: "admin" }, SECRET);
   let signed: Promise<string> | undefined;
   const admin = async (path: string, form?: Record<string, string | File>, uid = ADMIN) => {
