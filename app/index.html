@@ -246,32 +246,32 @@
         </div>
       </details>
 
+      <p id="pay-confirm" class="panel small" hidden>
+        This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
+        a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
+        <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
+      </p>
       <div class="actions">
         <button id="pay-btn" class="primary">Pay greedies</button>
         <button id="stop-btn" class="secondary" hidden>Stop paying</button>
       </div>
       <p class="small handoff-links"><button id="handoff-give" class="secondary small-btn">Hand off this pillage</button> <button id="handoff-take" class="secondary small-btn">Take over a pillage</button></p>
       <div id="handoff-give-panel" class="panel small" hidden>
-        <p id="handoff-give-intro"><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send this code to whoever is taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat.</p>
+        <p id="handoff-give-intro"><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send a short code to whoever is taking over: it fits in game chat and works for 24 hours. It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat.</p>
         <p id="handoff-short" class="handoff-short" hidden></p>
-        <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
-        <span class="row"><button id="handoff-copy" class="primary">Copy the code</button> <button id="handoff-long" class="link" hidden>Long code instead</button> <button id="handoff-give-close" class="link">Close</button></span>
+        <p id="handoff-give-problem" role="status" hidden></p>
+        <span class="row"><button id="handoff-copy" class="primary" hidden>Copy the code</button> <button id="handoff-signin" class="primary" hidden>Sign in with Discord</button> <button id="handoff-retry" class="primary" hidden>Try again</button> <button id="handoff-give-close" class="link">Close</button></span>
         <p id="handoff-give-status" class="hint"></p>
         <p id="handoff-give-note" class="hint">Your app keeps counting. Once they take over, leave the paying to them: payments made after the hand-off aren't shared between your apps.</p>
       </div>
       <div id="handoff-take-panel" class="panel small" hidden>
-        <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: taking over" title="How does this work?"></button> Type or paste the code you were sent (a short BRN- code, or a long IVT1- one). Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
+        <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: taking over" title="How does this work?"></button> Type or paste the code you were sent, like BRN-K7Q2-M9XD. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
         <textarea id="handoff-paste" rows="3" spellcheck="false" placeholder="BRN-…"></textarea>
         <p id="handoff-preview" class="hint"></p>
         <p id="handoff-details" class="hint keep" hidden></p>
         <label class="check"><input id="handoff-rules" type="checkbox" checked> Use their pay rules too</label>
         <span class="row"><button id="handoff-go" class="primary" disabled>Take over</button> <button id="handoff-take-close" class="link">Cancel</button></span>
       </div>
-      <p id="pay-confirm" class="panel small" hidden>
-        This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
-        a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
-        <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
-      </p>
       <p id="pay-status" class="summary"></p>
       <div class="new-pillage-row">
         <button id="end-pillage-btn" class="secondary small-btn" type="button">End pillage</button>

@@ -474,7 +474,7 @@
 </tr>
 <tr>
 <td><code>src/handoff.ts</code></td>
-<td>Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made, pay rules and the Crew tab&#39;s list (names, crew or jobber, aboard/left/planked, time aboard, ship; 1.6.5), compressed into a code players send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
+<td>Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made, pay rules and the Crew tab&#39;s list (names, crew or jobber, aboard/left/planked, time aboard, ship; 1.6.5), compressed into a code players send each other. The app always swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Making one needs a sign-in; not signed in, nothing is uploaded. Long codes from older versions can still be pasted. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
 </tr>
 <tr>
 <td><code>src/forward.ts</code></td>

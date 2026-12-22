@@ -1,5 +1,6 @@
 // Hand-off: one pirate passes a pillage (battles, greedies, crew status, who's been paid, pay rules
-// and the Crew tab's list) to the pirate taking over, as a code they send each other. No server, no chat.
+// and the Crew tab's list) to the pirate taking over, as a code. The Worker keeps it for 24 hours
+// and gives back a short one (BRN-XXXX-XXXX) to send. No chat.
 import { parseRules, type PayRules, type Pillage } from "./pillage";
 import type { CrewSnapshot } from "./crew";
 
@@ -28,7 +29,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await out.arrayBuffer());
 }
 
-/** The code to send: "IVT1-" and the hand-off, compressed. */
+/** What the short code stands for: "IVT1-" and the hand-off, compressed. */
 export async function makeHandoffCode(h: Omit<Handoff, "v">): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify({ v: 1, ...h }));
   return PREFIX + b64url(await pipe(json, new CompressionStream("deflate-raw")));
@@ -37,7 +38,7 @@ export async function makeHandoffCode(h: Omit<Handoff, "v">): Promise<string> {
 /** Reads a pasted code, checking every part. Throws a plain-language error if it isn't right. */
 export async function readHandoffCode(code: string): Promise<Handoff> {
   const text = code.trim().replace(/\s+/g, "");
-  if (!text.startsWith(PREFIX)) throw new Error("That isn't a hand-off code (they start with IVT1-).");
+  if (!text.startsWith(PREFIX)) throw new Error("That isn't a hand-off code (they look like BRN-K7Q2-M9XD).");
   if (text.length > 60_000) throw new Error("That code is too long.");
   let h: Handoff;
   try {

@@ -28,7 +28,7 @@ export async function handleHandoff(request: Request, env: ModEnv, id: string | 
     const s = await requestSession(request, env.SESSION_SECRET);
     if (!s || s.kind !== "app") return json({ error: "Sign in with Discord to get a short code." }, 401);
     const text = await request.text();
-    if (text.length > MAX_BYTES) return json({ error: "That pillage is too big for a short code. Use the long code instead." }, 413);
+    if (text.length > MAX_BYTES) return json({ error: "That pillage is too big to hand off." }, 413);
     let code = "";
     try { code = String((JSON.parse(text) as { code?: unknown }).code ?? ""); } catch { /* checked below */ }
     if (!code.startsWith("IVT1-")) return json({ error: "That isn't a hand-off code." }, 400);
