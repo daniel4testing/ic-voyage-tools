@@ -38,7 +38,7 @@ Automatic pay also:
 
 **Paying by hand.** While you're gunning, your mouse keeps moving, so automatic pay may wait until you stop. To pay yourself instead, open **Pay by hand: copy each /pay** on the pay card: each gunner still owed has their `/pay` ready to copy. Paste it in the game's chat and press Enter. As soon as the game says "Success", that gunner is counted as paid for the segment, and Barnacle never pays them again.
 
-**Pay report.** Under **This hunt**, **Post pay report** sends what each gunner has been paid so far to vessel chat (for example "Gunner pay so far (6 segments): Nornirishh 30,000, Deathtoplums 30,000, total 60,000 PoE"); **Copy report** copies it instead. It counts payments the game confirmed, by Barnacle or by hand.
+**Pay report.** Under **This hunt**, **Post pay report** sends what each gunner has been paid so far to vessel chat (for example "Gunner pay so far (6 segments): Nornirishh 30,000, Deathtoplums 30,000, total 60,000 PoE"); **Copy report** copies it instead, one chat line at a time when there are many gunners: the first line is copied, and the others appear below with their own **Copy**. It counts payments the game confirmed, by Barnacle or by hand.
 
 ## When the hunt ends
 

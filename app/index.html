@@ -345,7 +345,11 @@
       <h2 data-icon="hourglass">This hunt</h2>
       <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
       <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
-      <p id="hunt-report-status" class="quiet small"></p>
+      <p id="hunt-report-status" class="quiet small" role="status"></p>
+      <div id="hunt-lines" class="greedy-lines" hidden>
+        <p class="greedy-lines-head"><span id="hunt-lines-title"></span> <button id="hunt-lines-hide" class="link" type="button">Hide</button></p>
+        <ol id="hunt-lines-list"></ol>
+      </div>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
