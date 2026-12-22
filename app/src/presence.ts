@@ -14,14 +14,21 @@ export interface PresenceNow {
   hunt: { startedAt: number | null; segment: number } | null;
   /** Blockades being played on your ocean, if any: when they began (0 if not known), and how many. */
   blockade: { start: number; count: number } | null;
-  santa: boolean;
 }
 
 export interface Activity {
   details: string | null;
   state: string | null;
   start: number | null; // seconds since 1970; Discord counts up from it
-  picture: "calm" | "santa" | "cannon";
+  slot: "usual" | "blockade"; // which Barney; the site picks the picture (the admin page's schedule)
+  stamp: string;              // this PC's date and time, in the picture's address: a new one makes Discord look again
+}
+
+/** "2026-12-25-1405", to the last 5 minutes (the native side makes it hourly, except in betas). */
+export function pictureStamp(at: number): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(Math.floor(d.getMinutes() / 5) * 5)}`;
 }
 
 /** A time from the game's log as a moment: the last time the clock showed it (yesterday's, just after midnight). */
@@ -43,21 +50,21 @@ function battleText(won: number, lost: number): string | null {
 
 /** What to show on Discord now. A hunt or pillage you're on comes before a blockade that's only being watched. */
 export function presenceFor(level: PresenceLevel, now: PresenceNow, at: number): Activity {
-  const calm = now.santa ? "santa" : "calm";
-  if (level === "name") return { details: null, state: null, start: null, picture: calm };
+  const usual = { slot: "usual", stamp: pictureStamp(at) } as const;
+  if (level === "name") return { details: null, state: null, start: null, ...usual };
   const all = level === "all";
   const on = all && now.ocean ? ` on ${now.ocean}` : "";
   const secs = (ms: number | null) => (all && ms ? Math.floor(ms / 1000) : null);
   if (now.hunt) {
-    return { details: `SMH${on}`, state: all ? `Segment ${now.hunt.segment}` : null, start: secs(now.hunt.startedAt), picture: calm };
+    return { details: `SMH${on}`, state: all ? `Segment ${now.hunt.segment}` : null, start: secs(now.hunt.startedAt), ...usual };
   }
   if (now.pillage) {
     const p = now.pillage;
-    return { details: `Pillaging${on}`, state: all ? battleText(p.won, p.lost) : null, start: secs(lastTimeAt(p.startedAt, at)), picture: calm };
+    return { details: `Pillaging${on}`, state: all ? battleText(p.won, p.lost) : null, start: secs(lastTimeAt(p.startedAt, at)), ...usual };
   }
   if (now.blockade) {
     const many = now.blockade.count > 1;
-    return { details: many ? "Watching blockades" : "Watching a blockade", state: all ? now.ocean : null, start: secs(now.blockade.start), picture: "cannon" };
+    return { details: many ? "Watching blockades" : "Watching a blockade", state: all ? now.ocean : null, start: secs(now.blockade.start), slot: "blockade", stamp: usual.stamp };
   }
-  return { details: null, state: null, start: null, picture: calm };
+  return { details: null, state: null, start: null, ...usual };
 }

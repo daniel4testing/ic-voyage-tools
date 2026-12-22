@@ -16,7 +16,7 @@ import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parse
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
-import { inSantaSeason, startSantaHat } from "./santa-hat";
+import { startSantaHat } from "./santa-hat";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { $, el, load, save } from "./util";
@@ -3003,7 +3003,6 @@ function updatePresence() {
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
     blockade: playing.length ? { start: Math.min(...playing.map((b) => b.start)), count: playing.length } : null,
-    santa: inSantaSeason(),
   }, now);
   const text = JSON.stringify(activity);
   if (text === presenceSent) return;

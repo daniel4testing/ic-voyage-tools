@@ -835,9 +835,7 @@ mod win {
 /// What to show on the player's Discord profile (see discord.rs).
 #[tauri::command]
 fn set_discord_activity(sender: tauri::State<DiscordSender>, activity: discord::Activity) -> Result<(), String> {
-    if !activity.is_valid() {
-        return Err("Not a valid activity.".into());
-    }
+    let activity = activity.checked(discord::IS_BETA).ok_or("Not a valid activity.")?;
     let mut sender = sender.0.lock().map_err(|e| e.to_string())?;
     let tx = sender.get_or_insert_with(|| {
         let (tx, rx) = std::sync::mpsc::channel();

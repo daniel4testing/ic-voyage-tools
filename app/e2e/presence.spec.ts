@@ -44,6 +44,6 @@ test("a blockade being played shows the cannon, without its island or flags", as
     teams: [{ teamId: 1, name: "Just Good Business", role: "attacker", roundsWon: 0, points: 5 }, { teamId: 2, name: "United Armada", role: "defender", roundsWon: 0, points: 3 }] }] });
   await open(page, { blockades: { emerald: json } });
   await pick(page, "all");
-  await expect.poll(() => last(page), { timeout: 20_000 }).toMatchObject({ details: "Watching a blockade", state: "Emerald", picture: "cannon", start: Math.floor((now - 600_000) / 1000) });
+  await expect.poll(() => last(page), { timeout: 20_000 }).toMatchObject({ details: "Watching a blockade", state: "Emerald", slot: "blockade", start: Math.floor((now - 600_000) / 1000) });
   expect(JSON.stringify(await sent(page))).not.toMatch(/Kasidim|Business|Armada/);
 });
