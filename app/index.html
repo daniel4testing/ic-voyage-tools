@@ -218,7 +218,11 @@
         <button id="greedy-post-btn" class="secondary" title="Post the greedy total for the whole pillage to vessel chat">Post pillage total</button>
         <button id="greedy-total-copy" class="secondary" aria-label="Copy the greedy total">Copy</button>
       </div>
-      <p id="greedy-post-status" class="quiet small"></p>
+      <p id="greedy-post-status" class="quiet small" role="status"></p>
+      <div id="greedy-lines" class="greedy-lines" hidden>
+        <p class="greedy-lines-head"><span id="greedy-lines-title"></span> <button id="greedy-lines-hide" class="link" type="button">Hide</button></p>
+        <ol id="greedy-lines-list"></ol>
+      </div>
 
       <details id="rules" class="rules">
         <summary>Pay rules <button class="qhelp" data-help="pillage#pay-rules" aria-label="Help: pay rules" title="How does this work?"></button></summary>

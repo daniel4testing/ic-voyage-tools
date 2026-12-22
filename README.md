@@ -1,5 +1,7 @@
 # Barnacle
 
+A free Windows app for **Puzzle Pirates** (YPP): blocklist warnings, greedy pay, a damage counter and sea monster hunt tools, beside your game window. Website: **[barnacle.here](https://barnacle.here)**. Used QuarterMaster (QM) before? See [what Barnacle does instead](https://barnacle.here/quartermaster).
+
 YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).

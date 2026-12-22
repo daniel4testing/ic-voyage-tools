@@ -707,6 +707,13 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 .greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.4rem; }
 .greedy-actions button { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #greedy-post-status { margin: 0.35rem 0 0; min-height: 1em; }
+/* A list too long for one chat line: every line with its own Copy button. */
+.greedy-lines { margin-top: 0.4rem; font-size: 0.85rem; }
+.greedy-lines-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin: 0; font-weight: 700; }
+.greedy-lines ol { list-style: none; margin: 0.2rem 0 0; padding: 0; }
+.greedy-lines li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--line, #2b4a5a); }
+.greedy-lines li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.greedy-lines li button { flex: none; margin: 0; min-width: 4.8rem; }
 
 /* 1.6.0: shared lists' fair-use line and the report box */
 .fair-use .link { padding: 0; font-size: inherit; }

@@ -9,6 +9,10 @@ const DISCORD = "https://discord.gg/Ae5wU2MKzx";
 const HELP_HOME = "https://helpme.barnacle.here";
 const COFFEE = "https://buymeacoffee.com/barnacledev";
 
+/** What Google shows for the front page: the words players search for (Puzzle Pirates, YPP, tools) */
+export const FRONT_TITLE = "Barnacle: free Puzzle Pirates (YPP) tools for Windows";
+export const FRONT_DESCRIPTION = "Barnacle is a free Windows app that sits beside Puzzle Pirates: blocklist warnings, greedy pay, a damage counter and a sea monster hunt clock.";
+
 const FEATURES = [
   { img: "app-warnings", h: 865, alt: "The Warnings tab: two blocklisted pirates flagged as they board", title: "Know who's coming aboard",
     text: "Keep your own blocklist, share it with people you trust, or join theirs. Barnacle warns you the moment a listed pirate applies for the job or boards, with a Plank now button.",
@@ -34,15 +38,15 @@ const STEPS = [
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The front page. `barney` is the master SVG's markup. */
-export function frontPage(barney, small = "", coffee = "") {
+export function frontPage(barney, small = "", coffee = "", tags = "") {
   const art = barney.replace(/<!--[\s\S]*?-->/g, "").replace(/ style="[^"]*"/g, "").replace("<svg ", '<svg class="barney" role="img" aria-label="Barney the barnacle" ');
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barnacle · free voyage tools for Puzzle Pirates</title>
-<meta name="description" content="Barnacle is a free Windows app that sits beside Puzzle Pirates: blocklist warnings, greedy pay, a damage counter and sea monster hunt clock.">
+<title>${esc(FRONT_TITLE)}</title>
+${tags}
 <link rel="stylesheet" href="/help.css">
 <link rel="stylesheet" href="/front.css">
 </head>
@@ -55,7 +59,7 @@ export function frontPage(barney, small = "", coffee = "") {
     <h1>Barnacle</h1>
     <p class="lead">A small Windows app that sits beside your game window and takes care of the busywork on pillages and sea monster hunts: blocklist warnings, greedy pay, a damage counter and the hunt clock.</p>
     <p class="cta"><a class="button" href="${STORE}">Get it from the Microsoft Store</a><a class="button ghost" href="${DOWNLOAD}">Download for Windows</a></p>
-    <p class="small">Windows 10 and 11 · free · no account needed · <a href="/install">install help</a></p>
+    <p class="small">Windows 10 and 11 · free · no account needed · <a href="/download">what's new</a> · <a href="/install">install help</a></p>
   </div>
   <div class="hero-art">${art}</div>
 </section>
@@ -72,7 +76,8 @@ ${FEATURES.map((f) => `  <article class="feature">
   <ul>
     <li><a href="/crew"><b>Crew</b></a>: who's aboard, jobbers and applicants, and their Yoweb standings in the puzzles you pick.</li>
     <li><a href="/discord-dms"><b>Discord DMs</b></a> (optional): tells and alerts sent to you while you're puzzling or away.</li>
-    <li><a href="/pillage"><b>Hand-off</b></a>: pass a running pillage to another officer with a short code.</li>
+    <li><a href="/pillage"><b>Hand-off</b></a>: pass a running pillage to another pirate with a short code.</li>
+    <li><a href="/quartermaster"><b>Used QuarterMaster (QM)?</b></a> See which of its jobs Barnacle does today.</li>
     <li><a href="/roadmap"><b>What's next</b></a>: Kraken Hunt and an Evade mode, planned for 2.0.</li>
   </ul>
 </section>
