@@ -79,4 +79,24 @@ When the booty is divided, a **Pillage summary** appears (battles, plunder, gree
 
 It's posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
 
-**History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets. From 1.8, Barnacle also saves each run's details on your PC (battles, your own cuts, who was aboard) for a fuller history page that's coming later. **Clear history** erases those too.
+**History** (top of the tab) keeps finished pillages and hunts, with this week's numbers and **Copy as a table** for spreadsheets. **Clear history** erases all of it, the full history too.
+
+## Kraken's blood and the route
+
+Under the battles, **Kraken's blood?** asks about the last battle you won: the chat log never says it, so tap **Yes** or **No**. **Route** takes a name of your own, a start island and a finish island. Type a few letters and pick the island from the list. Both are optional, and you can add or change them later.
+
+## Full history
+
+**Open full history** (in History) opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
+
+- **PoE per pirate** is your own cut after each battle, as the game wrote it. The division is added to your PoE for the pillage.
+- Choose **7 days**, **30 days** or **All**, one route or one ship. The totals, the best battles and the groups by route and ship follow your choice.
+- Click a date to open a pillage: each battle, Kraken's blood, who navigated, notes, the route and who was aboard.
+
+**Your own runs and jobbing.** Whoever divides the booty ran the pillage. Yours are under **My runs**. When someone else divided it, it's under **Jobbing** with their name, and never counts in your totals. If Barnacle didn't see the division, it asks **Who ran this one?** and leaves the run out of the totals until you answer.
+
+**Edit** changes anything that's wrong. The game's own number is kept, and **Put back** brings it back. A run with a changed number is marked **Some numbers edited**, or **Manually edited** when every number was changed. Names, routes, Kraken's blood and notes never add a mark.
+
+**Delete** takes out one run, or several with **Select**. **Undo** shows right after, and **Recently deleted** keeps them for 30 days.
+
+**Past runs.** **Add past runs from my chat log** (in History) reads your whole chat log once and adds the pillages and Atlantis runs it finds. Only runs whose booty division is in the log are added, and none is added twice.

@@ -3,7 +3,7 @@
 // worker that ends right after.
 import { askSummary, historyWorker } from "./history-ask";
 import type { Summary } from "./history-calc";
-import { HISTORY_CHANNEL, HISTORY_WHO, editRun, historyChanged } from "./run-db";
+import { HISTORY_CHANNEL, HISTORY_KIND, HISTORY_WHO, editRun, historyChanged } from "./run-db";
 import { BOXES, type Booty, type EditPatch } from "./run-edits";
 import { readNumber } from "./history-edit";
 import { copiedPicture, pastedPicture, readBooty } from "./booty-read";
@@ -184,7 +184,8 @@ export function setupExtras(host: ExtrasHost) {
   }
   new BroadcastChannel(HISTORY_CHANNEL).onmessage = () => refresh();
 
-  $("history-full").addEventListener("click", () => {
+  for (const b of document.querySelectorAll<HTMLElement>("[data-full-history]")) b.addEventListener("click", () => {
+    localStorage.setItem(HISTORY_KIND, b.dataset.fullHistory!);
     localStorage.setItem(HISTORY_WHO, host.who());
     historyChanged(); // already open, perhaps for another pirate
     void host.openWindow().catch((e) => host.error("history window", String(e)));

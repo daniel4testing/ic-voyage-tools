@@ -177,7 +177,7 @@
         <div class="head-q history-head"><h2 data-icon="scroll">This week</h2><button class="qhelp" data-help="pillage#after-the-pillage" aria-label="Help: history" title="How does this work?"></button></div>
         <div id="history-stats" class="stats"></div>
         <p id="history-best" class="summary"></p>
-        <button id="history-full" class="primary">Open full history</button>
+        <button id="history-full" class="primary" data-full-history="pillage">Open full history</button>
         <ol id="history-list" class="hist"></ol>
         <p id="history-empty" class="quiet">Finished pillages and hunts show up here.</p>
         <div class="row"><button id="history-copy" class="secondary small-btn">Copy as a table</button><button id="history-clear" class="secondary small-btn danger">Clear history</button></div>
@@ -385,6 +385,7 @@
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
+      <p><button class="secondary small-btn" data-full-history="atlantis">Your past Atlantis runs</button></p>
     </section>
 
     <!-- Kraken (SMH mode, 1.8): entry clock, who brought what, bombing timer, run summary (krakentab.ts) -->
@@ -469,6 +470,7 @@
         <ol id="kr-lines-list"></ol>
       </div>
       <div class="actions"><button id="kr-end" class="secondary small-btn danger" type="button" hidden>End this run</button></div>
+      <p><button class="secondary small-btn" data-full-history="kraken">Your past kraken runs</button></p>
     </section>
 
     <!-- Damage -->

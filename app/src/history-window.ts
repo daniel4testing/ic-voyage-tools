@@ -5,7 +5,7 @@ import { historyWorker } from "./history-ask";
 import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type PillageGroup } from "./history-calc";
 import { editForm, readNumber } from "./history-edit";
 import { bars, button, clock, dash, day, hm, headRow, num, plural, quiet, section, short, shipPic, shortDay, table, tagFor, td } from "./history-look";
-import { HISTORY_CHANNEL, HISTORY_WHO } from "./run-db";
+import { HISTORY_CHANNEL, HISTORY_KIND, HISTORY_WHO } from "./run-db";
 import { BOXES, shipName, type EditPatch, type Shown, type ShownAtlantis, type ShownKraken, type ShownPillage } from "./run-edits";
 import { rememberRoute, routeFields, savedRoutes } from "./suggest";
 import { shortIsland } from "./islands";
@@ -60,9 +60,9 @@ document.addEventListener("paste", (e) => {
   const picture = pastedPicture(e);
   if (picture && readPicture && asking?.what === "booty") { e.preventDefault(); void readPicture(picture); }
 });
-function small(parts: Node[], save: () => void, word = "Save"): HTMLElement {
+function small(parts: Node[], save: () => void | false, word = "Save"): HTMLElement {
   const f = el("form", { className: "small-form" }, ...parts, el("button", { type: "submit", className: "secondary small-btn", textContent: word }), button("Cancel", "link", () => { asking = null; void render(); }));
-  f.addEventListener("submit", (e) => { e.preventDefault(); asking = null; save(); });
+  f.addEventListener("submit", (e) => { e.preventDefault(); const was = asking; asking = null; if (save() === false) asking = was; });
   f.addEventListener("keydown", (e) => { if (e.key === "Escape") { asking = null; void render(); } });
   setTimeout(() => f.querySelector("input")?.focus());
   return f;
@@ -224,9 +224,14 @@ function atlantisDetails(r: ShownAtlantis): HTMLElement[] {
   let booty: HTMLElement;
   if (isAsking(r.id, "booty")) {
     const f = [...BOXES.map((k) => [k, BOX_NAMES[k], b?.[k]] as const), ["poe", "PoE in the booty", b?.poe] as const].map(([k, name, v]) => ({ k, name, input: el("input", { type: "text", inputMode: "numeric", value: v === null || v === undefined ? "" : num(v) }) }));
-    booty = small(f.map((x) => el("label", {}, x.name, x.input)), () => void edit(r.id, { booty: Object.fromEntries(f.map((x) => [x.k, readNumber(x.input.value) ?? null])) as unknown as NonNullable<ShownAtlantis["booty"]> }));
+    const said = el("span", { className: "quiet" });
+    booty = small(f.map((x) => el("label", {}, x.name, x.input)), () => {
+      const bad = f.find((x) => readNumber(x.input.value) === undefined);
+      if (bad) { said.textContent = "Use numbers only here."; bad.input.focus(); return false; }
+      void edit(r.id, { booty: Object.fromEntries(f.map((x) => [x.k, readNumber(x.input.value)])) as unknown as NonNullable<ShownAtlantis["booty"]> });
+    });
     booty.classList.add("booty-form");
-    const said = el("span", { className: "quiet" }), paste = el("button", { type: "button", className: "link", textContent: "Paste a screenshot" });
+    const paste = el("button", { type: "button", className: "link", textContent: "Paste a screenshot" });
     said.setAttribute("role", "status");
     readPicture = async (picture) => {
       said.textContent = "Reading the picture. This takes a few seconds.";
@@ -314,6 +319,7 @@ function draw() {
 
 let drawing = 0;
 async function render() {
+  if (stale && !form && !asking) return void reload(); // what was saved while a form was open
   const mine = ++drawing;
   try {
     const a = await ask({ ask: "view", filter: { ...filter } });
@@ -326,7 +332,11 @@ const broken = (e: unknown) => { $("list").replaceChildren(el("p", { className: 
 
 async function reload() {
   const next = localStorage.getItem(HISTORY_WHO) ?? "default";
-  if (next !== who) { opened = null; form = null; asking = null; picked = null; filter.route = filter.ship = null; filter.rows = PAGE; filter.deleted = false; }
+  const kind = localStorage.getItem(HISTORY_KIND) as HistoryFilter["kind"] | null;
+  localStorage.removeItem(HISTORY_KIND); // only for the click that set it
+  const other = !!kind && Object.hasOwn(WORDS, kind) && kind !== filter.kind && !form && !asking;
+  if (other) filter.kind = kind;
+  if (next !== who || other) { opened = null; form = null; asking = null; picked = null; filter.route = filter.ship = null; filter.rows = PAGE; filter.deleted = false; }
   else if (form || asking) { stale = true; return; } // never wipe what's being typed
   stale = false;
   who = next;

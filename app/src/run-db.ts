@@ -79,3 +79,5 @@ export const HISTORY_CHANNEL = "barnacle-history";
 export function historyChanged() { const c = new BroadcastChannel(HISTORY_CHANNEL); c.postMessage(1); c.close(); }
 /** Whose history the window shows; the main window sets it before opening the window. */
 export const HISTORY_WHO = "ivt_history_window";
+/** Which kind it opens on, when opened from a hunt's tab. */
+export const HISTORY_KIND = "ivt_history_kind";
