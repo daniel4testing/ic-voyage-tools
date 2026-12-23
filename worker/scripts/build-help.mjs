@@ -10,6 +10,7 @@
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
+import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -225,6 +226,15 @@ export function buildSite() {
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
   // 1.6.0: the front page and its pictures
   for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
+  // 2.0: the pictures a pirate page can have (the server and the app's preview use these same files): Barney's approved
+  // drawings and the app's own icons as they are, and the six ships
+  const svg = (s) => (s.includes("xmlns=") ? s : s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+  const barneys = { calm: readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), cheer: FACES.BARNEY_CHEER, coin: FACES.BARNEY_COIN, cannon: FACES.BARNEY_WAR_CANNON, sleepy: FACES.BARNEY_SLEEPY, sad: FACES.BARNEY_SAD, grumpy: FACES.BARNEY_COFFEE_GRUMPY, hungry: FACES.BARNEY_COFFEE_HUNGRY };
+  for (const [id, face] of Object.entries(barneys)) files[`img/pirate/${id}.svg`] = svg(face);
+  const icons = readFileSync(resolve(DOCS, "../app/src/icons.css"), "utf8");
+  for (const [id, icon] of Object.entries({ skull: "skull", pirate: "pirate", anchorlight: "anchorlight", compass: "compass", chest: "chest", coins: "coin", kraken: "kraken", keg: "keg", flag: "flag", bottle: "bottle" }))
+    files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
+  for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
   files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)

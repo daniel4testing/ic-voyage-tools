@@ -1,4 +1,5 @@
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
+import { handlePages, handlePiratePage } from "./pages";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
@@ -256,6 +257,11 @@ async function route(request: Request, env: Env): Promise<Response> {
       const barney = await handleBarney(request, env.DB, env.ASSETS);
       if (barney) return barney;
     }
+    // 2.0: pirate pages, barnacle.here/<ocean>/<pirate>
+    if (url.hostname === "barnacle.here") {
+      const page = await handlePiratePage(request, env.DB);
+      if (page) return page;
+    }
     return handleHelp(request, env.ASSETS);
   }
   // 1.6.0: accounts banned under the terms of use get no online features. 1.7: nor do sign-ins ended with
@@ -266,6 +272,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     await cleanupIfDue(env.DB, Math.floor(Date.now() / 1000)); // at most once a day; never fails the request
   }
   if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
+  if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
   if (handoffGet) return handleHandoff(request, env, handoffGet[1]);
