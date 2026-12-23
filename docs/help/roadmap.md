@@ -7,6 +7,7 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 | What | Where in the app | Status |
 |---|---|---|
 | **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis: the entry clock, who brought what, and the bombing timer | In testing |
+| **Your game mute list, anywhere** | Warnings tab: copy the pirates you've muted in the game into a blocklist, or move them to another PC with a file | In testing |
 
 ## Then: 2.0
 
@@ -34,7 +35,7 @@ Ideas players have suggested that Barnacle can't do well, and why. If something 
 | Idea | Why not |
 |---|---|
 | **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log does say when a brigand is eliminated, but a greedy line only names the enemy ship, not which brigand was hit, so the two can't be matched up. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
-| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank` and `/vessel`, as the game's rules for helper tools allow. |
+| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank`, `/mute` and `/vessel`, as the game's rules for helper tools allow. |
 | **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
 
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).

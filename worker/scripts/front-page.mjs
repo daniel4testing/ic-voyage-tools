@@ -92,7 +92,7 @@ ${STEPS.map(([t, d, l, m]) => `    <li><b>${esc(t)}</b><span>${esc(d)}</span><a 
 
 <section class="fair">
   <h2>Plays fair</h2>
-  <p>Barnacle reads the game's own log files on your PC. It never hires anyone with /job, and the only commands it ever types are <code>/pay</code>, <code>/plank</code> and <code>/vessel</code>, only with the game in front and you at the keyboard. Your chat log never leaves your PC. Read <a href="/security">what it can and can't do</a>, the <a href="/privacy">privacy notes</a> and the <a href="/terms">terms</a>.</p>
+  <p>Barnacle reads the game's own log files on your PC. It never hires anyone with /job, and the only commands it ever types are <code>/pay</code>, <code>/plank</code>, <code>/mute</code> and <code>/vessel</code>, only with the game in front and you at the keyboard. Your chat log never leaves your PC. Read <a href="/security">what it can and can't do</a>, the <a href="/privacy">privacy notes</a> and the <a href="/terms">terms</a>.</p>
 </section>
 
 <section class="coffee">

@@ -131,6 +131,7 @@
           <button id="lists-manage-btn" class="secondary small-btn">Manage lists</button>
           <button id="lists-join-btn" class="secondary small-btn">Join a list</button>
         </div>
+        <button id="mute-panel-btn" class="link small mute-open">Import or export your game mute list</button>
         <div id="join-row" class="join-row" hidden>
           <input id="join-link" type="text" placeholder="Paste the invitation link" autocomplete="off" spellcheck="false">
           <button id="join-go" class="primary">Join</button>
@@ -150,6 +151,39 @@
         <div id="lm-share" class="lm-share"></div>
         <table class="grid lm-entries"><thead><tr><th>Pirate</th><th>Reason</th><th></th></tr></thead><tbody id="lm-rows"></tbody></table>
         <p id="lm-empty" class="quiet small" hidden>No pirates on this list yet.</p>
+      </section>
+      <!-- 1.8: the game's own mute list, into a blocklist or to another PC (mutepanel.ts) -->
+      <section id="mute-panel" class="panel mute-panel" hidden>
+        <div class="lists-head"><div class="head-q"><h1 data-icon="flag">Game mute list</h1><button class="qhelp" data-help="warnings#the-games-mute-list" aria-label="Help: the game's mute list" title="How does this work?"></button></div><button id="mu-close" class="link small">Close</button></div>
+        <p class="hint keep">The game keeps the pirates you've muted on this PC only. Add them to a blocklist, or save them as a file and open it on another PC.</p>
+        <div class="row mu-start">
+          <button id="mu-read" class="secondary small-btn">Get it from the game</button>
+          <button id="mu-open" class="secondary small-btn">Open a file</button>
+        </div>
+        <div id="mu-found" hidden>
+          <label class="mu-field"><span id="mu-source"></span> <select id="mu-which"></select></label>
+          <ul id="mu-names" class="mu-names" aria-label="Pirates on the mute list"></ul>
+          <div class="mu-ticks"><span id="mu-count" class="quiet small"></span><button id="mu-all" class="link small">Untick all</button></div>
+          <div class="mu-step">
+            <b>Add to a blocklist</b>
+            <label id="mu-target-row" class="mu-field">List <select id="mu-target"></select></label>
+            <label class="mu-field">Reason <input id="mu-reason" type="text" maxlength="200" autocomplete="off"></label>
+            <button id="mu-add" class="primary"></button>
+            <p id="mu-add-note" class="hint keep"></p>
+          </div>
+          <div id="mu-save-box" class="mu-step">
+            <b>Take it to another PC</b>
+            <button id="mu-save" class="secondary">Save as a file</button>
+            <p class="hint keep">Only the oceans and pirate names go in the file.</p>
+          </div>
+          <div id="mu-mute-box" class="mu-step">
+            <b>Mute them in the game on this PC</b>
+            <button id="mu-mute" class="secondary"></button>
+            <button id="mu-stop" class="secondary" hidden>Stop</button>
+            <p id="mu-mute-note" class="hint keep"></p>
+          </div>
+        </div>
+        <p id="mu-msg" class="hint keep" role="status"></p>
       </section>
       <p id="setup-hint" class="summary warn" hidden></p>
       <div id="blockade-card" class="coffee-card blockade-card" role="status" hidden>

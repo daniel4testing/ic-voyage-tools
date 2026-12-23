@@ -179,6 +179,9 @@ export async function fakeNative(page: Page, world: World) {
             if (what === "leave") { l.joined = false; return reply(200, { ok: true }); }
             return reply(404, { error: "Not found." });
           }
+          case "read_mute_lists": return g.__muteLists ?? []; // 1.8: the game's mute list on this PC
+          case "open_mute_file": return g.__muteFile ?? null; // the file the person opens
+          case "save_mute_file": return g.__saveAs ?? null; // the name they save it under
           case "fetch_blocklist":
             return { status: 200, etag: `"${g.__blocklist.length}-${JSON.stringify(g.__blocklist).length}"`, refreshed_token: null,
               body: JSON.stringify({ viewer: "Tester", entries: g.__blocklist }) };
