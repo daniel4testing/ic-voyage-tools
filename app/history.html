@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barnacle - History</title>
+  <link rel="stylesheet" href="/src/styles.css">
+  <link rel="stylesheet" href="/src/look.css">
+  <link rel="stylesheet" href="/src/history-window.css">
+</head>
+<body class="history-window">
+  <main class="hw">
+    <header class="hh"><h1>Pillage history<small id="whose"></small></h1></header>
+    <div class="hf">
+      <div class="seg"><button data-days="7">7 days</button><button data-days="30" class="on">30 days</button><button data-days="">All</button></div>
+      <select id="ship" aria-label="Ship"></select><select id="route" aria-label="Route"></select>
+    </div>
+    <div class="hk" id="kpis"></div>
+    <section class="hp"><h2 id="chart-title">PoE plundered an hour</h2><div id="chart"></div></section>
+    <section class="hp"><h2>Pillages</h2>
+      <p id="nothing" class="quiet" hidden>No pillages here yet.</p>
+      <table class="grid"><thead><tr><th>Date</th><th>Route</th><th>Ship</th><th class="num">Length</th><th class="num">Won</th><th class="num">Plunder</th><th class="num">PoE an hour</th><th class="num">Greedies</th><th class="num">KB</th></tr></thead><tbody id="rows"></tbody></table>
+      <button id="more" class="secondary small-btn" hidden></button></section>
+    <div class="two">
+      <div class="stack"><section class="hp"><h2>By ship</h2><div id="by-ship"></div></section><section class="hp"><h2>By day</h2><div id="by-day"></div></section></div>
+      <section class="hp"><h2>Pirates who sailed with you</h2><div id="mates"></div></section>
+    </div>
+  </main>
+  <script type="module" src="/src/history-window.ts"></script>
+</body>
+</html>
