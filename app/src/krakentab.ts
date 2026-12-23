@@ -242,6 +242,8 @@ export function setupKraken(host: KrakenHost) {
   function renderBomb() {
     const v = bomb && bombView(bomb, turns.get(bomb.pirate) ?? [], Date.now());
     if (v && bomb!.up) v.late = true;
+    // Five turns and the game hasn't said the head is back: another keg hit it, in a turn with no tentacles to show it
+    const still = !!v && v.late && v.synced && bomb!.auto && !bomb!.up;
     const kit = kits.get(me() ?? "") === "powderboat";
     const keys = host.shortcut();
     $("kr-bomb-on").hidden = $("kr-sank").hidden = !v;
@@ -250,8 +252,9 @@ export function setupKraken(host: KrakenHost) {
     $("kr-bomb-note").textContent = v ? `Head down since ${clock(bomb!.downAt)}` : kit ? "You have the powder boat" : keys ? `Ready · ${keys}` : "";
     $("kr-bomb").classList.toggle("on", !!v);
     if (!v || !bomb) return;
-    $("kr-bomb-left").textContent = v.late ? "Head up" : mmss(v.leftMs);
-    $("kr-bomb-phase").textContent = v.late ? "The head is back. The count starts again when the next keg sinks it."
+    $("kr-bomb-left").textContent = still ? "Still down" : v.late ? "Head up" : mmss(v.leftMs);
+    $("kr-bomb-phase").textContent = still ? "The head isn't back yet: another keg must have hit it. Barnacle shows when it rises."
+      : v.late ? "The head is back. The count starts again when the next keg sinks it."
       : `left in turn ${v.turn} · ${v.synced ? "in step with the game's turns" : bomb.auto ? "timed from the game log" : "timed from your press"}`;
     for (const li of $("kr-turns").querySelectorAll("li")) {
       const n = Number(li.dataset.turn);

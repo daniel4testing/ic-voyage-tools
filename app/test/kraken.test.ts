@@ -221,6 +221,23 @@ describe("a real bombing run", () => {
     expect(bombView(b, turns, when(22, 48, 10))).toMatchObject({ turn: 5, late: false });
     expect(bombView(b, turns, up.t)).toMatchObject({ late: true });
   });
+  it("a second keg while the head is down starts the five turns over", () => {
+    const sinking = (t: string, n: number) => Array.from({ length: n }, (_, i) => L(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));
+    const turns = (...t: string[]) => t.map((x) => L(x, "Executing skirmish hands..."));
+    const lines = [...LOG.slice(0, 4),
+      ...turns("22:52:18:476"), ...sinking("22:52:23:966", 10), L("22:52:24:196", "Kraken head sinking."),
+      ...turns("22:52:38:518", "22:52:58:511", "22:53:18:460", "22:53:38:469"), ...sinking("22:53:45:283", 1), ...sinking("22:53:45:703", 1), // two tentacles, bombed elsewhere
+      ...turns("22:53:58:472"), ...sinking("22:54:03:350", 10),
+      ...turns("22:54:18:400", "22:54:38:400", "22:54:58:400", "22:55:18:400", "22:55:38:350"), L("22:55:38:483", "Kraken head surfacing.")];
+    const events = read("Pengybr", lines);
+    const downs = events.filter((e) => e.kind === "headdown").map((e) => e.t);
+    expect(downs.map((t) => Math.floor(t / 1000) * 1000)).toEqual([when(22, 52, 24), when(22, 54, 3)]);
+    const played = events.filter((e) => e.kind === "turn").map((e) => e.t);
+    expect(bombView(headDown(played, downs[1]), played, when(22, 55, 30))).toMatchObject({ turn: 5, late: false });
+    const run = newRun();
+    for (const e of events) applyKraken(run, e);
+    expect(runSummary(run, ["Pengybr"], when(22, 56, 0)).bombs).toBe(2);
+  });
   it("with two games open it's one bomb, and somebody else's keg isn't yours", () => {
     const run = newRun();
     const other = LOG.map((l) => l.replace("powderboat", "rowboat").replaceAll("Pengybr", "Silvestras").replace("22:46:45:429", "22:46:45:600"));

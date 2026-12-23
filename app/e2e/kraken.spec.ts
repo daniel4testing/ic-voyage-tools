@@ -206,3 +206,22 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await page.click("#kr-end"); await page.clock.runFor(1_000);
   await expect(page.locator("#kr-over-list")).toContainText("Heads you bombed2");
 });
+
+test("a keg while the head is down: the count starts over, or it says the head is still down", async ({ page }) => {
+  await openKraken(page, { ...one, files: { ...one.files, [GAME]: boat("Pengybr", 900, "powderboat") } });
+  const turn = () => log(page, GAME, "Executing skirmish hands...");
+  await log(page, GAME, ...OUT, "Executing skirmish hands..."); await page.clock.runFor(6_000);
+  await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(14_000);
+  for (let i = 0; i < 3; i++) { await turn(); await page.clock.runFor(20_000); }
+  await turn(); await page.clock.runFor(5_000);
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 5");
+  await log(page, GAME, ...[1, 2, 3, 4, 5, 6].map((n) => `Starting sink animation. [vesselId=${n}, sinkings=${n}]`));
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 1");
+  await page.clock.runFor(13_000);
+  for (let i = 0; i < 4; i++) { await turn(); await page.clock.runFor(20_000); }
+  await turn(); await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-bomb-left")).toHaveText("Still down");
+  await log(page, GAME, "Kraken head surfacing."); await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-bomb-left")).toHaveText("Head up");
+});

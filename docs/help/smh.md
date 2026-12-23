@@ -87,7 +87,9 @@ The count starts by itself when a keg sinks the head, because the game's own log
 | 4 | Guard tentacles come back: get out of the zone |
 | 5 | The head rises, and its wave sinks boats nearby |
 
-It starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
+A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
+
+The count starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 

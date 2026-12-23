@@ -13,6 +13,9 @@
 // - Going in with swabbies there's no lifeboats line: the first boat trip is the start.
 // - The game log says "Kraken head sinking." about 7 s after the turn whose keg did it, and "Kraken head surfacing."
 //   with the fifth turn after that one. Everyone out in a boat gets both lines, not only the bomber.
+// - A keg that hits while the head is still down starts the five turns over, with no line of its own. What shows it is
+//   every tentacle sinking in the same instant (10 of them then; a keg elsewhere sank one or two, each at its own
+//   moment). In turns 1 and 2 there are no tentacles, so there the only sign is that the head doesn't come back.
 import { chunk } from "./pillage";
 
 export const LOOTS = ["eggs", "pods", "ink", "other"] as const;
@@ -31,6 +34,9 @@ const SAME_LOAD_MS = 5_000;
 const NEAR_END_MS = 3_000;
 /** Wait this long before counting a docked boat, so the entry's end (or your sinking) has time to be read. */
 const SETTLE_MS = 5_000;
+/** This many sinking in the same instant is the head being hit again, not a keg among the tentacles. */
+const SWEEP = 4;
+export const HEAD_TURNS = 5;
 
 // ---------- Reading the logs ----------
 
@@ -122,6 +128,8 @@ export class GameLogReader {
   private inLair = false;
   private vessel = -1;
   private bomber = false;
+  private headDownAt = -Infinity;
+  private sinks = { t: 0, n: 0 };
   constructor(readonly pirate: string) {}
   read(line: string): KrakenEvent | null {
     const m = GAME_LINE.exec(line);
@@ -140,8 +148,14 @@ export class GameLogReader {
     }
     if (!this.inLair) return null;
     if (text === "Executing skirmish hands...") return { kind: "turn", t, pirate };
-    if (text === "Kraken head sinking.") return { kind: "headdown", t, pirate, mine: this.bomber };
-    if (text === "Kraken head surfacing.") return { kind: "headup", t, pirate };
+    if (text === "Kraken head sinking.") { this.headDownAt = t; return { kind: "headdown", t, pirate, mine: this.bomber }; }
+    if (text === "Kraken head surfacing.") { this.headDownAt = -Infinity; return { kind: "headup", t, pirate }; }
+    if (text.startsWith("Starting sink animation.")) {
+      this.sinks = { t, n: this.sinks.t === t ? this.sinks.n + 1 : 1 };
+      if (this.sinks.n !== SWEEP || t - this.headDownAt > (HEAD_TURNS + 1) * TURN_MS) return null;
+      this.headDownAt = t;
+      return { kind: "headdown", t, pirate, mine: this.bomber };
+    }
     if (text === "Player sinking.") return { kind: "sunk", t, pirate };
     if (/^Skirmish should finish\b/.test(text)) { this.inLair = false; return { kind: "home", t, pirate }; }
     return null;
@@ -427,7 +441,6 @@ export function parseBreakIn(text: string): number | null {
 
 // ---------- Bombing: five turns from head down to the wave ----------
 
-export const HEAD_TURNS = 5;
 export const BOMB_TEXT = {
   down: "Kraken down! Tentacles back in 2 turns.",
   3: "Tentacles are back. Head up in 2 turns.",
