@@ -16,7 +16,7 @@ on:
         default: ""
   push:
     branches: [claude/project-thread-4oc25e]
-    paths: [".github/workflows/build-mac.yml", ".github/mactest/**", "app/src-tauri/tauri.macos.conf.json"]
+    paths: [".github/workflows/build-mac.yml", "app/src-tauri/tauri.macos.conf.json"]
 
 concurrency:
   group: build-mac-${{ github.ref }}
@@ -28,7 +28,7 @@ permissions:
 jobs:
   # The Mac's web view is Safari's engine: the narrow layouts and the Mac version's own tests, in it
   layout:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
