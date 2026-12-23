@@ -120,20 +120,14 @@ await quit(app);
 const run = async (file, ...a) => { const r = await ps(file, ...a).catch((e) => e); console.log(r.stdout.trimEnd()); return r.stdout; };
 // Following the game, with many more moves: is it any slower with the history window open and busy?
 const docks = async (n) => psJson("dock.ps1", n);
-app = await launch("base"); await sleep(6000);
-console.log("dock base", JSON.stringify(sum(await docks(50))));
-await quit(app);
 app = await launch("test"); await sleep(6000);
-let { w } = await openHistory(app);
-let going = true;
-const busy = (async () => { for (let i = 0; going; i++) await w.evaluate(async (i) => { document.querySelectorAll("[data-days]")[i % 3].click(); await new Promise((r) => setTimeout(r, 60)); scrollTo(0, (i % 10) * 300); }, i); })();
-console.log("dock history busy", JSON.stringify(sum(await docks(50))));
-going = false; await busy;
-const c = await run("click.ps1"); if (/FAIL/.test(c) || !/PASS/.test(c)) bad++;
-// The X on Barnacle itself, with the history window open
-const t = Date.now();
-await ps("close.ps1", "Barnacle");
-while (alive(app.proc.pid) && Date.now() - t < 10_000) await sleep(50);
-check("Barnacle's X with history open closes both", !alive(app.proc.pid), `(${Date.now() - t} ms, including starting PowerShell)`);
+const o1 = await openHistory(app);
+const c = await run("switch.ps1"); if (/FAIL/.test(c) || !/PASS/.test(c)) bad++;
+await ps("close.ps1"); await sleep(2000);
+await app.page.evaluate(seedPillages, { count: 15000, who: WHO });
+const o2 = await openHistory(app);
+const all = await o2.w.evaluate(async () => { const t = performance.now(); document.querySelector('[data-days=""]').click(); while (Number(document.body.dataset.ready) < 20000) await new Promise((r) => setTimeout(r, 5)); return Math.round(performance.now() - t); });
+console.log("open", JSON.stringify({ first5000: o1.ms, first20000: o2.ms, showAll20000: all, memory20000: (await psJson("tree.ps1", app.proc.pid)).mb }));
+await quit(app);
 for (const o of others) o.kill();
 process.exit(bad ? 1 : 0);
