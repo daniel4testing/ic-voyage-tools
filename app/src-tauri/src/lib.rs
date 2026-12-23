@@ -655,16 +655,16 @@ async fn open_history_window(app: AppHandle) -> Result<(), String> {
     if HISTORY_OPENING.swap(true, Ordering::SeqCst) {
         return Ok(()); // already being created
     }
-    let result = build_history_window(&app);
+    let result = build_page_window(&app, "history", "history.html", "Barnacle - History");
     HISTORY_OPENING.store(false, Ordering::SeqCst);
     result
 }
 
 /// A normal window: never docked, never always on top, and it doesn't minimise with the game. It isn't in
 /// capabilities/default.json, so its page can't use any of Tauri's plugins.
-fn build_history_window(app: &AppHandle) -> Result<(), String> {
-    let w = tauri::WebviewWindowBuilder::new(app, "history", tauri::WebviewUrl::App("history.html".into()))
-        .title("Barnacle - History")
+fn build_page_window(app: &AppHandle, label: &str, page: &str, title: &str) -> Result<(), String> {
+    let w = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(page.into()))
+        .title(title)
         .inner_size(1180.0, 800.0)
         .min_inner_size(480.0, 400.0)
         .background_color(tauri::window::Color(0x14, 0x2f, 0x3d, 0xff)) // no white flash while the page loads
@@ -707,6 +707,37 @@ fn history_place(work: (i32, i32, i32, i32), main: (i32, i32), scale: f64) -> (i
     (from + (room - width) / 2, wy + (wh - frame - height) / 2, width, height)
 }
 
+/// Set while the Barnacle for Business window is being created, so a second one can never be started meanwhile.
+static BUSINESS_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// Opens Barnacle for Business (2.0), or brings the open one to the front. The same kind of window as the full history.
+#[tauri::command]
+async fn open_business_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("business") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    if BUSINESS_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    let result = build_page_window(&app, "business", "business.html", "Barnacle for Business");
+    BUSINESS_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+/// A picture of the game's window, for reading shoppe pages while the player has "Watch the game" switched on.
+/// Only the game's own window, only while it's the window being used and a key or the mouse was touched in the last two
+/// minutes, and only for the business window: anywhere else the answer is empty. The picture goes straight to that
+/// window's memory; nothing is written to disk. The answer is the width and height (4 bytes each) and then the pixels.
+#[tauri::command(async)]
+fn game_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, String> {
+    if window.label() != "business" || win::idle_seconds() > 120 {
+        return Ok(tauri::ipc::Response::new(Vec::new()));
+    }
+    Ok(tauri::ipc::Response::new(win::front_picture()?.unwrap_or_default()))
+}
+
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -719,7 +750,11 @@ mod win {
     use std::time::Duration;
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
-    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
+        SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -730,7 +765,7 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
-        GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        GWL_EXSTYLE, GW_HWNDPREV, PW_RENDERFULLCONTENT, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         SWP_NOZORDER, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
     };
 
@@ -787,6 +822,54 @@ mod win {
 
     pub fn front_client() -> Option<String> {
         unsafe { title_of(GetForegroundWindow()).filter(|t| t.starts_with(PREFIX)) }
+    }
+
+    /// The game's window as a picture, if the player is using it: width, height, then red, green, blue and alpha.
+    /// PrintWindow draws that one window, so nothing lying over it (or beside it) can end up in the picture.
+    pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if !title_of(hwnd).is_some_and(|t| t.starts_with(PREFIX)) || IsIconic(hwnd).as_bool() {
+                return Ok(None);
+            }
+            let mut r = RECT::default();
+            GetWindowRect(hwnd, &mut r).map_err(|e| e.to_string())?;
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            if !(200..=8000).contains(&w) || !(200..=8000).contains(&h) {
+                return Ok(None);
+            }
+            let screen = GetDC(None);
+            let dc = CreateCompatibleDC(screen);
+            let bitmap = CreateCompatibleBitmap(screen, w, h);
+            let before = SelectObject(dc, bitmap);
+            let drawn = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool();
+            SelectObject(dc, before);
+            let mut info = BITMAPINFO::default();
+            info.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h, // from the top down
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            };
+            let mut out = vec![0u8; 8 + (w * h * 4) as usize];
+            let lines = if drawn { GetDIBits(dc, bitmap, 0, h as u32, Some(out[8..].as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS) } else { 0 };
+            let _ = DeleteObject(bitmap);
+            let _ = DeleteDC(dc);
+            ReleaseDC(None, screen);
+            if lines != h {
+                return Err("Windows didn't give a picture of the game.".into());
+            }
+            out[..4].copy_from_slice(&(w as u32).to_le_bytes());
+            out[4..8].copy_from_slice(&(h as u32).to_le_bytes());
+            for p in out[8..].chunks_exact_mut(4) {
+                p.swap(0, 2); // Windows keeps blue first
+                p[3] = 255;
+            }
+            Ok(Some(out))
+        }
     }
 
     pub fn idle_seconds() -> u64 {
@@ -1065,6 +1148,9 @@ mod win {
     pub fn client_in_front() -> bool {
         false
     }
+    pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
     pub fn idle_seconds() -> u64 {
         0
     }
@@ -1200,6 +1286,8 @@ pub fn run() {
             open_enemy_window,
             close_enemy_window,
             open_history_window,
+            open_business_window,
+            game_picture,
             find_chat_log,
             search_chat_logs,
             read_log_tail,

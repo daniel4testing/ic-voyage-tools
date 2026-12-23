@@ -1,0 +1,130 @@
+// Reading a shoppe page off a picture of the game, on this PC, with the reader the booty screenshots use (Tesseract).
+// The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
+import type { Worker as Reader } from "tesseract.js";
+import { readCount, readOrder, readPanel, readStaff, type PanelRead, type StaffRead } from "./biz-parse";
+import { findPanel, findStaff, findTable, ink, print, rowAt, type Box, type Pixels, type Table } from "./biz-see";
+import type { Order } from "./biz-types";
+
+export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
+export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null }
+/** Names that are already known, so a letter read wrong can be put right. */
+export interface Known { items: string[]; names: string[] }
+
+export interface Seen { panel: ReturnType<typeof findPanel>; table: Table | null; staff: ReturnType<typeof findStaff>; key: string }
+/** What's on the picture, without reading it. Null: not a shoppe's orders or staff. */
+export function look(p: Pixels): Seen | null {
+  const table = findTable(p), staff = table ? null : findStaff(p);
+  if (!table && !staff) return null;
+  const panel = findPanel(p);
+  const parts: Box[] = [...(panel ? [panel.box, panel.below] : []), ...(table ? [{ x0: table.head.x0, x1: Math.min(p.width, table.head.x1 + 14), y0: table.head.y0, y1: table.bottom }] : []), ...(staff ? [staff.list, staff.detail, staff.bottom] : [])];
+  return { panel, table, staff, key: parts.map((b) => print(p, b)).join() };
+}
+
+type Line = { text: string; y0: number; y1: number };
+const BY = 3; // the game's writing is small: the reader does better with it larger
+
+export class ShoppeReader {
+  private reader: Promise<Reader> | null = null;
+  private start(): Promise<Reader> {
+    return (this.reader ??= (async () => {
+      const files = new URL("ocr/", document.baseURI).href;
+      const { createWorker } = await import("tesseract.js");
+      return createWorker("eng", 1, { workerPath: `${files}worker.js`, corePath: `${files}core.js`, langPath: files.slice(0, -1), workerBlobURL: false, cacheMethod: "none", gzip: true });
+    })());
+  }
+  /** Ends the reader and frees its memory. It starts again by itself when it's needed. */
+  async end() { const r = this.reader; this.reader = null; await (await r?.catch(() => null))?.terminate(); }
+
+  /** The lines of writing in one part of the picture, with where they are. */
+  private async lines(p: Pixels, box: Box, only = ""): Promise<Line[]> {
+    if (box.x1 - box.x0 < 8 || box.y1 - box.y0 < 8) return [];
+    const { PSM } = await import("tesseract.js");
+    const i = ink(p, box), edge = 8;
+    const small = document.createElement("canvas");
+    small.width = i.width + edge * 2; small.height = i.height + edge * 2;
+    const g = small.getContext("2d")!, d = g.createImageData(small.width, small.height);
+    d.data.fill(255);
+    for (let y = 0; y < i.height; y++) for (let x = 0; x < i.width; x++) { const at = ((y + edge) * small.width + x + edge) * 4; d.data[at] = d.data[at + 1] = d.data[at + 2] = i.grey[y * i.width + x]; }
+    g.putImageData(d, 0, 0);
+    const big = document.createElement("canvas");
+    big.width = small.width * BY; big.height = small.height * BY;
+    const b = big.getContext("2d")!;
+    b.imageSmoothingQuality = "high";
+    b.drawImage(small, 0, 0, big.width, big.height);
+    const reader = await this.start();
+    await reader.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
+    const { data } = await reader.recognize(big, {}, { blocks: true, text: false });
+    return (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+  }
+
+  async read(p: Pixels, seen: Seen, known: Known, now = Date.now()): Promise<PageRead> {
+    const out: PageRead = { panel: null, orders: null, staff: null };
+    const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
+    if (seen.panel) out.panel = readPanel(await texts(seen.panel.box), await texts(seen.panel.below), now, known.names);
+    const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
+    if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
+    if (seen.staff) {
+      const { list, detail, bottom } = seen.staff;
+      const page = await this.lines(p, detail), dark = ink(p, detail).dark;
+      out.staff = readStaff(await texts(list), page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
+    }
+    return out;
+  }
+
+  private async orders(p: Pixels, t: Table, known: Known): Promise<OrdersRead | null> {
+    // Other tables look the same, so the names of the columns decide
+    const WORDS = { buyer: /buy/i, item: /descr/i, qty: /quan/i, last: /last|work/i, ready: /avail/i, escrow: /escr/i } as const;
+    type Col = keyof typeof WORDS;
+    const at = new Map<Col, Box>();
+    for (const c of t.columns) {
+      const name = (await this.lines(p, { x0: c.x0, x1: c.x1, y0: t.head.y0, y1: t.head.y1 })).map((l) => l.text).join(" ");
+      const col = (Object.keys(WORDS) as Col[]).find((k) => !at.has(k) && WORDS[k].test(name));
+      if (col) at.set(col, c);
+      else if (!at.size) return null; // the first column isn't the buyer: some other table
+    }
+    if (at.size < 6) return null;
+    const first = Math.floor(t.first + 1e-6), cells = new Map<number, Partial<Record<Col, string>>>();
+    for (const [col, box] of at) {
+      for (const l of await this.lines(p, box, col === "qty" || col === "escrow" ? "0123456789," : "")) {
+        if (l.y1 > t.bottom + 1 || l.y1 - l.y0 < t.rowHeight * 0.3) continue;
+        const row = rowAt(t, (l.y0 + l.y1) / 2), c = cells.get(row) ?? {};
+        c[col] = c[col] ? `${c[col]} ${l.text}` : l.text;
+        cells.set(row, c);
+      }
+    }
+    const last = Math.max(-1, ...cells.keys()), total = t.total ?? last + 1;
+    const rows = new Array<Order | null>(Math.max(total, last + 1)).fill(null);
+    for (const [row, c] of cells) {
+      // Rows cut off by the edge of the table are read when they're in full view
+      const y = t.rowTop + (row - t.first) * t.rowHeight;
+      if (row < first || y < t.rowTop - 2 || y + t.rowHeight > t.bottom + 2) continue;
+      rows[row] = readOrder({ buyer: c.buyer ?? "", item: c.item ?? "", qty: c.qty ?? "", last: c.last ?? "", ready: c.ready ?? "", escrow: c.escrow ?? "" }, known.items, known.names);
+    }
+    const under = await this.lines(p, { x0: t.head.x0 + (t.head.x1 - t.head.x0 >> 1), x1: Math.min(p.width, t.head.x1 - 14), y0: t.bottom + 2, y1: Math.min(p.height, t.bottom + 34) });
+    const sum = /escrow\s*[:;.]?\s*([\d.,]+)/i.exec(under.map((l) => l.text).join(" "));
+    return { rows, escrow: sum ? readCount(sum[1].replace(/[.,]$/, "")) : null };
+  }
+}
+
+/** Puts together what was read before and after scrolling. Starts again when the table isn't the same one any more. */
+export function joinOrders(before: (Order | null)[] | null, now: (Order | null)[]): (Order | null)[] {
+  if (!before || before.length !== now.length) return now;
+  const other = now.some((o, i) => o && before[i] && (o.item !== before[i]!.item || o.qty !== before[i]!.qty || o.buyer !== before[i]!.buyer));
+  return other ? now : now.map((o, i) => o ?? before[i]);
+}
+/** The orders' escrow adds up to the game's own total, so none is missing or read wrong. Null: can't tell. */
+export function addsUp(rows: (Order | null)[], total: number | null): boolean | null {
+  if (total === null || rows.some((o) => !o || o.escrow === null)) return null;
+  return rows.reduce((s, o) => s + o!.escrow!, 0) === total;
+}
+
+/** A picture's pixels. */
+export async function pixelsOf(file: Blob): Promise<Pixels> {
+  const picture = await createImageBitmap(file);
+  const c = document.createElement("canvas");
+  c.width = picture.width; c.height = picture.height;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(picture, 0, 0);
+  picture.close();
+  return g.getImageData(0, 0, c.width, c.height);
+}
