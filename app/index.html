@@ -177,10 +177,14 @@
         <div class="head-q history-head"><h2 data-icon="scroll">This week</h2><button class="qhelp" data-help="pillage#after-the-pillage" aria-label="Help: history" title="How does this work?"></button></div>
         <div id="history-stats" class="stats"></div>
         <p id="history-best" class="summary"></p>
+        <button id="history-full" class="primary">Open full history</button>
         <ol id="history-list" class="hist"></ol>
         <p id="history-empty" class="quiet">Finished pillages and hunts show up here.</p>
         <div class="row"><button id="history-copy" class="secondary small-btn">Copy as a table</button><button id="history-clear" class="secondary small-btn danger">Clear history</button></div>
         <p id="history-status" class="quiet small"></p>
+        <p class="hint">Your old chat log still has your past pillages and Atlantis runs. They can be added to the full history.</p>
+        <button id="history-old" class="secondary small-btn">Add past runs from my chat log</button>
+        <p id="history-old-status" class="quiet small" role="status"></p>
       </section>
       <div id="pillage-now">
       <p id="pillage-summary" class="summary"></p>
@@ -195,6 +199,12 @@
       </section>
       <button id="battles-more" type="button" class="secondary small-btn" aria-controls="battles" aria-expanded="false" hidden></button>
       <ol id="battles" class="battles"></ol>
+      <!-- 1.9: what the chat log never says, for the full history (run-extras.ts) -->
+      <section id="extra-card" class="panel extra-card" hidden>
+        <div class="xline" id="kb-line"><div><b>Kraken's blood?</b><span id="kb-which" class="quiet small"></span></div><span class="seg yn" role="group" aria-label="Kraken's blood in the last battle"><button id="kb-yes">Yes</button><button id="kb-no">No</button></span></div>
+        <div class="xline" id="route-line"><div><b id="route-name">Route</b><span id="route-places" class="quiet small"></span></div><button id="route-change" class="secondary small-btn">Add</button></div>
+        <form id="route-form" class="route-form" hidden></form>
+      </section>
 
       <div class="greedy-head">
         <div class="head-q"><h2 data-icon="coin">Greedies</h2><button class="qhelp" data-help="pillage#greedies-this-battle-or-the-whole-pillage" aria-label="Help: greedies" title="How does this work?"></button></div>
@@ -316,6 +326,21 @@
         <p class="hint"><button class="qhelp" data-help="smh#the-segment-timer" aria-label="Help: the segment timer" title="How does this work?"></button> Type what the game's counter shows now. Segment <span id="sync-seg-no">1</span>.
           <button id="sync-seg-minus" class="link small">−</button> <button id="sync-seg-plus" class="link small">+</button></p>
       </div>
+      <!-- 1.9: Atlantis booty, never in the chat log -->
+      <details id="booty-card" class="panel booty-card" hidden>
+        <summary>Booty before you port</summary>
+        <form id="booty-form">
+          <p class="hint">Take a screenshot of the booty with Windows + Shift + S, then paste it here. Barnacle reads it on this PC and never keeps the picture. Not while you're in a puzzle.</p>
+          <button type="button" id="booty-paste" class="secondary small-btn">Paste a screenshot</button>
+          <p id="booty-read" class="quiet small" role="status"></p>
+          <label>Sunken boxes<input id="booty-sunken" type="text" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+          <label>Ancient lockers<input id="booty-ancient" type="text" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+          <label>Antediluvian chests<input id="booty-antediluvian" type="text" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+          <label>PoE in the booty<input id="booty-poe" type="text" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+          <div class="row"><button class="primary small-btn">Save to this hunt</button></div>
+          <p id="booty-status" class="quiet small" role="status"></p>
+        </form>
+      </details>
       <p class="small hunt-fix"><button id="hunt-started" class="secondary small-btn" hidden title="Press when the game's next segment begins, to line the clock up">Segment started now</button>
       <button id="hunt-resync" class="secondary small-btn" hidden title="Type the game's counter again">Resync</button></p>
 

@@ -1,7 +1,8 @@
 // The history window's background worker: it reads the saved runs and does all the adding up, so the window stays
 // smooth however long the history is. The main window starts one for a moment when it needs a few numbers.
 import { KEEP_DELETED_MS, historyView, runTable, showAll, summary, type HistoryFilter, type HistoryView, type Summary } from "./history-calc";
-import { editRun, editsOf, eraseRuns, runsOf } from "./run-db";
+import { OldLog } from "./old-log";
+import { editRun, editsOf, eraseRuns, putRuns, runsOf } from "./run-db";
 import { mergeEdit, type EditPatch, type RunEdit, type Shown } from "./run-edits";
 import type { RunRecord } from "./run-details";
 
@@ -12,11 +13,14 @@ export type Ask =
   | { ask: "edit"; edits: { id: string; patch: EditPatch }[] }
   | { ask: "erase"; ids: string[] }
   | { ask: "table"; filter: HistoryFilter }
-  | { ask: "summary" };
-export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary };
+  | { ask: "summary" }
+  | { ask: "old"; text: string; ships?: Record<string, string> }
+  | { ask: "old-done" };
+export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary; added?: number };
 
 let who = "", runs: RunRecord[] = [], edits: RunEdit[] = [];
 let list: Shown[] | null = null;
+let old: OldLog | null = null;
 const all = () => (list ??= showAll(runs, edits));
 
 async function load(whose: string) {
@@ -53,6 +57,8 @@ self.onmessage = async (e: MessageEvent<Ask & { n: number }>) => {
         break;
       case "erase": await erase(m.ids); reply({}); break;
       case "table": reply({ text: runTable(m.filter.kind, historyView(all(), { ...m.filter, rows: Infinity }, Date.now()).rows) }); break;
+      case "old": (old ??= new OldLog(who, m.ships ?? {})).read(m.text.split(/\r?\n/)); reply({}); break;
+      case "old-done": { const found = old?.runs(runs) ?? []; await putRuns(found); reply({ added: found.length }); break; }
       case "summary": reply({ summary: summary(all(), Date.now()) }); break;
     }
   } catch (err) { reply({ error: String(err) }); }

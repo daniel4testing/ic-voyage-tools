@@ -158,7 +158,7 @@ export function historyView(all: Shown[], f: HistoryFilter, now: number): Histor
 /** For the main window: this week in four numbers, what each saved run gave you, and who sailed with you. */
 export interface Summary {
   week: { typical: number | null; battles: number; won: number; kb: number; kbOf: number; pillages: number };
-  runs: { id: string; kind: RunKind; endedAt: number; own: number; hidden: boolean }[];
+  runs: { id: string; kind: RunKind; endedAt: number; own: number; hidden: boolean; about: string }[];
   mates: Record<string, [times: number, greedies: number]>;
 }
 export function summary(all: Shown[], now: number): Summary {
@@ -172,7 +172,7 @@ export function summary(all: Shown[], now: number): Summary {
   }
   return {
     week: { typical: p.typical, battles: p.battles, won: p.won, kb: p.kb, kbOf: p.kbOf, pillages: week.length },
-    runs: all.slice(0, 200).map((r) => ({ id: r.id, kind: r.kind, endedAt: r.endedAt, own: r.own, hidden: r.deletedAt !== null || r.owner === "other" })), mates,
+    runs: all.slice(0, 200).map((r) => ({ id: r.id, kind: r.kind, endedAt: r.endedAt, own: r.own, hidden: r.deletedAt !== null || r.owner === "other", about: [r.route, shipName(r.ship)].filter(Boolean).join(", ") })), mates,
   };
 }
 

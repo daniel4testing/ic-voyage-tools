@@ -1,9 +1,33 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+// The picture reader's own files (src/booty-read.ts), copied out of node_modules so the app never downloads them.
+// Tesseract is Apache-2.0 and its English data MIT; the licence travels with them.
+const OCR: Record<string, string> = {
+  "worker.js": "tesseract.js/dist/worker.min.js",
+  "core.js": "tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
+  "eng.traineddata.gz": "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+  "LICENSE.txt": "tesseract.js-core/LICENSE",
+};
+const ocrFile = (name: string) => readFileSync(resolve(__dirname, "node_modules", OCR[name]));
+const ocrFiles: Plugin = {
+  name: "ocr-files",
+  generateBundle() { for (const name of Object.keys(OCR)) this.emitFile({ type: "asset", fileName: `ocr/${name}`, source: ocrFile(name) }); },
+  configureServer(server) {
+    server.middlewares.use("/ocr/", (req, res, next) => {
+      const name = (req.url ?? "").slice(1);
+      if (!Object.hasOwn(OCR, name)) return next();
+      if (name.endsWith(".js")) res.setHeader("Content-Type", "text/javascript");
+      res.end(ocrFile(name));
+    });
+  },
+};
 
 // Tauri expects a fixed port in development and builds into ../dist.
 // Three pages: the main window, the enemy window used by the Split damage layout and the full history window.
 export default defineConfig({
+  plugins: [ocrFiles],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: {

@@ -1,5 +1,6 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // The full history window (1.9). It reads the saved runs itself (through its worker), so the main window does nothing for it.
+import { copiedPicture, pastedPicture, readBooty } from "./booty-read";
 import { historyWorker } from "./history-ask";
 import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type PillageGroup } from "./history-calc";
 import { editForm, readNumber } from "./history-edit";
@@ -54,6 +55,11 @@ function remove(ids: string[]) {
 }
 
 /** A small form in place of a button: Enter or the button saves, Escape closes. */
+let readPicture: ((picture: Blob) => Promise<void>) | null = null; // the booty form that's open
+document.addEventListener("paste", (e) => {
+  const picture = pastedPicture(e);
+  if (picture && readPicture && asking?.what === "booty") { e.preventDefault(); void readPicture(picture); }
+});
 function small(parts: Node[], save: () => void, word = "Save"): HTMLElement {
   const f = el("form", { className: "small-form" }, ...parts, el("button", { type: "submit", className: "secondary small-btn", textContent: word }), button("Cancel", "link", () => { asking = null; void render(); }));
   f.addEventListener("submit", (e) => { e.preventDefault(); asking = null; save(); });
@@ -220,6 +226,22 @@ function atlantisDetails(r: ShownAtlantis): HTMLElement[] {
     const f = [...BOXES.map((k) => [k, BOX_NAMES[k], b?.[k]] as const), ["poe", "PoE in the booty", b?.poe] as const].map(([k, name, v]) => ({ k, name, input: el("input", { type: "text", inputMode: "numeric", value: v === null || v === undefined ? "" : num(v) }) }));
     booty = small(f.map((x) => el("label", {}, x.name, x.input)), () => void edit(r.id, { booty: Object.fromEntries(f.map((x) => [x.k, readNumber(x.input.value) ?? null])) as unknown as NonNullable<ShownAtlantis["booty"]> }));
     booty.classList.add("booty-form");
+    const said = el("span", { className: "quiet" }), paste = el("button", { type: "button", className: "link", textContent: "Paste a screenshot" });
+    said.setAttribute("role", "status");
+    readPicture = async (picture) => {
+      said.textContent = "Reading the picture. This takes a few seconds.";
+      try {
+        const got = await readBooty(picture);
+        let n = 0;
+        for (const x of f) { const v = got[x.k as keyof typeof got]; if (v !== null) { x.input.value = num(v); n++; } }
+        said.textContent = !n ? "No booty found in that picture." : n < f.length ? "Some numbers weren't read. Check them all, then save." : "Check the numbers, then save.";
+      } catch { said.textContent = "The picture couldn't be read. Type the numbers instead."; }
+    };
+    paste.addEventListener("click", async () => {
+      try { const picture = await copiedPicture(); if (picture) await readPicture?.(picture); else said.textContent = "There's no picture copied yet."; }
+      catch { said.textContent = "Press Ctrl+V to paste it."; }
+    });
+    booty.append(paste, said);
   } else booty = el("div", {}, table(headRow("", "#Before porting", "#From citadels", "#To mercenaries"), [
       ...BOXES.map((k) => el("tr", {}, td(BOX_NAMES[k]), td(el("b", { textContent: dash(b?.[k]) }), "num"), td(num(r.citadel[k]), "num"), td(num(r.mercenaries[k]), "num"))),
       el("tr", {}, td("PoE in the booty"), td(el("b", { textContent: dash(b?.poe) }), "num"), td(""), td("")), el("tr", {}, td("PoE in the chests"), td(el("b", { textContent: dash(r.chests?.poe) }), "num"), td(""), td(""))]),

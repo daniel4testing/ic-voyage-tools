@@ -45,6 +45,8 @@ export type RunRecord = PillageRun | AtlantisRun | KrakenRunRecord;
 /** What the log has said about the voyage so far. Saved, so a restart carries on. */
 export interface RunNotes {
   id: string;
+  /** The pillage's own id: it stays when you board another ship meanwhile, like the pillage itself. */
+  pillageId: string;
   voyage: "pillage" | "hunt" | null;
   /** Which sea monster hunt it is, once a line gives it away: every hunt starts with the same "Exploring the…". */
   hunt: "atlantis" | "other" | null;
@@ -75,10 +77,13 @@ export interface RunNotes {
 
 const noBoxes = (): Boxes => ({ sunken: 0, ancient: 0, antediluvian: 0 });
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-export const newNotes = (keep: Partial<RunNotes> = {}): RunNotes => ({
-  id: newId(), voyage: null, hunt: null, vessel: null, place: null, startedAt: null, lastAt: null, segments: 0, segmentAt: null, treasure: 0,
-  citadel: noBoxes(), mercenaries: noBoxes(), runBy: null, divided: false, share: null, chests: null, chestPoe: 0, battles: {}, runs: {}, written: [], ...keep,
-});
+export function newNotes(keep: Partial<RunNotes> = {}): RunNotes {
+  const id = keep.id ?? newId();
+  return {
+    id, pillageId: `${id}:pillage`, voyage: null, hunt: null, vessel: null, place: null, startedAt: null, lastAt: null, segments: 0, segmentAt: null, treasure: 0,
+    citadel: noBoxes(), mercenaries: noBoxes(), runBy: null, divided: false, share: null, chests: null, chestPoe: 0, battles: {}, runs: {}, written: [], ...keep,
+  };
+}
 
 /** The last time the clock showed `time` ("20:17:46"): a line read when catching up can be hours old. */
 export function pastTime(time: string, now: number): number {
@@ -122,7 +127,7 @@ export class RunBook {
   restart() { this.notes = newNotes(); this.host.keep(this.notes); }
 
   /** History was cleared: nothing already finished is written again. */
-  forget() { this.notes.runs = {}; this.notes.written = []; this.notes.id = newId(); this.host.keep(this.notes); }
+  forget() { this.notes.runs = {}; this.notes.written = []; this.notes.id = newId(); this.notes.pillageId = `${this.notes.id}:pillage`; this.host.keep(this.notes); }
 
   /** A run was ended by mistake (Undo): out of the database, and its counts carry on. */
   drop(kind: RunKind) {
@@ -139,7 +144,7 @@ export class RunBook {
     // Another pillage took the place of this one. (Battles on a hunt also do that to yesterday's pillage: the hunt goes on.)
     if (before !== after && e.kind !== "bootyDivided") {
       if (before.battles.length && !before.ended) this.pillage(before, 0, pastTime(before.battles.at(-1)!.startedAt, now), false, true);
-      if (old.voyage === "hunt" || old.segments) this.notes.battles = {};
+      if (old.voyage === "hunt" || old.segments) Object.assign(this.notes, { battles: {}, pillageId: `${newId()}:pillage` });
       else this.notes = newNotes({ vessel: old.vessel });
       changed = true;
     }
@@ -151,7 +156,7 @@ export class RunBook {
       || (e.kind === "huntStart" && n.voyage === "pillage");
     if (next) {
       if (!n.divided && n.segments && !n.runs.atlantis) this.atlantis(0, 0, n.lastAt ?? at); // left before the division
-      this.notes = newNotes({ vessel: n.vessel, battles: n.battles });
+      this.notes = this.next();
       changed = true;
     }
     return this.take(e, after, at) || changed;
@@ -196,6 +201,9 @@ export class RunBook {
     return true;
   }
 
+  /** Another voyage: a fresh start, except for the pillage, which the tracker decides about. */
+  private next() { const { vessel, battles, pillageId } = this.notes; return newNotes({ vessel, battles, pillageId }); }
+
   private segment(at: number) {
     const n = this.notes;
     if (n.segmentAt === null || Math.abs(at - n.segmentAt) > SAME_SEGMENT_MS) { n.segments++; n.segmentAt = at; }
@@ -223,7 +231,7 @@ export class RunBook {
     const names = new Set([...base.aboard, ...Object.keys(p.crew), ...p.battles.flatMap((b) => Object.keys(b.greedies))]);
     names.delete(this.host.me() ?? "");
     this.notes.runs.pillage = {
-      ...base, id: `${base.id}:pillage`, kind: "pillage", vessel: p.vessel ?? base.vessel, aboard: [...names], paid,
+      ...base, id: this.notes.pillageId, kind: "pillage", vessel: p.vessel ?? base.vessel, aboard: [...names], paid,
       battles: p.battles.map((b) => ({
         at: b.startedAt, enemy: b.enemy, ship: this.notes.battles[b.id]?.ship ?? null, result: b.result, plunder: b.plunder ?? null,
         cut: this.notes.battles[b.id]?.cut ?? null, greedies: { ...b.greedies },
@@ -253,7 +261,7 @@ export class RunBook {
 
   kraken(run: KrakenRun, own: string[], endedAt: number) {
     if (!run.entries.length) return;
-    if (this.notes.runs.kraken) this.notes = newNotes({ vessel: this.notes.vessel, battles: this.notes.battles });
+    if (this.notes.runs.kraken) this.notes = this.next();
     const base = this.base(run.entries[0].startedAt, endedAt, this.notes.divided);
     const s = runSummary(run, own, endedAt);
     this.notes.runs.kraken = {
@@ -263,6 +271,14 @@ export class RunBook {
     };
     this.flush();
   }
+
+  /** The Atlantis run going on, or the one that just ended: where its booty is saved. Null: none, or another hunt. */
+  atlantisId(): string | null {
+    const n = this.notes;
+    return n.hunt !== "other" && !n.runs.kraken && (n.segments || n.runs.atlantis) ? `${n.id}:atlantis` : null;
+  }
+  /** Its booty was filled in by hand: Atlantis, then, even if no line has said so yet. */
+  isAtlantis() { this.notes.hunt ??= "atlantis"; this.flush(); }
 
   /** Haunted Seas and Cursed Isles aren't kept yet, and battles on a hunt aren't a pillage. */
   private wanted(kind: RunKind): boolean {
@@ -287,7 +303,7 @@ export class RunBook {
         this.host.put(structuredClone(run));
       } else if (n.written.includes(kind)) {
         n.written = n.written.filter((k) => k !== kind);
-        this.host.remove(`${n.id}:${kind}`);
+        this.host.remove(kind === "pillage" ? n.pillageId : `${n.id}:${kind}`);
       }
     }
     this.host.keep(n);
