@@ -1310,21 +1310,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore]
-    fn live_picture() {
-        let t = std::time::Instant::now();
-        let b = super::win::front_picture().unwrap().expect("the game isn't in front");
-        let (w, h) = (u32::from_le_bytes(b[..4].try_into().unwrap()) as usize, u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize);
-        let mut seen = std::collections::HashMap::new();
-        for p in b[8..].chunks_exact(4) { *seen.entry((p[0], p[1], p[2])).or_insert(0) += 1; }
-        let mut top: Vec<_> = seen.iter().collect();
-        top.sort_by_key(|x| -(*x.1 as i64));
-        println!("{w}x{h} in {:?} top {:?}", t.elapsed(), &top[..top.len().min(6)]);
-        println!("teal {:?} sand {:?} black {:?} magenta {:?}", seen.get(&(0x2c, 0x5f, 0x7a)), seen.get(&(0xe0, 0xe1, 0xd3)), seen.get(&(0, 0, 0)), seen.get(&(255, 0, 255)));
-        assert!(seen.get(&(0x2c, 0x5f, 0x7a)).is_some_and(|n| *n > 100000) && seen.get(&(0xe0, 0xe1, 0xd3)).is_some_and(|n| *n > 50000) && !seen.contains_key(&(255, 0, 255)));
-    }
-
-    #[test]
     fn history_window_stays_on_barnacles_screen() {
         let place = super::history_place;
         // Barnacle docked left of the game: the bigger space is on its right
