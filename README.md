@@ -69,6 +69,8 @@ After 3 minutes without keyboard or mouse, the app starts noting what happens: t
 
 Pick **Skills shown** (any of Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble) to see those standings, from each pirate's public Yoweb page, beside everyone aboard and everyone who **applied for the job**. Only ticked skills are shown and looked up, at most once a day per pirate.
 
+In **SMH mode**, **Trophies shown** adds job applicants' best kraken trophies (eggs, bombing, ink, chests) from their public Yoweb trophy page, and a box looks up any pirate by name.
+
 Who's aboard since you boarded: each pirate marked **crew** or **jobber** (from "has taken a job with …"), the time they came aboard and their greedies this pillage, with blocklisted pirates in red. Pirates who left or were planked are listed below. **Block** adds a pirate to My list in one click (reason "Blocked from the Crew tab", with Undo and Edit reason), and **Plank** under it types `/plank` after a second click to confirm. The game only logs people coming aboard after you did, so it's everyone since you boarded, not necessarily the whole ship.
 
 ### The game's client log
