@@ -78,7 +78,7 @@
 </tr>
 <tr>
 <td>Your chat log</td>
-<td>Only on your PC. The app reads new lines and keeps nothing from it except the pillage counts below.</td>
+<td>Only on your PC. The app reads new lines and keeps no lines from it, only what it counts from them: the pillage counts and the history below.</td>
 <td>Only you</td>
 </tr>
 <tr>
@@ -110,6 +110,11 @@
 <td>History of your pillages and hunts; the current hunt (segments, gunners, pay); &quot;While you were away&quot; notes; looked-up Yoweb standings</td>
 <td>The app&#39;s local storage on your PC</td>
 <td>Only you. &quot;While you were away&quot; includes tells you received; it&#39;s only shown on your screen and never sent anywhere.</td>
+</tr>
+<tr>
+<td>Details of each finished pillage, Atlantis run and kraken run (1.8): ship, times, battles, your own cuts and the chests as the game wrote them, greedies, greedy pay, who divided the booty, and the names of the pirates aboard</td>
+<td>The app&#39;s own database on your PC (IndexedDB, <code>src/run-db.ts</code>), and the run in progress in its local storage</td>
+<td>Only you. Never sent anywhere. <strong>Clear history</strong> erases them for the pirate you&#39;re following.</td>
 </tr>
 <tr>
 <td>Diagnostics (Settings → Copy diagnostics)</td>
@@ -514,6 +519,14 @@
 <tr>
 <td><code>src/history.ts</code></td>
 <td>History of finished pillages and hunts, weekly totals, and the copy-as-a-table text</td>
+</tr>
+<tr>
+<td><code>src/run-details.ts</code></td>
+<td>The details of each finished run (1.8), followed from the chat log beside the pillage and hunt counts. Haunted Seas and Cursed Isles aren&#39;t kept</td>
+</tr>
+<tr>
+<td><code>src/run-db.ts</code></td>
+<td>Writes those details to the app&#39;s database on this PC, one run at a time. 1.8 only writes and deletes them; nothing reads them yet</td>
 </tr>
 <tr>
 <td><code>src/skills.ts</code></td>

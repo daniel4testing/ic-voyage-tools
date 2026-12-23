@@ -339,8 +339,17 @@ fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> 
         .filter_map(Result::ok)
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
         .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&prefix))
+        .filter(|e| !is_hearties_log(&e.path()))
         .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
         .map(|e| e.path().to_string_lossy().into_owned())
+}
+
+/// The game can keep a second file next to a chat log, with only the hearties chat: "<chat log>_hearties". It looks
+/// like a chat log, but has no boardings or battles. (A log the player named "hearties" has no file it goes with.)
+fn is_hearties_log(path: &std::path::Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let cut = name.len().saturating_sub("_hearties".len());
+    name.get(cut..).is_some_and(|end| end.eq_ignore_ascii_case("_hearties")) && path.with_file_name(&name[..cut]).is_file()
 }
 
 #[derive(Serialize)]
@@ -392,7 +401,7 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
                 continue;
             }
             let Ok(meta) = e.metadata() else { continue };
-            if !meta.is_file() {
+            if !meta.is_file() || is_hearties_log(&e.path()) {
                 continue;
             }
             let path = e.path().to_string_lossy().into_owned();
@@ -1116,4 +1125,21 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Barnacle");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hearties_logs_are_told_apart() {
+        let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tange_emerald_hearties"] {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        assert!(super::is_hearties_log(&dir.join("Pengybr_emerald_peng_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("Pengybr_emerald_peng")));
+        assert!(!super::is_hearties_log(&dir.join("Tange_emerald_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("é_x")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
