@@ -15,6 +15,7 @@ export interface World {
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
+  trophies?: Record<string, string>;
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
 }
 
@@ -209,6 +210,11 @@ export async function fakeNative(page: Page, world: World) {
           case "fetch_pirate_page": {
             const page = (w.pages ?? {})[`${a.ocean}:${a.pirate}`];
             if (!page) throw new Error("Yoweb answered 404");
+            return page;
+          }
+          case "fetch_trophy_page": { // 1.8; a folded group's page is "ocean:Pirate:3"
+            const page = (w.trophies ?? {})[`${a.ocean}:${a.pirate}${a.group === null ? "" : `:${a.group}`}`];
+            if (!page) throw new Error("Yoweb answered 503");
             return page;
           }
           case "fetch_blockades": { // 1.6.5

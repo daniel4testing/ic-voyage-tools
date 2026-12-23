@@ -192,13 +192,32 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     if !OCEANS.contains(&ocean.as_str()) || !is_pirate_name(&pirate) {
         return Err("That isn't a pirate on a known ocean.".into());
     }
-    let url = format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}");
+    yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}")).await
+}
+
+/// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
+/// trophies in the Crew tab. `group` is the number in the page's own "Show" link, for the trophies it folds away.
+#[tauri::command]
+async fn fetch_trophy_page(ocean: String, pirate: String, group: Option<u8>) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) || !is_pirate_name(&pirate) {
+        return Err("That isn't a pirate on a known ocean.".into());
+    }
+    let base = format!("https://{ocean}.puzzlepirates.com/yoweb/trophy/");
+    yoweb_page(&match group {
+        None => format!("{base}?pirate={pirate}"),
+        Some(n) => format!("{base}index.wm?pirate={pirate}&expand={n}"),
+    })
+    .await
+}
+
+async fn yoweb_page(url: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .user_agent("Barnacle/1 (helper app for Puzzle Pirates; one lookup per pirate per day)")
         .build()
         .map_err(|e| e.to_string())?;
-    let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    let res = client.get(url).send().await.map_err(|e| e.to_string())?;
     if !res.status().is_success() {
         return Err(format!("Yoweb answered {}", res.status().as_u16()));
     }
@@ -1057,21 +1076,32 @@ fn start_login_listener(app: AppHandle) -> Result<u16, String> {
     Ok(port)
 }
 
+/// Brings the app's own main window to the front.
+fn bring_forward(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        // Minimised along with the game (win::dock), which Tauri doesn't know about
+        if let Ok(own) = w.hwnd() {
+            win::reopen(own.0 as isize);
+        }
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// 1.8: the "Look up a pirate" shortcut, pressed in the game: the app comes forward so you can type the name.
+#[tauri::command]
+fn show_app(app: tauri::AppHandle) {
+    bring_forward(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // Only one copy of the app: starting it again just brings the running one to the front.
         // (Must be the first plugin.)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                // Minimised along with the game (win::dock), which Tauri doesn't know about
-                if let Ok(own) = w.hwnd() {
-                    win::reopen(own.0 as isize);
-                }
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            bring_forward(app);
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
@@ -1111,6 +1141,8 @@ pub fn run() {
             enemy_action,
             find_client_logs,
             fetch_pirate_page,
+            fetch_trophy_page,
+            show_app,
             fetch_blockades,
             discord_notify,
             lists_api,
