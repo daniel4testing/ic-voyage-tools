@@ -2961,6 +2961,8 @@ const linkedPirate = () => client?.pirate ?? null;
 let clientLogWaiting = ""; // why it isn't linked yet, for the status line
 let clientLogPlace = ""; // where the linked log was found: standard, older install, Steam, chosen folder
 /** A folder the officer chose by hand (picking a log file): searched too, and preferred. */
+/** "yohoho-o.log" is the session before this one: the game renames the old log when it starts, and never writes to it again. */
+const isPreviousLog = (path: string) => fileName(path).toLowerCase() === "yohoho-o.log";
 const chosenLogFolder = () => localStorage.getItem("ivt_client_log_dir");
 
 /**
@@ -2976,8 +2978,8 @@ async function findClientLog(force = false) {
   lastClientLogSearch = Date.now();
   const gen = clientLogGen;
   try {
-    const all = await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
-      "find_client_logs", { extra: chosenLogFolder() });
+    const all = (await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
+      "find_client_logs", { extra: chosenLogFolder() })).filter((f) => !isPreviousLog(f.path));
     // A folder chosen by hand wins, if it has logs (so a restart there is still followed)
     const chosen = all.filter((f) => f.place === "chosen folder");
     const files = chosen.length ? chosen : all;
@@ -4250,7 +4252,9 @@ $("game-log-choose").addEventListener("click", async () => {
   localStorage.setItem("ivt_client_log_dir", picked.slice(0, picked.length - name.length).replace(/[\\/]$/, ""));
   resetClientLog();
   await findClientLog(true);
-  $("game-log-msg").textContent = clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
+  $("game-log-msg").textContent = isPreviousLog(name)
+    ? `yohoho-o.log is from the last time you played. ${clientLogPath ? "The app uses this session's log in that folder instead." : "The app will use the new log in that folder when the game is open."}`
+    : clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
   renderStatus();
 });
 $("game-log-auto").addEventListener("click", async () => {

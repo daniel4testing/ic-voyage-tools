@@ -63,3 +63,18 @@ test("Find again searches straight away", async ({ page }) => {
   await expect(page.locator("#game-log")).toHaveText("yohoho.log (Steam folder)");
   await expect(page.locator("#game-log-msg")).toHaveText("Found.");
 });
+
+test("yohoho-o.log, the session before this one, is never used", async ({ page }) => {
+  const now = `${CUSTOM}\\yohoho_1796900000000.log`, previous = `${CUSTOM}\\yohoho-o.log`;
+  // Only the previous session has a duty puzzle naming the pirate: it used to win over the new log
+  await fakeNative(page, { ...base, files: { [CHAT]: "", [now]: head, [previous]: head + line("19:00:10", "Entering game gunnery.GunneryObject:7(Pengybr):0.") },
+    clientLogs: [now, { path: previous, modified: 1796800000000 }] });
+  await page.goto("/");
+  await page.click('.tabs [data-tab="settings"]');
+  await expect(page.locator("#game-log")).toHaveText("yohoho_1796900000000.log (standard folder)", { timeout: 8000 });
+  // Picked by hand: the folder is remembered, this session's log is used, and it says why
+  await page.evaluate((p) => { (window as any).__pick = p; }, previous);
+  await page.click("#game-log-choose");
+  await expect(page.locator("#game-log-msg")).toContainText("yohoho-o.log is from the last time you played");
+  await expect(page.locator("#game-log")).toHaveText("yohoho_1796900000000.log (your chosen folder)");
+});
