@@ -1,5 +1,4 @@
 mod discord;
-mod gameprefs;
 mod logpath;
 
 use serde::Serialize;
@@ -360,36 +359,11 @@ struct FoundChatLog {
     size: u64,
 }
 
-impl FoundChatLog {
-    fn new(path: &std::path::Path, place: &str, meta: &std::fs::Metadata) -> Self {
-        let modified_ms = meta
-            .modified()
-            .ok()
-            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-        FoundChatLog { path: path.to_string_lossy().into_owned(), place: place.to_string(), modified_ms, size: meta.len() }
-    }
-}
-
-/// The chat log the game itself is set to write for this pirate (1.8), if the file is there: wherever the player
-/// saved it, with no searching. See gameprefs.rs for what is read.
-#[tauri::command]
-fn game_chat_log(pirate: String, ocean: String) -> Option<FoundChatLog> {
-    if !is_pirate_name(&pirate) || !OCEANS.contains(&ocean.to_lowercase().as_str()) {
-        return None;
-    }
-    let path = gameprefs::chat_log_file(&pirate, &ocean)?;
-    let meta = path.metadata().ok()?;
-    Some(FoundChatLog::new(&path, "the folder you chose in the game", &meta))
-}
-
 /// Looks for a pirate's chat log where people usually save it, so nobody has to hunt for the file.
 /// The game names chat logs "<Pirate>_<ocean>_<anything the player typed>", saved wherever they
 /// chose: this looks (one level only, file names only) in the folder of a chat log chosen before,
 /// the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), and the
-/// game's own folders. The file the game is set to write (1.8, `game_chat_log`) comes first, then the
-/// newest; the app then checks each one really is a chat log.
+/// game's own folders. Newest first; the app then checks each one really is a chat log.
 #[tauri::command]
 fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
     if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -418,7 +392,6 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
     for (dir, _) in client_log_folders(None) {
         folders.push((dir, "the game's folder"));
     }
-    let from_game = game_chat_log(pirate, ocean);
     let mut found: Vec<FoundChatLog> = Vec::new();
     for (folder, place) in folders {
         let Ok(entries) = std::fs::read_dir(&folder) else { continue };
@@ -427,20 +400,25 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
                 continue;
             }
             let Ok(meta) = e.metadata() else { continue };
-            if !meta.is_file() {
+            if !meta.is_file() || is_hearties_log(&e.path()) {
                 continue;
             }
-            let path = e.path();
-            let known = path.to_string_lossy();
-            if found.iter().chain(&from_game).any(|f| f.path.eq_ignore_ascii_case(&known)) || is_hearties_log(&path) {
+            let path = e.path().to_string_lossy().into_owned();
+            if found.iter().any(|f| f.path.eq_ignore_ascii_case(&path)) {
                 continue;
             }
-            found.push(FoundChatLog::new(&path, place, &meta));
+            let modified_ms = meta
+                .modified()
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            found.push(FoundChatLog { path, place: place.to_string(), modified_ms, size: meta.len() });
         }
     }
     found.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
     found.truncate(10);
-    from_game.into_iter().chain(found).collect()
+    found
 }
 
 /// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
@@ -1126,7 +1104,6 @@ pub fn run() {
             open_enemy_window,
             close_enemy_window,
             find_chat_log,
-            game_chat_log,
             search_chat_logs,
             read_log_tail,
             set_damage_state,

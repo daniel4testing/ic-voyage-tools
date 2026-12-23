@@ -2536,8 +2536,9 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadHistory();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   if (!settings.logPath) {
-    // A pirate we haven't seen: the log the game is set to write, or one beside the last log used.
-    const guess = await guessChatLog(next);
+    // A pirate we haven't seen: look for their log beside the last one used.
+    const near = localStorage.getItem("ivt_log_path");
+    const guess = near ? await invoke<string | null>("find_chat_log", { near, pirate: next.pirate, ocean: next.ocean }).catch(() => null) : null;
     if (guess) settings.logPath = guess;
   }
   chatLogSearch = { state: "idle" };
@@ -2866,9 +2867,8 @@ function useChatLog(path: string) {
 
 // ---------- Finding the chat log by itself ----------
 // The game names chat logs "<Pirate>_<ocean>_<anything>", saved where the player chose. Once the game
-// is open (so the pirate and ocean are known), the app asks the game's own settings where that is (1.8),
-// then looks in the usual places and uses the newest real chat log it finds. Choosing the file by hand
-// stays as the fallback.
+// is open (so the pirate and ocean are known), the app looks in the usual places and uses the newest
+// real chat log it finds. Choosing the file by hand stays as the fallback.
 
 type ChatLogSearch = { state: "idle" | "searching" | "found" | "none"; pirate?: string; place?: string };
 let chatLogSearch: ChatLogSearch = { state: "idle" };
@@ -2893,47 +2893,6 @@ async function findChatLog(): Promise<boolean> {
   chatLogSearch = { state: "none", pirate };
   renderGuide();
   return false;
-}
-
-type GameChatLog = { path: string; place: string };
-/** The chat log the game is set to write for this pirate, if that file is there. */
-const gameChatLog = (who: { pirate: string; ocean: string }) =>
-  invoke<GameChatLog | null>("game_chat_log", { pirate: who.pirate, ocean: who.ocean }).catch(() => null);
-
-/** A pirate's chat log without a full search: the game's setting, else a file beside the last log used. */
-async function guessChatLog(who: { pirate: string; ocean: string }): Promise<string | null> {
-  const set = await gameChatLog(who);
-  if (set) return set.path;
-  const near = localStorage.getItem("ivt_log_path");
-  return near ? await invoke<string | null>("find_chat_log", { near, pirate: who.pirate, ocean: who.ocean }).catch(() => null) : null;
-}
-
-/** The file the game's setting pointed to when last checked, per pirate. */
-const gameLogPaths: Record<string, string> = load("ivt_log_game", {});
-
-/**
- * Chat logging moved to another file in the game's options: follow it there, or the app would keep reading
- * the old one, which never grows again. Only when the setting changes (or the log in use can't be read), so
- * a file chosen by hand is otherwise left alone.
- */
-async function followGameSetting() {
-  const who = client;
-  if (!who || !clientOpen || !settings.logPath || chatLogSearch.state === "searching") return;
-  const set = await gameChatLog(who);
-  if (!set || !sameClient(client, who)) return;
-  const before = gameLogPaths[keyOf(who)];
-  if (before === set.path && !logError) return;
-  const isNew = set.path.toLowerCase() !== settings.logPath?.toLowerCase();
-  const move = isNew && (before !== undefined || !!logError);
-  if (move && await notAChatLog(set.path)) return;
-  if (!sameClient(client, who)) return;
-  gameLogPaths[keyOf(who)] = set.path;
-  save("ivt_log_game", gameLogPaths);
-  if (!move) return;
-  useChatLog(set.path);
-  chatLogSearch = { state: "found", pirate: who.pirate, place: set.place };
-  renderGuide();
-  toast(`${who.pirate}'s chat log moved, so Barnacle now reads ${fileName(set.path)}.`);
 }
 
 // ---------- Game client log (yohoho_*.log) ----------
@@ -3697,11 +3656,10 @@ $("log-find").addEventListener("click", async () => {
   msg.textContent = `Looking for ${client.pirate}'s chat log…`;
   msg.textContent = (await findChatLog())
     ? `Found it in ${chatLogSearch.place}.`
-    : `No chat log for ${chatLogSearch.pirate} where the game saves it, or in your user folder, Documents, Desktop, Downloads or the game's folders. Turn on chat logging in the game (Ye › Options › Chat), or use Choose.`;
+    : `No chat log for ${chatLogSearch.pirate} in your user folder, Documents, Desktop, Downloads or the game's folders. Turn on chat logging in the game (Ye › Options › Chat), or use Choose.`;
 });
 // No chat log yet while the game is open: keep looking, so it's picked up as soon as logging is turned on
 setInterval(() => { if (client && !settings.logPath && chatLogSearch.state !== "searching") void findChatLog(); }, 10_000);
-setInterval(() => void followGameSetting(), 10_000);
 $<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => { settings.manualOcean = (e.target as HTMLSelectElement).value; renderStatus(); });
 
 const dockSelect = $<HTMLSelectElement>("dock");
@@ -4325,7 +4283,7 @@ function renderGuide() {
       } else {
         const steps = el("ol", { className: "steps" },
           el("li", { textContent: "In Puzzle Pirates, open Ye › Options › Chat." }),
-          el("li", { textContent: "Turn on chat logging and choose where to save the file, like Documents. Any name works: the game starts it with your pirate's name." }),
+          el("li", { textContent: "Turn on chat logging and save the file in your user folder or Documents (the app looks there). Any name works: the game starts it with your pirate's name." }),
           el("li", { textContent: "Come back here: the app checks again every few seconds, or press Check again." }));
         body.replaceChildren(intro,
           guideState(false, `No chat log found for ${client.pirate} yet`),
@@ -4576,7 +4534,10 @@ const kraken = setupKraken({
   vessel: () => currentVessel,
   gameLogFolder: chosenLogFolder,
   chatLog: async (who) => {
-    return logPaths[keyOf(who)] ?? await guessChatLog(who);
+    const known = logPaths[keyOf(who)];
+    if (known) return known;
+    const near = localStorage.getItem("ivt_log_path");
+    return near ? await invoke<string | null>("find_chat_log", { near, pirate: who.pirate, ocean: who.ocean }) : null;
   },
   post: async (lines, manual) => !manual && settings.holdInPuzzle && inPuzzle() ? "Not posted: you're in a puzzle." : await postLines(lines, manual),
   copy: (lines, what) => copyLines("kr-lines", $("kr-status"), lines, what),

@@ -15,7 +15,6 @@ export interface World {
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
-  gameChatLog?: string; // 1.8: the game's chat log setting, e.g. "D:\\logs\\peng"
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
 }
 
@@ -40,13 +39,6 @@ export async function fakeNative(page: Page, world: World) {
     const g = window as any;
     g.__files = { ...(w.files ?? {}) };
     g.__windows = [...(w.windows ?? [])];
-    g.__gameChatLog = w.gameChatLog ?? null;
-    // Like the real one: the game puts "<Pirate>_<ocean>_" before the name in the setting; only if the file is there
-    const fromGame = (a: any) => {
-      const [, folder, name] = /^(.*\\)([^\\]*)$/.exec(g.__gameChatLog ?? "") ?? [];
-      const path = `${folder}${a.pirate}_${a.ocean.toLowerCase()}_${name}`;
-      return folder && path in g.__files ? { path, place: "the folder you chose in the game", modified_ms: 0, size: g.__files[path].length } : null;
-    };
     g.__blocklist = [...(w.blocklist ?? [])].map((e) => ({ ...e, addedBy: "Tester", addedAt: 0, expiresAt: null }));
     g.__calls = [] as [string, any][];
     g.__listeners = {} as Record<string, ((e: unknown) => void)[]>;
@@ -83,13 +75,10 @@ export async function fakeNative(page: Page, world: World) {
             // Like the real search: files named "<pirate>_<ocean>_…" in the usual folders, newest first
             const prefix = `${a.pirate}_${a.ocean}_`.toLowerCase();
             (g.__searches ??= []).push(a);
-            const set = fromGame(a);
-            return (set ? [set] : []).concat(Object.keys(g.__files)
-              .filter((p) => p.startsWith("C:\\Users\\") && p !== set?.path)
+            return Object.keys(g.__files)
               .filter((p) => (p.split("\\").pop() ?? "").toLowerCase().startsWith(prefix))
-              .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length })));
+              .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length }));
           }
-          case "game_chat_log": return fromGame(a);
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {
