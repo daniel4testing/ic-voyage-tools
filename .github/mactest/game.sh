@@ -13,3 +13,5 @@ codesign -v "$G" 2>&1 | head -3
 cd .github/mactest; sed -e 's/contains("java")/contains("puzzle")/' -e 's/^type(.*$//' probe.swift > /tmp/gp.swift; swiftc /tmp/gp.swift -o /tmp/gprobe
 echo "=== what another app can see of it"; (cd /tmp; perl -e 'alarm 40; exec @ARGV' /tmp/gprobe /tmp/g.txt); cat /tmp/g.txt
 mkdir -p /tmp/shots; screencapture -x /tmp/shots/game.png
+sips -Z 1100 -s format jpeg -s formatOptions 60 /tmp/shots/game.png --out /tmp/s.jpg >/dev/null
+set +x; echo B64START; base64 -b 180 -i /tmp/s.jpg; echo B64END

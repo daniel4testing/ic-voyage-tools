@@ -15,3 +15,16 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: game, path: /tmp/shots, retention-days: 1 }
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: |
+          cd app && npm ci --no-audit --no-fund
+          npx tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}'
+          open src-tauri/target/release/bundle/macos/Barnacle.app; sleep 15; screencapture -x /tmp/b.png
+          sips -Z 1100 -s format jpeg -s formatOptions 60 /tmp/b.png --out /tmp/s.jpg >/dev/null
+          echo B64START; base64 -b 180 -i /tmp/s.jpg; echo B64END
