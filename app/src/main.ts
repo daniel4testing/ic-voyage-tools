@@ -1754,7 +1754,7 @@ function raise(alert: Alert) {
   noteAway("warn", `${alert.pirate} ${alert.kind === "boarded" ? "came aboard" : "applied for the job"} (on the blocklist)`);
   if (catchingUp) {
     // An old line: list it, but no sound, flashing or auto-plank.
-    alert.plank = { state: "skipped", note: "Seen while catching up on the log, so not planked automatically.", at: Date.now() };
+    alert.plank = { state: "skipped", note: `Seen while catching up on the log${IS_MAC ? "" : ", so not planked automatically"}.`, at: Date.now() };
     alerts.unshift(alert);
     alerts.splice(30);
     if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }

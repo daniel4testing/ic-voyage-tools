@@ -130,6 +130,20 @@ Grey Havens publishes a list of what third-party software may do ([Official:Thir
 
 Grey Havens doesn't approve specific programs, so, as with any tool, each player is responsible for how they use it.
 
+### The Mac beta
+
+The first Mac version (a beta) reads the same logs and **never types into the game**: `game_command` always refuses there, and every line has a **Copy** button instead. It asks for none of the Mac's special permissions (Accessibility, Screen Recording, Input Monitoring). What's different, in `src-tauri/src/mac.rs`:
+
+| Function | What it does | Limits |
+|---|---|---|
+| `mac_game` | Whether the game is open and in front, and which chat logs there are. A Mac doesn't give out window titles without permission to record the screen, so the pirate you're playing comes from the name of the chat log being written | Only while the game is open, and after you accept the terms. Only **file names, sizes and dates** directly inside your user folder, Documents, Desktop, Downloads, the folders of chat logs used before and the game's own folder, and only files named like a chat log. The Mac asks you to allow Documents, Desktop and Downloads; you can say no and choose the file yourself. |
+| `copy_text` | Puts a line on the clipboard when you press a Copy button | Writes only; it never reads the clipboard. |
+| `find_client_logs` | The same as on Windows | Looks in the folder the open game runs from, `Puzzle Pirates.app` in Applications, and your Steam libraries. |
+| `dock_to_client`, `client_in_front`, `idle_seconds` | The same as on Windows | Reads the list of open windows (which app, position and size; no titles or contents), which app is in front, and how many seconds ago the keyboard or mouse was last used. It doesn't minimise with the game. |
+| `set_discord_activity` | The same as on Windows | Through the Discord app's own socket (`discord-ipc-0` to `9`) in your temporary folder. |
+
+The Mac app isn't registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It's signed with Barnacle's own certificate, which shows that two versions come from the same place; its private key isn't in this repository. The app is built by GitHub Actions (`.github/workflows/build-mac.yml`) and signed afterwards by the maintainer. It doesn't update itself.
+
 ## Building and trusting the installer
 
 - The installer is built by **GitHub Actions** from the code in this repository (`.github/workflows/build-app.yml`). Nobody builds it on their own PC, and anyone can read the workflow and the build logs on the repository's Actions tab.
@@ -155,6 +169,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `SETUP.md` | Step-by-step setup of Discord, Cloudflare and GitHub, using only the browser |
 | `.gitignore` | Tells Git which generated folders not to store (downloaded packages, build output) |
 | `.github/workflows/build-app.yml` | The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its `latest.json` and your release notes. The ready-made steps it uses are pinned to exact commits, so changed code can't slip in |
+| `.github/workflows/build-mac.yml`, `.github/mactest/` | Builds the Mac beta, and opens it beside a stand-in game on a GitHub Mac to check it |
 | `docs/SECURITY.md` | This document |
 
 ### Worker (`worker/`), the Cloudflare server
@@ -229,6 +244,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `docs/help/` | Plain-language help pages with screenshots |
 | `src/util.ts` | Small helpers for building the page and saving settings |
 | `src/ships.ts` | Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), each ship's picture (stored in `src/ship-pics/`), and the simple drawing shown when no ship is picked |
+| `src/platform.ts`, `src/macclient.ts` | What's different on a Mac: the words, Copy instead of typing, and working out who's playing from the chat logs' names |
 | `src/sound.ts` | Generates the warning sound and shortcut tick (no sound files) |
 | `src/updates.ts` | Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs) |
 | `src/styles.css` | The app's look |
@@ -241,6 +257,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src-tauri/src/main.rs` | Starts the app |
 | `src-tauri/src/lib.rs` | The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener |
 | `src-tauri/src/logpath.rs` | Which files the app may open: only the game's logs, only on this PC (1.7) |
+| `src-tauri/src/mac.rs`, `src-tauri/tauri.macos.conf.json`, `src-tauri/Info.plist` | The Mac beta's native part, its settings, and why it asks to look in your folders |
 | `src-tauri/src/discord.rs` | Barnacle on your Discord profile: talks to the Discord app on your PC |
 | `src-tauri/icons/` | The app's icons at different sizes |
 

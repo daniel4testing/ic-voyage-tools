@@ -292,6 +292,44 @@
 </tbody></table>
 </div>
 <p>Grey Havens doesn&#39;t approve specific programs, so, as with any tool, each player is responsible for how they use it.</p>
+<h3 id="the-mac-beta">The Mac beta</h3>
+<p>The first Mac version (a beta) reads the same logs and <strong>never types into the game</strong>: <code>game_command</code> always refuses there, and every line has a <strong>Copy</strong> button instead. It asks for none of the Mac&#39;s special permissions (Accessibility, Screen Recording, Input Monitoring). What&#39;s different, in <code>src-tauri/src/mac.rs</code>:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mac_game</code></td>
+<td>Whether the game is open and in front, and which chat logs there are. A Mac doesn&#39;t give out window titles without permission to record the screen, so the pirate you&#39;re playing comes from the name of the chat log being written</td>
+<td>Only while the game is open, and after you accept the terms. Only <strong>file names, sizes and dates</strong> directly inside your user folder, Documents, Desktop, Downloads, the folders of chat logs used before and the game&#39;s own folder, and only files named like a chat log. The Mac asks you to allow Documents, Desktop and Downloads; you can say no and choose the file yourself.</td>
+</tr>
+<tr>
+<td><code>copy_text</code></td>
+<td>Puts a line on the clipboard when you press a Copy button</td>
+<td>Writes only; it never reads the clipboard.</td>
+</tr>
+<tr>
+<td><code>find_client_logs</code></td>
+<td>The same as on Windows</td>
+<td>Looks in the folder the open game runs from, <code>Puzzle Pirates.app</code> in Applications, and your Steam libraries.</td>
+</tr>
+<tr>
+<td><code>dock_to_client</code>, <code>client_in_front</code>, <code>idle_seconds</code></td>
+<td>The same as on Windows</td>
+<td>Reads the list of open windows (which app, position and size; no titles or contents), which app is in front, and how many seconds ago the keyboard or mouse was last used. It doesn&#39;t minimise with the game.</td>
+</tr>
+<tr>
+<td><code>set_discord_activity</code></td>
+<td>The same as on Windows</td>
+<td>Through the Discord app&#39;s own socket (<code>discord-ipc-0</code> to <code>9</code>) in your temporary folder.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The Mac app isn&#39;t registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It&#39;s signed with Barnacle&#39;s own certificate, which shows that two versions come from the same place; its private key isn&#39;t in this repository. The app is built by GitHub Actions (<code>.github/workflows/build-mac.yml</code>) and signed afterwards by the maintainer. It doesn&#39;t update itself.</p>
 <h2 id="building-and-trusting-the-installer">Building and trusting the installer</h2>
 <ul>
 <li>The installer is built by <strong>GitHub Actions</strong> from the code in this repository (<code>.github/workflows/build-app.yml</code>). Nobody builds it on their own PC, and anyone can read the workflow and the build logs on the repository&#39;s Actions tab.</li>
@@ -331,6 +369,10 @@
 <tr>
 <td><code>.github/workflows/build-app.yml</code></td>
 <td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes. The ready-made steps it uses are pinned to exact commits, so changed code can&#39;t slip in</td>
+</tr>
+<tr>
+<td><code>.github/workflows/build-mac.yml</code>, <code>.github/mactest/</code></td>
+<td>Builds the Mac beta, and opens it beside a stand-in game on a GitHub Mac to check it</td>
 </tr>
 <tr>
 <td><code>docs/SECURITY.md</code></td>
@@ -609,6 +651,10 @@
 <td>Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), each ship&#39;s picture (stored in <code>src/ship-pics/</code>), and the simple drawing shown when no ship is picked</td>
 </tr>
 <tr>
+<td><code>src/platform.ts</code>, <code>src/macclient.ts</code></td>
+<td>What&#39;s different on a Mac: the words, Copy instead of typing, and working out who&#39;s playing from the chat logs&#39; names</td>
+</tr>
+<tr>
 <td><code>src/sound.ts</code></td>
 <td>Generates the warning sound and shortcut tick (no sound files)</td>
 </tr>
@@ -655,6 +701,10 @@
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>
 <td>Which files the app may open: only the game&#39;s logs, only on this PC (1.7)</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/mac.rs</code>, <code>src-tauri/tauri.macos.conf.json</code>, <code>src-tauri/Info.plist</code></td>
+<td>The Mac beta&#39;s native part, its settings, and why it asks to look in your folders</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>

@@ -953,3 +953,4 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 html:not(.mac) .mac-only { display: none !important; }
 html.mac .win-only { display: none !important; }
 html.mac .greedy-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html.mac .plank.skipped, html.mac .crew .plank-note { color: var(--salt); } /* "Copied…" isn't a problem */
