@@ -41,6 +41,7 @@ import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
 import { setupBusinessTab } from "./biztab";
 import { PUZZLE_NOW } from "./biz-db";
+import { setupPages } from "./pagetab";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -224,7 +225,7 @@ type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: st
 let typingQueue: Promise<unknown> = Promise.resolve();
 // ---------- Terms of use (1.6.0) ----------
 /** Raise this when the terms change: everyone is asked to accept them again. */
-export const TERMS_VERSION = "1";
+export const TERMS_VERSION = "2";
 const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_VERSION;
 
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
@@ -1447,6 +1448,12 @@ const extras = setupExtras({
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
 const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError });
+const pages = setupPages({ who: clientKey, error: noteError, signIn: async () => {
+  const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+  renderStatus();
+  if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
+  return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
+} });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -2790,6 +2797,7 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
+      if (!catchingUp && event.kind === "chat" && event.channel === "say") pages.heard(event.pirate, event.text, event.time); // the phrase for a pirate page
       if (!catchingUp && SHIP_NEWS.has(event.kind)) shipActiveAt = Date.now();
       if (!catchingUp && event.kind === "goingAboard") checkListsNow();
       if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);

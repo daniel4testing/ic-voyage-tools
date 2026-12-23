@@ -43,6 +43,7 @@ export const DESCRIPTIONS = {
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
   quartermaster: "QuarterMaster (QM) for Puzzle Pirates no longer works. See which of its jobs Barnacle, a free Windows app, does today: planking, pay, damage and crew.",
   shoppes: "Keep your Puzzle Pirates shoppes and stalls in order: rent, orders, staff, restocking, production costs and recipes, in Barnacle for Business.",
+  "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
   roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, shoppe keeping, full history, Evade mode and expeditions.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",

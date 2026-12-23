@@ -21,6 +21,12 @@
     <div id="stats" class="stack"></div>
     <section class="hp" id="list"></section>
     <div id="more-stats"></div>
+    <section class="hp" id="file">
+      <h2>Moving to another PC</h2>
+      <p class="hint">Save this pirate's history to a file, copy it to the other PC and load it there. Loading only adds what's missing.</p>
+      <div class="row"><button id="file-save" class="secondary small-btn">Save to a file</button><button id="file-load" class="secondary small-btn">Load a file</button><input id="file-pick" type="file" accept=".json,application/json" hidden></div>
+      <p id="file-status" class="quiet small" role="status"></p>
+    </section>
   </main>
   <div id="undo" class="undo" role="status" hidden></div>
   <script type="module" src="/src/history-window.ts"></script>

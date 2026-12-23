@@ -46,6 +46,8 @@ const clear = (where: Db, who: string) => inOrder(where, (s) => {
 export const putRun = (run: RunRecord) => inOrder(RUNS, (s) => { s.put(run); });
 /** Adds many at once: past runs read from an old chat log. */
 export const putRuns = (runs: RunRecord[]) => inOrder(RUNS, (s) => { for (const r of runs) s.put(r); });
+/** The same for what was added to them, from a saved file. */
+export const putEdits = (edits: RunEdit[]) => inOrder(EDITS, (s) => { for (const e of edits) s.put(e); });
 export const removeRun = (id: string) => inOrder(RUNS, (s) => { s.delete(id); });
 /** Every run of one pirate ("<pirate>@<ocean>"), with what was added to them. */
 export async function clearRuns(who: string) { await clear(RUNS, who); await clear(EDITS, who); }

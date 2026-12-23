@@ -5,11 +5,13 @@ import { historyWorker } from "./history-ask";
 import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type PillageGroup } from "./history-calc";
 import { editForm, readNumber } from "./history-edit";
 import { bars, button, clock, dash, day, hm, headRow, num, plural, quiet, section, short, shipPic, shortDay, table, tagFor, td } from "./history-look";
-import { HISTORY_CHANNEL, HISTORY_KIND, HISTORY_WHO } from "./run-db";
+import { HISTORY_CHANNEL, HISTORY_KIND, HISTORY_WHO, editsOf, historyChanged, putEdits, putRuns, runsOf } from "./run-db";
 import { BOXES, shipName, type EditPatch, type Shown, type ShownAtlantis, type ShownKraken, type ShownPillage } from "./run-edits";
 import { rememberRoute, routeFields, savedRoutes } from "./suggest";
 import { shortIsland } from "./islands";
 import { $, el } from "./util";
+import { kept } from "./page-api";
+import { fileName, historyFile, readHistoryFile } from "./history-file";
 
 const PAGE = 50;
 const { ask } = historyWorker();
@@ -172,7 +174,8 @@ function row(r: Shown): HTMLElement[] {
 const pairs = (list: [string, string | Node][]) => table(null, list.map(([k, v]) => el("tr", {}, td(k), td(v, "num"))));
 const runTimes = (r: Shown): [string, string][] => { const a = from(r); return [...(a === null ? [] : [["Started", clock(a)] as [string, string]]), ["Ended", clock(r.endedAt)], ["Length", hm(r.minutes)]]; };
 const ranBy = (r: Shown): [string, string][] => (r.runBy ? [["Run by", r.runBy]] : []);
-const buttons = (r: Shown) => el("div", { className: "rt" }, button(`Edit this ${WORDS[r.kind][0]}`, "secondary small-btn", () => void openForm(r.id), `edit:${r.id}`), button("Delete", "secondary small-btn danger", () => remove([r.id])));
+const buttons = (r: Shown) => el("div", { className: "rt" }, button(`Edit this ${WORDS[r.kind][0]}`, "secondary small-btn", () => void openForm(r.id), `edit:${r.id}`), button("Delete", "secondary small-btn danger", () => remove([r.id])),
+  ...(r.owner === "me" && kept(who)?.on ? [button(r.hidden ? "Show on my page" : "Hide from my page", "link", () => void edit(r.id, { hidden: r.hidden ? undefined : true }), `hide:${r.id}`)] : []));
 const aboard = (r: Shown) => el("p", { className: "rt wrap" }, `Aboard: ${[me(), ...r.aboard].join(", ")}`);
 
 async function openForm(id: string) {
@@ -360,5 +363,34 @@ $("copy").addEventListener("click", async () => {
   catch { $("copied").textContent = "Couldn't copy."; }
   setTimeout(() => { $("copied").textContent = ""; }, 6000);
 });
+// ---------- To another PC, and back ----------
+
+$("file-save").addEventListener("click", async () => {
+  const say = (t: string) => { $("file-status").textContent = t; };
+  try {
+    const now = Date.now(), url = URL.createObjectURL(new Blob([JSON.stringify(historyFile(who, await runsOf(who), await editsOf(who), now))], { type: "application/json" }));
+    const a = el("a", { href: url, download: fileName(who, now) });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    say(`Saved to your Downloads folder as "${a.download}". It has the names of pirates who sailed with you, so keep it to yourself.`);
+  } catch (e) { say(`Couldn't save it (${String(e)}).`); }
+});
+$("file-load").addEventListener("click", () => $("file-pick").click());
+$<HTMLInputElement>("file-pick").addEventListener("change", async (e) => {
+  const input = e.target as HTMLInputElement, file = input.files?.[0], whose = who, say = (t: string) => { $("file-status").textContent = t; };
+  input.value = ""; // the same file can be picked again
+  if (!file) return;
+  if (file.size > 100_000_000) return say("That file is too big to be a history file from Barnacle.");
+  try {
+    const got = readHistoryFile(await file.text(), whose, await runsOf(whose), await editsOf(whose));
+    if ("error" in got) return say(got.error);
+    await putRuns(got.runs);
+    await putEdits(got.edits);
+    say([got.runs.length ? `${got.runs.length} run${got.runs.length === 1 ? "" : "s"} added.` : "Nothing new in that file.", got.already ? `${got.already} already here.` : "", got.bad ? `${got.bad} couldn't be read.` : ""].filter(Boolean).join(" "));
+    historyChanged();
+    await reload();
+  } catch (err) { say(`Couldn't load it (${String(err)}).`); }
+});
+
 channel.onmessage = () => void reload();
 void reload();

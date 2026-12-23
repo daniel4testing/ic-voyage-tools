@@ -298,7 +298,7 @@ struct ListsResponse {
 }
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
-/// and changes to lists you own or edit. Also hand-off codes and
+/// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0) and
 /// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
@@ -310,6 +310,8 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || (path.starts_with("/api/lists/") && safe(&path))
         || path == "/api/signout-everywhere"
         || path == "/api/handoff"
+        || path == "/api/pages" // pirate pages (2.0)
+        || (path.starts_with("/api/pages/") && safe(&path))
         || (path.starts_with("/api/handoff/") && safe(&path));
     if !path_ok {
         return Err("That isn't a lists address.".into());
@@ -657,6 +659,24 @@ async fn open_history_window(app: AppHandle) -> Result<(), String> {
     }
     let result = build_page_window(&app, "history", "history.html", "Barnacle - History");
     HISTORY_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+static PAGE_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// Opens "My page" (2.0), where you make your pirate's page, or brings it to the front.
+#[tauri::command]
+async fn open_page_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("mypage") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    if PAGE_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    let result = build_page_window(&app, "mypage", "mypage.html", "Barnacle - My page");
+    PAGE_OPENING.store(false, Ordering::SeqCst);
     result
 }
 
@@ -1287,6 +1307,7 @@ pub fn run() {
             close_enemy_window,
             open_history_window,
             open_business_window,
+            open_page_window,
             game_picture,
             find_chat_log,
             search_chat_logs,

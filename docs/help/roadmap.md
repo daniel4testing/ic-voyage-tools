@@ -13,7 +13,7 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**. 2.0 looks af
 | What | Where in the app | Status |
 |---|---|---|
 | **Barnacle for Business** | Its own window, for [shoppes and stalls](shoppes.md): rent, orders, staff, restocking, what everything costs you to make, and a production tree for each recipe | In testing |
-| **Pirate pages** | A page about your pirate that you can share, only if you switch it on, with only what you choose to show | Being built |
+| **Pirate pages** | A page about your pirate that you can share, only if you switch it on, with only what you choose to show | In testing |
 | **Full history** | A second window with every pillage, Atlantis run and kraken run: your own PoE, routes, Kraken's blood, booty and who sailed with you | In testing |
 
 ## Later: 2.1

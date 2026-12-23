@@ -28,7 +28,7 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
-      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "1"); // terms already accepted, unless a test wants the screen
+      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "2"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
           entries: w.blocklist.map((e) => ({ ...e, addedBy: "Tester", addedAt: 0 })) }));
@@ -101,6 +101,22 @@ export async function fakeNative(page: Page, world: World) {
               if (a.method === "POST") { if (!a.token) return reply(401, { error: "Sign in" }); H["K7Q2M9XD"] = body.code; return reply(200, { ok: true, id: "BRN-K7Q2-M9XD" }); }
               const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
               return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
+            }
+            if (a.path.startsWith("/api/pages")) { // 2.0: pirate pages, kept for the tab so a reload finds them
+              if (!a.token) return reply(401, { error: "Sign in" });
+              const P: any[] = JSON.parse(sessionStorage.getItem("__pages") ?? "[]"), keep = () => sessionStorage.setItem("__pages", JSON.stringify(P));
+              const key = `${body.ocean}/${body.pirate}`.toLowerCase(), mine = P.find((p) => p.key === key);
+              switch (a.path.slice("/api/pages".length)) {
+                case "": return reply(200, { pages: P, waiting: g.__waiting ?? [] });
+                case "/phrase": return reply(200, { phrase: "Barney the barnacle hums on the mast", seconds: 300 });
+                case "/claim": {
+                  if (g.__twoClaims) { g.__waiting = [key]; return reply(200, { waiting: true }); }
+                  const page = { key, ocean: body.ocean, pirate: body.pirate, on: false, paused: false, takenDown: false, look: null, content: null, updatedAt: 1 };
+                  P.push(page); keep(); return reply(200, { page });
+                }
+                case "/save": if (g.__pagesDown) return reply(500, { error: "Something went wrong." }); if (!mine) return reply(404, { error: "No page" }); Object.assign(mine, { on: body.on, look: body.look, content: body.on ? body.content : null }); keep(); return reply(200, { page: mine });
+                case "/delete": P.splice(P.indexOf(mine), 1); keep(); return reply(200, { ok: true });
+              }
             }
             if (a.path === "/api/signout-everywhere") return g.__signoutDown ? reply(500, { error: "Something went wrong." }) : reply(200, { ok: true });
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what

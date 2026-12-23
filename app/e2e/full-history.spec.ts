@@ -291,3 +291,48 @@ for (const width of [360, 280]) test(`nothing sticks out at ${width} px`, async 
   await page.click("#view-history");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("the history moves to another PC in a file, and loading it twice adds nothing", async ({ page, browser }) => {
+  const errors = quiet(page);
+  await history(page, 12);
+  await button(page, "All").click();
+  const runs = await kpi(page, "pillages").first().textContent().catch(() => null);
+  const [file] = await Promise.all([page.waitForEvent("download"), button(page, "Save to a file").click()]);
+  expect(file.suggestedFilename()).toMatch(/^Barnacle history pengybr emerald \d{4}-\d\d-\d\d\.json$/);
+  const saved = JSON.parse(readFileSync(await file.path(), "utf8"));
+  const other = await (await browser.newContext()).newPage();
+  await other.setViewportSize({ width: 1180, height: 860 });
+  await other.goto("/history.html");
+  await other.evaluate((w) => localStorage.setItem("ivt_history_window", w), WHO);
+  await other.reload();
+  const load = (text: string) => other.locator("#file-pick").setInputFiles({ name: "h.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  await load(JSON.stringify(saved));
+  await expect(other.locator("#file-status")).toHaveText(`${saved.runs.length} runs added.`);
+  await button(other, "All").click();
+  await expect(other.locator("#list .tw")).toHaveCount(await page.locator("#list .tw").count());
+  if (runs) await expect(kpi(other, "pillages").first()).toHaveText(runs);
+  expect((await edits(other)).length).toBe(saved.edits.length);
+  await load(JSON.stringify(saved));
+  await expect(other.locator("#file-status")).toHaveText(`Nothing new in that file. ${saved.runs.length} already here.`);
+  await load(JSON.stringify({ ...saved, who: "tange@emerald" }));
+  await expect(other.locator("#file-status")).toContainText("the history of tange on emerald");
+  await load("hello");
+  await expect(other.locator("#file-status")).toHaveText("That isn't a history file from Barnacle.");
+  await other.context().close();
+  expect(errors).toEqual([]);
+});
+
+test("a run can be kept off your page, once you have one", async ({ page }) => {
+  await history(page, 3);
+  await button(page, "All").click();
+  await page.locator("#list .tw").first().click();
+  await expect(button(page, "Edit this pillage")).toBeVisible();
+  await expect(button(page, "Hide from my page")).toHaveCount(0);
+  await page.evaluate((w) => localStorage.setItem("ivt_pages", JSON.stringify({ [w]: { on: true, look: { order: [], on: [] }, shoppes: {} } })), WHO);
+  await page.reload();
+  await button(page, "All").click();
+  await page.locator("#list .tw").first().click();
+  await button(page, "Hide from my page").click();
+  await expect(button(page, "Show on my page")).toBeVisible();
+  expect((await edits(page)).some((e) => e.hidden)).toBe(true);
+});

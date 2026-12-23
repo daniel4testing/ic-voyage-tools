@@ -155,6 +155,7 @@
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
+<li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. At most 12 pages an account.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
@@ -229,6 +230,11 @@
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
 </tr>
 <tr>
+<td><code>open_page_window</code></td>
+<td>Opens <strong>My page</strong> in its own window (2.0), or brings it to the front</td>
+<td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
+</tr>
+<tr>
 <td><code>game_picture</code></td>
 <td>Takes a picture of the game&#39;s window, for <strong>Watch the game</strong> (2.0)</td>
 <td>Only the game&#39;s own window, never the screen or what lies over it, and only while the game is in front and the keyboard or mouse was used in the last 2 minutes. Only the Barnacle for Business window gets it, and only while you have Watch the game switched on. It goes straight to that window&#39;s memory: nothing is written to disk.</td>
@@ -240,8 +246,8 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes and <strong>Sign out everywhere</strong></td>
-<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0) and <strong>Sign out everywhere</strong></td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -438,6 +444,18 @@
 <td>When each account last used <strong>Sign out everywhere</strong> (1.7)</td>
 </tr>
 <tr>
+<td><code>migrations/0013_pirate_pages.sql</code></td>
+<td>Pirate pages, who else claimed one, and the phrases to say (2.0)</td>
+</tr>
+<tr>
+<td><code>src/pages.ts</code>, <code>src/phrases.ts</code></td>
+<td>Pirate pages (2.0): the phrase check, saving, switching off, deleting, showing one, and the admin&#39;s part</td>
+</tr>
+<tr>
+<td><code>src/page-view.ts</code></td>
+<td>What a pirate page looks like, and the check on everything it shows. The app&#39;s preview uses the same file</td>
+</tr>
+<tr>
 <td><code>src/db.ts</code></td>
 <td>The parts of the database the Worker uses, so the tests run the same code on SQLite</td>
 </tr>
@@ -447,7 +465,7 @@
 </tr>
 <tr>
 <td><code>src/retention.ts</code></td>
-<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes shared lists unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
+<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
 </tr>
 <tr>
 <td><code>src/lists.ts</code></td>
@@ -572,6 +590,10 @@
 <td>All the adding up, in a background worker so the app never waits for it</td>
 </tr>
 <tr>
+<td><code>src/history-file.ts</code></td>
+<td>Saving the history to a file and loading it again: every run in a file is checked before it&#39;s added</td>
+</tr>
+<tr>
 <td><code>src/run-edits.ts</code></td>
 <td>What you add or correct, laid over the game&#39;s own numbers, and when a run is marked &quot;Manually edited&quot;</td>
 </tr>
@@ -586,6 +608,18 @@
 <tr>
 <td><code>src/biz-tree.ts</code>, <code>src/biz-recipe-data.ts</code>, <code>src/biz-due.ts</code>, <code>src/biz-apply.ts</code>, <code>src/biz-types.ts</code>, <code>src/biz-db.ts</code></td>
 <td>Recipes and costs, what needs you, putting what was read into a shoppe, and saving it</td>
+</tr>
+<tr>
+<td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>
+<td>My page (2.0): the phrase, the editor and the preview</td>
+</tr>
+<tr>
+<td><code>src/page-stats.ts</code>, <code>src/page-api.ts</code></td>
+<td>Working out what the page shows, from runs you led, and sending it</td>
+</tr>
+<tr>
+<td><code>src/pagetab.ts</code></td>
+<td>The main window&#39;s part: listening for the phrase in the chat log, and sending a page that&#39;s on again after a pillage</td>
 </tr>
 <tr>
 <td><code>src/biztab.ts</code></td>

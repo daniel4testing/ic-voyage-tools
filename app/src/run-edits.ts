@@ -25,6 +25,8 @@ export interface RunEdit {
   booty?: Booty;
   /** Corrections, by field ("share", "b.2.cut"). The game's own value stays in the run. */
   set?: Record<string, string | number | string[]>;
+  /** Left out of the pirate page. */
+  hidden?: boolean;
   /** In "Recently deleted" since then. */
   deletedAt?: number;
 }
@@ -50,6 +52,7 @@ export interface ShownExtras {
   label: "all" | "some" | null;
   /** Your PoE from the run, as the game gave it to you. */
   own: number;
+  hidden: boolean;
   deletedAt: number | null;
 }
 export type ShownPillage = Omit<PillageRun, "battles"> & ShownExtras & { battles: ShownBattle[] };
@@ -107,7 +110,7 @@ export function shown(run: RunRecord, edit: RunEdit | undefined): Shown {
     runBy, minutes: num("minutes", run.minutes), share: num("share", run.share), ship: text("ship", run.ship), chests, chestPoe: num("chestPoe", run.chestPoe),
     aboard: Array.isArray(set.aboard) ? (set.aboard as string[]) : run.aboard,
     owner: runBy === null ? "ask" as const : runBy.toLowerCase() === me ? "me" as const : "other" as const,
-    route: edit?.route ?? null, from: edit?.from ?? null, to: edit?.to ?? null, booty: edit?.booty ?? null, label: editLabel(run, edit), deletedAt: edit?.deletedAt ?? null,
+    route: edit?.route ?? null, from: edit?.from ?? null, to: edit?.to ?? null, booty: edit?.booty ?? null, label: editLabel(run, edit), hidden: !!edit?.hidden, deletedAt: edit?.deletedAt ?? null,
   };
   if (run.kind === "pillage") {
     const battles = run.battles.map((b, i): ShownBattle => {

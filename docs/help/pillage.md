@@ -99,4 +99,8 @@ Under the battles, **Kraken's blood?** asks about the last battle you won: the c
 
 **Delete** takes out one run, or several with **Select**. **Undo** shows right after, and **Recently deleted** keeps them for 30 days.
 
+**Another PC.** At the bottom of the window, **Save to a file** puts this pirate's history in your Downloads folder. Copy the file to the other PC and click **Load a file** there. It only adds what's missing. The file has the names of pirates who sailed with you, so keep it to yourself.
+
+**Your pirate page.** **My page on the web** (in History) makes [a page about your pirate](pirate-page.md), with what you choose to show.
+
 **Past runs.** **Add past runs from my chat log** (in History) reads your whole chat log once and adds the pillages and Atlantis runs it finds. Only runs whose booty division is in the log are added, and none is added twice.
