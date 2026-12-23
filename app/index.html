@@ -531,6 +531,30 @@
         <div id="skill-chips" class="chips"></div>
         <p class="hint">From each pirate's public Yoweb page, looked up at most once a day. Only the skills you tick are shown. <button class="qhelp" data-help="crew#jobbers-skills" aria-label="Help: jobbers' skills" title="How does this work?"></button></p>
       </details>
+      <details id="tro-pick" class="skillpick" hidden>
+        <summary>Trophies shown: <b id="tro-summary">none</b></summary>
+        <div class="chips"><label class="chip"><input id="tro-on" type="checkbox"> Kraken</label></div>
+        <p class="hint">For everyone who applies for the job, from their public Yoweb trophy page, looked up at most once a day.</p>
+      </details>
+      <div id="tro-wrap" hidden>
+        <section class="panel">
+          <label id="tro-label" for="tro-name">Look up a pirate</label>
+          <input id="tro-name" type="text" maxlength="30" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="tro-matches" aria-autocomplete="list" aria-describedby="tro-problem">
+          <ul id="tro-matches" role="listbox" aria-label="Pirates from your chat log" hidden></ul>
+          <p id="tro-problem" class="warn small" role="status"></p>
+        </section>
+        <section class="panel">
+          <div class="head-q"><h1 data-icon="pirate">Applicants and lookups</h1><button class="qhelp" data-help="crew#kraken-trophies" aria-label="Help: kraken trophies" title="How does this work?"></button></div>
+          <p class="small">Their best kraken trophy of each kind, hidden ones included.</p>
+          <div id="tro-chips" role="group" aria-label="Kinds of trophy to show"></div>
+          <ul id="tro-rows"></ul>
+          <p id="tro-empty" class="quiet small"></p>
+        </section>
+        <details class="panel">
+          <summary><h2 data-icon="scroll">All kraken trophies</h2></summary>
+          <dl id="tro-ladders"></dl>
+        </details>
+      </div>
       <section id="applicants-wrap" hidden>
         <h2 data-icon="bell" class="sec">Applied for the job</h2>
         <table class="grid crew skills"><tbody id="applicant-rows"></tbody></table>

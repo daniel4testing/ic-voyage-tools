@@ -11,7 +11,7 @@ import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } f
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
-import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent } from "./logparse";
+import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent, type ChatChannel } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
@@ -24,6 +24,7 @@ import { setupMutePanel } from "./mutepanel";
 import { lairName } from "./kraken";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
+import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
 import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { help } from "./links";
@@ -373,7 +374,7 @@ function renderCrew() {
   document.querySelector("#tab-crew thead th.num")?.toggleAttribute("hidden", smhMode);
   // People who applied for the posted job, with the skills you're hiring for.
   const apps = applicantsNow(crew);
-  $("applicants-wrap").hidden = apps.length === 0;
+  $("applicants-wrap").hidden = apps.length === 0 || trophies.takesApplicants(); // or on the trophies card (SMH mode)
   $("applicant-rows").replaceChildren(...apps.map((a) => {
     const listed = ocean ? blocklist.find(ocean, a.pirate) : null;
     const name = el("td", {}, a.pirate);
@@ -388,6 +389,7 @@ function renderCrew() {
     el("td", { textContent: m.pirate }),
     el("td", { textContent: m.status === "planked" ? "Planked" : "Left" }),
     el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
+  trophies.render();
 }
 
 /** Plank, under Block. The first click asks, the second one planks. */
@@ -1542,10 +1544,21 @@ function wantSkills(pirate: string) {
   if (!skillQueue.includes(k)) skillQueue.push(k);
 }
 
-/** One Yoweb lookup at a time, 6 seconds apart: no faster than an officer clicking through pages. */
-async function lookupNextSkill() {
-  if (lookingUp || !skillQueue.length) return;
+/** One Yoweb page at a time, 6 seconds apart, whether it's skills or trophies: no faster than someone clicking through
+ *  the pages. A pirate typed into the trophy lookup goes first. */
+const YOWEB_GAP_MS = 6000;
+let lookedUpAt = 0;
+async function lookupNext() {
+  if (lookingUp || Date.now() - lookedUpAt < YOWEB_GAP_MS) return;
+  const job = trophies.next(true) ?? (skillQueue.length ? null : trophies.next(false));
+  if (!job && !skillQueue.length) return;
   lookingUp = true;
+  lookedUpAt = Date.now();
+  if (job) await trophies.lookup(job).finally(() => { lookingUp = false; });
+  else await lookupNextSkill();
+}
+
+async function lookupNextSkill() {
   const k = skillQueue.shift()!;
   const [ocean, pirate] = k.split(":");
   const name = pirate.charAt(0).toUpperCase() + pirate.slice(1);
@@ -1560,6 +1573,22 @@ async function lookupNextSkill() {
   lookingUp = false;
   renderCrew();
 }
+
+/** Kraken trophies on the Crew tab (SMH mode, 1.8): trophytab.ts */
+const CHAT_NAMES: Partial<Record<ChatChannel, string>> = { say: "local", shout: "local", flagofficer: "flag officer", flagbroadcast: "flag" };
+const trophies = setupTrophies({
+  active: () => settings.mode === "smh",
+  ocean: () => currentOcean() ?? null,
+  applicants: () => applicantsNow(crew),
+  jobbers: () => aboardNow(crew).filter((m) => m.role === "jobber").map((m) => m.pirate),
+  aboard: (pirate) => aboardNow(crew).some((m) => m.pirate.toLowerCase() === pirate.toLowerCase()),
+  listed: (pirate) => { const ocean = currentOcean(); return ocean ? blocklist.find(ocean, pirate)?.reason ?? null : null; },
+  skills: (pirate) => ratesFor(pirate),
+  shortcut: () => (settings.shortcutsOn && shortcutMap.lookUp && !shortcutErrors.lookUp ? prettyKeys(shortcutMap.lookUp) : null),
+  changed: () => renderCrew(),
+  hurry: () => void lookupNext(),
+  error: (text) => noteError("yoweb", text),
+});
 
 function ratesFor(pirate: string): HTMLElement | null {
   const picked = settings.skills;
@@ -2746,6 +2775,10 @@ async function readLog() {
       if (!catchingUp && SHIP_NEWS.has(event.kind)) shipActiveAt = Date.now();
       if (!catchingUp && event.kind === "goingAboard") checkListsNow();
       if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);
+      if (event.kind === "applied") trophies.saw(event.pirate, "applied", event.time);
+      else if (event.kind === "boarded") trophies.saw(event.pirate, "came aboard", event.time);
+      else if (event.kind === "tell") trophies.saw(event.pirate, "sent a tell", event.time);
+      else if (event.kind === "chat") trophies.saw(event.pirate, `${CHAT_NAMES[event.channel] ?? event.channel} chat`, event.time);
       if (event.kind === "left" || event.kind === "planked") namesSeen.delete([...namesSeen.keys()].find((n) => n.toLowerCase() === event.pirate.toLowerCase()) ?? "");
       switch (event.kind) {
         case "applied":
@@ -4242,7 +4275,7 @@ for (const box of document.querySelectorAll<HTMLInputElement>("[data-showtab]"))
   box.addEventListener("change", () => { settings.showTabs = { ...settings.showTabs, [key]: box.checked }; applyMode(); });
 }
 setInterval(huntTick, 1000);
-setInterval(() => void lookupNextSkill(), 6000);
+setInterval(() => void lookupNext(), 1000);
 setInterval(() => void checkAway(), 20_000);
 
 // Game log: find again, choose by hand, or back to automatic
@@ -4528,7 +4561,11 @@ async function registerShortcuts() {
     try {
       await register(keys, (event) => {
         if (event.state !== "Pressed") return;
-        if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
+        if (def.action.type === "lookUp") {
+          if (settings.mode !== "smh" || !settings.showTabs.crew) return;
+          showTab("crew");
+          void invoke("show_app").catch(() => {}).then(trophies.focus);
+        } else if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
         else dispatch(structuredClone(def.action));
         if (settings.sound) playTick();
       });
@@ -4555,6 +4592,7 @@ function renderShortcuts() {
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
   markShortcutKeys();
+  trophies.render();
 }
 
 function startRecording(id: string) {
