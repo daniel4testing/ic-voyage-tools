@@ -1,5 +1,5 @@
 set -x
-curl -sSfL -o /tmp/g.dmg https://gamemedia.puzzlepirates.com/ec2/yoclient/yohoho-install.dmg
+curl -sSfL -o /tmp/g.dmg https://gamemedia.puzzlepirates.com/ec2/yoclient/$([ "$(uname -m)" = arm64 ] && echo yohoho-install.dmg || echo yohoho-install-intel.dmg)
 hdiutil attach /tmp/g.dmg -mountpoint /tmp/g -nobrowse -quiet
 cp -R "/tmp/g/Puzzle Pirates.app" /Applications/
 G="/Applications/Puzzle Pirates.app"
