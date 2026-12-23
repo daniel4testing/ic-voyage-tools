@@ -1,7 +1,7 @@
 name: Build Mac beta
 
 # Builds Barnacle for Mac (one app for Apple chips and Intel), signs it with Barnacle's own certificate and tries it
-# out on two versions of macOS. "Build app" with the channel "mac-beta" runs this and then publishes a pre-release.
+# out on macOS 26. "Build app" with the channel "mac-beta" runs this and then publishes a pre-release.
 # The version is in app/src-tauri/tauri.macos.conf.json.
 # Needs the repository secret MAC_CERTIFICATE to publish: the certificate and its private key, as text. Without it
 # (a push), the app is signed with a certificate made on the spot, only to test.
@@ -43,7 +43,7 @@ jobs:
           npx playwright test -c playwright.webkit.config.ts --trace off
 
   native:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -96,15 +96,12 @@ jobs:
 
   try:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26-intel, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # Not macOS 15: GitHub can take over 15 minutes to find one of those Macs, or gives up
+    runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: barnacle-mac
           path: dl
@@ -121,7 +118,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: barnacle-mac
           path: dl
