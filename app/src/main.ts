@@ -39,6 +39,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { setupBusinessTab } from "./biztab";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -97,6 +98,9 @@ const settings = {
   set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
   get mode(): "pillage" | "smh" { return localStorage.getItem("ivt_mode") === "smh" ? "smh" : "pillage"; },
   set mode(v: "pillage" | "smh") { localStorage.setItem("ivt_mode", v); },
+  /** The Shoppes side of Barnacle is showing (2.0). */
+  get shoppesView() { return localStorage.getItem("ivt_shoppes_view") === "1"; },
+  set shoppesView(v: boolean) { localStorage.setItem("ivt_shoppes_view", v ? "1" : "0"); },
   get skills(): DutySkill[] { return load<DutySkill[]>("ivt_skill_pick", []).filter((x) => (DUTY_SKILLS as readonly string[]).includes(x)); },
   set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
   get showTabs(): Record<"pillage" | "damage" | "crew", boolean> { return load("ivt_show_tabs", { pillage: true, damage: true, crew: true }); },
@@ -877,12 +881,15 @@ function labelWith(className: string, ...children: (Node | string)[]): HTMLLabel
 function applyMode() {
   const smh = settings.mode === "smh";
   const show = settings.showTabs;
-  $("mode-pillage").classList.toggle("on", !smh);
-  $("mode-smh").classList.toggle("on", smh);
+  const shoppes = settings.shoppesView; // over either mode: a pillage or hunt goes on being followed under it
+  $("mode-pillage").classList.toggle("on", !smh && !shoppes);
+  $("mode-smh").classList.toggle("on", smh && !shoppes);
+  $("mode-shoppes").classList.toggle("on", shoppes);
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
-  tabBtn("pillage").hidden = smh || !show.pillage;
-  tabBtn("hunt").hidden = tabBtn("kraken").hidden = !smh || !show.pillage;
-  tabBtn("damage").hidden = smh || !show.damage;
+  tabBtn("shoppes").hidden = !shoppes;
+  tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
+  tabBtn("hunt").hidden = tabBtn("kraken").hidden = shoppes || !smh || !show.pillage;
+  tabBtn("damage").hidden = shoppes || smh || !show.damage;
   tabBtn("crew").hidden = !show.crew;
   if (tabBtn(activeTab)?.hidden) showTab("warnings");
   if (smh) void updateEnemyWindow();
@@ -890,12 +897,24 @@ function applyMode() {
 }
 
 function setMode(mode: "pillage" | "smh") {
+  if (settings.shoppesView) {
+    settings.shoppesView = false;
+    applyMode();
+    if (settings.mode === mode) { showTab(mode === "smh" ? (krakenAhead() ? "kraken" : "hunt") : "pillage"); return; }
+  }
   if (settings.mode === mode) return;
   if (mode === "pillage") finishHunt("Switched to Pillage mode");
   settings.mode = mode;
   $("mode-banner").hidden = true;
   applyMode();
   showTab(mode === "smh" ? (krakenAhead() ? "kraken" : "hunt") : "pillage");
+}
+
+function showShoppes() {
+  settings.shoppesView = true;
+  applyMode();
+  showTab("shoppes");
+  void businessTab.refresh();
 }
 
 let offeredFor: string | null = null;
@@ -1426,6 +1445,7 @@ const extras = setupExtras({
   logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
+const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -2229,7 +2249,7 @@ let autoTabTimer: ReturnType<typeof setTimeout> | null = null;
  * shown, and never away from Settings (someone may be in the middle of changing something).
  */
 function autoTab(tab: "damage" | "pillage", delayMs = 0) {
-  if (!settings.autoTabs || settings.mode !== "pillage") return;
+  if (!settings.autoTabs || settings.mode !== "pillage" || settings.shoppesView) return;
   if (autoTabTimer) clearTimeout(autoTabTimer);
   const go = () => {
     autoTabTimer = null;
@@ -2617,6 +2637,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  void businessTab.refresh();
   runBook.load(loadRunNotes());
   extras.switched();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
@@ -4190,7 +4211,8 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
-for (const id of ["mode-more", "roadmap-btn"]) $(id).addEventListener("click", () => void openUrl(help("roadmap")));
+$("mode-shoppes").addEventListener("click", showShoppes);
+$("roadmap-btn").addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
 $("sync-seg").addEventListener("click", () => { syncKind = "segment"; renderHunt(); });
@@ -4327,7 +4349,10 @@ renderForward();
 // ---------- First-run setup guide ----------
 // Walks a new officer through the setup, doing each step with the app's own controls.
 let guideStep = 0;
-const GUIDE_STEPS = ["welcome", "chatlog", "gamelog", "signin", "dock", "done"] as const;
+const ALL_GUIDE_STEPS = ["welcome", "chatlog", "gamelog", "signin", "dock", "done"] as const;
+/** What Barnacle is for (2.0). Someone who only keeps shoppes doesn't need a chat log or lists. */
+let usedFor: "pillage" | "shoppes" | "both" = "pillage";
+let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
 
 function guideState(ok: boolean, text: string) {
   return el("p", { className: `state ${ok ? "ok" : "bad"}`, textContent: `${ok ? "✓" : "–"} ${text}` });
@@ -4356,7 +4381,19 @@ function renderGuide() {
       $("guide-title").textContent = "Welcome aboard";
       body.replaceChildren(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
-        el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about two minutes." }));
+        el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." }),
+        el("h2", { textContent: "What do you want to use it for?" }),
+        el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
+          const b = guideButton(label, () => {
+            usedFor = use;
+            GUIDE_STEPS = use === "shoppes" ? ["welcome", "dock", "done"] : ALL_GUIDE_STEPS;
+            if (use === "shoppes") showShoppes(); else if (settings.shoppesView) setMode(settings.mode);
+            renderGuide();
+          }, usedFor === use);
+          b.setAttribute("aria-pressed", String(usedFor === use));
+          return b;
+        })),
+        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }));
       break;
     case "chatlog": {
       $("guide-title").textContent = "Your chat log";
@@ -4424,6 +4461,11 @@ function renderGuide() {
     }
     case "done":
       $("guide-title").textContent = "You're set";
+      if (usedFor === "shoppes") {
+        body.replaceChildren(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
+          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
+        break;
+      }
       body.replaceChildren(
         el("ul", { className: "done" },
           el("li", { textContent: `${settings.logPath ? "✓" : "–"} Chat log ${settings.logPath ? "chosen" : "not chosen yet (Settings › Chat log)"}` }),
@@ -4622,6 +4664,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+void businessTab.refresh();
 extras.refresh(4000);
 
 // ---------- Kraken (1.8): krakentab.ts ----------
@@ -4653,7 +4696,7 @@ const kraken = setupKraken({
     renderHistory();
   },
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
-  show: (why) => { if (settings.mode === "smh" && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
+  show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
   shortcut: () => (settings.shortcutsOn && shortcutMap.krakenDown && !shortcutErrors.krakenDown ? prettyKeys(shortcutMap.krakenDown) : null),
 });
@@ -4662,6 +4705,7 @@ renderStatus();
 renderAlerts();
 renderSkillPicker();
 applyMode();
+if (settings.shoppesView) showTab("shoppes");
 renderCrew();
 renderHunt();
 renderHistory();

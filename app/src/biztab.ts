@@ -1,0 +1,41 @@
+// The main window's part of Barnacle for Business (2.0): what your shoppes need, and the way into their window.
+// It only reads what's saved, and only while it's showing or something changed, so it costs a pillage nothing.
+import { dueNow, type Due } from "./biz-due";
+import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
+import { $, el } from "./util";
+
+export function setupBusinessTab(o: { who: () => string | null; openWindow: () => Promise<unknown>; error: (what: string, why: string) => void }) {
+  let due: Due[] = [], names = new Map<string, string>(), turn = 0;
+  const level = { bad: "lost", soon: "kb", good: "won", info: "quiet" } as const;
+
+  const draw = () => {
+    const urgent = due.filter((d) => d.level === "bad" || d.level === "soon").length, badge = $("shoppes-badge");
+    badge.hidden = !urgent;
+    badge.textContent = String(urgent);
+    $("shoppes-none").hidden = names.size > 0;
+    $("shoppes-fine").hidden = !names.size || due.length > 0;
+    $("shoppes-due").replaceChildren(...[...names].flatMap(([id, name]) => {
+      const mine = due.filter((d) => d.shoppe === id);
+      return mine.length ? [el("li", {}, el("b", { textContent: name }), ...mine.map((d) => el("span", { className: level[d.level], textContent: d.text })))] : [];
+    }));
+  };
+  const refresh = async () => {
+    const mine = ++turn;
+    try {
+      const all = await loadAll(), ocean = o.who()?.split("@")[1];
+      if (mine !== turn) return;
+      const here = all.shoppes.filter((s) => !ocean || s.ocean === ocean);
+      names = new Map(here.map((s) => [s.id, s.name]));
+      due = dueNow(here, all.staff, Date.now());
+      draw();
+    } catch (e) { o.error("shoppes", String(e)); }
+  };
+  new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", () => void refresh());
+  $("shoppes-open").addEventListener("click", () => {
+    const who = o.who();
+    if (who) localStorage.setItem(BUSINESS_WHO, who);
+    o.openWindow().catch((e) => { $("shoppes-status").textContent = "The window couldn't be opened."; o.error("shoppes window", String(e)); });
+  });
+  setInterval(() => void refresh(), 30 * 60_000); // days pass: rent, badges, labor
+  return { refresh };
+}

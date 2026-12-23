@@ -1,0 +1,115 @@
+// What something costs to make: every material, and the materials of those, each with how it's got and what was paid.
+import { RECIPE_ROWS } from "./biz-recipe-data";
+import { LABORS, type PerLabor, type Shoppe, type Trade } from "./biz-types";
+
+export interface Recipe { item: string; trade: Trade; /** How many one order gives. */ makes: number; materials: [string, number][]; hours: PerLabor<number> }
+export const RECIPES = new Map<string, Recipe>(Object.entries(RECIPE_ROWS).flatMap(([trade, rows]) => rows.map(([item, makes, m, basic, skilled, expert]) =>
+  [item, { item, trade: trade as Trade, makes, materials: Object.entries(m), hours: { basic, skilled, expert } }] as [string, Recipe])));
+/** Every material and product Barnacle knows. */
+export const ITEMS = [...new Set([...RECIPES.values()].flatMap((r) => [r.item, ...r.materials.map(([m]) => m)]))].sort();
+
+export const WAYS = { make: "Made", dock: "Bought dockside", bid: "Bid ticket", plunder: "Plundered", trade: "Traded" } as const;
+export type Way = keyof typeof WAYS;
+/** One way something is got. `qty` null is "the rest"; `price` is what was paid for each. */
+export interface Source { way: Way; qty: number | null; price: number | null; shoppe?: string }
+
+export interface Part {
+  source: Source;
+  qty: number;
+  cost: number;
+  /** Something in here has no price yet, so the cost is too low. */
+  missing: boolean;
+  /** When it's made: orders, what they give, and the labor. */
+  orders: number; made: number; hours: PerLabor<number>; labor: number; shoppe: Shoppe | null;
+  materials: TreeNode[];
+}
+export interface TreeNode { path: string; item: string; need: number; parts: Part[]; cost: number; missing: boolean }
+
+export interface Context {
+  shoppes: Shoppe[];
+  /** Your own way for an item, when you've set one to use every time. */
+  usual: (item: string) => Source | null;
+  /** What it costs on the dock, if you know. */
+  price: (item: string) => number | null;
+}
+
+const NO_HOURS: PerLabor<number> = { basic: 0, skilled: 0, expert: 0 };
+export const makersOf = (item: string, shoppes: Shoppe[]) => shoppes.filter((s) => s.trade === RECIPES.get(item)?.trade);
+
+/** How an item is got when nothing was chosen here: your usual way, made if one of your shoppes can, or bought. */
+function guess(item: string, root: boolean, c: Context): Source {
+  const usual = c.usual(item);
+  if (usual && !(root && usual.way !== "make" && RECIPES.has(item))) return { ...usual, qty: null };
+  return RECIPES.has(item) && (root || makersOf(item, c.shoppes).length) ? { way: "make", qty: null, price: null } : { way: "dock", qty: null, price: null };
+}
+
+/** The sources with a quantity each: the fixed ones first, as far as they're needed, and the rest from the last. */
+export function shares(need: number, sources: Source[]): { source: Source; qty: number }[] {
+  let left = need;
+  const out = sources.filter((s) => s.qty !== null).map((source) => { const qty = Math.min(left, source.qty!); left -= qty; return { source, qty }; });
+  const rest = sources.find((s) => s.qty === null);
+  if (rest) out.push({ source: rest, qty: left });
+  else if (left > 0) out.push({ source: { way: "dock", qty: null, price: null }, qty: left });
+  return out;
+}
+
+export function tree(item: string, need: number, chosen: Record<string, Source[]>, c: Context, path = item, above: string[] = []): TreeNode {
+  const recipe = RECIPES.get(item);
+  const parts = shares(need, chosen[path] ?? [guess(item, !above.length, c)]).map(({ source, qty }): Part => {
+    const part: Part = { source, qty, cost: 0, missing: false, orders: 0, made: 0, hours: NO_HOURS, labor: 0, shoppe: null, materials: [] };
+    if (source.way !== "make" || !recipe || above.includes(item)) {
+      const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? c.price(item) : null);
+      return { ...part, cost: qty * (price ?? 0), missing: price === null && qty > 0 };
+    }
+    const makers = makersOf(item, c.shoppes), shoppe = makers.find((s) => s.id === source.shoppe) ?? makers[0] ?? null;
+    const orders = Math.ceil(qty / recipe.makes), hours = { basic: orders * recipe.hours.basic, skilled: orders * recipe.hours.skilled, expert: orders * recipe.hours.expert };
+    const materials = recipe.materials.map(([m, n]) => tree(m, n * orders, chosen, c, `${path}/${m}`, [...above, item]));
+    let labor = 0, missing = materials.some((m) => m.missing);
+    if (qty > 0) for (const l of LABORS) { const wage = shoppe?.wages[l] ?? null; if (hours[l] && wage === null) missing = true; labor += hours[l] * (wage ?? 0); }
+    return { ...part, shoppe, orders, made: orders * recipe.makes, hours, labor, materials, missing, cost: labor + materials.reduce((s, m) => s + m.cost, 0) };
+  });
+  return { path, item, need, parts, cost: parts.reduce((s, p) => s + p.cost, 0), missing: parts.some((p) => p.missing) };
+}
+
+/** What each one costs, counting everything the orders give (an order can give more than you need). */
+export function eachCost(n: TreeNode): number { const got = n.parts.reduce((s, p) => s + (p.made || p.qty), 0); return got ? n.cost / got : 0; }
+
+/** Everything in the tree, the deepest first: the order it has to be done in. */
+export function steps(n: TreeNode): { node: TreeNode; part: Part; forShoppe: Shoppe | null }[] {
+  const walk = (x: TreeNode, forShoppe: Shoppe | null): ReturnType<typeof steps> => x.parts.filter((p) => p.qty > 0).flatMap((part) => [...part.materials.flatMap((m) => walk(m, part.shoppe)), { node: x, part, forShoppe }]);
+  return walk(n, null);
+}
+
+/** What goes to your shoppes: the orders to place, and what each hold still needs for them. */
+export function toSend(n: TreeNode): { shoppe: Shoppe; orders: { item: string; qty: number }[]; needs: { item: string; qty: number }[] }[] {
+  const out = new Map<string, { shoppe: Shoppe; orders: Map<string, number>; needs: Map<string, number> }>();
+  const at = (s: Shoppe) => { const o = out.get(s.id) ?? { shoppe: s, orders: new Map(), needs: new Map() }; out.set(s.id, o); return o; };
+  const add = (m: Map<string, number>, item: string, qty: number) => m.set(item, (m.get(item) ?? 0) + qty);
+  for (const { node, part, forShoppe } of steps(n)) {
+    if (part.source.way === "make" && part.shoppe) add(at(part.shoppe).orders, node.item, part.made);
+    if (forShoppe) add(at(forShoppe).needs, node.item, part.qty);
+  }
+  return [...out.values()].map(({ shoppe, orders, needs }) => ({
+    shoppe, orders: [...orders].map(([item, qty]) => ({ item, qty })),
+    needs: [...needs].map(([item, qty]) => ({ item, qty: qty - (shoppe.stock.find((l) => l.item === item)?.have ?? 0) })).filter((x) => x.qty > 0),
+  }));
+}
+
+export interface MadeCost { recipe: Recipe; materials: number; labor: number; each: number; sell: number | null; /** A price or a wage that isn't known yet. */ missing: string[] }
+/** What each thing this shoppe can make costs it, at its own prices and wages. */
+export function shoppeCosts(s: Shoppe, usual: Context["usual"] = () => null): MadeCost[] {
+  const line = new Map(s.stock.map((l) => [l.item, l]));
+  return [...RECIPES.values()].filter((r) => r.trade === s.trade).map((recipe) => {
+    const missing: string[] = [];
+    const materials = recipe.materials.reduce((sum, [m, n]) => {
+      const own = usual(m), l = line.get(m), price = own?.price ?? (own?.way === "plunder" ? 0 : null) ?? l?.use ?? l?.buy ?? null;
+      if (price === null) missing.push(m);
+      return sum + n * (price ?? 0);
+    }, 0);
+    const labor = LABORS.reduce((sum, l) => {
+      if (recipe.hours[l] && s.wages[l] === null) missing.push(`${l} wage`);
+      return sum + recipe.hours[l] * (s.wages[l] ?? 0);
+    }, 0);
+    return { recipe, materials: materials / recipe.makes, labor: labor / recipe.makes, each: (materials + labor) / recipe.makes, sell: line.get(recipe.item)?.sell ?? null, missing };
+  });
+}

@@ -1,0 +1,214 @@
+// Barnacle for Business (2.0): its own window, and the Shoppes side of the main one. Every shoppe here is made up.
+import { expect, test, type Page } from "@playwright/test";
+import { PENGYBR, fakeNative } from "./fake-native";
+import { INVENTORY, PRICES, drawGame, type Drawn, type Row } from "./business-seed";
+
+const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
+async function business(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.setViewportSize({ width: 1180, height: 860 });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  return errors;
+}
+async function addShoppe(page: Page, name: string, type: string, more: Record<string, string> = {}) {
+  await button(page, /^Add (a )?shoppe$/).click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Type", { exact: true }).last().selectOption(type);
+  for (const [label, value] of Object.entries(more)) await page.getByLabel(label).first().fill(value);
+  await button(page, "Save").click();
+  await expect(page.locator(".bz-title h1")).toContainText(name);
+}
+const paste = (page: Page, text: string) => page.evaluate((t) => { const d = new DataTransfer(); d.setData("text/plain", t); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, text);
+const day = (add: number) => { const d = new Date(); d.setDate(d.getDate() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const WAGES = { "basic labor": "10", "skilled labor": "20", "expert labor": "30" };
+const cell = (page: Page, row: string) => page.locator("tr", { hasText: row });
+
+test("a shoppe is added, pasted prices give its costs, and it's all there after a restart", async ({ page }) => {
+  const errors = await business(page);
+  await expect(page.locator(".empty")).toContainText("in one place");
+  await addShoppe(page, "Test Forge", "Iron monger", { ...WAGES, "Weekly rent": "5,000", "Rent due on": day(2) });
+  await expect(page.locator(".hp", { hasText: "Needs you" })).toContainText("Rent due in 2 days");
+  await paste(page, PRICES);
+  await expect(page.locator("#undo")).toContainText("Prices and stock for 3 things");
+  await button(page, "Costs").click();
+  // 12 iron at 12, 4 wood at 6, 2 h basic and 5 h skilled make 10: (144 + 24 + 120) / 10
+  await expect(cell(page, "Large cannon balls")).toContainText("28.8");
+  await expect(cell(page, "Large cannon balls")).toContainText("+31.2");
+  await button(page, "Restock").click();
+  await expect(cell(page, "Under your minimum")).toContainText("600"); // up to the maximum of 1,000
+  await paste(page, INVENTORY);
+  await expect(cell(page, "Under your minimum")).toHaveCount(0);
+  await expect(cell(page, "Kraken's blood")).toBeVisible();
+  await page.reload();
+  await button(page, "Open").click();
+  await expect(page.locator(".hk")).toContainText("120,500");
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await paste(page, "some words");
+  await expect(page.locator("#undo")).toContainText("isn't a prices or inventory table");
+  expect(errors).toEqual([]);
+});
+
+test("the production tree: made, plundered and bought, sent to the shoppes as reminders", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Test Weavery", "Weavery", WAGES);
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await addShoppe(page, "Test Potions", "Apothecary", WAGES);
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await button(page, "Black cloth").click();
+  await expect(page.locator(".tree")).toContainText("Kraken's ink");
+  await expect(page.locator(".tn-box", { hasText: "Hemp" }).first()).toContainText("price not set");
+  const change = (path: string) => page.locator(`[data-k="change:Black cloth/${path}"]`).click();
+  await change("Hemp");
+  await page.getByLabel("How many, Bought dockside").fill("0");
+  await page.getByLabel("How many, Bid ticket").fill("100");
+  await page.getByLabel("Paid for each, Bid ticket").fill("7");
+  await button(page, "Save").click();
+  await change("Kraken's blood");
+  await page.getByLabel("How many, Made").fill("15");
+  await page.getByLabel("How many, Plundered").fill("5");
+  await button(page, "Save").click();
+  await change("Kraken's blood/Kraken's ink");
+  await page.getByLabel("Paid for each, Bought dockside").fill("650");
+  await button(page, "Use this every time").click();
+  await expect(page.locator("#undo")).toContainText("from now on");
+  // Hemp 700, ink 300 × 650, the blood's labor 60 × 10 + 30 × 20, the cloth's 50 × (10 + 20 + 30)
+  await expect(page.locator(".hk div").first()).toContainText("199,900");
+  await expect(page.locator(".hk div").nth(1)).toContainText("1,999");
+  await button(page, "Send reminders").click();
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await expect(cell(page, "Test Potions")).toContainText("1 to order");
+  await cell(page, "Test Potions").getByRole("button", { name: "Open" }).click();
+  await button(page, "Orders").click();
+  await expect(page.locator(".hp", { hasText: "To order" })).toContainText("Order 15 Kraken's blood");
+  await expect(page.locator(".hp", { hasText: "To order" })).toContainText("get 300 Kraken's ink first");
+  await button(page, "Ordered").click();
+  await expect(page.locator(".hp", { hasText: "To order" })).toHaveCount(0);
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".hp", { hasText: "To order" })).toBeVisible();
+});
+
+test("staff: badges, labor and never more than three jobs", async ({ page }) => {
+  await business(page);
+  for (const n of ["First Shoppe", "Second Shoppe", "Third Shoppe", "Fourth Shoppe"]) { await page.locator(".bz-nav [data-page=shoppes]").click(); await addShoppe(page, n, "Tailor"); }
+  await page.locator(".bz-nav [data-page=staff]").click();
+  await button(page, "Add staff").first().click();
+  await page.getByLabel("Pirate", { exact: true }).fill("testmate");
+  await page.getByLabel("Badge dusts on").fill(day(-1));
+  for (const n of ["First Shoppe", "Second Shoppe", "Third Shoppe"]) await page.getByLabel("Add a job").selectOption({ label: n });
+  await expect(page.getByLabel("Add a job")).toHaveCount(0);
+  await page.getByLabel("Renew labor by, First Shoppe").fill(day(2));
+  await button(page, "Save").click();
+  await expect(cell(page, "Testmate")).toContainText("3 of 3");
+  await expect(cell(page, "Testmate")).toContainText("Dusted");
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await expect(cell(page, "First Shoppe")).toContainText("Testmate's badge has dusted");
+  await expect(cell(page, "Fourth Shoppe")).toContainText("All good");
+  await cell(page, "First Shoppe").getByRole("button", { name: "Open" }).click();
+  await button(page, "Edit").click();
+  await button(page, "Delete this shoppe").click();
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(cell(page, "First Shoppe")).toContainText("badge has dusted"); // the job came back with it
+});
+
+const ORDERS: Row[] = Array.from({ length: 50 }, (_, i) => ({ buyer: i % 3 ? "Test Forge" : "Testmate", item: i % 2 ? "Large cannon balls" : "Small cannon balls", qty: i % 5 ? "1,000" : "250", last: i < 20 ? "Dec 23 2:14 AM" : "Not started", ready: i < 10 ? "Ready" : i < 20 ? "8 hours" : "A long time", escrow: i < 10 ? "0" : "40,400" }));
+const FORGE: Drawn = { shoppe: "Test Forge", trade: "Iron Monger", owner: "Testmate", managers: ["Pengybr", "Marrowind"], tax: ["Weekly tax:", "7,250", "Due in 5 days."] };
+
+test("watching the game reads the orders, also after scrolling, and nothing when no shoppe is open", async ({ page }) => {
+  test.slow();
+  const errors = await business(page);
+  await page.click("#watch");
+  await expect(page.locator("#watch-text")).toContainText("Click on the game to go on");
+  await drawGame(page, { ...FORGE });
+  await expect(page.locator("#watch-text")).toContainText("Open a shoppe's orders or staff");
+  await drawGame(page, { ...FORGE, rows: ORDERS, total: "1,616,000" });
+  await expect(page.locator("#page")).toContainText("Is Test Forge yours?", { timeout: 40_000 });
+  await button(page, "Add it").click();
+  await expect(page.locator("#undo")).toContainText("34 of 50 orders");
+  await drawGame(page, { ...FORGE, rows: ORDERS, first: 16, total: "1,616,000" });
+  await expect(page.locator("#undo")).toContainText("50 orders. They add up to the game's own total", { timeout: 40_000 });
+  await expect(page.locator(".hk div").first()).toContainText("10");
+  await expect(cell(page, "Large cannon balls").first()).toBeVisible();
+  await button(page, "Overview").click();
+  await expect(page.locator("#page")).toContainText("Marrowind");
+  await expect(page.locator("#page")).toContainText("Rent, 7,250");
+  await page.click("#watch");
+  await expect(page.locator("#watch")).toHaveText("Watch the game");
+  const asked = () => page.evaluate(() => (window as any).__calls.filter(([c]: [string]) => c === "game_picture").length);
+  const before = await asked();
+  await page.waitForTimeout(2500);
+  expect(await asked()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test("a pasted picture of the Staff page adds everyone, their labor and what it pays", async ({ page }) => {
+  test.slow();
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger");
+  const url = await drawGame(page, { ...FORGE, staff: { names: ["Lizzybeth", "Marrowind", "Testmate"], open: "Marrowind", wages: ["30", "40", "60"], can: [true, true, false], throughput: 15 } });
+  await page.evaluate(async (u) => { const d = new DataTransfer(); d.items.add(new File([await (await fetch(u)).blob()], "x.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, url);
+  await expect(page.locator("#undo")).toContainText("3 staff, and what Marrowind can do", { timeout: 40_000 });
+  await button(page, "Staff").click();
+  await expect(cell(page, "Marrowind")).toContainText("Basic, skilled");
+  await expect(cell(page, "Testmate")).toContainText("Labor not set");
+  await expect(page.locator(".bz-title").last()).toContainText("up to 15 labor an hour");
+});
+
+test("nothing is cut off, wide or on a narrow window", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "A Shoppe With Quite A Long Name Indeed", "Weavery", { ...WAGES, "Rent due on": day(1) });
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await button(page, "Black cloth").click();
+  await page.locator('[data-k="change:Black cloth/Hemp"]').click();
+  for (const width of [1180, 480]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const where of ["recipes", "shoppes", "staff"]) {
+      await page.locator(`.bz-nav [data-page=${where}]`).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${where} at ${width}`).toBeLessThanOrEqual(0);
+    }
+    await page.locator(".bz-nav [data-page=shoppes]").click();
+    await button(page, "Open").click();
+    for (const tab of ["Overview", "Orders", "Staff", "Restock", "Costs"]) {
+      await button(page, tab).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${tab} at ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test("the main window: Shoppes beside Pillage and SMH, with what needs you", async ({ page, context }) => {
+  await fakeNative(page, { windows: [PENGYBR] });
+  await page.goto("/");
+  await page.click("#mode-shoppes");
+  await expect(page.locator("#shoppes-none")).toBeVisible();
+  await expect(page.locator("[data-tab=pillage]")).toBeHidden();
+  await page.click("#shoppes-open");
+  expect(await page.evaluate(() => (window as any).__calls.some(([c]: [string]) => c === "open_business_window"))).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem("ivt_business_window"))).toBe("pengybr@emerald");
+  const other = await context.newPage();
+  await other.addInitScript(() => sessionStorage.setItem("__seeded", "1")); // keeps what the first window saved
+  await business(other);
+  await addShoppe(other, "Test Forge", "Iron monger", { "Rent due on": day(1) });
+  await expect(page.locator("#shoppes-due")).toContainText("Rent due tomorrow");
+  await expect(page.locator("#shoppes-badge")).toHaveText("1");
+  await page.click("#mode-pillage");
+  await expect(page.locator("#tab-pillage")).toBeVisible();
+  await expect(page.locator("#shoppes-badge")).toBeVisible();
+  for (const width of [360, 280]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("setup asks what Barnacle is for, and shoppes alone need no chat log", async ({ page }) => {
+  await fakeNative(page, { showGuide: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Shoppes and stalls" }).click();
+  await expect(page.locator("#guide-step")).toHaveText("Setup · step 1 of 3");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-title")).not.toHaveText("Your chat log");
+  await page.click("#guide-next");
+  await page.click("#guide-next");
+  await expect(page.locator("#tab-shoppes")).toBeVisible();
+});

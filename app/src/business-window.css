@@ -1,0 +1,66 @@
+/* Barnacle for Business (2.0): the same kind of page as the full history (history-window.css). */
+.bz-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--deck-2); padding: 12px 24px; }
+.bz-head h1 { margin: 0; font-size: 1.35rem; color: var(--parchment); }
+.bz-head h1 small { color: var(--yellow); font: inherit; }
+.bz-head select, .bz-head button { width: auto; }
+#watch { margin-left: auto; }
+#watch[aria-pressed="true"] { background: var(--brass) !important; color: var(--navy); border-color: var(--brass) !important; }
+#watch-text:empty { display: none; }
+.bz-nav, .bz-tabs { display: flex; gap: 4px 20px; flex-wrap: wrap; background: var(--deck-2); padding: 0 24px; border-bottom: 1px solid var(--rule); }
+.bz-tabs { background: none; padding: 0; margin-top: -4px; }
+.bz-nav button, .bz-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; color: var(--sage-2); font: 400 1rem var(--head); padding: 7px 2px; min-height: 0; width: auto; cursor: pointer; }
+.bz-nav button.on, .bz-tabs button.on { color: var(--yellow); border-bottom-color: var(--brass); }
+.bz-title { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bz-title h1 { margin: 0; font-size: 1.5rem; }
+.bz-title h1 small { display: block; font: 400 .88rem Tahoma, sans-serif; color: var(--salt); margin-top: 3px; }
+.bz-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bz-row > button, .bz-row > select, .bz-right button { width: auto; }
+.business-window .hw select { width: auto; max-width: 100%; }
+.bz-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.bz-line:first-of-type { border-top: 0; }
+.bz-line > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.bz-right { text-align: right; flex: none; max-width: 55%; }
+.bz-form { display: grid; gap: 12px; }
+.bz-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.bz-field { display: grid; gap: 4px; font-size: .85rem; color: var(--salt); min-width: 0; }
+.bz-field input, .bz-field select, .bz-field textarea, .business-window .bz-field select { width: 100%; font-size: .95rem; }
+.bz-field textarea { min-height: 70px; resize: vertical; }
+.bz-field.wide { grid-column: 1 / -1; }
+.bz-num { width: 90px; text-align: right; }
+.bz-check { display: inline-flex; align-items: center; gap: 8px; margin-right: 14px; cursor: pointer; }
+.chip { display: inline-block; background: var(--deck-2); border: 1px solid #4a6878; border-radius: 12px; padding: 2px 9px; font-size: .8rem; margin: 2px 4px 2px 0; }
+button.chip { width: auto; min-height: 0; color: var(--parchment); cursor: pointer; font-family: inherit; }
+button.chip:hover { background: #22465a; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 34px 18px; }
+.empty p { max-width: 56ch; margin: 8px auto; }
+.empty .bz-row { justify-content: center; margin-top: 14px; }
+.hk div.good b { color: var(--good); } .hk div.bad b { color: var(--alarm); }
+/* The production tree: what goes in sits to the right of what it makes, joined by lines */
+.tree { overflow-x: auto; padding: 4px 2px 8px; }
+.tn { display: flex; align-items: center; }
+.tn-box { flex: none; width: 236px; background: var(--deck-2); border: 1px solid #4a6878; border-radius: 10px; padding: 9px 12px; }
+.tn.root > .tn-box { border: 2px solid var(--brass); background: var(--deck); }
+.tn-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.tn-box .qty { font: 400 1.2rem var(--head); color: var(--yellow); }
+.tn-box small { display: block; color: var(--salt); margin-top: 2px; }
+.tn-box button.link { margin-top: 4px; }
+.tn-box.chosen { outline: 2px solid var(--sun); }
+.kids { display: grid; gap: 10px; margin-left: 46px; position: relative; }
+.kids > .tn { position: relative; }
+.kids::before { content: ""; position: absolute; left: -46px; top: 50%; width: 23px; border-top: 2px solid var(--gold); }
+.kids > .tn::before { content: ""; position: absolute; left: -23px; top: 50%; width: 23px; border-top: 2px solid var(--gold); }
+.kids > .tn::after { content: ""; position: absolute; left: -23px; top: -5px; bottom: -5px; border-left: 2px solid var(--gold); }
+.kids > .tn:first-child::after { top: 50%; } .kids > .tn:last-child::after { bottom: 50%; } .kids > .tn:only-child::after { display: none; }
+.way { font-size: .76rem; font-weight: 700; border-radius: 10px; padding: 1px 8px; color: var(--deck-2); white-space: nowrap; background: var(--sage-2); }
+.way.make { background: var(--brass); } .way.dock { background: #8aa4bd; } .way.plunder { background: var(--good); }
+@media (max-width: 760px) {
+  .bz-head, .bz-nav { padding-left: 14px; padding-right: 14px; }
+  #watch { margin-left: 0; }
+  .business-window .hw { padding: 14px 12px 70px; }
+  .two, .two.wide { grid-template-columns: 1fr; }
+  .tn { display: block; } .tn-box { width: auto; }
+  .kids { margin: 10px 0 0 18px; }
+  .kids::before, .kids > .tn::before, .kids > .tn::after { display: none; }
+  .bz-line { flex-wrap: wrap; } .bz-right { max-width: none; }
+}

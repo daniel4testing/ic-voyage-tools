@@ -108,7 +108,7 @@ export function hoursLeft(ready: string): number | null {
 /** One line of the orders table, or null if there's nothing usable in it. Lines that don't add up are marked unsure. */
 export function readOrder(c: { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }, items: Iterable<string>, names: Iterable<string>): Order | null {
   const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[|_\s]+|[|_\s]+$/g, "");
-  const qty = readCount(c.qty), escrow = readCount(c.escrow), ready = tidy(c.ready).replace(/\.$/, ""), read = tidy(c.item);
+  const qty = readCount(c.qty), escrow = readCount(c.escrow), ready = tidy(c.ready).replace(/\.$/, "").replace(/^a ?long ?time$/i, "A long time"), read = tidy(c.item);
   if (!read || qty === null) return null;
   const known = closest(read, items), buyer = tidy(c.buyer);
   // A pirate's name is one word, with one capital: X and x look the same to the reader

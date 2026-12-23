@@ -1,0 +1,149 @@
+import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
+// Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
+// Everything is kept on this PC (biz-db.ts). Nothing here contacts anyone.
+import { copiedPicture, pastedPicture } from "./booty-read";
+import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
+import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
+import { parsePaste } from "./biz-parse";
+import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from "./biz-read";
+import { recipePage } from "./biz-recipe-page";
+import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
+import { staffPage } from "./biz-staff-page";
+import { reload, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
+import { ITEMS } from "./biz-tree";
+import type { Shoppe } from "./biz-types";
+import { watcher } from "./biz-watch";
+import { button } from "./history-look";
+import { ISLANDS } from "./islands";
+import { $ } from "./util";
+
+const OCEANS = Object.keys(ISLANDS);
+let found: PageRead | null = null; // a shoppe that was read and isn't on the list
+let foundWhole: boolean | null = null; // its orders added up to the game's total
+const notMine = new Set<string>();
+
+function draw() {
+  const at = (document.activeElement as HTMLElement | null)?.dataset?.k;
+  const shoppe = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
+  if (state.shoppe && !shoppe) state.shoppe = null;
+  const cards = found?.panel ? [foundCard(found.panel, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); })] : [];
+  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : listPage()));
+  for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) { b.classList.toggle("on", b.dataset.page === state.page); if (b.dataset.page === state.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+  const oceans = [...new Set([state.ocean, ...state.all.shoppes.map((s) => s.ocean)])];
+  const pickOcean = $<HTMLSelectElement>("ocean");
+  pickOcean.hidden = oceans.length < 2;
+  pickOcean.replaceChildren(...oceans.map((o) => new Option(o.charAt(0).toUpperCase() + o.slice(1), o, false, o === state.ocean)));
+  if (at) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
+  if (state.form) $("page").querySelector<HTMLElement>(".bz-form input, .bz-form textarea")?.focus({ preventScroll: true });
+  document.body.dataset.ready = "1";
+}
+
+let undoTimer = 0;
+wire(draw, (words, undo) => {
+  clearTimeout(undoTimer);
+  $("undo").replaceChildren(words, ...(undo ? [button("Undo", "link", () => { $("undo").hidden = true; undo(); })] : []));
+  $("undo").hidden = false;
+  undoTimer = window.setTimeout(() => { $("undo").hidden = true; }, 12_000);
+});
+
+// ---------- What was read or pasted ----------
+
+const known = (): Known => ({ items: ITEMS, names: [...new Set(state.all.shoppes.filter((s) => s.ocean === state.ocean).flatMap((s) => [s.name, s.owner, ...s.managers]).concat(staff().map((h) => h.pirate)).filter(Boolean))] });
+
+/** Saves a change and offers to take it back. */
+async function keep(change: Change, before: Shoppe[], also = "") {
+  const had = change.staff.map((h) => state.all.staff.find((x) => x.id === h.id) ?? null), fresh = change.staff.filter((_, i) => !had[i]);
+  await store(change);
+  say(`${change.shoppes[0].name}: ${change.said}.${also}`, () => { void (async () => {
+    for (const h of fresh) await removeHelper(h.id);
+    await store({ shoppes: before, staff: had.filter((h) => !!h) });
+  })(); });
+}
+
+/** Puts a page that was read into its shoppe. `fresh`: a shoppe being added with it. */
+async function take(read: PageRead, fresh: Shoppe | null = null, whole: boolean | null = null) {
+  const p = read.panel!, s = fresh ?? shoppeCalled(p.name, p.trade, shoppes());
+  if (!s) {
+    if (notMine.has(p.name)) return;
+    found = read; foundWhole = whole;
+    if (!state.form) render();
+    return;
+  }
+  const change = applyPage(read, s, staff(), Date.now());
+  await keep(change, fresh ? [] : [s], whole ? " They add up to the game's own total." : whole === false ? " They don't add up to the game's own total, so check them." : "");
+  if (fresh) go(fresh.id, read.orders ? "orders" : read.staff ? "staff" : "overview");
+}
+
+const reader = new ShoppeReader();
+let reading = false;
+async function readPicture(file: Blob) {
+  if (reading) return;
+  reading = true;
+  say("Reading the picture…");
+  try {
+    const p = await pixelsOf(file), seen = look(p);
+    const read = seen && await reader.read(p, seen, known());
+    if (!read || (!read.orders && !read.staff)) { say("There's no orders or staff page in that picture. It has to show the table and the shoppe's name on the right."); return; }
+    if (!read.panel) {
+      const s = shoppeById(state.page === "shoppes" ? state.shoppe : null);
+      if (!s) { say("The picture doesn't show which shoppe it is. Open the shoppe here first, then paste it again."); return; }
+      const change = applyPage(read, s, staff(), Date.now());
+      await keep(change, [s]);
+      return;
+    }
+    await take(read, null, read.orders ? addsUp(read.orders.rows, read.orders.escrow) : null);
+    if (!found) $("page").scrollIntoView({ block: "start" });
+  } catch (e) { say(`Couldn't read that picture (${String(e)}).`); }
+  finally { reading = false; if (!watch.on()) void reader.end(); }
+}
+
+function pasteText(t: string): boolean {
+  const p = parsePaste(t);
+  if (!p) return false;
+  const s = shoppeById(state.page === "shoppes" ? state.shoppe : null) ?? (shoppes().length === 1 ? shoppes()[0] : null);
+  if (!s) { say(shoppes().length ? "Open the shoppe these are for, then paste again." : "Add your shoppe first, then paste again."); return true; }
+  void keep(applyPaste(p, s, Date.now()), [s]);
+  return true;
+}
+
+const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches("input[type=text], textarea");
+document.addEventListener("paste", (e) => {
+  const picture = pastedPicture(e), t = e.clipboardData?.getData("text/plain") ?? "";
+  if (picture) { e.preventDefault(); void readPicture(picture); } else if (pasteText(t)) e.preventDefault();
+  else if (!typing() && t) say("That isn't a prices or inventory table from the game, or a picture.");
+});
+clip.paste = () => { void (async () => {
+  try {
+    const picture = await copiedPicture();
+    if (picture) return void readPicture(picture);
+    if (pasteText(await navigator.clipboard.readText())) return;
+    say("There's nothing from the game to paste. Copy it there first, or press Ctrl+V here.");
+  } catch { say("Press Ctrl+V to paste it here."); }
+})(); };
+
+// ---------- Watching ----------
+
+const watch = watcher({
+  reader, known,
+  page: async (read, whole) => { await take(read, null, whole); $("watch-text").textContent = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; },
+  status: (t) => { $("watch-text").textContent = t; showWatch(); },
+});
+const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; };
+$("watch").addEventListener("click", () => { if (watch.on()) watch.stop(); else watch.start(); showWatch(); });
+
+// ---------- Start ----------
+
+for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; state.shoppe = null; state.form = null; render(); });
+$<HTMLSelectElement>("ocean").addEventListener("change", (e) => { state.ocean = (e.target as HTMLSelectElement).value; state.shoppe = null; state.form = null; render(); });
+new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", () => void reload().then(() => { if (!state.form) render(); }));
+function who() {
+  const [pirate = "", ocean = ""] = (localStorage.getItem(BUSINESS_WHO) ?? "").split("@");
+  state.me = pirate;
+  const next = OCEANS.includes(ocean) ? ocean : state.ocean;
+  if (next !== state.ocean) { state.ocean = next; state.shoppe = null; state.form = null; }
+}
+window.addEventListener("storage", (e) => { if (e.key === BUSINESS_WHO) { who(); render(); } });
+// Days pass while the window is open
+setInterval(() => { if (!state.form) render(); }, 10 * 60_000);
+who();
+void reload().catch((e) => say(`Couldn't open your shoppes (${String(e)}).`)).then(render);

@@ -100,7 +100,7 @@ export class ShoppeReader {
       if (row < first || y < t.rowTop - 2 || y + t.rowHeight > t.bottom + 2) continue;
       rows[row] = readOrder({ buyer: c.buyer ?? "", item: c.item ?? "", qty: c.qty ?? "", last: c.last ?? "", ready: c.ready ?? "", escrow: c.escrow ?? "" }, known.items, known.names);
     }
-    const under = await this.lines(p, { x0: t.head.x0 + (t.head.x1 - t.head.x0 >> 1), x1: Math.min(p.width, t.head.x1 - 14), y0: t.bottom + 2, y1: Math.min(p.height, t.bottom + 34) });
+    const under = await this.lines(p, { x0: t.head.x0 + (t.head.x1 - t.head.x0 >> 1), x1: Math.min(p.width, t.head.x1 + 2), y0: t.bottom + 2, y1: Math.min(p.height, t.bottom + 34) });
     const sum = /escrow\s*[:;.]?\s*([\d.,]+)/i.exec(under.map((l) => l.text).join(" "));
     return { rows, escrow: sum ? readCount(sum[1].replace(/[.,]$/, "")) : null };
   }

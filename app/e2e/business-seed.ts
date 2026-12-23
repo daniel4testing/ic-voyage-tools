@@ -1,0 +1,61 @@
+// Made-up shoppes and staff for the Barnacle for Business tests, and a drawn copy of the game's shoppe pages in the
+// game's own colours. No real shoppe is in here.
+import type { Page } from "@playwright/test";
+
+export const PRICES = `key,Commodity,On hand,Enabled: Buy/price,Buy/price,Enabled: Sell/price,Sell/price,"Enabled: Use/""cost"" ","Use/""cost"" ",Min stock,Max stock
+iron,Iron,400,1,10,0,0,1,12,500,1000
+wood,Wood,900,1,5,0,0,1,6,100,1000
+large_cannon_balls,Large cannon balls,2000,0,0,1,60,0,0,0,5000`;
+export const INVENTORY = `{"volumeCapacity":113000,"contents":[{"Iron":650},{"Wood":900},{"Kraken\\u0027s blood":2}],"inventoryOid":1,"massCapacity":226000,"coffers":120500}`;
+
+export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
+export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number } }
+
+/** Draws the game's window with a shoppe page open and puts it where the app would find it. */
+export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
+  const W = 1430, H = 940, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  const box = (x: number, y: number, w: number, h: number, f: string) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
+  const say = (t: string, x: number, y: number, f = "#000", font = "16px Arial, Liberation Sans, sans-serif", align: CanvasTextAlign = "left") => { g.fillStyle = f; g.font = font; g.textAlign = align; g.fillText(t, x, y); };
+  box(0, 0, W, H, "#2c5f7a"); box(3, 50, 1142, 820, "#c5c7ae");
+  if (d.rows) {
+    const cols: [keyof Row, string, number, number][] = [["buyer", "Buyer", 10, 198], ["item", "Description", 198, 401], ["qty", "Quantity:", 401, 533], ["last", "Last worked on", 533, 725], ["ready", "Available", 725, 872], ["escrow", "Escrow", 872, 993]];
+    const top = 83, high = 22, view = 34, bottom = top + view * high + 1;
+    box(10, 56, 995, 1, "#475a5e");
+    for (const [, name, a, b] of cols) { box(a, 57, 1, 26, "#475a5e"); box(a + 1, 57, 1, 26, "#ffffff"); box(a + 2, 58, b - a - 2, 24, "#2c5f7a"); say(name, (a + b) / 2, 76, "#d7c94f", undefined, "center"); }
+    box(993, 57, 12, 26, "#2c5f7a"); box(993, 57, 1, 26, "#475a5e"); box(10, 82, 995, 1, "#475a5e");
+    box(10, top, 983, bottom - top, "#e0e1d3");
+    const first = d.first ?? 0;
+    for (let i = 0; i < view; i++) {
+      const r = d.rows[first + i], y = top + i * high;
+      box(10, y + 21, 983, 1, "#7d9094");
+      if (r) for (const [k, , a, b] of cols) say(r[k], k === "qty" || k === "escrow" ? b - 6 : a + 2, y + 16, "#000", undefined, k === "qty" || k === "escrow" ? "right" : "left");
+    }
+    for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
+    box(10, bottom, 995, 1, "#475a5e"); box(993, top, 1, bottom - top, "#475a5e"); box(994, top, 11, bottom - top, "#c5c7ae");
+    if (d.rows.length > view) {
+      const start = top + 10, track = bottom - 1 - 10 - start, handle = Math.round((track * view) / d.rows.length), at = start + Math.round((track * first) / d.rows.length);
+      box(994, top, 11, 10, "#ffffff"); box(994, start, 11, track, "#7d9094"); box(995, at + 1, 10, handle - 2, "#b1c3c7"); box(995, at, 10, 1, "#475a5e"); box(995, at + handle - 1, 10, 1, "#475a5e"); box(994, bottom - 10, 11, 9, "#ffffff"); box(993, top, 1, bottom - top, "#475a5e");
+    }
+    if (d.total) { say("Total funds in escrow:", 750, bottom + 24); say(d.total, 916, bottom + 24, "#000", "bold 16px Arial, Liberation Sans, sans-serif"); }
+  }
+  if (d.staff) {
+    const s = d.staff;
+    box(15, 55, 1, 782, "#475a5e"); box(153, 55, 1, 782, "#475a5e"); box(15, 55, 139, 1, "#475a5e"); box(15, 836, 139, 1, "#475a5e");
+    s.names.forEach((n, i) => { if (n === s.open) box(17, 57 + i * 24, 135, 22, "#2c5f7a"); say(n, 17, 74 + i * 24, n === s.open ? "#d7c94f" : "#000"); });
+    say(s.open, 160, 80, "#000", "25px Arial, Liberation Sans, sans-serif"); say("Employee since November 25, 2026", 160, 108, "#000", "14px Arial, Liberation Sans, sans-serif");
+    ["Basic", "Skilled", "Expert"].forEach((l, i) => say(`${l} labor: ${s.wages[i]} per hour`, 160, 134 + i * 27, s.can[i] ? "#000" : "#888876"));
+    say(`Employees: ${s.names.length}`, 15, 860); say(`Maximum labor throughput: ${s.throughput}/hr`, 129, 860);
+  }
+  // The panel on the right
+  box(1160, 0, 270, H, "#c5c7ae"); box(1170, 354, 252, 71, "#022158"); box(1171, 355, 250, 69, "#b5b686");
+  say(d.shoppe, 1296, 374, "#000", "bold 16px Arial, Liberation Sans, sans-serif", "center"); say(d.trade, 1296, 396, "#000", "14px Arial, Liberation Sans, sans-serif", "center"); say("Since April 2023", 1296, 417, "#000", "14px Arial, Liberation Sans, sans-serif", "center");
+  say(`Owner: ${d.owner}`, 1171, 445); say("Managers:", 1171, 468);
+  d.managers.forEach((m, i) => { say(m, 1171, 491 + i * 23); box(1171, 493 + i * 23, g.measureText(m).width, 1, "#000"); });
+  d.tax.forEach((t, i) => say(t, 1296, 637 + i * 27, "#000", undefined, "center"));
+  const px = g.getImageData(0, 0, W, H).data, out = new Uint8Array(8 + px.length), v = new DataView(out.buffer);
+  v.setUint32(0, W, true); v.setUint32(4, H, true); out.set(px, 8);
+  (window as any).__picture = out.buffer;
+  return c.toDataURL("image/png");
+}, d);

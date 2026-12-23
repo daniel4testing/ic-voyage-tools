@@ -1,0 +1,77 @@
+// Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
+import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
+import type { PageRead } from "./biz-read";
+import { newShoppe, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
+
+export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
+
+export const shoppeCalled = (name: string, trade: string, shoppes: Shoppe[]) => {
+  const same = shoppes.filter((s) => s.trade === trade), found = closest(name, same.map((s) => s.name));
+  return same.find((s) => s.name === name) ?? same.find((s) => s.name === found) ?? null;
+};
+/** A shoppe seen for the first time, as its own panel describes it. */
+export const fromPanel = (p: PanelRead, ocean: string, me: string): Shoppe => newShoppe({ ocean, name: p.name, trade: p.trade, owner: p.owner ?? "", managers: p.managers, role: p.owner && p.owner.toLowerCase() === me.toLowerCase() ? "owner" : "manager", rent: p.rent, rentDue: p.rentDue });
+
+/** A reminder is done once the orders have that much more of it than before. */
+export function stillToOrder(reminders: Reminder[], before: Order[], now: Order[]): Reminder[] {
+  const much = (list: Order[], item: string) => list.reduce((s, o) => s + (o.item === item ? o.qty : 0), 0);
+  const more = new Map<string, number>();
+  return reminders.filter((r) => {
+    const left = more.get(r.item) ?? much(now, r.item) - much(before, r.item);
+    if (left < r.qty) { more.set(r.item, left); return true; }
+    more.set(r.item, left - r.qty);
+    return false;
+  });
+}
+
+export function withOrders(s: Shoppe, rows: (Order | null)[], now: number): Shoppe {
+  const orders = rows.filter((o): o is Order => !!o), whole = orders.length === rows.length;
+  // Before the first look there's nothing to compare with, and half a table would look like fewer orders
+  const reminders = s.ordersAt !== null && whole && s.orders.length === s.ordersTotal ? stillToOrder(s.reminders, s.orders, orders) : s.reminders;
+  const done = new Set(s.reminders.filter((r) => !reminders.includes(r)).map((r) => r.id));
+  return { ...s, orders, ordersAt: now, ordersTotal: rows.length, reminders, needs: s.needs.filter((n) => !done.has(n.id)) };
+}
+
+/** What a shoppe page said, put into that shoppe. */
+export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: number): Change {
+  let s = { ...shoppe };
+  const changed: Helper[] = [], said: string[] = [];
+  if (read.panel) {
+    const p = read.panel;
+    if (p.owner) s.owner = p.owner;
+    if (p.managers.length) s.managers = p.managers;
+    if (p.rent !== null) s.rent = p.rent;
+    if (p.rentDue !== null) s.rentDue = p.rentDue;
+  }
+  if (read.orders) {
+    const before = s.reminders.length;
+    s = withOrders(s, read.orders.rows, now);
+    said.push(s.orders.length < s.ordersTotal ? `${s.orders.length} of ${s.ordersTotal} orders. Scroll the table to read the rest` : `${s.orders.length} ${s.orders.length === 1 ? "order" : "orders"}`);
+    if (s.reminders.length < before) said.push(`${before - s.reminders.length} no longer to order`);
+  }
+  if (read.staff) {
+    const r = read.staff, here = staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id));
+    for (const pirate of r.names) {
+      const h = staff.find((x) => x.ocean === s.ocean && x.pirate === pirate), labor = r.open?.pirate === pirate ? r.open.labor : null;
+      const job = h?.jobs.find((j) => j.shoppe === s.id);
+      const can = labor ? { basic: !!labor.basic?.can, skilled: !!labor.skilled?.can, expert: !!labor.expert?.can } : job?.labor ?? { basic: false, skilled: false, expert: false };
+      if (job && (!labor || JSON.stringify(can) === JSON.stringify(job.labor))) continue;
+      const mine = { shoppe: s.id, labor: can, renewBy: job?.renewBy ?? null };
+      changed.push(h ? { ...h, jobs: [...h.jobs.filter((j) => j.shoppe !== s.id), mine] } : { id: crypto.randomUUID(), ocean: s.ocean, pirate, badge: null, jobs: [mine], changedAt: now });
+    }
+    // Gone from the list, when the whole list was read
+    if (r.count !== null && r.names.length === r.count) for (const h of here) if (!r.names.includes(h.pirate)) changed.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
+    const pays = r.open?.labor;
+    if (pays) s.wages = { basic: pays.basic?.wage ?? s.wages.basic, skilled: pays.skilled?.wage ?? s.wages.skilled, expert: pays.expert?.wage ?? s.wages.expert };
+    if (r.throughput !== null) s.throughput = r.throughput;
+    said.push(`${r.names.length} staff${pays ? `, and what ${r.open!.pirate} can do` : ""}`);
+  }
+  return { shoppes: [s], staff: changed, said: said.join(". ") };
+}
+
+export function applyPaste(p: Pasted, s: Shoppe, now: number): Change {
+  const next = { ...s, stock: withPaste(s.stock, p), stockAt: now, coffers: p.kind === "inventory" ? p.coffers ?? s.coffers : s.coffers };
+  // What a reminder needed and is in the hold now isn't needed any more
+  next.needs = s.needs.filter((n) => (next.stock.find((l) => l.item === n.item)?.have ?? 0) < (s.stock.find((l) => l.item === n.item)?.have ?? 0) + n.qty);
+  return { shoppes: [next], staff: [], said: p.kind === "prices" ? `Prices and stock for ${p.lines.length} things` : `What's in the hold: ${p.have.size} things` };
+}

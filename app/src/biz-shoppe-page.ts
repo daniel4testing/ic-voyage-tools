@@ -1,0 +1,192 @@
+// Barnacle for Business: the list of shoppes, and each shoppe's own pages.
+import { dueNow, isAbandoned, isReady, shortOf, type Due } from "./biz-due";
+import { hoursLeft } from "./biz-parse";
+import { fromPanel } from "./biz-apply";
+import type { PanelRead } from "./biz-parse";
+import { RECIPES } from "./biz-tree";
+import { LABORS, SIZES, TRADES, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
+import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
+import { clock, day, headRow, num, quiet, table, td } from "./history-look";
+import { costs, open, patch, reload, render, say, shoppeById, shoppes, staff, state, store, type Tab } from "./biz-state";
+import { removeShoppe } from "./biz-db";
+import { shoppeStaff } from "./biz-staff-page";
+import { showRecipe } from "./biz-recipe-page";
+import { suggest } from "./suggest";
+import { findIslands, shortIsland } from "./islands";
+import { el } from "./util";
+
+const TABS: [Tab, string][] = [["overview", "Overview"], ["orders", "Orders"], ["staff", "Staff"], ["restock", "Restock"], ["costs", "Costs"]];
+let trade = "";
+export const go = (id: string | null, tab: Tab = "overview") => { state.page = "shoppes"; state.shoppe = id; state.tab = tab; state.form = null; render(); scrollTo(0, 0); };
+/** Asks the window to read what's on the clipboard (business-window.ts). */
+export const clip = { paste: () => {} };
+const when = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? `today, ${clock(t)}` : day(t));
+
+// ---------- All shoppes ----------
+
+export function listPage(): Node[] {
+  const now = Date.now(), all = shoppes(), due = dueNow(all, staff(), now);
+  if (!all.length) {
+    return [...(state.form === "shoppe:new" ? [] : [el("section", { className: "hp empty" }, el("h2", { textContent: "Your shoppes and stalls, in one place" }),
+      el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
+      el("p", { textContent: "Add your first shoppe by hand. Or switch on Watch the game above, go to your shoppe and open its orders or staff: Barnacle reads the rest." }), row(main("Add a shoppe", () => open("shoppe:new"))))]),
+      ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : [])];
+  }
+  const kinds = [...new Set(all.map((s) => s.trade))].sort();
+  if (trade && !kinds.includes(trade as Trade)) trade = "";
+  const type = pick("Type", [["", "Every type"], ...kinds.map((t): [string, string] => [t, t])], trade);
+  type.addEventListener("change", () => { trade = type.value; render(); });
+  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), main("Add shoppe", () => open("shoppe:new")))];
+  if (state.form === "shoppe:new") out.push(details(null));
+  out.push(card("", table(headRow("Shoppe", "Type", "Island", "Notes", "Needs you", ""), all.filter((s) => !trade || s.trade === trade).map((s) => {
+    const mine = due.filter((d) => d.shoppe === s.id);
+    return el("tr", {}, el("td", {}, two(s.name, s.role === "owner" ? "Owner" : "Manager")), td(sizeName(s)), td(s.island ? shortIsland(s.island) : quiet("–")), td(s.notes ? (s.notes.length > 60 ? `${s.notes.slice(0, 57)}…` : s.notes) : "", "quiet wrap"),
+      el("td", {}, ...(mine.length ? [dueLine(mine[0]), ...(mine.length > 1 ? [el("small", { className: "isl quiet", textContent: `and ${mine.length - 1} more` })] : [])] : [quiet("All good")])), td(small("Open", () => go(s.id), `open:${s.id}`)));
+  }))));
+  return out;
+}
+const dueLine = (d: Due) => el("span", { className: levelClass[d.level], textContent: d.text });
+
+// ---------- One shoppe ----------
+
+export function shoppePage(s: Shoppe): Node[] {
+  const others = pick("Switch shoppe", shoppes().map((x): [string, string] => [x.id, x.name]), s.id);
+  others.addEventListener("change", () => go(others.value, state.tab));
+  const top = head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : []));
+  const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
+  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage }[state.tab];
+  return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
+}
+
+function overview(s: Shoppe): Node[] {
+  const now = Date.now(), due = dueNow([s], staff(), now), ready = s.orders.filter(isReady).length, todo = s.orders.filter((o) => !isReady(o) && !isAbandoned(o)).length;
+  const late = s.rentDue !== null && s.rentDue < now - 86_400_000;
+  const out: Node[] = [el("div", { className: "hk" },
+    kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? `Rent was due. ${s.size === "shoppe" || s.size === "upgraded" ? "A shoppe closes after 4 weeks" : "A stall closes after 2 weeks"}` : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : ""),
+    kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.stockAt ? `, ${when(s.stockAt)}` : ""}`),
+    kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : ""), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting"))];
+  if (state.form === "shoppe:edit") return [...out, details(s)];
+  const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
+  out.push(el("div", { className: "two" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
+    ...(s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000 ? [row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])),
+    el("div", { className: "stack" }, notes, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
+      line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
+      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", s.throughput ? `${s.throughput} hours, every hour` : quiet("Not set"))))));
+  return out;
+}
+
+function notesForm(s: Shoppe): HTMLElement {
+  const t = el("textarea", { value: s.notes, maxLength: 1000, ariaLabel: "Notes" });
+  return form([el("label", { className: "bz-field" }, t)], () => { state.form = null; void patch(s, { notes: t.value.trim() }); return null; }, () => open(null));
+}
+
+/** Adding a shoppe, or changing what it is. */
+function details(s: Shoppe | null): HTMLElement {
+  const name = text(s?.name ?? "", "Name"), kind = pick("Type", TRADES.map((t): [string, string] => [t, t]), s?.trade ?? "Apothecary"), size = pick("Size", Object.entries(SIZES).map(([k, v]): [string, string] => [k, v.name]), s?.size ?? "shoppe");
+  const island = text(s?.island ?? "", "Island"), role = pick("You are the", [["owner", "Owner"], ["manager", "Manager"]], s?.role ?? "owner"), owner = text(s?.owner ?? "", "Owner", 30), managers = text(s?.managers.join(", ") ?? "", "Managers", 200);
+  const rent = number(s?.rent ?? null, "Weekly rent"), due = date(s?.rentDue ?? null, "Rent due on"), through = number(s?.throughput ?? null, "Most labor an hour");
+  const wages = LABORS.map((l) => ({ l, input: number(s?.wages[l] ?? null, `${l} labor, an hour`) }));
+  const save = () => {
+    const n = name.value.trim();
+    if (!n) return "Give it a name.";
+    if (shoppes().some((x) => x.id !== s?.id && x.name.toLowerCase() === n.toLowerCase() && x.trade === kind.value)) return `You already have ${n}.`;
+    const nums = [rent, through, ...wages.map((w) => w.input)].map(numberOf);
+    if (nums.some((x) => x === undefined)) return "Use whole numbers for the rent and the labor.";
+    const people = managers.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean), most = SIZES[size.value as Size].managers;
+    if (people.length > most) return most ? `A ${SIZES[size.value as Size].name.toLowerCase()} can have ${most} ${most === 1 ? "manager" : "managers"}.` : "A small stall can't have managers.";
+    const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { name: n, trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! } };
+    const next = s ? { ...(shoppeById(s.id) ?? s), ...v } : newShoppe({ ocean: state.ocean, ...v });
+    state.form = null;
+    void store({ shoppes: [next] }).then(() => { if (!s) go(next.id); });
+    return null;
+  };
+  const erase = s ? [small("Delete this shoppe", () => {
+    const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
+    state.form = null;
+    void removeShoppe(s.id, people).then(reload).then(() => { go(null); say(`${s.name} deleted.`, () => void store({ shoppes: [s], staff: people })); });
+  })] : [];
+  return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
+    field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...erase));
+}
+
+/** A shoppe Barnacle saw in the game and doesn't have yet. */
+export function foundCard(p: PanelRead, add: (s: Shoppe) => void, no: () => void): HTMLElement {
+  return card(`Is ${p.name} yours?`, el("p", { textContent: `Barnacle read an ${p.trade.toLowerCase()} called ${p.name}${p.owner ? `, owned by ${p.owner}` : ""}. Add it to your shoppes?`.replace("an distillery", "a distillery").replace(/an (furnisher|shipyard|tailor|weavery)/, "a $1") }),
+    row(main("Add it", () => add(fromPanel(p, state.ocean, state.me))), link("Not mine", no)));
+}
+
+// ---------- Orders ----------
+
+function orders(s: Shoppe): Node[] {
+  const now = Date.now();
+  const out: Node[] = [head("Orders", s.ordersAt ? `Read ${when(s.ordersAt)}${s.orders.length < s.ordersTotal ? `, ${s.orders.length} of ${s.ordersTotal}. Scroll the table in the game and read it again` : ""}` : "", small("Paste a screenshot", () => clip.paste()))];
+  if (s.reminders.length) out.push(cardWith("To order", quiet(`${s.reminders.length} ${s.reminders.length === 1 ? "reminder" : "reminders"}`), ...s.reminders.map((r) => {
+    const recipe = RECIPES.get(r.item), short = s.needs.filter((n) => n.id === r.id);
+    const drop = (said: string) => void patch(s, { reminders: s.reminders.filter((x) => x !== r), needs: s.needs.filter((n) => n.id !== r.id) }).then(() => say(said, () => void patch(s, { reminders: s.reminders, needs: s.needs })));
+    return line(two(`Order ${num(r.qty)} ${r.item}`, [r.why, day(r.at), ...(recipe ? [`${num(Math.ceil(r.qty / recipe.makes))} orders`] : []), short.length ? `get ${short.map((n) => `${num(n.qty)} ${n.item}`).join(", ")} first` : "you have everything"].join(" · ")),
+      row(small("Ordered", () => drop("Marked as ordered."), `ordered:${r.id}`), link("Remove", () => drop("Reminder removed."))));
+  }), hint("A reminder also goes away by itself when its order shows up in the orders Barnacle reads.")));
+  if (!s.orders.length) { out.push(el("section", { className: "hp empty" }, el("p", { textContent: s.ordersAt ? "No orders at this shoppe." : "Watch the game and open Manage orders there, or take a screenshot of it (Windows key, Shift and S) and paste it here." }))); return out; }
+  // The same thing for the same buyer goes on one line
+  const kinds: [string, (o: Order) => boolean][] = [["Ready", isReady], ["Being made", (o) => !isReady(o) && !isAbandoned(o) && !/^not started/i.test(o.last)], ["Not started", (o) => !isReady(o) && !isAbandoned(o) && /^not started/i.test(o.last)], ["Abandoned", isAbandoned]];
+  const escrow = s.orders.reduce((t, o) => t + (o.escrow ?? 0), 0);
+  out.push(el("div", { className: "hk" }, ...kinds.filter(([k]) => k !== "Abandoned").map(([k, is]) => kpi(num(s.orders.filter(is).length), k.toLowerCase(), k === "Ready" ? "good" : "")), kpi(poe(escrow), "PoE in escrow")));
+  const unsure = s.orders.filter((o) => o.unsure).length;
+  if (unsure) out.push(hint(`${unsure} ${unsure === 1 ? "line" : "lines"} marked with ? may be read wrong. Check them in the game.`));
+  for (const [title, is] of kinds) {
+    const groups = new Map<string, { o: Order; n: number; qty: number; escrow: number; soonest: Order; unsure: boolean }>();
+    for (const o of s.orders.filter(is)) {
+      const k = `${o.item}|${o.buyer}`, g = groups.get(k);
+      if (!g) groups.set(k, { o, n: 1, qty: o.qty, escrow: o.escrow ?? 0, soonest: o, unsure: !!o.unsure });
+      else { g.n++; g.qty += o.qty; g.escrow += o.escrow ?? 0; g.unsure ||= !!o.unsure; if ((hoursLeft(o.ready) ?? Infinity) < (hoursLeft(g.soonest.ready) ?? Infinity)) g.soonest = o; }
+    }
+    if (!groups.size) continue;
+    const later = title === "Being made" || title === "Not started";
+    out.push(card(title, table(headRow("Order", "For", "#Orders", "#Quantity", ...(later ? ["Next one ready", "#Escrow"] : [])), [...groups.values()].map((g) => el("tr", {}, el("td", {}, el("b", { textContent: `${g.o.item}${g.unsure ? " ?" : ""}` })), td(g.o.buyer), td(num(g.n), "num"), td(num(g.qty), "num"), ...(later ? [td(readyBy(g.soonest, s.ordersAt!, now)), td(poe(g.escrow), "num")] : []))))));
+  }
+  return out;
+}
+/** "8 hours" was said when the orders were read: turned into a day and a time. */
+function readyBy(o: Order, at: number, now: number): string {
+  const h = hoursLeft(o.ready);
+  if (h === null) return o.ready;
+  const t = at + h * 3_600_000;
+  return t <= now ? "Should be ready" : h < 48 ? `${day(t)}, about ${clock(t)}` : day(t);
+}
+
+// ---------- Restock ----------
+
+let every = false;
+function restock(s: Shoppe): Node[] {
+  const short = shortOf(s);
+  const out: Node[] = [head("Restock", s.stockAt ? `From what you copied ${when(s.stockAt)}` : "", small("Paste stock and prices", () => clip.paste()))];
+  if (!s.stock.length) out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "Paste your stock and prices" }), el("p", { textContent: "In the game, open the shoppe's prices page and double-click its tab: the game copies the whole table. Then press Ctrl+V here. Double-click the inventory tab the same way for the hold and the coffers." })));
+  if (short.length) out.push(card("To get", table(headRow("What", "#In the hold", "#Get", "Why", ""), short.map((x) => {
+    const needs = s.needs.filter((n) => n.item === x.item);
+    return el("tr", {}, el("td", {}, el("b", { textContent: x.item })), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ""));
+  }))));
+  else if (s.stock.length) out.push(card("To get", hint("Nothing is under its minimum. Minimums come from the prices page in the game, so set them there and paste it again.")));
+  if (s.stock.length) {
+    const list = every ? s.stock : s.stock.filter((l) => l.have || l.min);
+    const b = small(every ? "Only what's in the hold" : `Show all ${s.stock.length}`, () => { every = !every; render(); }, "every");
+    const p = (v: number | null) => (v === null ? quiet("–") : poe(v));
+    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost"), list.map((l) => el("tr", {}, td(l.item), td(num(l.have), l.have < l.min ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"))))));
+  }
+  return out;
+}
+
+// ---------- Costs ----------
+
+function costPage(s: Shoppe): Node[] {
+  const list = costs(s), out: Node[] = [head("Costs", "What each thing costs you to make here")];
+  if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()} yet: what goes in changes with the colours picked.` }))];
+  const wages = LABORS.every((l) => s.wages[l] !== null);
+  if (!wages || !s.stock.length) out.push(card("To fill this in", ...(wages ? [] : [line("What you pay for an hour of labor", small("Set wages", () => { state.tab = "overview"; open("shoppe:edit"); }))]), ...(s.stock.length ? [] : [line("Your material prices, from the prices page in the game", small("Paste prices", () => clip.paste()))])));
+  const done = list.filter((c) => !c.missing.length), rest = list.filter((c) => c.missing.length);
+  const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
+  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", "#Cost each", "#You sell at", "#Profit each", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, el("b", { textContent: c.recipe.item })), td(price(c.materials), "num"), td(price(c.labor), "num"), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
+    td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
+    hint("Materials count at your Use/cost price, or at what you pay for them when that's off. Tax isn't counted.")));
+  if (rest.length) out.push(card("Missing a price", ...rest.map((c) => line(el("b", { textContent: c.recipe.item }), quiet(`Needs: ${c.missing.join(", ")}`)))));
+  return out;
+}
