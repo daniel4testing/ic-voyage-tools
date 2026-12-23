@@ -538,7 +538,7 @@ static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// programs cover both, and it minimises and comes back with the game.
 #[tauri::command]
 fn dock_to_client(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, side: String, pirate: Option<String>) -> Result<String, String> {
-    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let own = own_handle(&window)?;
     let pirate = pirate.filter(|p| is_pirate_name(p));
     let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
     let follow = follows.entry(window.label().to_string()).or_insert_with(|| DockFollow {
@@ -547,15 +547,20 @@ fn dock_to_client(window: tauri::WebviewWindow, follows: tauri::State<DockFollow
         game_minimised: window.label() == "main",
         ..Default::default()
     });
-    win::dock(own.0 as isize, side == "left", pirate.as_deref(), follow)
+    win::dock(own, side == "left", pirate.as_deref(), follow)
 }
+
+#[cfg(windows)]
+fn own_handle(w: &tauri::WebviewWindow) -> Result<isize, String> { w.hwnd().map(|h| h.0 as isize).map_err(|e| e.to_string()) }
+#[cfg(not(windows))]
+fn own_handle(_w: &tauri::WebviewWindow) -> Result<isize, String> { Ok(0) }
 
 /// Docking was switched off: the window goes back to staying on top.
 #[tauri::command]
 fn undock(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>) -> Result<(), String> {
-    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let own = own_handle(&window)?;
     follows.0.lock().unwrap_or_else(|e| e.into_inner()).remove(window.label());
-    win::set_topmost(own.0 as isize, true);
+    win::set_topmost(own, true);
     Ok(())
 }
 
@@ -1045,19 +1050,6 @@ mod win {
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
     }
-    /// The game window for this pirate ("Puzzle Pirates - Pengybr on the …"), or the first game
-    /// window when no pirate is given. With a pirate given, never falls back to another pirate's window.
-    fn client_for(pirate: Option<&str>) -> Option<HWND> {
-        let windows = client_windows();
-        match pirate {
-            Some(p) => {
-                let want = format!("{PREFIX}{p} on the ");
-                windows.into_iter().find(|(_, t)| t.starts_with(&want)).map(|(h, _)| h)
-            }
-            None => windows.into_iter().next().map(|(h, _)| h),
-        }
-    }
-
     pub fn front_client() -> Option<String> {
         None
     }
@@ -1147,8 +1139,8 @@ fn bring_forward(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         // Minimised along with the game (win::dock), which Tauri doesn't know about
-        if let Ok(own) = w.hwnd() {
-            win::reopen(own.0 as isize);
+        if let Ok(own) = own_handle(&w) {
+            win::reopen(own);
         }
         let _ = w.show();
         let _ = w.set_focus();

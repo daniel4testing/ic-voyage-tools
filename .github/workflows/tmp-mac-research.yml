@@ -1,0 +1,48 @@
+# TEMPORARY: research only. Does Barnacle build and open on a Mac, and what does macOS let it do? Removed afterwards.
+name: Mac research (temporary)
+on:
+  push:
+    branches: [claude/project-thread-4oc25e]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: mkdir -p /tmp/shots; bash .github/mactest/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: probe, path: /tmp/shots, retention-days: 3 }
+  app:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
+      - run: |
+          cd app && npm ci --no-audit --no-fund
+          npx tauri --version || npm i --no-save @tauri-apps/cli@2
+          npx tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}'
+          du -sh src-tauri/target/release/bundle/macos/*.app src-tauri/target/release/bundle/dmg/*.dmg
+          mkdir -p /tmp/shots; open src-tauri/target/release/bundle/macos/Barnacle.app; sleep 15; screencapture -x /tmp/shots/barnacle.png
+          pgrep -lf Barnacle || echo "NOT RUNNING"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: app, path: /tmp/shots, retention-days: 3 }
+  safari-engine:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: |
+          cd app && npm ci --no-audit --no-fund && npx vite build
+          npx playwright install webkit
+          echo 'import b from "./playwright.config"; export default { ...b, reporter: "list", use: { ...b.use, browserName: "webkit" as const } };' > pw-webkit.config.ts
+          npx playwright test -c pw-webkit.config.ts --trace off 2>&1 | tail -400
