@@ -8,9 +8,11 @@ sw_vers; ditto -x -k "$1" /Applications; app=/Applications/Barnacle.app
 codesign -dvvv --entitlements - $app 2>&1; codesign -d -r- $app; codesign --verify --deep --strict --verbose=2 $app; limit 30 spctl -a -vv $app
 xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;$(uuidgen)" $app
 limit 30 open $app & sleep 8; $W/wins; shot 1-blocked; press CoreServicesUIAgent Done
+# Its window doesn't show when it starts from a link, so it starts on its own first
+limit 30 open -a "System Settings"; sleep 15; $W/wins; shot 1b-settings-start
 limit 30 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
 # System Settings can take a minute to show its page on these Macs
-for i in $(seq 20); do sleep 5; said=$(limit 20 $W/ax $(pgrep -x "System Settings" | head -1) text | tr '\n' ' '); case "$said" in *"Open Anyway"*) break;; esac; done
+for i in $(seq 12); do sleep 5; said=$(limit 20 $W/ax $(pgrep -x "System Settings" | head -1) text | tr '\n' ' '); case "$said" in *"Open Anyway"*) break;; esac; done
 echo "SETTINGS after $i tries: ${said: -900}"; shot 2-settings
 press "System Settings" "Open Anyway"; $W/wins; shot 3-open-anyway; press CoreServicesUIAgent "Open Anyway"; sleep 3; $W/wins; shot 4-password
 pgrep -lf Barnacle.app/Contents || echo "not running"

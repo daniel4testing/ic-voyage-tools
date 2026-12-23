@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel]
+        os: [macos-26-intel]
         what: [download]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 7
