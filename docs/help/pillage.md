@@ -79,4 +79,4 @@ When the booty is divided, a **Pillage summary** appears (battles, plunder, gree
 
 It's posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
 
-**History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.
+**History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets. From 1.8, Barnacle also saves each run's details on your PC (battles, your own cuts, who was aboard) for a fuller history page that's coming later. **Clear history** erases those too.

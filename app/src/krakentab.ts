@@ -31,6 +31,8 @@ export interface KrakenHost {
   history(): HistoryEntry[];
   addHistory(e: HistoryEntry): void;
   removeHistory(e: HistoryEntry): void;
+  /** A run is over: its details are saved too. */
+  runOver(run: KrakenRun, own: string[], at: number): void;
   /** An entry has just started, or Head down was pressed from the game. */
   show(why: "entry" | "bomb"): void;
   confirm(text: string): Promise<boolean>;
@@ -186,6 +188,7 @@ export function setupKraken(host: KrakenHost) {
     const s = runSummary(run, own(), Date.now());
     saved = { kind: "kraken", endedAt: at, minutes: s.minutes, entries: s.entries, ...s.total, bombs: s.bombs, topEggs: s.topEggs?.pirates.join(" and ") ?? null };
     host.addHistory(saved);
+    host.runOver(run, own(), at);
     keep();
     render();
   }
