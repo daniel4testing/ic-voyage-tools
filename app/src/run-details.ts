@@ -34,7 +34,7 @@ interface RunBase {
 /** `cut`: your own initial cut, from the game. Null: the game didn't say. */
 export interface RunBattle { at: string; enemy: string; ship: string | null; result: Battle["result"]; plunder: number | null; cut: number | null; greedies: Record<string, number> }
 export interface PillageRun extends RunBase { kind: "pillage"; paid: number; battles: RunBattle[] }
-export interface AtlantisRun extends RunBase { kind: "atlantis"; place: string | null; segments: number; treasure: number; gunnerPay: number; citadel: Boxes; mercenaries: Boxes }
+export interface AtlantisRun extends RunBase { kind: "atlantis"; place: string | null; segments: number; treasure: number; gunnerPay: number; citadel: Boxes; /** Citadels won (1.9; runs saved by 1.8 don't have it). */ citadels?: number; mercenaries: Boxes }
 export interface KrakenRunRecord extends RunBase {
   kind: "kraken"; lair: string | null; lairMinutes: number; bombs: number;
   entries: { startedAt: number; endedAt: number | null }[];
@@ -56,6 +56,9 @@ export interface RunNotes {
   segmentAt: number | null;
   treasure: number;
   citadel: Boxes;
+  /** Citadels won: each one's boxes come in lines right after each other. */
+  citadels?: number;
+  citadelAt?: number;
   mercenaries: Boxes;
   runBy: string | null;
   divided: boolean;
@@ -89,6 +92,7 @@ export function pastTime(time: string, now: number): number {
 
 /** A segment writes up to three lines (treasure, the mercenaries' share, restocking) within moments of each other. */
 const SAME_SEGMENT_MS = 3 * 60_000;
+const SAME_CITADEL_MS = 60_000;
 /** After the division, these mean another voyage has begun. */
 const NEXT_VOYAGE = new Set<LogEvent["kind"]>(["pillageStart", "huntStart", "voyageChange", "battleStart", "melee", "greedy", "treasure", "segmentEnd", "boxesAboard", "goingAboard", "jobAccepted", "ferry", "session"]);
 const HUNT_LINE = new Set<LogEvent["kind"]>(["treasure", "segmentEnd", "boxesAboard"]);
@@ -169,7 +173,11 @@ export class RunBook {
         break;
       case "boxesAboard":
         n.hunt ??= e.boxes ? "atlantis" : "other";
-        if (e.boxes) add(n.citadel, e.boxes);
+        if (e.boxes) {
+          add(n.citadel, e.boxes);
+          if (n.citadelAt === undefined || Math.abs(at - n.citadelAt) > SAME_CITADEL_MS) n.citadels = (n.citadels ?? 0) + 1;
+          n.citadelAt = at;
+        }
         break;
       case "bootyDividing": n.runBy = e.pirate; break;
       case "bootyDivided":
@@ -238,7 +246,7 @@ export class RunBook {
     const base = this.base(startedAt ?? n.startedAt, endedAt, n.divided);
     n.runs.atlantis = {
       ...base, id: `${base.id}:atlantis`, kind: "atlantis", place: n.place, segments: Math.max(clock, n.segments), treasure: n.treasure, gunnerPay,
-      citadel: n.citadel, mercenaries: n.mercenaries,
+      citadel: n.citadel, citadels: n.citadels ?? 0, mercenaries: n.mercenaries,
     };
     this.flush();
   }
@@ -271,7 +279,7 @@ export class RunBook {
       const run = n.runs[kind];
       if (run && this.wanted(kind)) {
         Object.assign(run, { runBy: n.runBy, divided: run.divided || n.divided, share: n.share, chests: n.chests, chestPoe: n.chestPoe });
-        if (run.kind === "atlantis") Object.assign(run, { place: n.place, citadel: { ...n.citadel }, mercenaries: { ...n.mercenaries } });
+        if (run.kind === "atlantis") Object.assign(run, { place: n.place, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
         const now = JSON.stringify(run);
         if (this.last[kind] === now && n.written.includes(kind)) continue;
         this.last[kind] = now;

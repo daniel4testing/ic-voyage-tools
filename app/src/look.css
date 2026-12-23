@@ -914,3 +914,10 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 #kr-over .summary-list dd { margin: 0; }
 #kr-over .stats { width: auto; margin: 0; }
 #kr-over .stats div { background: var(--deck-2); }
+
+/* Suggestions under a text field (suggest.ts), in both windows */
+.ty { position: relative; display: block; }
+.dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--deck); border: 1px solid var(--yellow); border-radius: 8px; overflow: hidden; margin: 4px 0 0; padding: 0; list-style: none; box-shadow: 0 8px 20px #0008; }
+.dd li { padding: 8px 12px; font-size: .92rem; color: var(--parchment); cursor: pointer; }
+.dd li.on, .dd li:hover { background: #214a5f; }
+.dd mark { background: none; color: var(--yellow); font-weight: 700; }
