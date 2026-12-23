@@ -142,7 +142,7 @@ The first Mac version (a beta) reads the same logs and **never types into the ga
 | `dock_to_client`, `client_in_front`, `idle_seconds` | The same as on Windows | Reads the list of open windows (which app, position and size; no titles or contents), which app is in front, and how many seconds ago the keyboard or mouse was last used. It doesn't minimise with the game. |
 | `set_discord_activity` | The same as on Windows | Through the Discord app's own socket (`discord-ipc-0` to `9`) in your temporary folder. |
 
-The Mac app isn't registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It's signed with Barnacle's own certificate, which shows that two versions come from the same place; its private key isn't in this repository. The app is built by GitHub Actions (`.github/workflows/build-mac.yml`) and signed afterwards by the maintainer. It doesn't update itself.
+The Mac app isn't registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It's signed with Barnacle's own certificate, which shows that two versions come from the same place; its private key isn't in this repository. The app is built and signed by GitHub Actions (`.github/workflows/build-mac.yml`), with the key kept as an encrypted repository secret. It doesn't update itself.
 
 ## Building and trusting the installer
 

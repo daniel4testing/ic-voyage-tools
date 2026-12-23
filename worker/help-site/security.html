@@ -329,7 +329,7 @@
 </tr>
 </tbody></table>
 </div>
-<p>The Mac app isn&#39;t registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It&#39;s signed with Barnacle&#39;s own certificate, which shows that two versions come from the same place; its private key isn&#39;t in this repository. The app is built by GitHub Actions (<code>.github/workflows/build-mac.yml</code>) and signed afterwards by the maintainer. It doesn&#39;t update itself.</p>
+<p>The Mac app isn&#39;t registered with Apple, which costs money every year, so a Mac asks you to confirm the first time you open it. It&#39;s signed with Barnacle&#39;s own certificate, which shows that two versions come from the same place; its private key isn&#39;t in this repository. The app is built and signed by GitHub Actions (<code>.github/workflows/build-mac.yml</code>), with the key kept as an encrypted repository secret. It doesn&#39;t update itself.</p>
 <h2 id="building-and-trusting-the-installer">Building and trusting the installer</h2>
 <ul>
 <li>The installer is built by <strong>GitHub Actions</strong> from the code in this repository (<code>.github/workflows/build-app.yml</code>). Nobody builds it on their own PC, and anyone can read the workflow and the build logs on the repository&#39;s Actions tab.</li>

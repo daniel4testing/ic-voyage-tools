@@ -1,20 +1,29 @@
 name: Build Mac beta
 
-# Builds Barnacle for Mac (one app for Apple chips and Intel) and puts it on the version's draft release (make that
-# first) without a certificate. try-mac.yml then opens it beside a stand-in game. It's signed with Barnacle's own certificate outside GitHub,
-# so the certificate's private key is never in this public repository.
+# Builds Barnacle for Mac (one app for Apple chips and Intel), signs it with Barnacle's own certificate and tries it
+# out on two versions of macOS. "Build app" with the channel "mac-beta" runs this and then publishes a pre-release.
+# The version is in app/src-tauri/tauri.macos.conf.json.
+# Needs the repository secret MAC_CERTIFICATE to publish: the certificate and its private key, as text. Without it
+# (a push), the app is signed with a certificate made on the spot, only to test.
 on:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+      notes:
+        type: string
+        default: ""
   push:
     branches: [claude/project-thread-4oc25e]
-    paths: [".github/workflows/build-mac.yml", "app/src-tauri/tauri.macos.conf.json"]
+    paths: [".github/workflows/build-mac.yml", ".github/mactest/**", "app/src-tauri/tauri.macos.conf.json"]
 
 concurrency:
   group: build-mac-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # The Mac's web view is Safari's engine: the narrow layouts and the Mac version's own tests, in it
@@ -60,19 +69,71 @@ jobs:
         with:
           workspaces: app/src-tauri -> target
           cache-on-failure: true
-      - name: Install app packages
-        working-directory: app
-        run: npm ci --no-audit --no-fund
+      - name: Check the certificate is set
+        if: ${{ inputs.publish }}
+        env:
+          CERT: ${{ secrets.MAC_CERTIFICATE }}
+        run: '[ -n "$CERT" ] || { echo "::error::Add the MAC_CERTIFICATE secret first."; exit 1; }'
       - name: Build
         working-directory: app
         run: |
+          npm ci --no-audit --no-fund
           npx tauri build --target universal-apple-darwin --bundles app
-          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
-          lipo -archs Barnacle.app/Contents/MacOS/*
-          ditto -c -k --keepParent Barnacle.app "$RUNNER_TEMP/Barnacle-mac-unsigned.zip"
-      - name: Put it on the draft release
+      - name: Sign
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CERT: ${{ secrets.MAC_CERTIFICATE }}
+        run: bash .github/mactest/sign.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Barnacle.app
+      - name: Pack
         run: |
           v=$(node -p "require('./app/src-tauri/tauri.macos.conf.json').version")
-          gh release upload "app-v$v" "$RUNNER_TEMP/Barnacle-mac-unsigned.zip" --clobber
+          mkdir out && ditto -c -k --keepParent app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Barnacle.app "out/Barnacle_${v}_mac.zip"
+          cd out && shasum -a 256 *.zip | tee SHA256SUMS.txt; ls -la
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: barnacle-mac
+          path: out
+          if-no-files-found: error
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: barnacle-mac
+          path: dl
+      - name: Beside a stand-in game
+        run: mkdir -p /tmp/app && ditto -x -k dl/*.zip /tmp/app && bash .github/mactest/run.sh /tmp/app/Barnacle.app
+      - name: As a new download
+        if: always()
+        run: pkill -f Barnacle.app; bash .github/mactest/first-open.sh "$PWD"/dl/*.zip
+
+  publish:
+    if: ${{ inputs.publish }}
+    needs: [layout, native, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: barnacle-mac
+          path: dl
+      # A pre-release, so nobody on Windows is offered it. GitHub doesn't let a workflow tag a commit that changes
+      # workflows, so if it refuses, the tag goes on main and the notes say which commit it was built from.
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          v=$(ls dl/*.zip | sed -E 's/.*Barnacle_(.*)_mac\.zip/\1/')
+          printf '%s\n\n---\nMac only. Barnacle reads your logs and never types into the game on a Mac. Built from commit %s.\n' "${NOTES:-First beta for Mac.}" "$GITHUB_SHA" > notes.md
+          make() { gh release create "app-v$v" dl/* --prerelease --latest=false --title "Barnacle for Mac v$v" --notes-file notes.md --target "$1"; }
+          make "$GITHUB_SHA" || make main
