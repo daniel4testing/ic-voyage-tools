@@ -31,7 +31,7 @@ const ENTRY_OVER_MS = 32 * 60_000;
 const SAME_START_MS = 90_000;
 const SAME_LOAD_MS = 5_000;
 /** A trip that ends this close to the entry's end didn't dock: the lair closed. */
-const NEAR_END_MS = 3_000;
+const NEAR_END_MS = 4_000;
 /** Wait this long before counting a docked boat, so the entry's end (or your sinking) has time to be read. */
 const SETTLE_MS = 5_000;
 /** This many sinking in the same instant is the head being hit again, not a keg among the tentacles. */

@@ -238,6 +238,20 @@ describe("a real bombing run", () => {
     for (const e of events) applyKraken(run, e);
     expect(runSummary(run, ["Pengybr"], when(22, 56, 0)).bombs).toBe(2);
   });
+  it("one game open: ink brought home counts, ink held until the lair closes is lost", () => {
+    const lines = [...LOG.slice(0, 4),
+      L("22:59:38:340", "Skirmish should finish. [executing=true, sinkings=0]"), L("22:59:44:417", "Enabling environment mod for skirmish [mod=kraken]"),
+      L("23:05:35:070", "Player sinking."), L("23:05:38:402", "Enabling environment mod for skirmish [mod=kraken]"),
+      L("23:13:18:484", "Skirmish should finish. [executing=true, sinkings=0]"), L("23:13:18:758", "Vessel change [ovid=5887886, nvid=6713577]")];
+    const chat = ["[22:58:38] Ye've picked up 1 unit of kraken's ink. Return to a safe zone to keep this treasure!",
+      "[23:08:18] Ye've picked up 1 unit of kraken's ink. Return to a safe zone to keep this treasure!",
+      "[23:13:20] A displeased kraken dips into the dark depths and disappears."];
+    const run = newRun(), now = when(23, 20, 0);
+    for (const e of [...read("Pengybr", lines), ...chatEvents(chat, now, "Pengybr")].sort((a, b) => a.t - b.t)) applyKraken(run, e);
+    expect(run.entries).toHaveLength(1);
+    expect(run.entries[0].endedAt).toBe(when(23, 13, 20));
+    expect(tallyEntry(run.entries[0], ["Pengybr"], now).own.Pengybr).toMatchObject({ picked: 2, delivered: 1, lostSunk: { ink: 0 }, lostTime: { ink: 1 } });
+  });
   it("with two games open it's one bomb, and somebody else's keg isn't yours", () => {
     const run = newRun();
     const other = LOG.map((l) => l.replace("powderboat", "rowboat").replaceAll("Pengybr", "Silvestras").replace("22:46:45:429", "22:46:45:600"));
