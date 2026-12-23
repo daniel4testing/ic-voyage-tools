@@ -442,7 +442,7 @@ function stopAsking() {
 }
 function renderPlankAsk() {
   const asking = plankAsked?.key === "form";
-  $("bf-plank").textContent = asking ? "Sure? Click again" : "Add and plank";
+  $("bf-plank").textContent = asking ? "Sure? Click again" : IS_MAC ? "Add and copy /plank" : "Add and plank";
   $("bf-plank").classList.toggle("danger", asking);
   renderCrew();
 }
@@ -846,7 +846,7 @@ async function saveBlockForm(andPlank = false) {
       : ocean !== here ? `You're on the ${here} ocean, so you can't plank someone on ${ocean}. Use Add to only list them.`
       : pirate.toLowerCase() === client.pirate.toLowerCase() ? "That's you! Barney won't let you plank yourself." : "";
     $("bf-error").textContent = cant;
-    if (cant || !secondClick("form")) return;
+    if (cant || (!IS_MAC && !secondClick("form"))) return; // on a Mac it only copies the line
   }
   const btn = $<HTMLButtonElement>("bf-save"), plankBtn = $<HTMLButtonElement>("bf-plank");
   btn.disabled = plankBtn.disabled = true;

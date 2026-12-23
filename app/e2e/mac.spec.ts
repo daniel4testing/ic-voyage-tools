@@ -74,6 +74,7 @@ test("greedy pay: each /pay to copy, ticked off by the game", async ({ page }) =
   const line = await clip(page);
   expect(line).toMatch(/^\/pay Tange \d+$/);
   await expect(page.locator("#pay-status")).toContainText("Paste it in the game's chat");
+  await page.waitForTimeout(1500); // the log is being read by now
   await append(page, LOG, `[20:12:00] Success: ${Number(line.split(" ")[2]).toLocaleString("en-US")} pieces of eight sent to Tange.\n`);
   await expect(rows).toHaveCount(1);
 });
@@ -90,4 +91,12 @@ test("nothing on any tab offers to type, and it says Mac, not PC", async ({ page
   await page.click("[data-tab=pillage]");
   await page.click("#thanks-copy");
   expect(await clip(page)).toMatch(/^\/vessel \/shout Thanks/);
+});
+
+for (const width of [300, 340, 360]) test(`the list buttons aren't cut at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 700 });
+  await fakeNative(page, world({ signedIn: true }));
+  await page.goto("/");
+  await ready(page);
+  for (const b of await page.locator(".list-actions button").all()) expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth + 0.5)).toBe(true);
 });

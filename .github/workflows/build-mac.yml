@@ -9,6 +9,10 @@ on:
     branches: [claude/project-thread-4oc25e]
     paths: [".github/workflows/build-mac.yml", ".github/mactest/**", "app/src-tauri/tauri.macos.conf.json"]
 
+concurrency:
+  group: build-mac-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

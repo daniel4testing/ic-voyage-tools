@@ -15,10 +15,11 @@ export const copyText = (text: string): Promise<void> => (IS_MAC ? invoke("copy_
 export const macWords = (text: string) => text.replace(/\bevery PC\b/g, "every computer").replace(/\bPC\b/g, "Mac").replace(/\bUse Ctrl or Alt\b/, "Use Control or Option")
   .replace(/ On some keyboards Ctrl \+ Alt works as AltGr, .*$/, "");
 
-/** Turns the page into its Mac version: parts for one system only (.win-only, .mac-only in look.css) and the words. */
+/** Turns the page into its Mac version: parts for one system only (.win-only, .mac-only in look.css) and the words (data-mac). */
 export function setUpPage(root: HTMLElement) {
   if (!IS_MAC) return;
   root.classList.add("mac");
+  for (const e of root.querySelectorAll<HTMLElement>("[data-mac]")) e.textContent = e.dataset.mac!;
   const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const t = texts.currentNode as Text;

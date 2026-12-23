@@ -5,6 +5,6 @@ import base from "./playwright.config";
 export default {
   ...base,
   reporter: "list" as const,
-  testMatch: /(mac|narrow-280|narrow-text|design-96|greedy-posts|header-lists|split-align|damage-fit|damage-symmetry|tab-labels)\.spec\.ts$/,
+  testMatch: /(mac|narrow-280|narrow-text|design-96|greedy-posts|split-align|damage-fit|damage-symmetry|tab-labels)\.spec\.ts$/,
   use: { ...base.use, browserName: "webkit" as const, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" },
 };
