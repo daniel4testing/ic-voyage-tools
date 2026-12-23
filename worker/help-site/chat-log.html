@@ -27,16 +27,17 @@
 <h1>Your chat log</h1>
 <p>The app works by reading your <strong>chat log</strong>: a text file Puzzle Pirates writes everything in your chat window to. The game only writes it if <strong>chat logging</strong> is turned on, and you choose where it&#39;s saved.</p>
 <h2 id="the-app-finds-it-by-itself">The app finds it by itself</h2>
-<p>Open Puzzle Pirates and log in. The app looks for that pirate&#39;s chat log in the usual places: your <strong>user folder</strong> (for example <code>C:\Users\YourName</code>), <strong>Documents</strong>, <strong>Desktop</strong>, <strong>Downloads</strong> (and their OneDrive versions), and the game&#39;s own folders. The game always starts the file&#39;s name with your pirate and ocean, like <code>Pengybr_emerald_…</code>, so the app knows which file is yours whatever you named it.</p>
+<p>Open Puzzle Pirates and log in. The app checks where the game is set to save the chat log, so it can be in any folder on your PC. If it isn&#39;t there, it looks in the usual places: your <strong>user folder</strong> (for example <code>C:\Users\YourName</code>), <strong>Documents</strong>, <strong>Desktop</strong>, <strong>Downloads</strong> (and their OneDrive versions), and the game&#39;s own folders. The game always starts the file&#39;s name with your pirate and ocean, like <code>Pengybr_emerald_…</code>, so the app knows which file is yours whatever you named it.</p>
+<p>If you move the chat log later in the game&#39;s options, the app switches to the new file by itself.</p>
 <p>When it finds it, the setup guide shows <strong>✓ Found</strong>, and it&#39;s used straight away. To look again later: <strong>Settings › Chat log › Find it for me</strong>.</p>
 <h2 id="no-chat-log-yet-turn-on-chat-logging">No chat log yet? Turn on chat logging</h2>
 <ol>
 <li>In Puzzle Pirates, open <strong>Ye › Options › Chat</strong>.</li>
-<li>Turn on chat logging and choose where to save it. Your <strong>user folder</strong> or <strong>Documents</strong> is best: the app looks there. Any name works.</li>
+<li>Turn on chat logging and choose where to save it. Any folder on your PC works, like <strong>Documents</strong>, and any name.</li>
 <li>That&#39;s it: while the game is open, the app checks every few seconds and picks it up by itself (or press <strong>Check again</strong> in the setup guide).</li>
 </ol>
-<h2 id="saved-somewhere-else-choose-it-yourself">Saved somewhere else? Choose it yourself</h2>
-<p>If your chat log is in another folder, go to <strong>Settings › Chat log › Choose</strong> and pick the file. It has to be on a drive of your PC (like <code>C:</code> or <code>D:</code>): the app doesn&#39;t open addresses that start with <code>\\</code>.</p>
+<h2 id="not-found-choose-it-yourself">Not found? Choose it yourself</h2>
+<p>If the app doesn&#39;t find your chat log, go to <strong>Settings › Chat log › Choose</strong> and pick the file. It has to be on a drive of your PC (like <code>C:</code> or <code>D:</code>): the app doesn&#39;t open addresses that start with <code>\\</code>.</p>
 <p><img src="/img/settings-chat-log.png" alt="The chat log setting" loading="lazy"></p>
 <p>Once chosen, the app shows its name:</p>
 <p><img src="/img/chat-log-chosen.png" alt="A chat log chosen" loading="lazy"></p>
@@ -45,7 +46,7 @@
 <p><img src="/img/chat-log-refused.png" alt="The app refusing the game's .exe" loading="lazy"></p>
 <p>The chat log is the file you named when turning on chat logging, and its lines start with a time, like <code>[21:04:12]</code>.</p>
 <h2 id="more-than-one-pirate">More than one pirate?</h2>
-<p>Each pirate has its own chat log. When you switch to another pirate, the app looks for that pirate&#39;s log by itself: in the same folder as your other log first, then in the usual places. If it can&#39;t find it, the Getting started list asks you to choose it.</p>
+<p>Each pirate has its own chat log. When you switch to another pirate, the app looks for that pirate&#39;s log by itself: where the game saves it first, then beside your other log and in the usual places. If it can&#39;t find it, the Getting started list asks you to choose it.</p>
 </article>
 </main>
 <footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">Source code</a></footer>

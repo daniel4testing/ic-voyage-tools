@@ -224,9 +224,14 @@
 <td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
 </tr>
 <tr>
+<td><code>game_chat_log</code></td>
+<td>Finds the chat log the game is set to write for the pirate you&#39;re playing (1.8), wherever you saved it. While the game is open it checks every 10 seconds, so if you move the log in the game&#39;s options, the app follows it</td>
+<td>Reads <strong>one entry</strong> of the game&#39;s settings in Windows&#39; registry: <code>chat_log</code>, in <code>HKEY_CURRENT_USER\Software\JavaSoft\Prefs\rsrc\config\yohoho\client</code>. The name is fixed in the native code (<code>src/gameprefs.rs</code>), so the window can&#39;t ask for another entry (others there hold login and account details), the entries are never listed, and nothing is written. It returns only this pirate&#39;s file, if it exists on this PC; network addresses are refused.</td>
+</tr>
+<tr>
 <td><code>search_chat_logs</code></td>
 <td>Finds the chat log of the pirate you&#39;re playing by itself (1.5.2), so you don&#39;t have to look for it</td>
-<td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
+<td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>, plus the one from <code>game_chat_log</code>, first. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
 </tr>
 <tr>
 <td><code>start_login_listener</code></td>
@@ -620,6 +625,10 @@
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
 <td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/gameprefs.rs</code></td>
+<td>Where the game saves the chat log: reads that one entry of its settings (1.8)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>

@@ -66,3 +66,36 @@ test("Settings › Chat log › Find it for me", async ({ page }) => {
   await expect(page.locator("#log-find-msg")).toHaveText("Found it in your user folder.");
   await expect(page.locator("#log")).toContainText("Pengybr_emerald_peng");
 });
+
+// 1.8: the game's own setting says where the chat log is, so it can be anywhere on the PC
+const followed = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("ivt_log_paths") ?? "{}")["pengybr@emerald"]);
+
+test("1.8: a log saved in an unusual folder is found from the game's setting, before the usual places", async ({ page }) => {
+  await fakeNative(page, { windows: [PENGYBR], showGuide: true, gameChatLog: "D:\\Games\\logs\\peng", files: {
+    "D:\\Games\\logs\\Pengybr_emerald_peng": "[21:00:00] Hello\n",
+    [`${HOME}Documents\\Pengybr_emerald_old`]: "[20:00:00] An old log\n" } });
+  await page.goto("/");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-body")).toContainText(": Pengybr_emerald_peng");
+  await expect.poll(() => followed(page)).toBe("D:\\Games\\logs\\Pengybr_emerald_peng");
+});
+
+test("1.8: moving the chat log in the game's options is followed; a log chosen by hand isn't replaced", async ({ page }) => {
+  await page.clock.install();
+  const picked = `${HOME}Documents\\Pengybr_emerald_mine`;
+  await fakeNative(page, { windows: [PENGYBR], gameChatLog: `${HOME}peng`,
+    settings: { ivt_log_path: picked, ivt_log_paths: JSON.stringify({ "pengybr@emerald": picked }) },
+    files: { [picked]: "[21:00:00] Hello\n", [`${HOME}Pengybr_emerald_peng`]: "[21:00:00] Hello\n" } });
+  await page.goto("/");
+  await page.clock.runFor(25_000);
+  expect(await followed(page)).toBe(picked);
+  // Changed in the game, but nothing written there yet: carry on with the log in use
+  await page.evaluate(() => { (window as any).__gameChatLog = "D:\\logs\\new"; });
+  await page.clock.runFor(11_000);
+  expect(await followed(page)).toBe(picked);
+  await page.evaluate(() => { (window as any).__files["D:\\logs\\Pengybr_emerald_new"] = "[21:05:00] Hello\n"; });
+  await page.clock.runFor(11_000);
+  await expect.poll(() => followed(page)).toBe("D:\\logs\\Pengybr_emerald_new");
+  await expect(page.locator("body")).toContainText("Pengybr's chat log moved, so Barnacle now reads Pengybr_emerald_new.");
+});

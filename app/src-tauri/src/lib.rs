@@ -1,4 +1,5 @@
 mod discord;
+mod gameprefs;
 mod logpath;
 
 use serde::Serialize;
@@ -338,8 +339,17 @@ fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> 
         .filter_map(Result::ok)
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
         .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&prefix))
+        .filter(|e| !is_hearties_log(&e.path()))
         .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
         .map(|e| e.path().to_string_lossy().into_owned())
+}
+
+/// The game can keep a second file next to a chat log, with only the hearties chat: "<chat log>_hearties". It looks
+/// like a chat log, but has no boardings or battles. (A log the player named "hearties" has no file it goes with.)
+fn is_hearties_log(path: &std::path::Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let cut = name.len().saturating_sub("_hearties".len());
+    name.get(cut..).is_some_and(|end| end.eq_ignore_ascii_case("_hearties")) && path.with_file_name(&name[..cut]).is_file()
 }
 
 #[derive(Serialize)]
@@ -350,11 +360,36 @@ struct FoundChatLog {
     size: u64,
 }
 
+impl FoundChatLog {
+    fn new(path: &std::path::Path, place: &str, meta: &std::fs::Metadata) -> Self {
+        let modified_ms = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        FoundChatLog { path: path.to_string_lossy().into_owned(), place: place.to_string(), modified_ms, size: meta.len() }
+    }
+}
+
+/// The chat log the game itself is set to write for this pirate (1.8), if the file is there: wherever the player
+/// saved it, with no searching. See gameprefs.rs for what is read.
+#[tauri::command]
+fn game_chat_log(pirate: String, ocean: String) -> Option<FoundChatLog> {
+    if !is_pirate_name(&pirate) || !OCEANS.contains(&ocean.to_lowercase().as_str()) {
+        return None;
+    }
+    let path = gameprefs::chat_log_file(&pirate, &ocean)?;
+    let meta = path.metadata().ok()?;
+    Some(FoundChatLog::new(&path, "the folder you chose in the game", &meta))
+}
+
 /// Looks for a pirate's chat log where people usually save it, so nobody has to hunt for the file.
 /// The game names chat logs "<Pirate>_<ocean>_<anything the player typed>", saved wherever they
 /// chose: this looks (one level only, file names only) in the folder of a chat log chosen before,
 /// the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), and the
-/// game's own folders. Newest first; the app then checks each one really is a chat log.
+/// game's own folders. The file the game is set to write (1.8, `game_chat_log`) comes first, then the
+/// newest; the app then checks each one really is a chat log.
 #[tauri::command]
 fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
     if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -383,6 +418,7 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
     for (dir, _) in client_log_folders(None) {
         folders.push((dir, "the game's folder"));
     }
+    let from_game = game_chat_log(pirate, ocean);
     let mut found: Vec<FoundChatLog> = Vec::new();
     for (folder, place) in folders {
         let Ok(entries) = std::fs::read_dir(&folder) else { continue };
@@ -394,22 +430,17 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
             if !meta.is_file() {
                 continue;
             }
-            let path = e.path().to_string_lossy().into_owned();
-            if found.iter().any(|f| f.path.eq_ignore_ascii_case(&path)) {
+            let path = e.path();
+            let known = path.to_string_lossy();
+            if found.iter().chain(&from_game).any(|f| f.path.eq_ignore_ascii_case(&known)) || is_hearties_log(&path) {
                 continue;
             }
-            let modified_ms = meta
-                .modified()
-                .ok()
-                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
-            found.push(FoundChatLog { path, place: place.to_string(), modified_ms, size: meta.len() });
+            found.push(FoundChatLog::new(&path, place, &meta));
         }
     }
     found.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
     found.truncate(10);
-    found
+    from_game.into_iter().chain(found).collect()
 }
 
 /// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
@@ -1095,6 +1126,7 @@ pub fn run() {
             open_enemy_window,
             close_enemy_window,
             find_chat_log,
+            game_chat_log,
             search_chat_logs,
             read_log_tail,
             set_damage_state,
@@ -1109,4 +1141,21 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Barnacle");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hearties_logs_are_told_apart() {
+        let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tange_emerald_hearties"] {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        assert!(super::is_hearties_log(&dir.join("Pengybr_emerald_peng_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("Pengybr_emerald_peng")));
+        assert!(!super::is_hearties_log(&dir.join("Tange_emerald_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("é_x")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
