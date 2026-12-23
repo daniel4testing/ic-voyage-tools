@@ -35,7 +35,6 @@ import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
-import { HISTORY_CHANNEL, HISTORY_WHO, addPillages, clearPillages } from "./history-db";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -1402,19 +1401,7 @@ function recordPillage() {
   addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
     plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid,
     counted: rules.battles });
-  // The same pillage in detail, for the full history window. One small write; nothing is read back here.
-  // The ship type, route and KB aren't known yet (the plan's next step).
-  void addPillages([{ who: profileKey(), endedAt: Date.now(), minutes: sum.minutes, vessel: p.vessel ?? null, ship: null, from: null, to: null, paid: sum.paid,
-    battles: p.battles.map((b) => ({ at: b.startedAt, enemy: b.enemy, won: b.result === "won", plunder: b.result === "won" ? b.plunder ?? 0 : 0, kb: 0, greedies: { ...b.greedies } })),
-    aboard: Object.keys(p.crew) }]).then(historyChanged).catch((e) => noteError("history", String(e)));
 }
-/** An open history window reads the pillages again. */
-function historyChanged() { const c = new BroadcastChannel(HISTORY_CHANNEL); c.postMessage(1); c.close(); }
-$("history-full").addEventListener("click", () => {
-  localStorage.setItem(HISTORY_WHO, profileKey());
-  historyChanged(); // already open, perhaps for another pirate
-  void invoke("open_history_window").catch((e) => noteError("history window", String(e)));
-});
 
 let historyView = false;
 function renderHistory() {
@@ -4178,7 +4165,6 @@ $("history-clear").addEventListener("click", async () => {
   if (!(await confirm("Clear all pillage and hunt history on this PC?", { title: "Clear history", kind: "warning" }))) return;
   historyEntries = [];
   save(keyed("ivt_history"), historyEntries);
-  void clearPillages(profileKey()).then(historyChanged).catch((e) => noteError("history", String(e)));
   renderHistory();
 });
 $("away-ok").addEventListener("click", () => { $("away").hidden = true; });

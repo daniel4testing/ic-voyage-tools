@@ -622,72 +622,6 @@ async fn close_enemy_window(app: AppHandle) {
     }
 }
 
-/// Set while the history window is being created, so a second one can never be started meanwhile.
-static HISTORY_OPENING: AtomicBool = AtomicBool::new(false);
-
-/// Opens the full history window, or brings the open one to the front. Async for the same reason as the enemy window.
-#[tauri::command]
-async fn open_history_window(app: AppHandle) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window("history") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        return w.set_focus().map_err(|e| e.to_string());
-    }
-    if HISTORY_OPENING.swap(true, Ordering::SeqCst) {
-        return Ok(()); // already being created
-    }
-    let result = build_history_window(&app);
-    HISTORY_OPENING.store(false, Ordering::SeqCst);
-    result
-}
-
-/// A normal window: never docked, never always on top, and it doesn't minimise with the game. It isn't in
-/// capabilities/default.json, so its page can't use any of Tauri's plugins.
-fn build_history_window(app: &AppHandle) -> Result<(), String> {
-    let w = tauri::WebviewWindowBuilder::new(app, "history", tauri::WebviewUrl::App("history.html".into()))
-        .title("Barnacle - History")
-        .inner_size(1180.0, 800.0)
-        .min_inner_size(480.0, 400.0)
-        .background_color(tauri::window::Color(0x14, 0x2f, 0x3d, 0xff)) // no white flash while the page loads
-        .visible(false) // shown once it's in its place
-        .additional_browser_args(BROWSER_ARGS)
-        .build()
-        .map_err(|e| e.to_string())?;
-    // On the screen Barnacle is on, and beside Barnacle when there's room
-    if let Some(main) = app.get_webview_window("main") {
-        if let (Ok(Some(m)), Ok(at), Ok(size)) = (main.current_monitor(), main.outer_position(), main.outer_size()) {
-            let work = m.work_area();
-            let (x, y, wide, tall) = history_place(
-                (work.position.x, work.position.y, work.size.width as i32, work.size.height as i32),
-                (at.x, size.width as i32),
-                m.scale_factor(),
-            );
-            // Twice: moving to a screen with another scale makes Windows resize the window
-            for _ in 0..2 {
-                let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
-                let _ = w.set_size(tauri::PhysicalSize::new(wide as u32, tall as u32));
-            }
-        }
-    }
-    w.show().map_err(|e| e.to_string())?;
-    w.set_focus().map_err(|e| e.to_string())
-}
-
-/// Where the history window goes: (x, y, width, height) in real pixels. `work` is the screen without the taskbar, `main`
-/// is Barnacle's left edge and width. Barnacle may be always on top, so the window takes the bigger space beside it if
-/// that's wide enough, or else the middle of the screen. Never larger than the screen.
-fn history_place(work: (i32, i32, i32, i32), main: (i32, i32), scale: f64) -> (i32, i32, i32, i32) {
-    let px = |v: f64| (v * scale).round() as i32;
-    let (wx, wy, ww, wh) = work;
-    let left = (main.0 - wx).clamp(0, ww);
-    let right = (wx + ww - main.0 - main.1).clamp(0, ww);
-    let (from, room) = if left.max(right) < px(760.0) { (wx, ww) } else if right >= left { (wx + ww - right, right) } else { (wx, left) };
-    let frame = px(40.0); // the title bar and edges, outside the size being set
-    let width = px(1180.0).min(room - px(16.0)).max(1);
-    let height = px(800.0).min(wh - frame).max(1);
-    (from + (room - width) / 2, wy + (wh - frame - height) / 2, width, height)
-}
-
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -1169,7 +1103,6 @@ pub fn run() {
             undock,
             open_enemy_window,
             close_enemy_window,
-            open_history_window,
             find_chat_log,
             search_chat_logs,
             read_log_tail,
@@ -1189,22 +1122,6 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn history_window_stays_on_barnacles_screen() {
-        let place = super::history_place;
-        // Barnacle docked left of the game: the bigger space is on its right
-        assert_eq!(place((0, 0, 1920, 1040), (0, 360), 1.0), (550, 100, 1180, 800));
-        // A second screen to the left has negative positions; the window goes there with Barnacle
-        let (x, _, w, _) = place((-1920, 0, 1920, 1040), (-360, 360), 1.0);
-        assert!(x >= -1920 && x + w <= -360, "{x} {w}");
-        // A small laptop, at 150%, with no room beside Barnacle: the middle, no larger than the screen
-        let (x, y, w, h) = place((0, 0, 1366, 728), (900, 540), 1.5);
-        assert!(x >= 0 && x + w <= 1366 && y >= 0 && y + h <= 728, "{x} {y} {w} {h}");
-        // Barnacle partly off the screen
-        let (x, _, w, _) = place((0, 0, 1920, 1040), (-200, 360), 1.0);
-        assert!(x >= 160 && x + w <= 1920, "{x} {w}");
-    }
-
     #[test]
     fn hearties_logs_are_told_apart() {
         let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));
