@@ -9,26 +9,10 @@ jobs:
   mac:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-26-intel, macos-15-intel, macos-15] }
+      matrix: { os: [macos-26-intel] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: mkdir -p /tmp/shots; bash .github/mactest/run.sh
-      - run: pkill -f StandIn; bash .github/mactest/game.sh
+      - run: bash .github/mactest/game.sh
         if: always()
-  safari-engine:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: { part: [1, 2, 3, 4] }
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22 }
-      - run: |
-          cd app && npm ci --no-audit --no-fund && npx vite build
-          npx playwright install --with-deps webkit
-          echo 'import b from "./playwright.config"; export default { ...b, reporter: "list", use: { ...b.use, browserName: "webkit" as const } };' > pw-webkit.config.ts
-          npx playwright test -c pw-webkit.config.ts --trace off --shard ${{ matrix.part }}/4
