@@ -54,7 +54,7 @@ describe("segment started now", () => {
 
 describe("new log lines", () => {
   it("mercenary lines mark a segment end", () => {
-    expect(parseLine("[20:17:46] The mercenaries have taken 2 Sunken box as their share last round.")).toEqual({ kind: "segmentEnd", time: "20:17:46" });
+    expect(parseLine("[20:17:46] The mercenaries have taken 2 Sunken box as their share last round.")).toEqual({ kind: "segmentEnd", time: "20:17:46", took: { sunken: 2 } });
     expect(parseLine("[20:17:46] Yer mercenaries contributed 196 PoE towards restocking.")).toEqual({ kind: "segmentEnd", time: "20:17:46" });
   });
   it("leaving a station names the pirate and the station", () => {

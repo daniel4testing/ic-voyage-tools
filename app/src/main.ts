@@ -36,6 +36,8 @@ import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone,
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
+import { RunBook, pastTime, type RunNotes } from "./run-details";
+import { clearRuns, putRun, removeRun } from "./run-db";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
@@ -1162,6 +1164,8 @@ function finishHunt(reason = "Hunt ended", byGame = false) {
       gunnerPay: hunt.log.reduce((s, l) => s + l.results.filter((r) => r.ok).length * l.amount, 0),
     };
     addHistory(entry);
+    const { segments, gunnerPay } = entry;
+    details(() => runBook.atlantis(segments, gunnerPay, endedAt, hunt.startedAt));
   }
   huntUndo = { hunt: structuredClone(hunt), entry, until: Date.now() + HUNT_UNDO_MS };
   // Fixed gunner pay: due now, to everyone with the minimum segments. Paid by itself only when the game
@@ -1188,7 +1192,7 @@ function finishHunt(reason = "Hunt ended", byGame = false) {
 function undoFinishHunt() {
   if (!huntUndo || Date.now() > huntUndo.until) { $("hunt-over").hidden = true; return; }
   const i = huntUndo.entry ? historyEntries.indexOf(huntUndo.entry) : -1;
-  if (i >= 0) { historyEntries.splice(i, 1); save(keyed("ivt_history"), historyEntries); renderHistory(); }
+  if (i >= 0) { historyEntries.splice(i, 1); save(keyed("ivt_history"), historyEntries); renderHistory(); details(() => runBook.drop("atlantis")); }
   if (huntBonus && !huntBonus.results.length) { huntBonus = null; saveHuntBonus(); } // not paid yet: it waits for the real end
   hunt = { ...huntUndo.hunt, leftAt: null, clock: aboard === NOT_ABOARD ? null : huntUndo.hunt.clock };
   huntUndo = null;
@@ -1389,6 +1393,27 @@ function addHistory(e: HistoryEntry) {
   save(keyed("ivt_history"), historyEntries);
   renderHistory();
 }
+
+/**
+ * The details of each run (1.8), for the full history page to come: small writes to a database on this PC, nothing is
+ * read back. If one fails, only the details are missing: the pillage itself carries on.
+ */
+const loadRunNotes = () => load<RunNotes | null>(keyed("ivt_run_notes"), null);
+const runBook = new RunBook({
+  who: profileKey,
+  me: () => client?.pirate ?? null,
+  vessel: () => currentVessel,
+  ship: () => (clientState.vessel && clientState.vessel.name === currentVessel ? clientState.vessel.ship : currentVessel ? vesselTypes[currentVessel] : null) ?? null,
+  crew: () => ({ aboard: Object.keys(crew.members), jobbers: [...new Set([...crew.jobbers, ...Object.values(crew.members).filter((m) => m.role === "jobber").map((m) => m.pirate)])] }),
+  put: (run) => void putRun(run).catch((e) => noteError("run details", String(e))),
+  remove: (id) => void removeRun(id).catch((e) => noteError("run details", String(e))),
+  keep: (notes) => save(keyed("ivt_run_notes"), notes),
+}, loadRunNotes());
+/** Whatever goes wrong with the details, reading the chat log and paying carry on. */
+function details<T>(work: () => T): T | undefined {
+  try { return work(); } catch (e) { noteError("run details", String(e)); return undefined; }
+}
+const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
 function recordPillage() {
@@ -2029,7 +2054,7 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   if (e.kind === "paid") {
     if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
-    if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); }
+    if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); details(() => runBook.paid(greediesPaid())); }
     // A gunner paid by hand: counted right away, and that Success is used up so auto-pay won't pay them again
     if (!catchingUp && noteHandPaidGunner(e.pirate, e.amount)) { const r = recentPays[recentPays.length - 1]; if (r) r.used = true; renderHunt(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
@@ -2534,6 +2559,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  runBook.load(loadRunNotes());
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   if (!settings.logPath) {
     // A pirate we haven't seen: look for their log beside the last one used.
@@ -2672,6 +2698,7 @@ async function readLog() {
     let pillageChanged = false;
     let crewChanged = false;
     let pillageFinished = false;
+    let runChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
       const before = tracker.pillage;
@@ -2787,6 +2814,8 @@ async function readLog() {
           onPaymentEvent(event);
           break;
       }
+      if (event.kind === "bootyDivided" && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
+      if (details(() => runBook.line(event, before, tracker.pillage))) runChanged = true;
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
       if (!catchingUp) forwardEvent(event);
@@ -2798,7 +2827,7 @@ async function readLog() {
     if (chunk.offset >= chunk.size) catchingUp = false; // caught up
     // Save where we got to. Straight away if a battle, greedy or result was recorded, so a restart
     // (e.g. to install an update) can never read those lines again and count them twice.
-    rememberOffset(pillageChanged || countedSinceSave);
+    rememberOffset(pillageChanged || countedSinceSave || runChanged);
     countedSinceSave = false;
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
     if (pillageFinished) recordPillage();
@@ -3790,6 +3819,7 @@ function endPillageByHand(): boolean {
   p.ended = true;
   p.endedAt = new Date().toTimeString().slice(0, 8); // the chat log's clock is this PC's
   savePillage();
+  details(() => runBook.pillage(p, greediesPaid(), Date.now(), false));
   recordPillage();
   renderPillage();
   return true;
@@ -3812,7 +3842,7 @@ $("new-pillage-btn").addEventListener("click", async () => {
     if (!(await confirm(msg, { title: "Start a new pillage?", kind: "warning", okLabel: "Clear and start new", cancelLabel: "Keep this pillage" }))) return;
     endPillageByHand();
   }
-  tracker.reset(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
+  tracker.reset(); runBook.restart(); paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k];
   savePillage(); renderPillage();
   $("pay-status").textContent = "";
   // The Damage tab starts over too: no hits and no enemy (our ship stays), and its score is the new pillage's 0-0
@@ -3966,6 +3996,7 @@ $("handoff-go").addEventListener("click", async () => {
   const mine = tracker.pillage.battles.length;
   if (mine && !(await confirm(`Replace your current pillage (${mine} ${mine === 1 ? "battle" : "battles"}) with ${handoffIn.from}'s?`, { title: "Take over a pillage", kind: "warning" }))) return;
   tracker.loadPillage(handoffIn.pillage);
+  runBook.restart();
   paid = mergePaid(paid, handoffIn.paid);
   // Their rules only if they're sensible and within this PC's limits; otherwise yours stay (security audit M2)
   const rulesProblem = handoffRulesProblem(handoffIn);
@@ -4165,6 +4196,8 @@ $("history-clear").addEventListener("click", async () => {
   if (!(await confirm("Clear all pillage and hunt history on this PC?", { title: "Clear history", kind: "warning" }))) return;
   historyEntries = [];
   save(keyed("ivt_history"), historyEntries);
+  runBook.forget();
+  void clearRuns(profileKey()).catch((e) => noteError("run details", String(e)));
   renderHistory();
 });
 $("away-ok").addEventListener("click", () => { $("away").hidden = true; });
@@ -4543,7 +4576,9 @@ const kraken = setupKraken({
   copy: (lines, what) => copyLines("kr-lines", $("kr-status"), lines, what),
   history: () => historyEntries,
   addHistory,
+  runOver: (run, own, at) => void details(() => runBook.kraken(run, own, at)),
   removeHistory: (e) => {
+    if (e.kind === "kraken") details(() => runBook.drop("kraken"));
     historyEntries = historyEntries.filter((h) => !(h.kind === e.kind && h.endedAt === e.endedAt));
     save(keyed("ivt_history"), historyEntries);
     renderHistory();
