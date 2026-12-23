@@ -24,7 +24,7 @@ async function addShoppe(page: Page, name: string, type: string, more: Record<st
 const paste = (page: Page, text: string) => page.evaluate((t) => { const d = new DataTransfer(); d.setData("text/plain", t); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, text);
 const day = (add: number) => { const d = new Date(); d.setDate(d.getDate() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const WAGES = { "basic labor": "10", "skilled labor": "20", "expert labor": "30" };
-const cell = (page: Page, row: string) => page.locator("tr", { hasText: row });
+const cell = (page: Page, row: string) => page.locator("tr, .shop", { hasText: row });
 
 test("a shoppe is added, pasted prices give its costs, and it's all there after a restart", async ({ page }) => {
   const errors = await business(page);

@@ -29,7 +29,7 @@ const ocrFiles: Plugin = {
 export default defineConfig({
   plugins: [ocrFiles],
   clearScreen: false,
-  server: { port: 1420, strictPort: true, fs: { allow: [__dirname, resolve(__dirname, "../worker")] } },
+  server: { port: 1420, strictPort: true, fs: { allow: [__dirname, resolve(__dirname, "../worker"), resolve(__dirname, "../docs")] } },
   build: {
     target: "chrome105",
     outDir: "dist",

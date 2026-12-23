@@ -11,11 +11,14 @@ import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { staffPage } from "./biz-staff-page";
 import { reload, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
 import { ITEMS } from "./biz-tree";
+import { face, light } from "./biz-art";
+import type { Mood } from "./biz-sayings";
+import { barneyMayMove } from "./barney-react";
 import type { Shoppe } from "./biz-types";
 import { watcher } from "./biz-watch";
 import { button } from "./history-look";
 import { ISLANDS } from "./islands";
-import { $ } from "./util";
+import { $, el } from "./util";
 
 const OCEANS = Object.keys(ISLANDS);
 let found: PageRead | null = null; // a shoppe that was read and isn't on the list
@@ -38,10 +41,12 @@ function draw() {
   document.body.dataset.ready = "1";
 }
 
+/** Barney's face for a message: a coin when something's paid, glad when something went right, sad when it didn't. */
+const moodOf = (words: string): Mood => (/couldn't|isn't|don't add up|there's no|nothing from|doesn't show/i.test(words) ? "sad" : /rent day|ordered/i.test(words) ? "coin" : /add up|reminders sent|staff|orders|hold|prices/i.test(words) ? "cheer" : "calm");
 let undoTimer = 0;
 wire(draw, (words, undo) => {
   clearTimeout(undoTimer);
-  $("undo").replaceChildren(words, ...(undo ? [button("Undo", "link", () => { $("undo").hidden = true; undo(); })] : []));
+  $("undo").replaceChildren(face(moodOf(words)), el("span", { textContent: words }), ...(undo ? [button("Undo", "link", () => { $("undo").hidden = true; undo(); })] : []));
   $("undo").hidden = false;
   undoTimer = window.setTimeout(() => { $("undo").hidden = true; }, 12_000);
 });
@@ -128,10 +133,20 @@ const watch = watcher({
   page: async (read, whole) => { await take(read, null, whole); $("watch-text").textContent = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; },
   status: (t) => { $("watch-text").textContent = t; showWatch(); },
 });
-const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; };
+const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; document.body.classList.toggle("watching", watch.on()); };
 $("watch").addEventListener("click", () => { if (watch.on()) watch.stop(); else watch.start(); showWatch(); });
 
 // ---------- Start ----------
+
+$("keeper").replaceChildren(face("calm"));
+/** "Animate Barney" is set in the main window. */
+const still = () => document.body.classList.toggle("barney-still", !barneyMayMove());
+still();
+window.addEventListener("storage", still);
+/** Outside it's day, evening or night, as it is here. */
+const outside = () => { document.querySelector(".bz-head")!.className = `bz-head ${light()}`; };
+outside();
+setInterval(outside, 10 * 60_000);
 
 for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; state.shoppe = null; state.form = null; render(); });
 $<HTMLSelectElement>("ocean").addEventListener("change", (e) => { state.ocean = (e.target as HTMLSelectElement).value; state.shoppe = null; state.form = null; render(); });

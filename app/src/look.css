@@ -2,6 +2,7 @@
    yellow numbers, sage chat strips — over the same layout and features. Loaded after styles.css,
    so it only changes how things look. Icons come from icons.css (scripts/pixel-icons.py). */
 @import "./icons.css";
+@import "./biz-art.css";
 
 :root {
   --harbor: #142f3d;   /* background */
@@ -982,6 +983,7 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .bar.tight #shoppes-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; min-width: 0; padding: 0; margin: 0; font-size: 0; }
 .shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }
 .shoppes-due:empty { display: none; }
-.shoppes-due li { display: grid; gap: 0.2rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.shoppes-due li { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.shoppes-due li > div:last-child { display: grid; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
 .shoppes-due li:first-child { border-top: 0; }
 .shoppes-due .lost { color: var(--alarm); } .shoppes-due .good, .shoppes-due .won { color: var(--good); } .shoppes-due .kb { color: var(--sun); }

@@ -7,7 +7,8 @@ import { el, selectEl } from "./util";
 export const card = (title: string, ...body: (Node | string)[]) => el("section", { className: "hp" }, ...(title ? [el("h2", { textContent: title })] : []), ...body);
 /** A card whose heading has something on its right: a button, a number. */
 export const cardWith = (title: string, right: Node, ...body: (Node | string)[]) => el("section", { className: "hp" }, el("h2", {}, title, el("span", { className: "right" }, right)), ...body);
-export const kpi = (b: string, t: string, cls = "") => el("div", { className: cls }, el("b", { textContent: b }), el("span", { textContent: t }));
+/** One big number. `icon`: one of the pixel icons (icons.css). */
+export const kpi = (b: string, t: string, cls = "", icon = "") => { const d = el("div", { className: cls }, el("b", { textContent: b }), el("span", { textContent: t })); if (icon) d.dataset.kpi = icon; return d; };
 export const line = (left: Node | string, right: Node | string = "") => el("div", { className: "bz-line" }, el("div", {}, left), el("div", { className: "bz-right" }, right));
 export const two = (a: string, b: string) => el("span", {}, el("b", { textContent: a }), el("small", { className: "isl quiet", textContent: b }));
 export const row = (...c: (Node | string)[]) => el("div", { className: "bz-row" }, ...c);

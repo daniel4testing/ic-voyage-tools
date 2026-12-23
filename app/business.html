@@ -11,12 +11,14 @@
 </head>
 <body class="history-window business-window">
   <header class="bz-head">
+    <svg class="waves" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path class="w1" d="M0 22q50-18 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0V40H0z"/><path class="w2" d="M0 30q50-14 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0V40H0z"/></svg>
+    <span id="keeper"></span>
     <h1>Barnacle <small>for Business</small></h1>
     <select id="ocean" aria-label="Ocean" hidden></select>
     <button id="watch" class="secondary small-btn" aria-pressed="false">Watch the game</button>
     <span id="watch-text" class="quiet small" role="status"></span>
   </header>
-  <nav class="bz-nav" aria-label="Pages"><button data-page="shoppes">Shoppes</button><button data-page="recipes">Recipes</button><button data-page="staff">Staff</button></nav>
+  <nav class="bz-nav" aria-label="Pages"><button data-page="shoppes" data-icon="chest">Shoppes</button><button data-page="recipes" data-icon="bottle">Recipes</button><button data-page="staff" data-icon="pirate">Staff</button></nav>
   <main class="hw" id="page"></main>
   <div id="undo" class="undo" role="status" hidden></div>
   <script type="module" src="/src/business-window.ts"></script>

@@ -8,6 +8,8 @@ import { forgetUsual } from "./biz-db";
 import { reload } from "./biz-state";
 import { load, save, el } from "./util";
 import { suggest } from "./suggest";
+import { goods, room, talk } from "./biz-art";
+import { SAYINGS } from "./biz-sayings";
 
 /** What was looked at last, and how each part of it is got, by its place in the tree. */
 interface Plans { item: string; qty: number; chosen: Record<string, Record<string, Source[]>> }
@@ -33,15 +35,15 @@ export function recipePage(): Node[] {
   if (!recipe) {
     // As many of each of your trades, so the first one doesn't fill the page
     const mine = [...new Set(context().shoppes.map((s) => s.trade))], all = [...RECIPES.values()], some = mine.flatMap((t) => all.filter((r) => r.trade === t).slice(0, Math.max(3, Math.floor(16 / mine.length))));
-    return [head("Recipes", "Pick something to make, and see everything it takes"), el("section", { className: "hp empty" }, row(chooser()), el("p", { className: "hint", textContent: "Rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't here yet." }),
-      el("div", {}, ...(some.length ? some : ["Fine rum", "Black cloth", "Large cannon balls", "Rum Spice"].map((i) => RECIPES.get(i)!)).map((r) => { const b = small(r.item, () => { showRecipe(r.item, r.makes * 10); render(); }); b.className = "chip"; return b; })))];
+    return [head("Recipes", "Pick something to make, and see everything it takes"), el("section", { className: "hp empty" }, talk("hungry", SAYINGS.recipes), row(chooser()), el("p", { className: "hint", textContent: "Rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't here yet." }),
+      el("div", {}, ...(some.length ? some : ["Fine rum", "Black cloth", "Large cannon balls", "Rum Spice"].map((i) => RECIPES.get(i)!)).map((r) => { const b = small(r.item, () => { showRecipe(r.item, r.makes * 10); render(); }); b.className = "chip pick-item"; b.prepend(goods(r.item)); return b; })))];
   }
   const c = context(), t = tree(plans.item, plans.qty, chosen(), c), each = eachCost(t), sell = sellPrice(plans.item);
   const made = t.parts.reduce((s, p) => s + p.made, 0);
-  const goods = recipe.materials.map(([m, n]) => `${num(n)} ${m}`).join(", ");
-  const out: Node[] = [head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${goods}`, chooser())];
-  out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : poe(t.cost), t.missing ? "PoE so far. Some prices or wages aren't set" : "PoE in all, before tax"), kpi(t.missing ? `${price(each)}+` : price(each), made > plans.qty ? `each. The orders make ${num(made)}` : "each"),
-    ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad")] : [])));
+  const needs = recipe.materials.map(([m, n]) => `${num(n)} ${m}`).join(", ");
+  const out: Node[] = [el("section", { className: "hero small" }, room(recipe.trade, "card"), el("div", { className: "hero-side" }, head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${needs}`, chooser())))];
+  out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : poe(t.cost), t.missing ? "PoE so far. Some prices or wages aren't set" : "PoE in all, before tax", "", "coin"), kpi(t.missing ? `${price(each)}+` : price(each), made > plans.qty ? `each. The orders make ${num(made)}` : "each", "", "scroll"),
+    ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
   out.push(card("Production tree", el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
   const at = editing ? search(t, editing) : null;
   out.push(el("div", { className: "two" }, at ? ways(at) : howTo(t), send(t)));
@@ -60,7 +62,7 @@ function node(n: TreeNode, root = false): HTMLElement {
     return `${many}${p.missing ? "price not set" : p.source.way === "plunder" && !known ? "paid 0" : `${price(known)} each`}`;
   });
   const worth = parts.some((p) => p.source.way === "plunder") ? sellPrice(n.item) : null;
-  const box = el("div", { className: `tn-box${editing === n.path ? " chosen" : ""}` }, el("div", { className: "tn-top" }, el("b", { textContent: n.item }), el("span", {}, ...parts.map((p) => el("span", { className: `way ${p.source.way}`, textContent: WAYS[p.source.way] })))),
+  const box = el("div", { className: `tn-box${editing === n.path ? " chosen" : ""}` }, el("div", { className: "tn-what" }, goods(n.item, "big"), el("div", {}, el("b", { textContent: n.item }), ...parts.map((p) => el("span", { className: `way ${p.source.way}`, textContent: WAYS[p.source.way] })))),
     el("div", { className: "tn-top" }, el("span", { className: "qty", textContent: num(n.need) }), el("span", { textContent: n.missing ? (n.cost ? `${poe(n.cost)}+` : "?") : poe(n.cost) })), ...info.map((t) => el("small", { textContent: t })),
     ...(worth ? [el("small", { textContent: `Would sell for ${poe(worth)} each as it is` })] : []), link("Change", () => { editing = n.path; render(); document.getElementById("ways")?.scrollIntoView({ block: "nearest" }); }, `change:${n.path}`));
   return el("div", { className: `tn${root ? " root" : ""}` }, box, ...(kids.length ? [el("div", { className: "kids" }, ...kids.map((k) => node(k)))] : []));
@@ -113,8 +115,8 @@ function ways(n: TreeNode): HTMLElement {
 function howTo(t: TreeNode): HTMLElement {
   const todo: HTMLElement[] = [];
   for (const s of toSend(t)) {
-    for (const n of s.needs.filter((x) => !RECIPES.has(x.item) || !madeHere(t, x.item))) todo.push(line(two(`Get ${num(n.qty)} ${n.item}`, `For ${s.shoppe.name}`)));
-    for (const o of s.orders) todo.push(line(two(`Order ${num(o.qty)} ${o.item}`, `At ${s.shoppe.name}`)));
+    for (const n of s.needs.filter((x) => !RECIPES.has(x.item) || !madeHere(t, x.item))) todo.push(line(el("span", { className: "thing" }, goods(n.item), two(`Get ${num(n.qty)} ${n.item}`, `For ${s.shoppe.name}`))));
+    for (const o of s.orders) todo.push(line(el("span", { className: "thing" }, goods(o.item), two(`Order ${num(o.qty)} ${o.item}`, `At ${s.shoppe.name}`))));
   }
   return card("What to do", ...(todo.length ? todo : [hint("Add the shoppes that make these, and what to do at each one shows here.")]));
 }
@@ -123,7 +125,7 @@ const madeHere = (n: TreeNode, item: string): boolean => (n.item === item && n.p
 function send(t: TreeNode): HTMLElement {
   const all = toSend(t), why = `For ${num(t.need)} ${t.item}`;
   if (!all.some((s) => s.orders.length)) return card("Send to your shoppes", hint(`Add ${/^[AEIOU]/.test(RECIPES.get(t.item)!.trade) ? "an" : "a"} ${RECIPES.get(t.item)!.trade.toLowerCase()} on the Shoppes page, and Barnacle can keep these orders there as reminders.`));
-  return card("Send to your shoppes", ...all.map((s) => line(two(s.shoppe.name, [...s.orders.map((o) => `Order ${num(o.qty)} ${o.item}`), ...(s.needs.length ? [`${s.needs.length} ${s.needs.length === 1 ? "thing" : "things"} to restock`] : [])].join(". ")))),
+  return card("Send to your shoppes", ...all.map((s) => line(el("span", { className: "thing" }, room(s.shoppe.trade, "mini"), two(s.shoppe.name, [...s.orders.map((o) => `Order ${num(o.qty)} ${o.item}`), ...(s.needs.length ? [`${s.needs.length} ${s.needs.length === 1 ? "thing" : "things"} to restock`] : [])].join(". "))))),
     row(main("Send reminders", () => {
       const at = Date.now(), before = all.map((s) => shoppeById(s.shoppe.id)!);
       void store({ shoppes: all.map((s) => {

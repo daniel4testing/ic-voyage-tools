@@ -2,10 +2,12 @@
 // It only reads what's saved, and only while it's showing or something changed, so it costs a pillage nothing.
 import { dueNow, type Due } from "./biz-due";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
+import { room, saying, talk } from "./biz-art";
+import type { Trade } from "./biz-types";
 import { $, el } from "./util";
 
 export function setupBusinessTab(o: { who: () => string | null; openWindow: () => Promise<unknown>; error: (what: string, why: string) => void }) {
-  let due: Due[] = [], names = new Map<string, string>(), turn = 0;
+  let due: Due[] = [], names = new Map<string, { name: string; trade: Trade }>(), turn = 0;
   const level = { bad: "lost", soon: "kb", good: "won", info: "quiet" } as const;
 
   const draw = () => {
@@ -16,9 +18,11 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     fit();
     $("shoppes-none").hidden = names.size > 0;
     $("shoppes-fine").hidden = !names.size || due.length > 0;
-    $("shoppes-due").replaceChildren(...[...names].flatMap(([id, name]) => {
+    const said = saying(due, null, "main");
+    $("shoppes-barney").replaceChildren(...(names.size ? [talk(said.mood, said.words)] : [room("Apothecary", "card")]));
+    $("shoppes-due").replaceChildren(...[...names].flatMap(([id, { name, trade }]) => {
       const mine = due.filter((d) => d.shoppe === id);
-      return mine.length ? [el("li", {}, el("b", { textContent: name }), ...mine.map((d) => el("span", { className: level[d.level], textContent: d.text })))] : [];
+      return mine.length ? [el("li", {}, room(trade, "mini"), el("div", {}, el("b", { textContent: name }), ...mine.map((d) => el("span", { className: level[d.level], textContent: d.text }))))] : [];
     }));
   };
   const refresh = async () => {
@@ -27,7 +31,7 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
       const all = await loadAll(), ocean = o.who()?.split("@")[1];
       if (mine !== turn) return;
       const here = all.shoppes.filter((s) => !ocean || s.ocean === ocean);
-      names = new Map(here.map((s) => [s.id, s.name]));
+      names = new Map(here.map((s) => [s.id, { name: s.name, trade: s.trade }]));
       due = dueNow(here, all.staff, Date.now());
       draw();
     } catch (e) { o.error("shoppes", String(e)); }

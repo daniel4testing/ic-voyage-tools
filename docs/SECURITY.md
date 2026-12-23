@@ -228,6 +228,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `business.html`, `src/business-window.ts`, `src/biz-shoppe-page.ts`, `src/biz-staff-page.ts`, `src/biz-recipe-page.ts`, `src/biz-look.ts`, `src/biz-state.ts`, `src/business-window.css` | Barnacle for Business (2.0): its window, its pages, and how they look |
 | `src/biz-watch.ts`, `src/biz-see.ts`, `src/biz-read.ts`, `src/biz-parse.ts` | Watch the game (2.0): when it asks for a picture, how it tells a shoppe page from anything else by its colours, reading it, and the tables you paste |
 | `src/biz-tree.ts`, `src/biz-recipe-data.ts`, `src/biz-due.ts`, `src/biz-apply.ts`, `src/biz-types.ts`, `src/biz-db.ts` | Recipes and costs, what needs you, putting what was read into a shoppe, and saving it |
+| `src/biz-art.ts`, `src/biz-art.css`, `src/biz-sayings.ts`, `src/shoppe-pics/`, `scripts/shoppe-scenes.py` | How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet |
 | `mypage.html`, `src/page-window.ts`, `src/page-window.css` | My page (2.0): the phrase, the editor and the preview |
 | `src/page-stats.ts`, `src/page-api.ts` | Working out what the page shows, from runs you led, and sending it |
 | `src/pagetab.ts` | The main window's part: listening for the phrase in the chat log, and sending a page that's on again after a pillage |

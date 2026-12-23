@@ -4,6 +4,8 @@ import { check, date, dateOf, dueDay, field, form, head, hint, card, link, main,
 import { headRow, quiet, table, td } from "./history-look";
 import { open, reload, render, say, shoppeById, shoppes, staff, state, store } from "./biz-state";
 import { removeHelper } from "./biz-db";
+import { person, talk } from "./biz-art";
+import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
 
 let sort: "soon" | "name" = "soon", only = "";
@@ -68,15 +70,16 @@ export function staffPage(): Node[] {
     changed(pick("Shoppe", [["", "Every shoppe"], ...shoppes().map((s): [string, string] => [s.id, s.name])], only), (v) => { only = v; }),
     changed(pick("Order", [["soon", "Soonest first"], ["name", "By name"]], sort), (v) => { sort = v as typeof sort; }), main("Add staff", () => open("staff:new"))] : []));
   const out: Node[] = [top];
+  if (everyone.length && !state.form) out.push(talk("cheer", SAYINGS.staffPage));
   if (state.form === "staff:new") out.push(helperForm(null, null));
   if (!everyone.length && state.form !== "staff:new") {
-    out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "No staff yet" }), el("p", { textContent: "Add the pirates who work at your shoppes to see when a badge dusts and who has to renew their labor. Or watch the game and open a shoppe's Staff page there: Barnacle adds everyone on it." }), row(main("Add staff", () => open("staff:new")))));
+    out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("h2", { textContent: "No staff yet" }), el("p", { textContent: "Add the pirates who work at your shoppes to see when a badge dusts and who has to renew their labor. Or watch the game and open a shoppe's Staff page there: Barnacle adds everyone on it." }), row(main("Add staff", () => open("staff:new")))));
   }
   if (!everyone.length) return out;
   const list = everyone.filter((h) => !only || h.jobs.some((j) => j.shoppe === only)).sort((a, b) => (sort === "name" ? a.pirate.localeCompare(b.pirate) : soonest(a) - soonest(b) || a.pirate.localeCompare(b.pirate)));
   out.push(card("Everyone", table(headRow("Pirate", "Works at", "#Jobs", "Badge dusts", "Renew labor by", ""), list.flatMap((h) => {
     const next = h.jobs.map((j) => j.renewBy).filter((x): x is number => x !== null).sort((a, b) => a - b)[0] ?? null;
-    const line = el("tr", {}, el("td", {}, el("b", { textContent: h.pirate })), el("td", { className: "wrap" }, ...h.jobs.map((j) => el("span", { className: "chip", textContent: shoppeById(j.shoppe)?.name ?? "?", title: laborText(j) })), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
+    const line = el("tr", {}, el("td", {}, person(h.pirate)), el("td", { className: "wrap" }, ...h.jobs.map((j) => el("span", { className: "chip", textContent: shoppeById(j.shoppe)?.name ?? "?", title: laborText(j) })), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
       td(`${h.jobs.length} of ${MOST_JOBS}`, h.jobs.length >= MOST_JOBS ? "num kb" : "num"), td(badgeText(h, now)), td(renewText(next, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 6 }, helperForm(h, null)))] : [line];
   })), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that shoppe's puzzle for ${LABOR_DAYS} days, and each trade has its own.`)));
@@ -92,10 +95,10 @@ export function shoppeStaff(s: Shoppe): Node[] {
   if (state.form === "staff:new") out.push(helperForm(null, s));
   const known = others.find((h) => state.form === `staff:${h.id}`);
   if (known) out.push(helperForm(known, s));
-  if (!here.length) out.push(el("section", { className: "hp empty" }, el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
+  if (!here.length) out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
   else out.push(card("", table(headRow("Pirate", "Labor", "Badge dusts", "Renew labor by", ""), here.flatMap((h) => {
     const job = h.jobs.find((j) => j.shoppe === s.id)!;
-    const line = el("tr", {}, el("td", {}, el("b", { textContent: h.pirate })), td(laborText(job)), td(badgeText(h, now)), td(renewText(job.renewBy, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
+    const line = el("tr", {}, el("td", {}, person(h.pirate)), td(laborText(job)), td(badgeText(h, now)), td(renewText(job.renewBy, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 5 }, helperForm(h, s)))] : [line];
   }))));
   return out;
