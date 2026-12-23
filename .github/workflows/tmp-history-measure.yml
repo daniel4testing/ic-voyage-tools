@@ -1,46 +1,12 @@
-# TEMPORARY, not for merging: measures the history window in the real app on Windows. Releases nothing.
-name: tmp history window measure
+# TEMPORARY, not for merging: a second look at the history window in the real app on Windows, with the programs built in run 51261779252.
+name: tmp history window recheck
 on: { push: { branches: ["claude/project-thread-cw2q2o"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  build:
-    strategy: { matrix: { which: [base, test] } }
+  recheck:
+    strategy: { fail-fast: false, matrix: { name: [a, b] } }
     runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { ref: "${{ matrix.which == 'base' && '1.8' || github.sha }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22 }
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with: { toolchain: stable }
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with: { workspaces: app/src-tauri -> target, shared-key: history-measure }
-      - name: Build, with a debugging port so the test can drive it
-        shell: bash
-        working-directory: app
-        run: |
-          sed -i 's/--autoplay-policy=no-user-gesture-required/& --remote-debugging-port=9222/' src-tauri/src/lib.rs src-tauri/tauri.conf.json
-          grep -c 'remote-debugging-port' src-tauri/src/lib.rs src-tauri/tauri.conf.json
-          npm ci --no-audit --no-fund
-          npx tauri build --no-bundle
-          mkdir out && cp src-tauri/target/release/ic-voyage-tools.exe out/app.exe
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "${{ matrix.which }}", path: app/out, retention-days: 3 }
-  rust:
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with: { toolchain: stable }
-      - shell: bash
-        run: mkdir -p app/dist && cd app/src-tauri && cargo test
-  measure:
-    needs: build
-    strategy: { fail-fast: false, matrix: { name: [a, b, c] } }
-    runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -48,13 +14,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: app
       - run: |
-          gh run download ${{ github.run_id }} -D C:\t
+          gh run download 51261779252 -D C:\t
           Add-Content C:\Windows\System32\drivers\etc\hosts "`n127.0.0.1 emerald.puzzlepirates.com"
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "$_" }
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
-      - run: node .github/livetest/measure.mjs
-        env: { NAME: "${{ matrix.name }}" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with: { name: "result-${{ matrix.name }}", path: 'C:\t\result.json', retention-days: 7 }
+      - run: node .github/livetest/recheck.mjs
