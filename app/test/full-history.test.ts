@@ -1,4 +1,4 @@
-// The full history (1.9): edits kept beside the run, the adding up, past runs from an old log, and the booty picture's number rule.
+// The full history (2.0): edits kept beside the run, the adding up, past runs from an old log, and the booty picture's number rule.
 import { describe, expect, it } from "vitest";
 import { agree, findBooty, type Word } from "../src/booty-read";
 import { historyView, runTable, showAll, summary, type HistoryFilter } from "../src/history-calc";

@@ -1,0 +1,150 @@
+// Barnacle for Business (2.0): what's pasted and read, recipes and costs, and what needs you. Everything here is made up.
+import { describe, expect, it } from "vitest";
+import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
+import { dueNow, shortOf } from "../src/biz-due";
+import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
+import { addsUp, joinOrders } from "../src/biz-read";
+import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
+import { dayStart, newShoppe, type Helper, type Order, type Shoppe } from "../src/biz-types";
+import { INVENTORY, PRICES } from "../e2e/business-seed";
+
+const NOW = new Date(2026, 11, 23, 15).getTime();
+const WAGES = { basic: 10, skilled: 20, expert: 30 };
+const shoppe = (name: string, trade: Shoppe["trade"], more: Partial<Shoppe> = {}) => newShoppe({ ocean: "emerald", name, trade, wages: WAGES, ...more });
+const order = (item: string, qty: number, more: Partial<Order> = {}): Order => ({ buyer: "Testmate", item, qty, last: "", ready: "8 hours", escrow: 100, ...more });
+const context = (shoppes: Shoppe[], usual: Context["usual"] = () => null): Context => ({ shoppes, usual, price: () => null });
+
+describe("what the game copies", () => {
+  it("reads the prices table: switched-off prices don't count", () => {
+    const p = parsePaste(PRICES);
+    if (p?.kind !== "prices") throw new Error("not prices");
+    expect(p.lines.find((l) => l.item === "Iron")).toMatchObject({ have: 400, buy: 10, sell: null, use: 12, min: 500, max: 1000 });
+    expect(p.lines.find((l) => l.item === "Large cannon balls")).toMatchObject({ buy: null, sell: 60 });
+  });
+  it("reads the inventory, and turns away anything else", () => {
+    const p = parsePaste(INVENTORY);
+    if (p?.kind !== "inventory") throw new Error("not inventory");
+    expect(p.coffers).toBe(120500);
+    expect(p.have.get("Kraken's blood")).toBe(2);
+    for (const no of ["", "hello", "{", "[]", '{"a":1}', "a,b\n1,2"]) expect(parsePaste(no), no).toBeNull();
+  });
+  it("an inventory keeps the prices, and what's not in it is gone from the hold", () => {
+    let s = applyPaste(parsePaste(PRICES)!, shoppe("Forge", "Iron monger"), NOW).shoppes[0];
+    s = applyPaste(parsePaste(INVENTORY)!, s, NOW).shoppes[0];
+    expect(s.stock.find((l) => l.item === "Iron")).toMatchObject({ have: 650, use: 12 });
+    expect(s.stock.find((l) => l.item === "Large cannon balls")).toMatchObject({ have: 0, sell: 60 });
+    expect(s.coffers).toBe(120500);
+  });
+});
+
+describe("what's read off the game", () => {
+  it("numbers: a comma can be missed, other things aren't numbers", () => {
+    expect([readCount("25,810"), readCount("25810"), readCount("1.000"), readCount("O"), readCount("l,000")]).toEqual([25810, 25810, 1000, 0, 1000]);
+    for (const no of ["", "1,00", "abc", "-5", "12,34,567"]) expect(readCount(no), no).toBeNull();
+  });
+  it("names are put right only when one name is close", () => {
+    expect(closest("Large cannon ba1ls", RECIPES.keys())).toBe("Large cannon balls");
+    expect(closest("Test", ["Tess", "Text"])).toBeNull();
+  });
+  it("an order line, with the doubtful ones marked", () => {
+    const o = readOrder({ buyer: "TESTMATE", item: "Smal cannon balls", qty: "1,000", last: "Dec 23", ready: "Along time", escrow: "40,400" }, RECIPES.keys(), []);
+    expect(o).toEqual({ buyer: "Testmate", item: "Small cannon balls", qty: 1000, last: "Dec 23", ready: "A long time", escrow: 40400 });
+    expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "5", last: "", ready: "S hou", escrow: "x" }, [], [])).toMatchObject({ unsure: true });
+    expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "", last: "", ready: "Ready", escrow: "0" }, [], [])).toBeNull();
+    expect([hoursLeft("Ready"), hoursLeft("8 hours"), hoursLeft("2 days"), hoursLeft("A long time")]).toEqual([0, 8, 48, null]);
+  });
+  it("the panel names the shoppe, and nothing else is taken for one", () => {
+    expect(readPanel(["Test Forge", "Iron Monger", "Since April 2023"], ["Owner: Testmate", "Managers:", "Pengybr", "Weekly tax:", "7,250", "Due in 5 days."], NOW)).toMatchObject({ name: "Test Forge", trade: "Iron monger", owner: "Testmate", managers: ["Pengybr"], rent: 7250, rentDue: dayStart(NOW, 5) });
+    expect(readPanel(["Nice Sloop", "Moored"], [], NOW)).toBeNull();
+  });
+  it("a scrolled table is put together, unless the table changed", () => {
+    const a = order("Iron", 1), b = order("Wood", 2), c = order("Hemp", 3);
+    expect(joinOrders([a, b, null], [null, b, c])).toEqual([a, b, c]);
+    expect(joinOrders([a, b, null], [null, c, b])).toEqual([null, c, b]);
+    expect(joinOrders([a, b], [null, b, c])).toEqual([null, b, c]);
+    expect([addsUp([a, b], 200), addsUp([a, b], 300), addsUp([a, null], 100), addsUp([a], null)]).toEqual([true, false, null, null]);
+  });
+});
+
+describe("reminders", () => {
+  const r = (item: string, qty: number) => ({ id: `${item}${qty}`, item, qty, why: "", at: 0 });
+  it("go when the orders have that much more than before", () => {
+    expect(stillToOrder([r("Iron", 5)], [order("Iron", 3)], [order("Iron", 3)])).toHaveLength(1);
+    expect(stillToOrder([r("Iron", 5)], [order("Iron", 3)], [order("Iron", 3), order("Iron", 5)])).toHaveLength(0);
+    expect(stillToOrder([r("Iron", 5), r("Iron", 5)].map((x, i) => ({ ...x, id: String(i) })), [], [order("Iron", 5)])).toHaveLength(1);
+  });
+  it("stay on the first look, and while only a part of the table was read", () => {
+    const s = shoppe("Forge", "Iron monger", { reminders: [r("Iron", 5)] });
+    expect(withOrders(s, [order("Iron", 5)], NOW).reminders).toHaveLength(1);
+    const seen = withOrders(s, [], NOW);
+    expect(withOrders(seen, [order("Iron", 5), null], NOW).reminders).toHaveLength(1);
+    expect(withOrders(seen, [order("Iron", 5)], NOW).reminders).toHaveLength(0);
+  });
+});
+
+describe("costs", () => {
+  it("every recipe has sane numbers, and nothing goes round in circles", () => {
+    expect(RECIPES.size).toBeGreaterThan(100);
+    for (const r of RECIPES.values()) {
+      expect(r.makes, r.item).toBeGreaterThan(0);
+      expect(r.materials.length, r.item).toBeGreaterThan(0);
+      for (const [m, n] of r.materials) { expect(n, `${r.item}: ${m}`).toBeGreaterThan(0); expect(m).not.toBe(r.item); }
+      expect(r.hours.basic + r.hours.skilled + r.hours.expert, r.item).toBeGreaterThan(0);
+      expect(tree(r.item, 1, {}, context([])).item).toBe(r.item);
+    }
+  });
+  it("made here: materials at the shoppe's own prices, and its wages", () => {
+    const s = applyPaste(parsePaste(PRICES)!, shoppe("Forge", "Iron monger"), NOW).shoppes[0];
+    const large = shoppeCosts(s).find((c) => c.recipe.item === "Large cannon balls")!;
+    expect(large.each).toBeCloseTo(28.8);
+    expect(large.missing).toEqual([]);
+    expect(shoppeCosts(shoppe("Forge", "Iron monger", { wages: { basic: null, skilled: null, expert: null } }))[0].missing.length).toBeGreaterThan(0);
+  });
+  it("a part can come from several places, and only what's made is sent to a shoppe", () => {
+    const weavery = shoppe("Weave", "Weavery"), apothecary = shoppe("Potions", "Apothecary");
+    const chosen: Record<string, Source[]> = {
+      "Black cloth/Hemp": [{ way: "bid", qty: null, price: 7 }],
+      "Black cloth/Kraken's blood": [{ way: "make", qty: 15, price: null, shoppe: apothecary.id }, { way: "plunder", qty: 5, price: 0 }],
+      "Black cloth/Kraken's blood/Kraken's ink": [{ way: "dock", qty: null, price: 650 }],
+    };
+    const t = tree("Black cloth", 100, chosen, context([weavery, apothecary]));
+    expect(t.missing).toBe(false);
+    expect(t.cost).toBe(199_900);
+    expect(eachCost(t)).toBeCloseTo(1999);
+    const sent = toSend(t);
+    expect(sent.find((x) => x.shoppe.id === apothecary.id)).toMatchObject({ orders: [{ item: "Kraken's blood", qty: 15 }], needs: [{ item: "Kraken's ink", qty: 300 }] });
+    expect(sent.find((x) => x.shoppe.id === weavery.id)!.orders).toEqual([{ item: "Black cloth", qty: 100 }]);
+  });
+});
+
+describe("what needs you", () => {
+  const job = (s: Shoppe, renewBy: number | null = null) => ({ shoppe: s.id, labor: { basic: true, skilled: false, expert: false }, renewBy });
+  const mate = (more: Partial<Helper>): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: null, jobs: [], changedAt: 0, ...more });
+  const said = (s: Shoppe, staff: Helper[] = []) => dueNow([s], staff, NOW).map((d) => d.text);
+  it("rent, close by or late", () => {
+    const at = (n: number | null) => said(shoppe("Forge", "Iron monger", { rentDue: n === null ? null : dayStart(NOW, n) }));
+    expect([at(0), at(1), at(3), at(4), at(-1), at(null)]).toEqual([["Rent due today"], ["Rent due tomorrow"], ["Rent due in 3 days"], [], ["Rent was due yesterday"], []]);
+  });
+  it("badges and labor of who works there, and nobody else's", () => {
+    const s = shoppe("Forge", "Iron monger");
+    expect(said(s, [mate({ badge: { dusts: dayStart(NOW, 1) }, jobs: [job(s)] })])[0]).toContain("Testmate");
+    expect(said(s, [mate({ jobs: [job(s, dayStart(NOW, 1))] })])[0]).toContain("Testmate");
+    expect(said(s, [mate({ badge: "yes", jobs: [job(s)] })])).toEqual([]);
+    expect(said(s, [mate({ badge: { dusts: dayStart(NOW, -1) } })])).toEqual([]);
+  });
+  it("what to restock, up to the maximum", () => {
+    const s = applyPaste(parsePaste(PRICES)!, shoppe("Forge", "Iron monger"), NOW).shoppes[0];
+    expect(shortOf(s)).toEqual([expect.objectContaining({ item: "Iron", have: 400, get: 600 })]);
+  });
+});
+
+it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {
+  const s = shoppe("Forge", "Iron monger");
+  const old: Helper = { id: "h", ocean: "emerald", pirate: "Oldmate", badge: "yes", jobs: [{ shoppe: s.id, labor: { basic: true, skilled: false, expert: false }, renewBy: null }], changedAt: 0 };
+  const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: false }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2 } };
+  const c = applyPage(read as any, s, [old], NOW);
+  expect(c.shoppes[0].wages).toEqual({ basic: 30, skilled: 40, expert: 60 });
+  expect(c.staff.find((h) => h.pirate === "Marrowind")!.jobs[0].labor).toEqual({ basic: true, skilled: false, expert: false });
+  expect(c.staff.find((h) => h.pirate === "Testmate")!.jobs[0].labor.basic).toBe(false);
+  expect(c.staff.find((h) => h.id === "h")).toMatchObject({ badge: "yes", jobs: [] });
+});

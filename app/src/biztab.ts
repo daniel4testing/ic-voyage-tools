@@ -9,7 +9,8 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   const level = { bad: "lost", soon: "kb", good: "won", info: "quiet" } as const;
 
   const draw = () => {
-    const urgent = due.filter((d) => d.level === "bad" || d.level === "soon").length, badge = $("shoppes-badge");
+    // How many shoppes, not how many things: one visit can sort out several
+    const urgent = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size, badge = $("shoppes-badge");
     badge.hidden = !urgent;
     badge.textContent = String(urgent);
     $("shoppes-none").hidden = names.size > 0;

@@ -71,8 +71,8 @@ export function staffPage(): Node[] {
   if (state.form === "staff:new") out.push(helperForm(null, null));
   if (!everyone.length && state.form !== "staff:new") {
     out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "No staff yet" }), el("p", { textContent: "Add the pirates who work at your shoppes to see when a badge dusts and who has to renew their labor. Or watch the game and open a shoppe's Staff page there: Barnacle adds everyone on it." }), row(main("Add staff", () => open("staff:new")))));
-    return out;
   }
+  if (!everyone.length) return out;
   const list = everyone.filter((h) => !only || h.jobs.some((j) => j.shoppe === only)).sort((a, b) => (sort === "name" ? a.pirate.localeCompare(b.pirate) : soonest(a) - soonest(b) || a.pirate.localeCompare(b.pirate)));
   out.push(card("Everyone", table(headRow("Pirate", "Works at", "#Jobs", "Badge dusts", "Renew labor by", ""), list.flatMap((h) => {
     const next = h.jobs.map((j) => j.renewBy).filter((x): x is number => x !== null).sort((a, b) => a - b)[0] ?? null;

@@ -1,5 +1,5 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
-// The full history window (1.9). It reads the saved runs itself (through its worker), so the main window does nothing for it.
+// The full history window (2.0). It reads the saved runs itself (through its worker), so the main window does nothing for it.
 import { copiedPicture, pastedPicture, readBooty } from "./booty-read";
 import { historyWorker } from "./history-ask";
 import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type PillageGroup } from "./history-calc";

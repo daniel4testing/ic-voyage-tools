@@ -62,3 +62,5 @@ export async function loadAll(): Promise<Everything> {
 }
 /** Who is playing ("<pirate>@<ocean>"); the main window sets it before opening this one. */
 export const BUSINESS_WHO = "ivt_business_window";
+/** In localStorage while the pirate being followed is in a puzzle: the main window knows it from the game's log. */
+export const PUZZLE_NOW = "ivt_in_puzzle";

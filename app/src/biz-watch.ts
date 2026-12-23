@@ -1,10 +1,11 @@
 // Watching the game (2.0). While it's switched on, Barnacle looks at the game's window every two seconds, tells by the
-// colours whether a shoppe's orders or staff are open, and reads only those. Anything else is dropped unread, so during a
-// puzzle there is nothing it reads. It's off every time the window opens, and stops by itself.
+// colours whether a shoppe's orders or staff are open, and reads only those. Anything else is dropped unread, and while
+// you're in a puzzle it takes no picture at all. It's off every time the window opens, and stops by itself.
 import { invoke } from "@tauri-apps/api/core";
 import { addsUp, joinOrders, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
 import type { Pixels } from "./biz-see";
 import type { Order } from "./biz-types";
+import { PUZZLE_NOW } from "./biz-db";
 
 const EVERY_MS = 2000, STOP_AFTER_MS = 15 * 60_000;
 
@@ -28,6 +29,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (re
     o.status(why);
   };
   async function once(mine: number): Promise<void> {
+    if (localStorage.getItem(PUZZLE_NOW)) { lastPage = Date.now(); return o.status("Paused while you're in a puzzle."); }
     const raw = await invoke<ArrayBuffer>("game_picture");
     if (mine !== turn) return;
     const p = unpack(raw), seen = p && look(p);

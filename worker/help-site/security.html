@@ -117,12 +117,22 @@
 <td>Only you. Never sent anywhere. <strong>Clear history</strong> erases them for the pirate you&#39;re following.</td>
 </tr>
 <tr>
-<td>What you add to those runs (1.9): routes, Kraken&#39;s blood, who navigated, notes, corrections, the booty you typed or pasted, and which runs you deleted</td>
+<td>What you add to those runs (2.0): routes, Kraken&#39;s blood, who navigated, notes, corrections, the booty you typed or pasted, and which runs you deleted</td>
 <td>A second database beside the first (<code>barnacle-history-edits</code>), so the game&#39;s own numbers are never overwritten; your routes and the pillage in progress in the app&#39;s local storage</td>
 <td>Only you. Never sent anywhere. Deleted runs are erased after 30 days, and <strong>Clear history</strong> erases all of it.</td>
 </tr>
 <tr>
-<td>A screenshot of the booty you paste (1.9)</td>
+<td>Your shoppes and staff (2.0): orders, stock, prices, wages, rent, coffers, notes, and the names of owners, managers, staff and buyers</td>
+<td>The app&#39;s own database on your PC (IndexedDB <code>barnacle-business</code>, <code>src/biz-db.ts</code>)</td>
+<td>Only you. Never sent anywhere. Deleting a shoppe or a pirate erases it.</td>
+</tr>
+<tr>
+<td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
+<td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>A screenshot of the booty you paste (2.0)</td>
 <td>Nowhere: it&#39;s read in the app&#39;s memory on your PC, only the numbers are kept, and the picture is dropped</td>
 <td>Only you</td>
 </tr>
@@ -161,7 +171,7 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (1.9): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (2.0): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
@@ -176,7 +186,7 @@
 <tr>
 <td><code>find_client_windows</code></td>
 <td>Lists the titles of open windows starting with &quot;Puzzle Pirates - &quot;</td>
-<td>Titles only, e.g. &quot;Puzzle Pirates - Pengybr on the Emerald ocean&quot;. No screenshots or window contents.</td>
+<td>Titles only, e.g. &quot;Puzzle Pirates - Pengybr on the Emerald ocean&quot;. No window contents.</td>
 </tr>
 <tr>
 <td><code>client_in_front</code></td>
@@ -210,8 +220,18 @@
 </tr>
 <tr>
 <td><code>open_history_window</code></td>
-<td>Opens the full history in a second window (1.9), or brings it to the front</td>
+<td>Opens the full history in a second window (2.0), or brings it to the front</td>
 <td>It&#39;s the same app, with the same permissions and the same content policy. Never more than one at a time.</td>
+</tr>
+<tr>
+<td><code>open_business_window</code></td>
+<td>Opens Barnacle for Business in its own window (2.0), or brings it to the front</td>
+<td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
+</tr>
+<tr>
+<td><code>game_picture</code></td>
+<td>Takes a picture of the game&#39;s window, for <strong>Watch the game</strong> (2.0)</td>
+<td>Only the game&#39;s own window, never the screen or what lies over it, and only while the game is in front and the keyboard or mouse was used in the last 2 minutes. Only the Barnacle for Business window gets it, and only while you have Watch the game switched on. It goes straight to that window&#39;s memory: nothing is written to disk.</td>
 </tr>
 <tr>
 <td><code>set_damage_state</code>, <code>get_damage_state</code>, <code>enemy_action</code></td>
@@ -265,8 +285,8 @@
 </tr>
 </tbody></table>
 </div>
-<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click <strong>Paste a screenshot</strong> (1.9), and then only for a picture.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 1.9 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click a paste button: <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -298,7 +318,11 @@
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
-<td>Only the booty&#39;s numbers (1.9), from a screenshot you take and paste yourself. The app never takes one.</td>
+<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff and panel (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
+</tr>
+<tr>
+<td>Automating the selection and copying of text, and scroll bars, to read tables</td>
+<td>Not used. You scroll and copy; the app only reads.</td>
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
@@ -541,7 +565,7 @@
 </tr>
 <tr>
 <td><code>history.html</code>, <code>src/history-window.ts</code>, <code>src/history-edit.ts</code>, <code>src/history-look.ts</code>, <code>src/history-window.css</code></td>
-<td>The full history window (1.9): the list, its filters and totals, the Edit form, and how it looks</td>
+<td>The full history window (2.0): the list, its filters and totals, the Edit form, and how it looks</td>
 </tr>
 <tr>
 <td><code>src/history-worker.ts</code>, <code>src/history-calc.ts</code>, <code>src/history-ask.ts</code></td>
@@ -552,8 +576,24 @@
 <td>What you add or correct, laid over the game&#39;s own numbers, and when a run is marked &quot;Manually edited&quot;</td>
 </tr>
 <tr>
+<td><code>business.html</code>, <code>src/business-window.ts</code>, <code>src/biz-shoppe-page.ts</code>, <code>src/biz-staff-page.ts</code>, <code>src/biz-recipe-page.ts</code>, <code>src/biz-look.ts</code>, <code>src/biz-state.ts</code>, <code>src/business-window.css</code></td>
+<td>Barnacle for Business (2.0): its window, its pages, and how they look</td>
+</tr>
+<tr>
+<td><code>src/biz-watch.ts</code>, <code>src/biz-see.ts</code>, <code>src/biz-read.ts</code>, <code>src/biz-parse.ts</code></td>
+<td>Watch the game (2.0): when it asks for a picture, how it tells a shoppe page from anything else by its colours, reading it, and the tables you paste</td>
+</tr>
+<tr>
+<td><code>src/biz-tree.ts</code>, <code>src/biz-recipe-data.ts</code>, <code>src/biz-due.ts</code>, <code>src/biz-apply.ts</code>, <code>src/biz-types.ts</code>, <code>src/biz-db.ts</code></td>
+<td>Recipes and costs, what needs you, putting what was read into a shoppe, and saving it</td>
+</tr>
+<tr>
+<td><code>src/biztab.ts</code></td>
+<td>The Shoppes tab in the main window (2.0)</td>
+</tr>
+<tr>
 <td><code>src/run-extras.ts</code></td>
-<td>The history&#39;s parts in the main window (1.9): Kraken&#39;s blood and the route, the Atlantis booty, this week&#39;s numbers, who sailed with you before</td>
+<td>The history&#39;s parts in the main window (2.0): Kraken&#39;s blood and the route, the Atlantis booty, this week&#39;s numbers, who sailed with you before</td>
 </tr>
 <tr>
 <td><code>src/old-log.ts</code></td>

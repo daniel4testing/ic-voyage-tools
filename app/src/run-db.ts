@@ -1,6 +1,6 @@
 // Where the details of finished runs are kept (1.8): the app's own database on this PC (IndexedDB), not localStorage.
 // A run is written by itself, without reading or rewriting the ones before it. Only the history window and its worker
-// read them all. What the player adds or corrects (1.9) is in a database of its own, beside the runs.
+// read them all. What the player adds or corrects (2.0) is in a database of its own, beside the runs.
 import type { RunRecord } from "./run-details";
 import { mergeEdit, type EditPatch, type RunEdit } from "./run-edits";
 

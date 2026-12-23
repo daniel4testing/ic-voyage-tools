@@ -1,4 +1,4 @@
-// The main window's part of the full history (1.9): Kraken's blood and the route during a pillage, the booty of an
+// The main window's part of the full history (2.0): Kraken's blood and the route during a pillage, the booty of an
 // Atlantis run, this week's numbers, and who sailed with you before. It only writes; the adding up is done by a
 // worker that ends right after.
 import { askSummary, historyWorker } from "./history-ask";

@@ -1,4 +1,4 @@
-// Past pillages and Atlantis runs, read back from an old chat log (1.9). Runs in the history worker.
+// Past pillages and Atlantis runs, read back from an old chat log (2.0). Runs in the history worker.
 // It replays the log through the same trackers the app follows a pillage with, on the days written in the log.
 import { crewFromLines, nextCrew } from "./crew";
 import { NOT_ABOARD, nextAboard, parseLine } from "./logparse";

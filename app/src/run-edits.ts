@@ -1,4 +1,4 @@
-// What the player adds to a saved run or corrects in it (1.9). It's kept beside the run, never in it: the game's own
+// What the player adds to a saved run or corrects in it (2.0). It's kept beside the run, never in it: the game's own
 // numbers stay as they were, so any of them can be put back.
 import { SHIPS } from "./ships";
 import type { AtlantisRun, KrakenRunRecord, PillageRun, RunBattle, RunRecord } from "./run-details";

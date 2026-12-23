@@ -1,4 +1,4 @@
-// All the adding up for the history window (1.9). It runs in that window's worker, never in the main window.
+// All the adding up for the history window (2.0). It runs in that window's worker, never in the main window.
 import { shipName, shown, type RunEdit, type Shown, type ShownAtlantis, type ShownBattle, type ShownKraken, type ShownPillage } from "./run-edits";
 import type { RunKind, RunRecord } from "./run-details";
 import type { Counts } from "./kraken";

@@ -40,6 +40,7 @@ import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./sk
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
 import { setupBusinessTab } from "./biztab";
+import { PUZZLE_NOW } from "./biz-db";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -4716,6 +4717,9 @@ void syncLists();
 rebuildBlocklist();
 setInterval(() => void readLog(), 1000);
 setInterval(() => void readClientLog(), 1000);
+// Barnacle for Business takes no pictures of the game while you're in a puzzle (biz-watch.ts)
+localStorage.removeItem(PUZZLE_NOW);
+setInterval(() => { const now = inPuzzle() ? "1" : null; if (now !== localStorage.getItem(PUZZLE_NOW)) { if (now) localStorage.setItem(PUZZLE_NOW, now); else localStorage.removeItem(PUZZLE_NOW); } }, 500);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
 setInterval(() => void runListSync(), LIST_SLOW_MS); // shared lists, full sync: every 15 minutes

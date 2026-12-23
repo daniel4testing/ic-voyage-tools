@@ -18,6 +18,7 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [The damage counter](damage.md)
 - [Sea monster hunts (SMH mode)](smh.md): the segment timer and gunner pay
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
+- [Shoppes and stalls](shoppes.md): rent, orders, staff, costs and recipes, in Barnacle for Business
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
 

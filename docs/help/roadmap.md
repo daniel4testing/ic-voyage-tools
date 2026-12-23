@@ -1,6 +1,6 @@
 # What's coming in 2.0
 
-Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds more new ways to sail. Here's where each one stands.
+Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**. 2.0 looks after your shoppes and your history, and 2.1 adds more new ways to sail. Here's where each one stands.
 
 ## Next: 1.8
 
@@ -8,13 +8,15 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 |---|---|---|
 | **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis: the entry clock, who brought what, and the bombing timer | In testing |
 
-## Then: 1.9
+## Then: 2.0
 
 | What | Where in the app | Status |
 |---|---|---|
+| **Barnacle for Business** | Its own window, for [shoppes and stalls](shoppes.md): rent, orders, staff, restocking, what everything costs you to make, and a production tree for each recipe | In testing |
+| **Pirate pages** | A page about your pirate that you can share, only if you switch it on, with only what you choose to show | Being built |
 | **Full history** | A second window with every pillage, Atlantis run and kraken run: your own PoE, routes, Kraken's blood, booty and who sailed with you | In testing |
 
-## Then: 2.0
+## Later: 2.1
 
 | What | Where in the app | Status |
 |---|---|---|
@@ -27,11 +29,13 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 
 | What | Where in the app | Status |
 |---|---|---|
+| **Shared shoppes** | Barnacle for Business: let a shoppe's managers see and edit it too, also from a web page | Planned |
+| **Goals, earnings and market prices** | Barnacle for Business: goals like stocking up for a blockade, what a shoppe earns, and prices on your ocean | Planned |
 | **Custom themes** | Settings: change how Barnacle looks, including ship icons in Barnacle's own style | Planned |
 | **Barnacle for Mac** | The same app on macOS, starting with warnings, crew, greedies and damage; typing commands like `/pay` would come after | Exploring |
 | **Barnacle on Steam** | Listed on Steam as a player tool, next to Puzzle Pirates, only if Grey Havens are happy with it | Exploring |
 
-"In testing" means it's built and being tried in a beta version. "Planned" means it's designed but work hasn't started. "Exploring" means we're checking it can work well before promising it. There are no dates yet: each one ships when it works properly in real play.
+"In testing" means it's built and being tried in a beta version. "Being built" means work has started. "Planned" means it's designed but work hasn't started. "Exploring" means we're checking it can work well before promising it. There are no dates yet: each one ships when it works properly in real play.
 
 ## Considered, but not planned
 

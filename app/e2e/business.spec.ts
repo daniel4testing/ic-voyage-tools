@@ -134,10 +134,18 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   await button(page, "Overview").click();
   await expect(page.locator("#page")).toContainText("Marrowind");
   await expect(page.locator("#page")).toContainText("Rent, 7,250");
+  // In a puzzle it doesn't even take a picture
+  const asked = () => page.evaluate(() => (window as any).__calls.filter(([c]: [string]) => c === "game_picture").length);
+  await page.evaluate(() => localStorage.setItem("ivt_in_puzzle", "1"));
+  await expect(page.locator("#watch-text")).toHaveText("Paused while you're in a puzzle.");
+  let before = await asked();
+  await page.waitForTimeout(2500);
+  expect(await asked()).toBe(before);
+  await page.evaluate(() => localStorage.removeItem("ivt_in_puzzle"));
+  await expect.poll(asked).toBeGreaterThan(before);
   await page.click("#watch");
   await expect(page.locator("#watch")).toHaveText("Watch the game");
-  const asked = () => page.evaluate(() => (window as any).__calls.filter(([c]: [string]) => c === "game_picture").length);
-  const before = await asked();
+  before = await asked();
   await page.waitForTimeout(2500);
   expect(await asked()).toBe(before);
   expect(errors).toEqual([]);

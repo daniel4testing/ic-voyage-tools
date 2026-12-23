@@ -1,0 +1,66 @@
+# Shoppes and stalls (Barnacle for Business)
+
+From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock and what everything costs you to make. You don't need to pillage to use it.
+
+Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer.
+
+## Adding a shoppe
+
+There are two ways, and you can mix them:
+
+- **By hand:** click **Add shoppe** and fill in what you know. Only the name and the type are needed.
+- **By watching the game:** click **Watch the game**, go to your shoppe and open **Manage Orders** or **Staff**. Barnacle reads the name, type, owner, managers and rent day by itself, and asks if the shoppe is yours.
+
+It works for shoppes you own and for shoppes you manage.
+
+## Watching the game
+
+While **Watch the game** is on, Barnacle looks at the game's window every two seconds. When a shoppe's orders or staff page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
+
+- **Long lists:** scroll the table in the game once, and Barnacle adds the rows it couldn't see before.
+- **Checked:** the orders' escrow is added up and compared with the game's own total. Barnacle tells you when they don't match, so you can look for a line it read wrong.
+- **You stay in control:** it's off every time you open the window. It only looks while the game is the window in front and you're using the computer, stops after 15 minutes without a shoppe page, and pauses while you're in a puzzle.
+- **It only reads.** It never clicks, scrolls or types anything in your shoppe.
+
+The pictures are read on your computer and forgotten. They're never saved or sent.
+
+You can also take a screenshot yourself (Alt+Print Screen) and press **Ctrl+V** in the window.
+
+## Prices and stock
+
+The game copies these for you:
+
+1. Open the shoppe's prices page in the game and **double-click its tab**. That copies the whole table.
+2. Go to that shoppe in Barnacle for Business and press **Ctrl+V**.
+
+Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
+
+**Restock** then lists what's under the minimum you set in the game, and how much to get to reach your maximum.
+
+## Costs
+
+Costs shows what each thing costs you to make there: materials at your own prices, plus the labor at your shoppe's wages. Beside it is your selling price and what's left. Tax on the orders isn't counted yet.
+
+If something is missing, like a wage or the price of a material, it says what to fill in.
+
+## Recipes
+
+Pick something to make, and **Recipes** draws everything that goes into it, down to the raw materials. Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places.
+
+**Send reminders** puts each order on the list of the shoppe that makes it, with what to restock first. Barnacle only reminds you: you place the orders in the game. When it reads the orders again and finds the new ones, the reminder goes away by itself.
+
+It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+
+## Staff
+
+Add the pirates who work for you, with the labor they can do (basic, skilled, expert) and up to three jobs each.
+
+- **Badge:** put in the day it dusts, or just tick that they have one.
+- **Renew labor by:** a pirate's labor stops when they haven't done that shoppe's puzzle for 31 days. Each trade has its own day.
+
+Barnacle reminds you a few days before either one.
+
+## What Barnacle can't do
+
+- See your shoppe while you're somewhere else in the game. It knows what it last read, and shows when that was.
+- Place orders, move stock or change prices. Those stay with you.

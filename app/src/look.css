@@ -952,7 +952,7 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .dd li.on, .dd li:hover { background: #214a5f; }
 .dd mark { background: none; color: var(--yellow); font-weight: 700; }
 
-/* 1.9: Kraken's blood and the route on the Pillage tab, the Atlantis booty, and who sailed with you before */
+/* 2.0: Kraken's blood and the route on the Pillage tab, the Atlantis booty, and who sailed with you before */
 .extra-card .xline { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .extra-card .xline[hidden] { display: none; }
 .extra-card .xline:not([hidden]) + .xline { border-top: 1px solid var(--rule); margin-top: .45rem; padding-top: .45rem; }

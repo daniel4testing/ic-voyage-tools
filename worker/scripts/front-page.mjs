@@ -78,7 +78,7 @@ ${FEATURES.map((f) => `  <article class="feature">
     <li><a href="/discord-dms"><b>Discord DMs</b></a> (optional): tells and alerts sent to you while you're puzzling or away.</li>
     <li><a href="/pillage"><b>Hand-off</b></a>: pass a running pillage to another pirate with a short code.</li>
     <li><a href="/quartermaster"><b>Used QuarterMaster (QM)?</b></a> See which of its jobs Barnacle does today.</li>
-    <li><a href="/roadmap"><b>What's next</b></a>: Kraken Hunt in 1.8, and an Evade mode planned for 2.0.</li>
+    <li><a href="/roadmap"><b>What's next</b></a>: Kraken Hunt in 1.8, and shoppe keeping in 2.0.</li>
   </ul>
 </section>
 

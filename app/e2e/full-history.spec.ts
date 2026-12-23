@@ -1,4 +1,4 @@
-// The full history (1.9): its own window, and its small parts in the main one.
+// The full history (2.0): its own window, and its small parts in the main one.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, append, fakeNative } from "./fake-native";
