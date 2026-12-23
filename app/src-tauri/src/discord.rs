@@ -190,7 +190,16 @@ pub fn connect() -> Option<std::fs::File> {
     })
 }
 
-#[cfg(not(windows))]
+/// The same on a Mac, where it's a socket in the player's own temporary folder.
+#[cfg(target_os = "macos")]
+pub fn connect() -> Option<std::os::unix::net::UnixStream> {
+    let folder = std::env::temp_dir();
+    let stream = (0..10).find_map(|n| std::os::unix::net::UnixStream::connect(folder.join(format!("discord-ipc-{n}"))).ok())?;
+    stream.set_read_timeout(Some(Duration::from_secs(10))).ok()?;
+    Some(stream)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn connect() -> Option<std::fs::File> { None }
 
 #[cfg(all(test, unix))]

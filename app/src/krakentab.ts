@@ -12,6 +12,7 @@ import {
 } from "./kraken";
 import { splitLines } from "./matcher";
 import { $, el, load, save } from "./util";
+import { IS_MAC, copyText } from "./platform";
 
 type Who = { pirate: string; ocean: string };
 
@@ -72,7 +73,7 @@ export function setupKraken(host: KrakenHost) {
   const keep = () => save("ivt_kraken", run);
   const me = () => host.followed()?.pirate ?? null;
   const own = () => { const p = me(); return p ? [p] : []; };
-  const autoPost = () => localStorage.getItem("ivt_kraken_warn") === "post";
+  const autoPost = () => !IS_MAC && localStorage.getItem("ivt_kraken_warn") === "post";
 
   // ---------- Reading the logs of every open game ----------
 
@@ -282,7 +283,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 3", BOMB_TEXT[3]], ["Turn 4", BOMB_TEXT[4]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
       b.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
+        try { await copyText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
         catch { $("kr-chat-status").textContent = "Couldn't copy."; }
       });
       return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", { textContent: text }), b);

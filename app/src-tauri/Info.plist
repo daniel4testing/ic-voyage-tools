@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Barnacle looks here for your Puzzle Pirates chat log. It looks at file names only, and opens nothing but game logs.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Barnacle looks here for your Puzzle Pirates chat log. It looks at file names only, and opens nothing but game logs.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Barnacle looks here for your Puzzle Pirates chat log. It looks at file names only, and opens nothing but game logs.</string>
+</dict>
+</plist>

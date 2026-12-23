@@ -13,6 +13,7 @@ export interface World {
   signedIn?: boolean;
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
+  mac?: { open: boolean; startedMs?: number | null; logs: { path: string; modified_ms: number }[] }; // what mac_game answers, on a Mac
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
@@ -54,6 +55,8 @@ export async function fakeNative(page: Page, world: World) {
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
           case "find_client_windows": return g.__windows;
+          case "mac_game": { const m = g.__mac ?? w.mac ?? { open: false, logs: [] }; return { open: m.open, in_front: m.open, started_ms: m.startedMs ?? null, logs: m.logs.map((l: any) => ({ place: "Documents", size: 1, ...l })) }; }
+          case "copy_text": g.__clipboard = a.text; return null;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends
             const span = { start: Date.now(), end: 0, command: a.command };
@@ -77,8 +80,8 @@ export async function fakeNative(page: Page, world: World) {
             const prefix = `${a.pirate}_${a.ocean}_`.toLowerCase();
             (g.__searches ??= []).push(a);
             return Object.keys(g.__files)
-              .filter((p) => (p.split("\\").pop() ?? "").toLowerCase().startsWith(prefix))
-              .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length }));
+              .filter((p) => (p.split(/[\\/]/).pop() ?? "").toLowerCase().startsWith(prefix))
+              .map((path) => ({ path, place: /[\\/]Documents[\\/]/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length }));
           }
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
           case "read_log_tail": return g.__files[a.path] ?? "";

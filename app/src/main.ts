@@ -33,6 +33,8 @@ import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Hand
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
+import { IS_MAC, PC, copyText, setUpPage } from "./platform";
+import { piratePlayed, piratesPlaying, type MacGame } from "./macclient";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
@@ -49,6 +51,8 @@ const poe = (n: number) => n.toLocaleString("en-US");
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
 
 // ---------- Saved settings and state ----------
+
+setUpPage(document.documentElement); // on a Mac: its own words, and Copy where Windows types
 
 
 
@@ -80,14 +84,15 @@ const settings = {
   /** 1.7: how much Barnacle shows on your Discord profile. */
   get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
-  get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
+  // What Barnacle does by typing is off on a Mac, where it never types into the game.
+  get autoPlank() { return !IS_MAC && localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
-  get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
+  get greedyPost() { return !IS_MAC && localStorage.getItem("ivt_greedy_post") === "auto"; },
   set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
   /** 1.7: thank the crew in vessel chat after you divide the booty (thanks.ts). On unless switched off. */
-  get thanks() { return localStorage.getItem("ivt_thanks") !== "off"; },
+  get thanks() { return !IS_MAC && localStorage.getItem("ivt_thanks") !== "off"; },
   set thanks(v: boolean) { localStorage.setItem("ivt_thanks", v ? "on" : "off"); },
   get layout() { return (localStorage.getItem("ivt_layout") ?? "auto") as Layout; },
   set layout(v: Layout) { localStorage.setItem("ivt_layout", v); },
@@ -110,7 +115,7 @@ const settings = {
   set greedyView(v: "battle" | "pillage") { localStorage.setItem("ivt_greedy_view", v); },
   get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
   set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
-  get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
+  get postMode() { return (IS_MAC ? "off" : localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
   /** Warnings close by themselves after this many minutes (0: only by hand). */
   get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
   set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
@@ -146,7 +151,7 @@ let blocklist = combine(myList, joined);
 let listsSyncedAt: number | null = null;
 let listsError: string | null = null;
 // Kept across restarts, so a banned officer still sees why they were signed out.
-const BANNED_TEXT = "This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this PC. Think it's a mistake? Use the contact form on the help site.";
+const BANNED_TEXT = `This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this ${PC}. Think it's a mistake? Use the contact form on the help site.`;
 if (localStorage.getItem("ivt_banned") === "1") listsError = BANNED_TEXT;
 let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
@@ -225,6 +230,7 @@ const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
   // Nothing is typed into the game before the terms are accepted.
   if (!termsAccepted()) return Promise.reject(new Error("terms not accepted"));
+  if (IS_MAC) return Promise.reject(new Error("Barnacle doesn't type into the game on a Mac. Use the Copy buttons."));
   const pirate = client?.pirate ?? null; // the pirate followed when it was asked for
   const run = () => invoke("game_command", { command, bringToFront, pirate });
   const done = typingQueue.then(run, run);
@@ -265,7 +271,7 @@ function fileName(path: string) {
 
 function renderStatusLine() {
   const items: [string, boolean][] = [
-    [client ? (clientOpen ? `Game: ${client.pirate}` : `Game closed (${client.pirate})`) : "Game not found", !!client && clientOpen],
+    [client && (clientOpen || !macGameOpen) ? (clientOpen ? `Game: ${client.pirate}` : `Game closed (${client.pirate})`) : macGameOpen ? "Game open, no chat yet" : "Game not found", !!client && clientOpen],
     [logError ? "Chat log error" : settings.logPath ? (lastLineReadAt ? "Chat log: reading" : "Chat log: waiting for lines") : "No chat log", !!settings.logPath && !logError],
     [listsError ? "Blocklists: offline copy" : `Blocklists: ${blocklist.size}`, !listsError],
   ];
@@ -302,7 +308,9 @@ function renderStatus() {
   $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
 
   const clientEl = $("client");
-  clientEl.textContent = client
+  clientEl.textContent = macGameOpen && !clientOpen
+    ? "The game is open. Your pirate shows up here once the game writes to your chat log (Ye › Options › Chat)."
+    : client
     ? `${client.pirate} on ${client.ocean}${clientOpen ? "" : " (game closed)"}`
     : "Not found. Open Puzzle Pirates.";
   clientEl.classList.toggle("warn", !client || !clientOpen);
@@ -395,6 +403,12 @@ function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement 
   const key = `crew:${pirate}`;
   const busy = state === "sending" || state === "sent";
   const asking = !busy && plankAsked?.key === key;
+  if (IS_MAC) { // only copies the line, so one click is enough
+    const copy = el("button", { className: "secondary small-btn", textContent: "Copy /plank", title: `Copy /plank ${pirate}, to paste in the game's chat` });
+    copy.dataset.crewBtn = `plank:${pirate}`;
+    copy.addEventListener("click", () => void plankByHand(pirate));
+    return copy;
+  }
   const b = el("button", { className: `secondary small-btn${asking ? " danger" : ""}`, disabled: busy,
     textContent: busy ? "Planking…" : asking ? "Sure?" : "Plank", title: asking ? `Click again to plank ${pirate}` : `Plank ${pirate}` });
   b.dataset.crewBtn = `plank:${pirate}`;
@@ -933,7 +947,6 @@ interface HuntState {
 interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
   results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
 let huntBonus: HuntBonus | null = null;
-let payCmdsKey = ""; // renderPayCommands: what the "copy each /pay" list last showed
 const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
   ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
@@ -1047,7 +1060,7 @@ function segmentEnded(segment: number, confirmed: boolean) {
 /** Automatic gunner pay: only for a segment the game itself said had ended. */
 function maybeAutoPay(segment: number) {
   const entry = hunt.log.find((l) => l.segment === segment);
-  if (fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
+  if (IS_MAC || fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
   whenFree("gunner pay", () => void payGunners(segment, false));
 }
 
@@ -1179,7 +1192,7 @@ function finishHunt(reason = "Hunt ended", byGame = false) {
     if (r.paid.length) {
       huntBonus = { amount, pirates: r.paid, short: r.short, min: r.min, results: [], endedAt };
       saveHuntBonus();
-      if (hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
+      if (!IS_MAC && hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
     }
   }
   const segs = hunt.log.length;
@@ -1300,7 +1313,7 @@ function renderHunt() {
       : "No gunners ticked yet. Tick them below, then pay.";
     $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
-    $("paycard-note").textContent = hunt.auto && !pending.confirmed && !pending.results.length
+    $("paycard-note").textContent = !IS_MAC && hunt.auto && !pending.confirmed && !pending.results.length
       ? "Not paid automatically: the game hasn't confirmed this segment ended yet. Pay by hand if it did." : "";
   }
 
@@ -1325,15 +1338,20 @@ function renderPayCommands() {
   const who = b ? b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p)) : pending ? unpaidGunners(pending) : [];
   const amount = b ? b.amount : pending?.amount ?? 0;
   $("paycard-cmds-box").hidden = !who.length;
-  const key = `${amount}|${who.join(",")}`;
-  if (key === payCmdsKey) return; // keep "Copied" showing while nothing changed
-  payCmdsKey = key;
-  $("paycard-cmds").replaceChildren(...who.map((pirate) => {
+  payCommandList("paycard-cmds", who.map((p) => [p, amount]), $("paycard-status"));
+}
+
+/** One /pay per pirate, each with its Copy button. */
+function payCommandList(list: "paycard-cmds" | "greedy-cmds", owed: [pirate: string, amount: number][], status: HTMLElement) {
+  const key = owed.map(([p, n]) => `${p} ${n}`).join(",");
+  if ($(list).dataset.key === key) return; // keep "Copied" showing while nothing changed
+  $(list).dataset.key = key;
+  $(list).replaceChildren(...owed.map(([pirate, amount]) => {
     const cmd = payCommand(pirate, amount);
     const copy = el("button", { className: "secondary small-btn", type: "button", textContent: "Copy" });
     copy.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; $("paycard-status").textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
-      catch { $("paycard-status").textContent = "Couldn't copy."; }
+      try { await copyText(cmd); copy.textContent = "Copied"; status.textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
+      catch { status.textContent = "Couldn't copy."; }
     });
     return el("li", {}, el("code", { textContent: cmd }), copy);
   }));
@@ -1642,7 +1660,7 @@ function plankLine(a: Alert): HTMLElement {
   const text = state ? a.plank!.note || PLANK_TEXT[state] : "";
   if (text) row.append(el("span", { textContent: text }));
   if (state !== "sending" && state !== "sent" && state !== "done") {
-    const btn = el("button", { className: "plank-btn", textContent: "Plank now" });
+    const btn = el("button", { className: "plank-btn", textContent: IS_MAC ? "Copy /plank" : "Plank now" });
     btn.addEventListener("click", () => void plank(a, true));
     row.append(btn);
   }
@@ -1798,13 +1816,14 @@ function setPlank(a: PlankTarget, state: PlankState, note = "") {
   a.plank = { state, note, at: Date.now() };
   if (a.tell && (state === "done" || state === "failed" || state === "skipped")) {
     a.tell = false;
-    toast(`${a.pirate}: ${note}`, state !== "done");
+    toast(`${a.pirate}: ${note}`, state !== "done" && !(IS_MAC && state === "skipped"));
   }
   renderAlerts();
   renderCrew();
 }
 
 async function plank(a: PlankTarget, manual: boolean) {
+  if (IS_MAC) return copyPlank(a);
   if (manual) { // planking by hand replaces any automatic plank still waiting
     for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1);
   }
@@ -1818,6 +1837,13 @@ async function plank(a: PlankTarget, manual: boolean) {
     if (message === "not_in_front") setPlank(a, "skipped", "Not planked: another program was in front of the game.");
     else { setPlank(a, "failed", `Couldn't plank: ${message}`); noteError("plank", message); }
   }
+}
+
+/** On a Mac the officer pastes it. The game's own words about the plank still tick it off (confirmPlank). */
+async function copyPlank(a: PlankTarget) {
+  const line = `/plank ${a.pirate}`;
+  try { await copyText(line); setPlank(a, "skipped", `Copied ${line}. Paste it in the game's chat.`); }
+  catch (e) { setPlank(a, "failed", `Couldn't copy. Type ${line} in the game's chat.`); noteError("plank", String(e)); }
 }
 
 function confirmPlank(pirate: string, by: string) {
@@ -2013,6 +2039,11 @@ function renderPillage() {
   payBtn.textContent = toPay.length ? `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE)` : "Nobody left to pay";
   payBtn.disabled = paying || toPay.length === 0;
   payBtn.hidden = paying;
+  if (IS_MAC) {
+    $("greedy-cmds-box").hidden = !toPay.length;
+    $("greedy-cmds-title").textContent = `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE): copy each /pay`;
+    payCommandList("greedy-cmds", toPay.map((r) => [r.pirate, owedOf(r, paid)]), $("pay-status"));
+  }
   $("stop-btn").hidden = !paying;
   $("r-bonus-rows").hidden = !rules.bonusOn;
 }
@@ -2120,7 +2151,7 @@ function showPayLimits(clamped = false) {
 async function setAllowHigherPay(box: HTMLInputElement) {
   if (box.checked) {
     const h = PAY_LIMITS.higher, g = GUNNER_LIMITS.higher;
-    const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus, and gunner pay up to ${poeText(g.segment)} per segment or ${poeText(g.fixed)} for a hunt? That's far above usual, so only turn it on if you mean it. It's for this PC only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
+    const ok = await confirm(`Allow pay up to ${poeText(h.rate)} per greedy and a ${poeText(h.bonus)} top basher bonus, and gunner pay up to ${poeText(g.segment)} per segment or ${poeText(g.fixed)} for a hunt? That's far above usual, so only turn it on if you mean it. It's for this ${PC} only: a hand-off code never turns it on for someone else.`, { title: "Allow higher pay", kind: "warning" });
     if (!ok) { box.checked = false; return; }
   }
   allowHigherPay = box.checked;
@@ -2604,7 +2635,38 @@ let frontCandidate: { key: string; since: number } | null = null;
  * only switch when their window is gone, or when picked in Settings. Either way, a closed game's
  * pirate is replaced by an open one.
  */
+/** Mac: the game is open, whether or not a chat log says who's playing. */
+let macGameOpen = false;
+let macLooking = false;
+
+/** detectClient on a Mac, which keeps window titles to itself: who's playing comes from the chat logs (macclient.ts). */
+async function detectOnMac() {
+  // The first look makes the Mac ask about each folder, and waits for the answers: one look at a time, and not
+  // before the terms are accepted
+  if (macLooking || !termsAccepted()) return;
+  macLooking = true;
+  try {
+    const game = await invoke<MacGame>("mac_game", { near: [...new Set([localStorage.getItem("ivt_log_path"), ...Object.values(logPaths)].filter((p): p is string => !!p))] });
+    const playing = piratesPlaying(game);
+    macGameOpen = game.open;
+    openClients = playing.map(({ pirate, ocean }) => ({ pirate, ocean }));
+    const stay = settings.followMode === "stay" && openClients.some((c) => sameClient(c, client));
+    const played = stay ? null : piratePlayed(playing, client);
+    const next = played ? { pirate: played.pirate, ocean: played.ocean } : client; // keep the last pirate if no game is open
+    clientOpen = !!next && openClients.some((c) => sameClient(c, next));
+    if (next && !sameClient(next, client)) await followClient(next);
+    clientChecked = true;
+    renderFollowing();
+    renderStatus();
+  } catch (e) {
+    noteError("game", String(e));
+  } finally {
+    macLooking = false;
+  }
+}
+
 async function detectClient() {
+  if (IS_MAC) return detectOnMac();
   try {
     const [titles, frontTitle] = await Promise.all([
       invoke<string[]>("find_client_windows"),
@@ -3503,7 +3565,7 @@ function renderLists() {
   always.title = "Your own list always warns you";
   rows.push(el("li", {}, always,
     el("span", { className: "lname" }, el("b", { textContent: MY_LIST }),
-      el("small", { textContent: `${mine} ${mine === 1 ? "pirate" : "pirates"} · ${myList.sharedId ? "shared by invitation" : "only on this PC"}` }))));
+      el("small", { textContent: `${mine} ${mine === 1 ? "pirate" : "pirates"} · ${myList.sharedId ? "shared by invitation" : `only on this ${PC}`}` }))));
   for (const l of joined) {
     const box = checkbox(l.enabled);
     box.title = "Warn me about pirates on this list";
@@ -3545,7 +3607,7 @@ function renderManage() {
   const box = $("lm-share");
   const btn = (label: string, run: () => void, cls = "secondary small-btn") => { const b = el("button", { className: cls, textContent: label }); b.addEventListener("click", run); return b; };
   if (!list && !myList.sharedId) {
-    $("lm-about").textContent = "Your own list, kept only on this PC. Share it to let people you invite be warned about the same pirates.";
+    $("lm-about").textContent = `Your own list, kept only on this ${PC}. Share it to let people you invite be warned about the same pirates.`;
     const name = textInput(myList.name === MY_LIST && client ? `${client.pirate}'s list` : myList.name, 40);
     const reasons = checkbox(true);
     box.replaceChildren(
@@ -3555,7 +3617,7 @@ function renderManage() {
         ? btn("Share this list", () => void shareMyList(name.value, reasons.checked), "primary")
         : el("span", { className: "hint", textContent: "Sign in with Discord (Warnings tab) to share it." })),
       fairUse(),
-      el("p", { className: "hint", textContent: "Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this PC)." }));
+      el("p", { className: "hint", textContent: `Only people you give the link to can join. You can stop sharing at any time, which deletes the online copy (your list stays on this ${PC}).` }));
     box.hidden = false;
   } else if (!list) {
     $("lm-about").textContent = `Your list, shared as "${myList.name}". Changes reach everyone using it within about a minute.`;
@@ -3584,7 +3646,7 @@ function renderManage() {
     box.replaceChildren(
       el("label", {}, "Invitation link", link),
       el("div", { className: "row" },
-        btn("Copy the link", async () => { try { await navigator.clipboard.writeText(link.value); listsMsg("Link copied."); } catch { link.select(); } }, "secondary"),
+        btn("Copy the link", async () => { try { await copyText(link.value); listsMsg("Link copied."); } catch { link.select(); } }, "secondary"),
         btn("Make a new link", () => void listSettings({ newInvite: true }))),
       labelWith("check", reasons, " Show the reasons to people who joined"),
       el("b", { textContent: "People in this list" }),
@@ -3603,7 +3665,7 @@ function renderManage() {
       labelWith("check", on, " Warn me about pirates on this list"),
       // The link with its own Copy button (it's usually wider than the box, so it showed cut off)
       ...(list.invite ? [el("label", { className: "stack" }, "Invitation link", el("span", { className: "copy-field" }, textInput(list.invite, 200, true),
-        btn("Copy", () => { void navigator.clipboard.writeText(list.invite!).then(() => { $("lm-about").textContent = "Invitation link copied."; }).catch(() => {}); })))] : []),
+        btn("Copy", () => { void copyText(list.invite!).then(() => { $("lm-about").textContent = "Invitation link copied."; }).catch(() => {}); })))] : []),
       el("div", { className: "row" }, ...(list.role === "owner"
         ? [btn("Delete this list", () => void leaveOrDelete(list), "secondary small-btn danger")]
         : [btn("Leave this list", () => void leaveOrDelete(list)), btn("Report this list", () => openReport(list))])),
@@ -3646,7 +3708,7 @@ async function shareMyList(name: string, showReasons: boolean) {
 
 async function stopSharing() {
   if (!myList.sharedId) return;
-  if (!(await confirm("Stop sharing your list? The online copy is deleted, and everyone in it stops being warned about these pirates. Your list stays on this PC.", { title: "Stop sharing", kind: "warning" }))) return;
+  if (!(await confirm(`Stop sharing your list? The online copy is deleted, and everyone in it stops being warned about these pirates. Your list stays on this ${PC}.`, { title: "Stop sharing", kind: "warning" }))) return;
   const r = await listsApi("DELETE", `/api/lists/${myList.sharedId}`).catch(() => null);
   if (r && r.status !== 200 && r.status !== 404) { listsMsg(errorOf(r), true); return; }
   myList = { ...myList, sharedId: null, etag: null };
@@ -3654,7 +3716,7 @@ async function stopSharing() {
   membersCache = null;
   saveLists();
   rebuildBlocklist();
-  listsMsg("Your list is only on this PC now.");
+  listsMsg(`Your list is only on this ${PC} now.`);
 }
 
 async function listSettings(change: { showReasons?: boolean; newInvite?: boolean }) {
@@ -3761,7 +3823,7 @@ function signOut() {
 $("signout-btn").addEventListener("click", signOut);
 // Every PC, this one included (security audit L3). If the server can't be told, nothing changes and it says so.
 $("signout-all-btn").addEventListener("click", async () => {
-  if (!(await confirm("Sign out on every PC, this one included? Use it if someone else may have got into your PC or your sign-in. You can sign in again right away.", { title: "Sign out everywhere", kind: "warning" }))) return;
+  if (!(await confirm(`Sign out on every ${IS_MAC ? "computer" : "PC"}, this one included? Use it if someone else may have got into your ${PC} or your sign-in. You can sign in again right away.`, { title: "Sign out everywhere", kind: "warning" }))) return;
   const btn = $<HTMLButtonElement>("signout-all-btn");
   btn.disabled = true;
   const r = await listsApi("POST", "/api/signout-everywhere").catch(() => null);
@@ -3775,6 +3837,7 @@ $("log-btn").addEventListener("click", () => void chooseLog());
 $("log-find").addEventListener("click", async () => {
   const msg = $("log-find-msg");
   msg.hidden = false;
+  if (!client) await detectClient(); // on a Mac the pirate comes from the chat log itself
   if (!client) { msg.textContent = "Open Puzzle Pirates and log in first: the app looks for that pirate's chat log."; return; }
   msg.textContent = `Looking for ${client.pirate}'s chat log…`;
   msg.textContent = (await findChatLog())
@@ -3837,6 +3900,7 @@ $("follow-mode").addEventListener("change", (e) => {
   renderFollowing();
 });
 
+if (IS_MAC) $<HTMLDetailsElement>("paycard-cmds-box").open = true; // the only way to pay there
 // Pillage
 bindRules();
 $("gv-battle").addEventListener("click", () => { settings.greedyView = "battle"; renderPillage(); });
@@ -3855,7 +3919,7 @@ thanksBox.checked = settings.thanks;
 thanksBox.addEventListener("change", () => { settings.thanks = thanksBox.checked; $("thanks-status").textContent = ""; });
 $("thanks-copy").title = THANKS_LINE;
 $("thanks-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
+  try { await copyText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
   catch { $("thanks-status").textContent = "Couldn't copy."; }
 });
 onPostClick("greedy-post-btn", postGreedyTotal);
@@ -3871,14 +3935,14 @@ onPostClick("greedy-battle-btn", async () => {
 async function copyLines(box: "greedy-lines" | "hunt-lines" | "kr-lines", status: HTMLElement, lines: string[], what: string) {
   $(box).hidden = true;
   if (lines.length === 1) {
-    try { await navigator.clipboard.writeText(lines[0]); status.textContent = `${what} copied.`; }
+    try { await copyText(lines[0]); status.textContent = `${what} copied.`; }
     catch { status.textContent = "Couldn't copy."; }
     return;
   }
   const copied = new Set<number>();
   const buttons = lines.map((_, i) => el("button", { className: "secondary small-btn", type: "button", textContent: "Copy", ariaLabel: `Copy line ${i + 1}` }));
   const copyLine = async (i: number) => {
-    try { await navigator.clipboard.writeText(lines[i]); } catch { status.textContent = "Couldn't copy."; return; }
+    try { await copyText(lines[i]); } catch { status.textContent = "Couldn't copy."; return; }
     copied.add(i);
     buttons[i].textContent = "Copied";
     buttons[i].ariaLabel = `Line ${i + 1} copied, copy it again`;
@@ -4017,8 +4081,8 @@ $("handoff-signin").addEventListener("click", async () => {
 });
 $("handoff-copy").addEventListener("click", async () => {
   if (!handoffShort) return;
-  try { await navigator.clipboard.writeText(handoffShort); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
-  catch { $("handoff-give-status").textContent = "Couldn't copy. Select the code and press Ctrl+C, or type it out."; }
+  try { await copyText(handoffShort); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
+  catch { $("handoff-give-status").textContent = `Couldn't copy. Select the code and press ${IS_MAC ? "⌘C" : "Ctrl+C"}, or type it out.`; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
@@ -4189,7 +4253,7 @@ $("copy-btn").addEventListener("click", async () => {
   // Follows the Message choice, like Post to vessel.
   const text = settings.postStyle === "score" ? damageMessage(damage, "score")
     : `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
-  try { await navigator.clipboard.writeText(text); $("post-status").textContent = "Score copied."; }
+  try { await copyText(text); $("post-status").textContent = "Score copied."; }
   catch { $("post-status").textContent = text; }
 });
 const postSelect = $<HTMLSelectElement>("post-mode");
@@ -4283,11 +4347,11 @@ $("hunt-over-close").addEventListener("click", () => { $("hunt-over").hidden = t
 $("view-now").addEventListener("click", () => { historyView = false; renderHistory(); });
 $("view-history").addEventListener("click", () => { historyView = true; renderHistory(); });
 $("history-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(historyTable(historyEntries)); $("history-status").textContent = "Copied. Paste it into a spreadsheet."; }
+  try { await copyText(historyTable(historyEntries)); $("history-status").textContent = "Copied. Paste it into a spreadsheet."; }
   catch { $("history-status").textContent = "Couldn't copy."; }
 });
 $("history-clear").addEventListener("click", async () => {
-  if (!(await confirm("Clear all pillage and hunt history on this PC?", { title: "Clear history", kind: "warning" }))) return;
+  if (!(await confirm(`Clear all pillage and hunt history on this ${PC}?`, { title: "Clear history", kind: "warning" }))) return;
   historyEntries = [];
   save(keyed("ivt_history"), historyEntries);
   runBook.forget();
@@ -4401,13 +4465,13 @@ function renderGuide() {
           guideState(true, `${chatLogSearch.state === "found" ? "Found" : "Using"}: ${fileName(settings.logPath)}${chatLogSearch.state === "found" && chatLogSearch.place ? ` (in ${chatLogSearch.place})` : ""}`),
           ...errorLine,
           el("div", { className: "choices" }, choose("Not this one? Choose another")));
-      } else if (!client) {
+      } else if (!client && !macGameOpen) {
         body.replaceChildren(intro,
           el("p", { textContent: "Open Puzzle Pirates and log in with your pirate: the app then looks for the chat log by itself." }),
           guideState(false, "Waiting for the game"),
           ...errorLine,
           el("div", { className: "choices" }, choose("Choose the file myself"), helpLink("chat-log")));
-      } else if (chatLogSearch.state !== "none") {
+      } else if (client && chatLogSearch.state !== "none") {
         body.replaceChildren(intro, guideState(false, `Looking for ${client.pirate}'s chat log…`), ...errorLine);
       } else {
         const steps = el("ol", { className: "steps" },
@@ -4415,12 +4479,13 @@ function renderGuide() {
           el("li", { textContent: "Turn on chat logging and save the file in your user folder or Documents (the app looks there). Any name works: the game starts it with your pirate's name." }),
           el("li", { textContent: "Come back here: the app checks again every few seconds, or press Check again." }));
         body.replaceChildren(intro,
-          guideState(false, `No chat log found for ${client.pirate} yet`),
+          guideState(false, client ? `No chat log found for ${client.pirate} yet` : "The game is open, but no chat log found yet"),
           el("p", { textContent: "Chat logging is probably off. To turn it on:" }),
           steps,
+          ...(IS_MAC ? [el("p", { className: "hint", textContent: "Your Mac may ask if Barnacle can look in Documents, Desktop or Downloads. Allow the one your chat log is in, or choose the file yourself." })] : []),
           ...errorLine,
           el("div", { className: "choices" },
-            guideButton("Check again", () => void findChatLog(), true),
+            guideButton("Check again", () => void (client ? findChatLog() : detectClient()), true),
             choose("Choose the file myself"),
             helpLink("chat-log", "Show me how")));
       }
@@ -4518,7 +4583,7 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-help]")) {
 // Pillage summary, checklist, diagnostics
 $("summary-copy").addEventListener("click", async () => {
   const text = summaryLines(summarize(tracker.pillage, paid, rules.battles)).join(" ");
-  try { await navigator.clipboard.writeText(text); $("summary-status").textContent = "Copied."; }
+  try { await copyText(text); $("summary-status").textContent = "Copied."; }
   catch { $("summary-status").textContent = text; }
 });
 onPostClick("summary-post", async () => {
@@ -4537,12 +4602,12 @@ $("diag-btn").addEventListener("click", async () => {
   const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
   const lines = [
     `Barnacle ${await getVersion().catch(() => "?")}`,
-    `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
+    `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}${IS_MAC ? `, WebKit ${navigator.userAgent.match(/AppleWebKit\/([\d.]+)/)?.[1] ?? "?"}, game ${macGameOpen ? "open" : "not found"}` : ""}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,
     `Aboard: ${currentVessel ? "named vessel" : currentCrew ? "jobbing, name not known yet" : "no"}; catching up: ${catchingUp ? "yes" : "no"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
-    `Signed in: ${getToken() ? "yes" : "no"}; blocklists: my list ${myList.entries.length} (${myList.sharedId ? "shared" : "on this PC"}), ${joined.length} joined (${joined.filter((j) => j.enabled).length} on), ${blocklist.size} pirates in all${listsSyncedAt ? `, synced ${ago(listsSyncedAt)}` : ""}${listsError ? `, ${listsError}` : ""}`,
+    `Signed in: ${getToken() ? "yes" : "no"}; blocklists: my list ${myList.entries.length} (${myList.sharedId ? "shared" : `on this ${PC}`}), ${joined.length} joined (${joined.filter((j) => j.enabled).length} on), ${blocklist.size} pirates in all${listsSyncedAt ? `, synced ${ago(listsSyncedAt)}` : ""}${listsError ? `, ${listsError}` : ""}`,
     `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, thank-you ${settings.thanks ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
     `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.channels.length ? ` + ${fw.channels.join("/")}` : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}${fw.logoffWarning ? " + logoff warning" : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
@@ -4551,7 +4616,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Recent errors:${recentErrors.length ? "" : " none"}`,
     ...recentErrors.map((e) => `  ${e}`),
   ];
-  try { await navigator.clipboard.writeText(lines.join("\n")); $("diag-status").textContent = "Copied. Paste it into your bug report."; }
+  try { await copyText(lines.join("\n")); $("diag-status").textContent = "Copied. Paste it into your bug report."; }
   catch { $("diag-status").textContent = lines.join(" | "); }
 });
 

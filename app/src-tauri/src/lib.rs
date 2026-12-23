@@ -1,5 +1,8 @@
 mod discord;
 mod logpath;
+#[cfg(target_os = "macos")]
+#[path = "mac.rs"]
+mod win;
 
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -83,9 +86,14 @@ fn steam_path() -> Option<std::path::PathBuf> {
         .map(|s| std::path::PathBuf::from(s.replace('/', "\\")))
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn steam_path() -> Option<std::path::PathBuf> {
     None
+}
+
+/// The player's own folder: C:\Users\<name>, or /Users/<name> on a Mac.
+fn home_folder() -> Option<std::path::PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(std::path::PathBuf::from)
 }
 
 /// Every Steam library folder: Steam's own, plus those listed in steamapps\libraryfolders.vdf
@@ -107,7 +115,35 @@ fn steam_libraries(steam: &std::path::Path) -> Vec<std::path::PathBuf> {
     libs
 }
 
+/// The folders the game's own log can be in on a Mac, with a label for each.
+#[cfg(target_os = "macos")]
+fn client_log_folders(extra: Option<&str>) -> Vec<(std::path::PathBuf, &'static str)> {
+    // Wherever the open game is running from comes first: that works for any version, Steam included.
+    let mut dirs: Vec<(std::path::PathBuf, &'static str)> = win::game_folders().into_iter().map(|d| (d, "standard")).collect();
+    let mut apps = vec![std::path::PathBuf::from("/Applications")];
+    if let Some(home) = home_folder() {
+        apps.push(home.join("Applications"));
+        let steam = home.join("Library/Application Support/Steam");
+        for lib in steam_libraries(&steam) {
+            let Ok(games) = std::fs::read_dir(lib.join("steamapps").join("common")) else { continue };
+            for game in games.filter_map(Result::ok) {
+                if game.file_name().to_string_lossy().to_lowercase().starts_with("puzzle pirates") {
+                    dirs.extend(win::log_folders_in(&game.path()).into_iter().map(|d| (d, "Steam")));
+                }
+            }
+        }
+    }
+    for folder in apps {
+        dirs.extend(win::log_folders_in(&folder.join("Puzzle Pirates.app")).into_iter().map(|d| (d, "standard")));
+    }
+    if let Some(extra) = extra {
+        dirs.push((std::path::PathBuf::from(extra), "chosen folder"));
+    }
+    dirs
+}
+
 /// The folders the game's own log can be in, with a label for each.
+#[cfg(not(target_os = "macos"))]
 fn client_log_folders(extra: Option<&str>) -> Vec<(std::path::PathBuf, &'static str)> {
     let mut dirs = Vec::new();
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
@@ -345,7 +381,7 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
 
 /// Finds another pirate's chat log in the same folder as the log you chose before.
 /// Log files start with the pirate and ocean, e.g. "Pengybr_emerald_…". Only file names are read.
-#[tauri::command]
+#[tauri::command(async)]
 fn find_chat_log(near: String, pirate: String, ocean: String) -> Option<String> {
     if !is_pirate_name(&pirate) || !ocean.chars().all(|c| c.is_ascii_alphabetic()) || !logpath::is_local(&near) {
         return None;
@@ -370,6 +406,17 @@ fn is_hearties_log(path: &std::path::Path) -> bool {
     name.get(cut..).is_some_and(|end| end.eq_ignore_ascii_case("_hearties")) && path.with_file_name(&name[..cut]).is_file()
 }
 
+/// Where people usually save their chat log.
+fn home_places() -> Vec<(std::path::PathBuf, &'static str)> {
+    let Some(home) = home_folder() else { return Vec::new() };
+    vec![
+        (home.join("Documents"), "Documents"),
+        (home.join("Desktop"), "Desktop"),
+        (home.join("Downloads"), "Downloads"),
+        (home, "your user folder"),
+    ]
+}
+
 #[derive(Serialize)]
 struct FoundChatLog {
     path: String,
@@ -383,7 +430,7 @@ struct FoundChatLog {
 /// chose: this looks (one level only, file names only) in the folder of a chat log chosen before,
 /// the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), and the
 /// game's own folders. Newest first; the app then checks each one really is a chat log.
-#[tauri::command]
+#[tauri::command(async)]
 fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
     if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
         return Vec::new();
@@ -393,13 +440,7 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
     if let Some(parent) = near.as_deref().filter(|n| logpath::is_local(n)).and_then(|n| std::path::Path::new(n).parent()) {
         folders.push((parent.to_path_buf(), "the folder of your other chat log"));
     }
-    if let Ok(home) = std::env::var("USERPROFILE") {
-        let home = std::path::PathBuf::from(home);
-        folders.push((home.clone(), "your user folder"));
-        folders.push((home.join("Documents"), "Documents"));
-        folders.push((home.join("Desktop"), "Desktop"));
-        folders.push((home.join("Downloads"), "Downloads"));
-    }
+    folders.extend(home_places());
     for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
         if let Ok(od) = std::env::var(var) {
             let od = std::path::PathBuf::from(od);
@@ -438,6 +479,73 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
     found.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
     found.truncate(10);
     found
+}
+
+/// What a Mac tells the app about the game. A Mac doesn't give away window titles without a "record the screen"
+/// permission, so the pirate comes from the chat log being written (macclient.ts) instead of the game's title.
+#[derive(Serialize)]
+struct MacGame {
+    open: bool,
+    in_front: bool,
+    /// When the newest game session started, from its log's name.
+    started_ms: Option<u64>,
+    /// Every pirate's chat logs in the usual places, newest first. Only file names and dates are read here.
+    logs: Vec<FoundChatLog>,
+}
+
+/// Mac only: whether the game is open, and which chat logs there are. `near`: chat logs chosen before.
+/// The folders are looked in only while the game is open: the first time, macOS asks the player to allow each one.
+#[tauri::command(async)]
+fn mac_game(near: Vec<String>) -> MacGame {
+    let open = cfg!(target_os = "macos") && !win::client_windows().is_empty();
+    let mut logs: Vec<FoundChatLog> = Vec::new();
+    let started_ms = if open { find_client_logs(None).iter().filter_map(|f| f.started_ms).max() } else { None };
+    if open {
+        let mut folders: Vec<(std::path::PathBuf, &'static str)> = near
+            .iter()
+            .take(40)
+            .filter(|n| logpath::is_local(n))
+            .filter_map(|n| std::path::Path::new(n).parent())
+            .map(|p| (p.to_path_buf(), "the folder of your other chat log"))
+            .collect();
+        folders.extend(home_places());
+        folders.extend(client_log_folders(None).into_iter().map(|(dir, _)| (dir, "the game's folder")));
+        folders.sort_by(|a, b| a.0.cmp(&b.0));
+        folders.dedup_by(|a, b| a.0 == b.0);
+        for (folder, place) in folders {
+            let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+            for e in entries.filter_map(Result::ok) {
+                let path = e.path();
+                if !logpath::is_chat_log_name(&e.file_name().to_string_lossy()) || is_hearties_log(&path) {
+                    continue;
+                }
+                let Ok(meta) = e.metadata() else { continue };
+                if !meta.is_file() {
+                    continue;
+                }
+                let modified = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok());
+                logs.push(FoundChatLog {
+                    path: path.to_string_lossy().into_owned(),
+                    place: place.to_string(),
+                    modified_ms: modified.map_or(0, |d| d.as_millis() as u64),
+                    size: meta.len(),
+                });
+            }
+        }
+        logs.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
+        logs.truncate(20);
+    }
+    MacGame { open, in_front: open && win::client_in_front(), started_ms, logs }
+}
+
+/// Mac only: puts a line on the clipboard for a Copy button. The Mac's web view allows it only in the instant of a
+/// click, so the app does it itself.
+#[tauri::command]
+fn copy_text(text: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return win::copy_text(&text);
+    #[cfg(not(target_os = "macos"))]
+    return Err(format!("{} characters not copied: only used on a Mac.", text.len()));
 }
 
 /// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
@@ -538,7 +646,7 @@ static TYPING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// programs cover both, and it minimises and comes back with the game.
 #[tauri::command]
 fn dock_to_client(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, side: String, pirate: Option<String>) -> Result<String, String> {
-    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let own = own_handle(&window)?;
     let pirate = pirate.filter(|p| is_pirate_name(p));
     let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
     let follow = follows.entry(window.label().to_string()).or_insert_with(|| DockFollow {
@@ -547,20 +655,31 @@ fn dock_to_client(window: tauri::WebviewWindow, follows: tauri::State<DockFollow
         game_minimised: window.label() == "main",
         ..Default::default()
     });
-    win::dock(own.0 as isize, side == "left", pirate.as_deref(), follow)
+    win::dock(own, side == "left", pirate.as_deref(), follow)
+}
+
+/// This window, as the system knows it: a window handle on Windows, an NSWindow on a Mac.
+fn own_handle(window: &tauri::WebviewWindow) -> Result<isize, String> {
+    #[cfg(windows)]
+    return window.hwnd().map(|h| h.0 as isize).map_err(|e| e.to_string());
+    #[cfg(target_os = "macos")]
+    return window.ns_window().map(|w| w as isize).map_err(|e| e.to_string());
+    #[cfg(not(any(windows, target_os = "macos")))]
+    return Err(format!("{} can't be docked on this system.", window.label()));
 }
 
 /// Docking was switched off: the window goes back to staying on top.
 #[tauri::command]
 fn undock(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>) -> Result<(), String> {
-    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let own = own_handle(&window)?;
     follows.0.lock().unwrap_or_else(|e| e.into_inner()).remove(window.label());
-    win::set_topmost(own.0 as isize, true);
+    win::set_topmost(own, true);
     Ok(())
 }
 
 /// What a docked window remembers between checks, to minimise and come back with the game.
 #[derive(Default)]
+#[cfg_attr(not(windows), allow(dead_code))] // only Windows tells a minimised game from one on another desktop
 struct DockFollow {
     /// The game was minimised at the last check.
     game_minimised: bool,
@@ -629,6 +748,7 @@ fn build_enemy_window(app: &AppHandle) -> Result<(), String> {
         .resizable(true)
         .focused(false)
         .additional_browser_args(BROWSER_ARGS)
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled) // on a Mac: keep counting when covered
         .build()
         .map_err(|e| e.to_string())?;
     Ok(())
@@ -994,7 +1114,8 @@ mod win {
     }
 }
 
-#[cfg(not(windows))]
+/// Neither Windows nor a Mac (running the tests on Linux): there's no game to look for.
+#[cfg(not(any(windows, target_os = "macos")))]
 mod win {
     pub fn set_topmost(_own: isize, _on: bool) {}
     pub fn reopen(_own: isize) {}
@@ -1004,23 +1125,9 @@ mod win {
     pub fn client_windows() -> Vec<((), String)> {
         Vec::new()
     }
-    /// The game window for this pirate ("Puzzle Pirates - Pengybr on the …"), or the first game
-    /// window when no pirate is given. With a pirate given, never falls back to another pirate's window.
-    fn client_for(pirate: Option<&str>) -> Option<HWND> {
-        let windows = client_windows();
-        match pirate {
-            Some(p) => {
-                let want = format!("{PREFIX}{p} on the ");
-                windows.into_iter().find(|(_, t)| t.starts_with(&want)).map(|(h, _)| h)
-            }
-            None => windows.into_iter().next().map(|(h, _)| h),
-        }
-    }
-
     pub fn front_client() -> Option<String> {
         None
     }
-
     pub fn client_in_front() -> bool {
         false
     }
@@ -1106,8 +1213,8 @@ fn bring_forward(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         // Minimised along with the game (win::dock), which Tauri doesn't know about
-        if let Ok(own) = w.hwnd() {
-            win::reopen(own.0 as isize);
+        if let Ok(own) = own_handle(&w) {
+            win::reopen(own);
         }
         let _ = w.show();
         let _ = w.set_focus();
@@ -1122,6 +1229,8 @@ fn show_app(app: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    win::stay_awake();
     tauri::Builder::default()
         // Only one copy of the app: starting it again just brings the running one to the front.
         // (Must be the first plugin.)
@@ -1160,6 +1269,8 @@ pub fn run() {
             close_enemy_window,
             find_chat_log,
             search_chat_logs,
+            mac_game,
+            copy_text,
             read_log_tail,
             set_damage_state,
             get_damage_state,

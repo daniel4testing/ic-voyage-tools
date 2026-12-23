@@ -947,3 +947,9 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 #tro-ladders { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px 8px; margin: 0.6rem 0 0; align-items: baseline; }
 #tro-ladders dt { font-family: var(--head); font-size: 0.9rem; }
 #tro-ladders dd { margin: 0; color: var(--salt); font-size: 0.8rem; line-height: 1.45; }
+
+/* First Mac beta: the app doesn't type into the game there, so the parts about typing make way for Copy buttons
+   (platform.ts puts .mac on the page). */
+html:not(.mac) .mac-only { display: none !important; }
+html.mac .win-only { display: none !important; }
+html.mac .greedy-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

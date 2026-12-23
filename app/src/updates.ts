@@ -4,6 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { STORE } from "./edition";
+import { IS_MAC } from "./platform";
 import { $ } from "./util";
 
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
@@ -72,12 +73,12 @@ export async function checkForUpdate(opts: { startup?: boolean; manual?: boolean
 
 export async function setupUpdates() {
   $("app-version").textContent = await getVersion().catch(() => "");
-  if (STORE) {
-    // Installed from the Microsoft Store: the Store keeps it up to date
+  if (STORE || IS_MAC) {
+    // Installed from the Microsoft Store: the Store keeps it up to date. The Mac beta is updated by hand for now.
     $("update-check").hidden = true;
     $<HTMLInputElement>("auto-update").closest("label")!.hidden = true;
     $("update-hint").hidden = true; // that note is about the GitHub edition's own updater
-    $("update-status").textContent = "Updates come from the Microsoft Store.";
+    $("update-status").textContent = STORE ? "Updates come from the Microsoft Store." : "Mac beta: download new versions from the same place as this one.";
     return;
   }
   const box = $<HTMLInputElement>("auto-update");

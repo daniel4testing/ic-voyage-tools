@@ -4,13 +4,38 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 
+#[cfg(target_os = "macos")]
+const NOT_LOCAL: &str = "Barnacle only opens logs saved on this Mac (a folder like /Users/…).";
+#[cfg(not(target_os = "macos"))]
 const NOT_LOCAL: &str = "Barnacle only opens logs saved on this PC (a folder on a drive, like C:\\Users\\…).";
 const NOT_A_LOG: &str = "That isn't a Puzzle Pirates log.";
 /// How much of a file's start and end is checked for chat lines when its name doesn't say it's a log.
 const SAMPLE: u64 = 64 * 1024;
 
 /// A plain path on a drive: "C:\…". Not a network or device path, and nothing that points elsewhere.
+#[cfg(not(target_os = "macos"))]
 pub fn is_local(path: &str) -> bool {
+    is_on_a_drive(path)
+}
+
+/// A plain path on this Mac: "/Users/…". Not another computer's folder, and nothing that points elsewhere.
+#[cfg(target_os = "macos")]
+pub fn is_local(path: &str) -> bool {
+    is_on_this_mac(path)
+}
+
+#[cfg(any(test, target_os = "macos"))]
+fn is_on_this_mac(path: &str) -> bool {
+    path.starts_with('/')
+        && !path.starts_with("//")
+        && !path.contains('\0')
+        && !path.split('/').any(|part| part == "..")
+        // /Network and /net open folders on other computers just by being looked at; /dev isn't files
+        && !["net", "network", "dev"].contains(&path[1..].split('/').next().unwrap_or("").to_lowercase().as_str())
+}
+
+#[cfg(any(test, not(target_os = "macos")))]
+fn is_on_a_drive(path: &str) -> bool {
     let b = path.as_bytes();
     if b.len() < 2 || !b[0].is_ascii_alphabetic() || b[1] != b':' {
         return false;
@@ -29,6 +54,12 @@ fn has_log_name(path: &str) -> bool {
     if name.starts_with("yohoho") && name.ends_with(".log") {
         return true;
     }
+    is_chat_log_name(&name)
+}
+
+/// A chat log as the game names it: "<Pirate>_<ocean>_<anything>".
+pub fn is_chat_log_name(name: &str) -> bool {
+    let name = name.to_lowercase();
     let mut parts = name.splitn(3, '_');
     let pirate = parts.next().unwrap_or("");
     let ocean = parts.next().unwrap_or("");
@@ -87,15 +118,26 @@ mod tests {
     #[test]
     fn only_plain_paths_on_a_drive() {
         for ok in ["C:\\Users\\me\\Documents\\Pengybr_emerald_x", "d:/logs/a.txt", "E:\\Peng..s\\x", "D:"] {
-            assert!(is_local(ok), "{ok}");
+            assert!(is_on_a_drive(ok), "{ok}");
         }
         for bad in [
             "", "C", "notes.txt", "\\\\evil.example\\share\\Pengybr_emerald_x", "//evil.example/share/yohoho.log",
             "\\\\?\\C:\\x", "\\\\.\\pipe\\x", "\\??\\UNC\\evil\\x", "\\Users\\me\\x", "C:x", "C:\\\\evil\\x",
             "C:\\logs\\..\\secret", "C:\\secret.txt:yohoho.log", "file://evil/x", "é:\\x",
         ] {
-            assert!(!is_local(bad), "{bad}");
+            assert!(!is_on_a_drive(bad), "{bad}");
+            #[cfg(not(target_os = "macos"))]
             assert!(open_log(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_plain_paths_on_a_mac() {
+        for ok in ["/Users/me/Documents/Pengybr_emerald_x", "/Applications/Puzzle Pirates.app/Contents/app/yohoho_1.log", "/Volumes/Stuff/a..b"] {
+            assert!(is_on_this_mac(ok), "{ok}");
+        }
+        for bad in ["", "Users/me/x", "//server/share/x", "/Users/me/../you/x", "/net/evil/x", "/Network/Servers/x", "/dev/stdin", "C:\\x", "~/x", "/a\0b"] {
+            assert!(!is_on_this_mac(bad), "{bad}");
         }
     }
 

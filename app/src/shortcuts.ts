@@ -1,5 +1,6 @@
 // Keyboard shortcuts for the damage counter, the kraken bombing timer and the trophy lookup. They work while the game is in front, so the
 // officer never has to leave the battle board. Each one can be changed in Settings.
+import { IS_MAC } from "./platform";
 import type { DamageAction } from "./damage";
 
 export interface ShortcutDef {
@@ -37,10 +38,10 @@ export type RecordResult = { ok: true; keys: string } | { ok: false; reason: str
 /** Turns a key press into a shortcut like "Ctrl+Alt+Digit1", or explains why it can't be one. */
 export function fromKeyEvent(e: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }): RecordResult {
   if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/.test(e.code)) return { ok: false, reason: null }; // still holding modifiers
-  if (e.metaKey) return { ok: false, reason: "The Windows key can't be part of a shortcut." };
+  if (e.metaKey) return { ok: false, reason: `The ${IS_MAC ? "Command" : "Windows"} key can't be part of a shortcut.` };
   if (!ALLOWED.test(e.code)) return { ok: false, reason: "That key can't be used for a shortcut." };
   if (!e.ctrlKey && !e.altKey && !ALWAYS_OK.test(e.code)) {
-    return { ok: false, reason: "Add Ctrl or Alt, so the shortcut doesn't block normal typing in the game." };
+    return { ok: false, reason: `Add ${IS_MAC ? "Control or Option" : "Ctrl or Alt"}, so the shortcut doesn't block normal typing in the game.` };
   }
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);
   return { ok: true, keys: [...mods, e.code].join("+") };
@@ -50,7 +51,8 @@ export function fromKeyEvent(e: { code: string; ctrlKey: boolean; altKey: boolea
 export function prettyKeys(keys: string): string {
   return keys
     .split("+")
-    .map((k) => k.replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Num ").replace(/^Arrow/, ""))
+    .map((k) => k.replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Num ").replace(/^Arrow/, "")
+      .replace(/^Ctrl$/, IS_MAC ? "Control" : "Ctrl").replace(/^Alt$/, IS_MAC ? "Option" : "Alt"))
     .join(" + ");
 }
 

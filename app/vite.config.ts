@@ -7,7 +7,7 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: {
-    target: "chrome105",
+    target: ["chrome105", "safari16"],
     outDir: "dist",
     rollupOptions: { input: { main: resolve(__dirname, "index.html"), enemy: resolve(__dirname, "enemy.html") } },
   },
