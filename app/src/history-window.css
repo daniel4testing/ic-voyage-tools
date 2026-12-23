@@ -6,7 +6,8 @@ body.history-window { display: block; overflow: auto; height: auto; background: 
 .hh h1 small { display: block; font: 400 .85rem Tahoma, sans-serif; color: var(--salt); margin-top: 3px; }
 .top .seg { width: 360px; }
 .hf { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.hf .seg { align-self: auto; width: 280px; }
+.hf .seg { align-self: auto; width: 280px; margin: 0; }
+.det .seg.yn { margin: 0; }
 .hf select { width: auto; }
 .hk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .hk[hidden], .stack[hidden], .hf select[hidden] { display: none; }
