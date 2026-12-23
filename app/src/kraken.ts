@@ -1,4 +1,4 @@
-// Kraken Hunt (2.0): one lair entry at a time, who brought what, and the bombing count. No screen and no files
+// Kraken Hunt (1.8): one lair entry at a time, who brought what, and the bombing count. No screen and no files
 // here: it takes lines from the game's two logs and works everything out from the list of what happened, so lines
 // read late, twice (after a restart) or from two games at once always give the same answer.
 //

@@ -840,7 +840,7 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
   .crew-actions .secondary.small-btn { padding-inline: 0.35rem; }
 }
 
-/* 2.0: Kraken tab (krakentab.ts) */
+/* 1.8: Kraken tab (krakentab.ts) */
 [data-icon="kraken"] { --icon: var(--icon-kraken); } [data-icon="keg"] { --icon: var(--icon-keg); }
 #tab-kraken .panel { display: flex; flex-direction: column; gap: 0.55rem; }
 #tab-kraken .panel > *, #tab-kraken .panel p { margin: 0; }

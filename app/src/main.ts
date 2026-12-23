@@ -4522,7 +4522,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 loadHunt();
 loadHistory();
 
-// ---------- Kraken (2.0): krakentab.ts ----------
+// ---------- Kraken (1.8): krakentab.ts ----------
 
 /** This voyage is to a kraken lair, going by its name in the chat log: SMH mode opens on that tab. */
 let krakenVoyage = false;

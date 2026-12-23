@@ -1,4 +1,4 @@
-// Kraken Hunt (2.0): counted from the lines seen in two live entries on Dec 19 2026.
+// Kraken Hunt (1.8): counted from the lines seen in two live entries on Dec 19 2026.
 import { describe, expect, it } from "vitest";
 import { ownerFromLines } from "../src/clientlog";
 import {

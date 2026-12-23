@@ -1,4 +1,4 @@
-// Kraken Hunt (2.0): the entry clock, who brought what, your own boat, two games at once, bombing, and the run summary.
+// Kraken Hunt (1.8): the entry clock, who brought what, your own boat, two games at once, bombing, and the run summary.
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, append, calls, fakeNative } from "./fake-native";
 

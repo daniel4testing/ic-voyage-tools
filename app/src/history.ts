@@ -5,7 +5,7 @@ export type HistoryEntry =
       /** Which battles the greedies were counted from (the pay rules at the time). Missing: recorded before 1.4.6, from all battles. */
       counted?: "won" | "all" }
   | { kind: "hunt"; endedAt: number; minutes: number | null; segments: number; treasure: number; gunnerPay: number }
-  /** A kraken run (2.0): minutes are the time spent in lairs. */
+  /** A kraken run (1.8): minutes are the time spent in lairs. */
   | { kind: "kraken"; endedAt: number; minutes: number | null; entries: number; eggs: number; pods: number; ink: number; other: number; bombs: number; topEggs: string | null };
 
 const DAY = 86_400_000;

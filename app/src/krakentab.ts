@@ -1,4 +1,4 @@
-// The Kraken tab (SMH mode, 2.0). It reads the logs of every game that's open on the same ocean, not only the pirate
+// The Kraken tab (SMH mode, 1.8). It reads the logs of every game that's open on the same ocean, not only the pirate
 // being followed: each game misses some of the others' loads, and only your own game knows about your own boat.
 // What it all adds up to is worked out in kraken.ts.
 import { invoke } from "@tauri-apps/api/core";
