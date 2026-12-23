@@ -19,4 +19,15 @@ Pirates already on a blocklist only have **Plank**.
 
 Open **Skills shown** and tick the duty puzzles you're hiring for (Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble). The app shows those standings beside everyone aboard and everyone who applied, read from their public Yoweb page at most once a day.
 
+## Kraken trophies
+
+In **SMH mode**, the Crew tab also shows pirates' kraken trophies, so you can see who has done this before.
+
+- **Look up a pirate:** type a name and press Enter. Pirates from your chat log are suggested as you type. With keyboard shortcuts on in Settings, Ctrl + Alt + L in the game brings Barnacle forward, ready to type.
+- **Job applicants:** open **Trophies shown** and tick **Kraken**. Everyone who applies for the job, and the jobbers aboard, are then looked up by themselves.
+
+For each kind of trophy (eggs, bombing, ink and chests) you see the best one they have and how far up it is: **Deviled Eggs 3/4** is the third of four. Click the kinds you want to see. **All kraken trophies** lists them all, with how many each one takes.
+
+The trophies come from the pirate's public Yoweb trophy page, including the ones under **Hidden**, which anyone can open there. Barnacle reads one page every 6 seconds and keeps the answer for a day, so a long list fills in bit by bit. **No trophies on Yoweb** usually means the name is spelled wrong.
+
 The game only logs pirates coming aboard after you did, so the list is everyone since you boarded, not necessarily the whole ship.

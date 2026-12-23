@@ -915,6 +915,39 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 #kr-over .stats { width: auto; margin: 0; }
 #kr-over .stats div { background: var(--deck-2); }
 
+/* ---------- Kraken trophies on the Crew tab (1.8) ---------- */
+#tro-wrap:not([hidden]) { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 0.9rem; }
+#tro-wrap .panel { margin: 0; }
+#tro-wrap .panel p { margin: 0.4rem 0; }
+#tro-problem:empty { display: none; }
+#tro-label { display: block; font-size: 0.82rem; color: var(--salt); margin-bottom: 0.35rem; }
+#tro-name { width: 100%; box-sizing: border-box; }
+#tro-matches, #tro-rows { list-style: none; margin: 0; padding: 0; }
+#tro-matches { margin-top: 0.4rem; background: var(--deck-2); border-radius: 8px; overflow: hidden; }
+#tro-matches li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.88rem; cursor: pointer; border-bottom: 1px solid var(--rule); }
+#tro-matches li:last-child, #tro-rows li:last-child { border-bottom: 0; }
+#tro-matches li.on, #tro-matches li:hover { background: #22465a; }
+.tro-note { font-size: 0.78rem; color: var(--salt); margin-left: auto; white-space: nowrap; }
+#tro-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0.5rem 0 0.2rem; }
+.tro-chip { font-size: 0.78rem; font-weight: 700; min-height: 24px; border-radius: 12px; padding: 2px 10px; margin: 0; background: none; color: var(--salt); border: 1px solid #4a6878; box-shadow: none; }
+.tro-chip[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--navy); }
+#tro-rows li { padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.tro-who { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.3rem; }
+.tro-who > :first-child { font-size: 0.95rem; overflow-wrap: anywhere; }
+.tro-who button { min-width: 24px; min-height: 24px; margin: 0; padding: 0; text-decoration: none; }
+#tro-rows .listed .tro-who > :first-child { color: var(--alarm); }
+.tro-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tro-tag, .tro-none { font-size: 0.75rem; border-radius: 6px; padding: 2px 7px; }
+.tro-tag { display: inline-flex; gap: 5px; align-items: baseline; background: var(--deck-2); white-space: nowrap; color: var(--salt); }
+.tro-tag b { color: var(--parchment); }
+.tro-tag i { font-style: normal; font-family: var(--head); color: var(--yellow); }
+.tro-none { color: var(--salt); border: 1px dashed #4a6878; padding: 1px 7px; }
+#tro-wrap summary { cursor: pointer; }
+#tro-wrap summary h2 { display: inline-flex; align-items: center; margin: 0; font-size: 1.05rem; }
+#tro-ladders { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px 8px; margin: 0.6rem 0 0; align-items: baseline; }
+#tro-ladders dt { font-family: var(--head); font-size: 0.9rem; }
+#tro-ladders dd { margin: 0; color: var(--salt); font-size: 0.8rem; line-height: 1.45; }
+
 /* Suggestions under a text field (suggest.ts), in both windows */
 .ty { position: relative; display: block; }
 .dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--deck); border: 1px solid var(--yellow); border-radius: 8px; overflow: hidden; margin: 4px 0 0; padding: 0; list-style: none; box-shadow: 0 8px 20px #0008; }
