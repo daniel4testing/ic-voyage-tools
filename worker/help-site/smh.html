@@ -25,7 +25,11 @@
 <p class="crumb"><a href="/help">← All help</a></p>
 <article>
 <h1>Sea monster hunts (SMH mode)</h1>
-<p>Switch to <strong>SMH</strong> at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for the <strong>Hunt</strong> tab, and greedy features are off, since hunts have no greedies.</p>
+<p>Switch to <strong>SMH</strong> at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:</p>
+<ul>
+<li><strong>Atlantis</strong>: the segment timer and gunner pay, for hunts played in segments.</li>
+<li><strong>Kraken</strong>: the entry clock, who brought what, and the bombing timer, for kraken lairs. It&#39;s described <a href="#kraken-hunt">further down</a>.</li>
+</ul>
 <h2 id="the-segment-timer">The segment timer</h2>
 <p>A segment lasts <strong>10:30</strong>, then there&#39;s the duty report (about 14 seconds) and a <strong>1:00</strong> break. The break counter starts when the game writes the treasure line. Once, when you&#39;re on the board, type what the game&#39;s counter shows and click <strong>Sync</strong>. Under a minute, the seconds alone are enough (type <code>40</code> for 0:40):</p>
 <p><img src="/img/hunt-sync.png" alt="Syncing the timer" loading="lazy"></p>
@@ -61,6 +65,52 @@
 </ul>
 <p>Leaving the ship only <strong>pauses</strong> the hunt: the clock stops, no segments end and nobody is paid while you&#39;re away. Come back aboard and sync the counter again to carry on.</p>
 <p>When a hunt ends, a card at the top says why and what was saved. <strong>Undo</strong> (for 10 minutes) puts the hunt back and takes it out of History, in case it ended when it shouldn&#39;t have. <strong>End this hunt</strong> ends it yourself.</p>
+<h2 id="kraken-hunt">Kraken hunt</h2>
+<p>The <strong>Kraken</strong> tab follows a kraken lair by itself, from the moment your lifeboats go out. When SMH mode starts on a voyage to a lair, it opens on this tab.</p>
+<h3 id="the-entry-clock">The entry clock</h3>
+<p>An entry lasts <strong>30 minutes</strong>. The clock starts from the game&#39;s &quot;lifeboats have been removed from yer hold&quot; line and shows about the same as the game&#39;s <strong>Break in</strong> counter. If it&#39;s off, click <strong>Fix the clock</strong> and type what the game shows, for example <code>18:40</code>.</p>
+<h3 id="who-brought-what">Who brought what</h3>
+<p>The table counts eggs, pods, ink and other treasure (cuttle boxes, chests and tentacle lockers) for each pirate, as it reaches the ship. <strong>Entry</strong> shows this entry, <strong>Whole run</strong> adds up every entry since the run began.</p>
+<p>With two games open on the same ocean, Barnacle reads both and counts each load once. With one, a load in the same second your own boat docks or sinks can be missed, because the game doesn&#39;t write it down. Compare with the ship totals in the game&#39;s left panel now and then.</p>
+<h3 id="your-own-loot">Your own loot</h3>
+<p>The game never says when you load treasure yourself. Barnacle counts what you pick up, and checks what your boat did next: back at the ship, it&#39;s <strong>delivered</strong>; if you sink, or the lair closes while you&#39;re still out, it&#39;s <strong>lost</strong>.</p>
+<p>If a number is wrong, use <strong>−</strong> and <strong>+</strong>. Or open <strong>Work mine out from the ship totals</strong> and type the totals from the game&#39;s left panel: yours becomes the ship&#39;s total less what everyone else brought.</p>
+<h3 id="bombing">Bombing</h3>
+<p>When your keg sinks the head, press <strong>Head down</strong> (or Ctrl + Alt + B in the game, once keyboard shortcuts are on in Settings). Barnacle counts the five turns until the head is back, in step with the game&#39;s own turns:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Turn</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1 and 2</td>
+<td>Safe: no tentacles</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Tentacles come back</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Guard tentacles come back: get out of the zone</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The head rises, and its wave sinks boats nearby</td>
+</tr>
+</tbody></table>
+</div>
+<p>Press <strong>Head down again</strong> when the next keg sinks it. If your boat sinks, the count stops by itself; <strong>I sank</strong> does the same by hand.</p>
+<p>Open <strong>Warnings for vessel chat</strong> to choose what happens with the warnings for the ship:</p>
+<ul>
+<li><strong>I copy them</strong> (how it starts): each warning has a <strong>Copy</strong> button, and Barnacle types nothing.</li>
+<li><strong>Post for me</strong>: Barnacle types each one with <code>/vessel</code> at its turn, only while the game or Barnacle is in front. A warning that would come too late isn&#39;t typed.</li>
+</ul>
+<h3 id="the-run-summary">The run summary</h3>
+<p>The run ends when the booty is divided, the ship changes voyage, or you take a ferry, or when you click <strong>End this run</strong>. The summary shows the run&#39;s treasure, who brought the most eggs and pods, what you lost and the time spent in lairs. <strong>Post to vessel</strong> and <strong>Copy</strong> give it in one line, and it&#39;s saved to History. If the run ended too early, click <strong>Carry on this run</strong>.</p>
+<p>Each entry that&#39;s over is listed under <strong>Entries this run</strong>: open one for its own table, with <strong>Post to vessel</strong> and <strong>Copy</strong>.</p>
 </article>
 </main>
 <footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">Source code</a></footer>

@@ -1,11 +1,11 @@
-// Keyboard shortcuts for the damage counter. They work while the game is in front, so the
+// Keyboard shortcuts for the damage counter and the kraken bombing timer. They work while the game is in front, so the
 // officer never has to leave the battle board. Each one can be changed in Settings.
 import type { DamageAction } from "./damage";
 
 export interface ShortcutDef {
   id: string;
   label: string;
-  action: DamageAction;
+  action: DamageAction | { type: "krakenDown" };
   defaultKeys: string;
 }
 
@@ -19,6 +19,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "usRock", label: "Our ship: rock / edge", action: { type: "hit", side: "us", kind: "rock", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit3" },
   { id: "usRam", label: "Ram (both ships take it, second key)", action: { type: "hit", side: "us", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit4" },
   { id: "undo", label: "Undo the last click", action: { type: "undoLast" }, defaultKeys: "Ctrl+Alt+KeyZ" },
+  { id: "krakenDown", label: "Kraken: head down", action: { type: "krakenDown" }, defaultKeys: "Ctrl+Alt+KeyB" },
 ];
 
 const MODS = ["Ctrl", "Alt", "Shift"] as const;

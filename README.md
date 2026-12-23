@@ -39,7 +39,7 @@ The window has five tabs: **Warnings** (blocklist), **Pillage** (battles, greedi
 
 The **Pillage | SMH** switch at the top changes what the app is for. When the vessel starts a sea monster hunt ("Exploring the …"), a banner offers to switch to SMH mode; it never switches by itself.
 
-In **SMH mode** the Pillage and Damage tabs make way for **Hunt**, and greedy features are off (there are no greedies in a hunt). Warnings, Crew and everything else stay.
+In **SMH mode** the Pillage and Damage tabs make way for **Atlantis** (the segment clock and gunner pay) and **Kraken** (the entry clock, who brought what, and the bombing timer), and greedy features are off (there are no greedies in a hunt). Warnings, Crew and everything else stay.
 
 - **Segment clock.** When you're on the board, type what the game's counter shows (segment or break, e.g. "5:12") once. The app then counts every segment (10:30) and break (the duty report plus the 1:00 break, about 1:14 in all) by itself, shows "Segment 3 · 4:58", pauses while Purser Pete checks, and lines itself up with the game whenever the segment-end lines appear. **Resync** if it ever looks off.
 - **Gunner pay.** Tick who's gunning (anyone aboard, or add a name). At each segment end, a card offers "Pay Blindbob, Jackley 7,000 each"; or turn on **Pay automatically at every break**. Payments are typed one at a time and checked against the game's "Success" lines, and wait if you're mid-puzzle. Gunner pay never counts as greedy pay.
@@ -63,7 +63,7 @@ After 3 minutes without keyboard or mouse, the app starts noting what happens: t
 
 ### Tabs to show
 
-**Settings → Tabs** hides tabs you don't use (Pillage/Hunt, Damage, Crew).
+**Settings → Tabs** hides tabs you don't use (Pillage/Atlantis and Kraken, Damage, Crew).
 
 ### Crew
 

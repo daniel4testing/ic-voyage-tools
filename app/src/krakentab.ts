@@ -1,0 +1,457 @@
+// The Kraken tab (SMH mode, 2.0). It reads the logs of every game that's open on the same ocean, not only the pirate
+// being followed: each game misses some of the others' loads, and only your own game knows about your own boat.
+// What it all adds up to is worked out in kraken.ts.
+import { invoke } from "@tauri-apps/api/core";
+import { ownerFromLines } from "./clientlog";
+import type { HistoryEntry } from "./history";
+import { mmss } from "./hunt";
+import {
+  BOMB_TEXT, ENTRY_MS, GameLogReader, LOOTS, TURN_MS, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
+  mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry,
+  type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
+} from "./kraken";
+import { splitLines } from "./matcher";
+import { $, el, load, save } from "./util";
+
+type Who = { pirate: string; ocean: string };
+
+/** What the tab needs from the rest of the app. */
+export interface KrakenHost {
+  /** SMH mode is on: the logs are only read then. */
+  active(): boolean;
+  followed(): Who | null;
+  open(): Who[];
+  chatLog(who: Who): Promise<string | null>;
+  gameLogFolder(): string | null;
+  /** The ship the followed pirate is aboard, if known. */
+  vessel(): string | null;
+  /** Types lines into vessel chat. By hand it brings the game forward; by itself it only goes ahead if it's in front. */
+  post(lines: string[], manual: boolean): Promise<string>;
+  copy(lines: string[], what: string): Promise<void>;
+  history(): HistoryEntry[];
+  addHistory(e: HistoryEntry): void;
+  removeHistory(e: HistoryEntry): void;
+  /** An entry has just started, or Head down was pressed from the game. */
+  show(why: "entry" | "bomb"): void;
+  confirm(text: string): Promise<boolean>;
+  shortcut(): string | null;
+}
+
+interface Reading { path: string; offset: number }
+interface Reader { who: Who; chat: Reading | null; game: (Reading & { log: GameLogReader }) | null; lookAt: number }
+
+/** How far back to look when the tab starts reading: one whole entry. */
+const LOOK_BACK_MS = 35 * 60_000;
+const NEW_RUN_AFTER_MS = 2 * 60 * 60_000;
+/** A warning is only typed this soon after its turn begins: a late one would mislead. */
+const WARN_WITHIN_MS = 8_000;
+/** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
+const POST_AFTER_PRESS_MS = 800;
+const TAIL = 1024 * 1024;
+
+const keyOf = (w: Who) => `${w.pirate}@${w.ocean}`.toLowerCase();
+const total = (c: Counts) => LOOTS.reduce((s, l) => s + c[l], 0);
+const NAMES: Record<Loot, string> = { eggs: "Eggs", pods: "Pods", ink: "Ink", other: "Other" };
+const clock = (t: number) => new Date(t).toTimeString().slice(0, 5);
+
+export function setupKraken(host: KrakenHost) {
+  let run: KrakenRun = { ...newRun(), ...load<Partial<KrakenRun>>("ivt_kraken", {}) };
+  if (!Array.isArray(run.entries)) run = newRun();
+  let saved: HistoryEntry | null = null; // this run's place in History, until a new one starts
+  let view: "entry" | "run" = "entry";
+  const readers = new Map<string, Reader>();
+  const turns = new Map<string, number[]>();
+  const kits = new Map<string, string>();
+  let bomb: (Bomb & { warned: number }) | null = null;
+  const keep = () => save("ivt_kraken", run);
+  const me = () => host.followed()?.pirate ?? null;
+  const own = () => { const p = me(); return p ? [p] : []; };
+  const autoPost = () => localStorage.getItem("ivt_kraken_warn") === "post";
+
+  // ---------- Reading the logs of every open game ----------
+
+  /** Reads on from where it was, in pieces if there's a lot. */
+  async function readOn(r: Reading): Promise<string[]> {
+    const lines: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const c = await invoke<{ text: string; offset: number; size: number }>("read_log", { path: r.path, offset: r.offset });
+      r.offset = c.offset;
+      if (c.text) lines.push(...splitLines(c.text));
+      if (!c.text || c.offset >= c.size) break;
+    }
+    return lines;
+  }
+  async function startAt(path: string): Promise<Reading> {
+    const { size } = await invoke<{ size: number }>("read_log", { path, offset: null });
+    return { path, offset: Math.max(0, size - TAIL) };
+  }
+
+  async function findGameLog(who: Who, games: number): Promise<string | null> {
+    const files = await invoke<{ path: string; place: string }[] | null>("find_client_logs", { extra: host.gameLogFolder() });
+    const chosen = (files ?? []).filter((f) => f.place === "chosen folder");
+    const recent = (chosen.length ? chosen : files ?? []).slice(0, Math.max(2, games + 1));
+    for (const f of recent) {
+      const tail = await invoke<string>("read_log_tail", { path: f.path, maxBytes: 2 * TAIL }).catch(() => "");
+      if (ownerFromLines(splitLines(tail)) === who.pirate) return f.path;
+    }
+    return games === 1 ? recent[0]?.path ?? null : null; // with two games open, wait until a log names its pirate
+  }
+
+  let reading = false;
+  async function read() {
+    if (reading) return;
+    if (!host.active()) { readers.clear(); return; }
+    reading = true;
+    try {
+      const followed = host.followed();
+      const games = host.open().filter((w) => w.ocean === followed?.ocean);
+      for (const k of [...readers.keys()]) if (!games.some((w) => keyOf(w) === k)) readers.delete(k);
+      const fresh: KrakenEvent[] = [], old: KrakenEvent[] = [];
+      for (const who of games) {
+        let r = readers.get(keyOf(who));
+        if (!r) readers.set(keyOf(who), r = { who, chat: null, game: null, lookAt: 0 });
+        const look = Date.now() >= r.lookAt;
+        if (look) r.lookAt = Date.now() + 15_000;
+        // Only the followed pirate's voyage ends the run: the other game's may be on another ship by then
+        const mine = (e: KrakenEvent) => e.kind !== "over" || keyOf(who) === keyOf(followed!);
+        const take = (e: KrakenEvent[], first: boolean) => (first ? old : fresh).push(...e.filter(mine));
+        try {
+          const first = !r.chat;
+          if (first && look) { const path = await host.chatLog(who); if (path) r.chat = await startAt(path); }
+          if (r.chat) take(chatEvents(await readOn(r.chat), Date.now(), who.pirate), first);
+        } catch { r.chat = null; }
+        try {
+          const first = !r.game;
+          if (first && look) {
+            const path = await findGameLog(who, games.length);
+            if (path) r.game = { ...(await startAt(path)), log: new GameLogReader(who.pirate) };
+          }
+          const g = r.game;
+          if (g) take((await readOn(g)).map((l) => g.log.read(l)).filter((e): e is KrakenEvent => e !== null), first);
+        } catch { r.game = null; } // the game was closed: its next session has another log
+      }
+      if (!host.active()) return;
+      if (catchUp(old) || fresh.length) { for (const e of fresh.sort((a, b) => a.t - b.t)) take(e, false); keep(); render(); }
+    } finally { reading = false; }
+  }
+
+  /** Lines from before Barnacle was watching: only the entry that's going on (or just ended) is worth having. */
+  function catchUp(events: KrakenEvent[]): boolean {
+    if (!events.length) return false;
+    events.sort((a, b) => a.t - b.t);
+    const lair = events.filter((e) => e.kind === "lair").at(-1);
+    if (lair) take(lair, true);
+    const recent = (t: number) => t > Date.now() - LOOK_BACK_MS;
+    const last = run.entries.at(-1);
+    const from = last && recent(last.startedAt) ? last.startedAt : events.filter((e) => e.kind === "start" && recent(e.t)).at(-1)?.t;
+    if (from !== undefined) for (const e of events) if (e.t >= from && e.kind !== "lair") take(e, true);
+    return true;
+  }
+
+  function take(e: KrakenEvent, old: boolean) {
+    if (e.kind === "turn") { turns.set(e.pirate, [...(turns.get(e.pirate) ?? []), e.t].slice(-12)); return; }
+    if (e.kind === "boat") { kits.set(e.pirate, e.code); return; }
+    if (e.kind === "over") {
+      const last = run.entries.at(-1);
+      if (last && !run.over && e.t > run.since && e.t > last.startedAt) finishRun(e.why, e.t);
+      return;
+    }
+    const before = run.entries.length;
+    if (e.t > run.since && (e.kind === "start" || (e.kind === "out" && !old))) {
+      const last = run.entries.at(-1);
+      if (last && !run.over && e.t - (last.endedAt ?? last.startedAt + ENTRY_MS) > NEW_RUN_AFTER_MS) finishRun("The last entry was over two hours ago", last.endedAt ?? last.startedAt + ENTRY_MS);
+      if (run.over) { run = newRun(run.since, run.lair); saved = null; }
+    }
+    const count = run.entries.length;
+    const changed = applyKraken(run, e, host.vessel(), old);
+    if (run.entries.length > count && (before === 0 || changed)) { bomb = null; view = "entry"; host.show("entry"); }
+    if (e.kind === "end" && changed) bomb = null;
+    if (e.kind === "sunk" && bomb && !old && e.pirate === me() && e.t > bomb.downAt) sank();
+  }
+
+  // ---------- The run's end ----------
+
+  function finishRun(why: string, at = Date.now()) {
+    const open = openEntry(run);
+    if (open) open.endedAt = Math.min(at, open.startedAt + ENTRY_MS);
+    bomb = null;
+    run.over = { at, why };
+    run.since = at;
+    const s = runSummary(run, own(), Date.now());
+    saved = { kind: "kraken", endedAt: at, minutes: s.minutes, entries: s.entries, ...s.total, bombs: s.bombs, topEggs: s.topEggs?.pirates.join(" and ") ?? null };
+    host.addHistory(saved);
+    keep();
+    render();
+  }
+
+  // ---------- Bombing ----------
+
+  function warn(text: string, afterPress = false) {
+    if (!autoPost()) return;
+    const send = async () => { $("kr-chat-status").textContent = `"${text}" ${await host.post([text], false)}`; };
+    if (afterPress) setTimeout(() => void send(), POST_AFTER_PRESS_MS); else void send();
+  }
+  function down(fromGame = false) {
+    if (fromGame && !host.active()) return;
+    const now = Date.now();
+    bomb = { ...headDown(turns.get(me() ?? "") ?? [], now), warned: 0 };
+    const entry = openEntry(run);
+    if (entry) { entry.bombs++; keep(); }
+    if (fromGame) host.show("bomb");
+    $("kr-chat-status").textContent = "";
+    renderBomb();
+    warn(BOMB_TEXT.down, true);
+  }
+  function sank() {
+    if (!bomb) return;
+    bomb = null;
+    renderBomb();
+    warn(BOMB_TEXT.sunk, true);
+  }
+
+  function renderBomb() {
+    const v = bomb && bombView(bomb, turns.get(me() ?? "") ?? [], Date.now());
+    const kit = kits.get(me() ?? "") === "powderboat";
+    const keys = host.shortcut();
+    $("kr-bomb-on").hidden = $("kr-sank").hidden = !v;
+    $("kr-bomb-hint").hidden = !!v;
+    $("kr-down").textContent = v ? "Head down again" : "Head down";
+    $("kr-bomb-note").textContent = v ? `Head down since ${clock(bomb!.downAt)}` : kit ? "You have the powder boat" : keys ? `Ready · ${keys}` : "";
+    $("kr-bomb").classList.toggle("on", !!v);
+    if (!v || !bomb) return;
+    $("kr-bomb-left").textContent = v.late ? "Head up" : mmss(v.leftMs);
+    $("kr-bomb-phase").textContent = v.late ? "The five turns are over. Press Head down again when the next keg sinks it."
+      : `left in turn ${v.turn} · ${v.synced ? "in step with the game's turns" : "timed from your press"}`;
+    for (const li of $("kr-turns").querySelectorAll("li")) {
+      const n = Number(li.dataset.turn);
+      li.className = v.late || n < v.turn ? "done" : n === v.turn ? "now" : "";
+      if (n === v.turn && !v.late) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    }
+    if ((v.turn === 3 || v.turn === 4) && !v.late && bomb.warned < v.turn) {
+      bomb.warned = v.turn;
+      if (TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
+    }
+  }
+
+  function renderChat() {
+    const auto = autoPost();
+    $("kr-post").classList.toggle("on", auto);
+    $("kr-copy").classList.toggle("on", !auto);
+    $("kr-post").setAttribute("aria-pressed", String(auto));
+    $("kr-copy").setAttribute("aria-pressed", String(!auto));
+    $("kr-chat-how").textContent = auto
+      ? "Barnacle types each of these with /vessel at its turn, only while the game or Barnacle is in front."
+      : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
+    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 3", BOMB_TEXT[3]], ["Turn 4", BOMB_TEXT[4]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
+      const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
+      b.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
+        catch { $("kr-chat-status").textContent = "Couldn't copy."; }
+      });
+      return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", { textContent: text }), b);
+    }));
+  }
+
+  // ---------- Drawing ----------
+
+  function renderClock() {
+    const now = Date.now();
+    const e = openEntry(run);
+    const n = run.entries.length;
+    $("kr-clock").classList.toggle("paused", !e);
+    $("kr-fix-open").hidden = !e || !$("kr-fix").hidden;
+    if (!e) $("kr-fix").hidden = true;
+    const last = run.entries.at(-1);
+    if (!e) {
+      $("kr-title").textContent = (!run.over && run.lair) || "Not in a lair";
+      $("kr-left").textContent = "–";
+      $("kr-phase").textContent = last?.endedAt && !run.over ? `Entry ${n} ended at ${clock(last.endedAt)}. The next one starts the clock again.` : "The clock starts by itself when your lifeboats go out.";
+      return;
+    }
+    const left = entryLeft(e, now);
+    $("kr-title").textContent = `Entry ${n}${e.lair ? ` · ${e.lair}` : ""}`;
+    $("kr-left").textContent = mmss(left);
+    $("kr-phase").textContent = !left ? "The lair is closing" : e.approx ? "about, the start wasn't seen: fix the clock below" : "left in this entry";
+  }
+
+  function lootTable(t: Tally, tags: boolean): HTMLTableRowElement[] {
+    return t.rows.filter((r) => r.own || total(r.counts)).map((r) => {
+      const name = el("td", {}, r.pirate);
+      if (r.pirate === me()) name.append(el("span", { className: "kr-tag", textContent: "you" }));
+      if (tags && kits.get(r.pirate) === "powderboat") name.append(el("span", { className: "kr-tag", textContent: "bomber" }));
+      const boat = tags ? t.own[r.pirate]?.boat ?? [] : [];
+      if (boat.length) name.append(el("span", { className: "kr-boat", textContent: `in ${r.pirate === me() ? "your" : "the"} boat: ${boat.map((l) => lootText({ eggs: 0, pods: 0, ink: 0, other: 0, [l]: 1 })).join(" and ")}` }));
+      return el("tr", {}, name, ...LOOTS.map((l) => el("td", { className: "num", textContent: String(r.counts[l]) })));
+    });
+  }
+
+  function renderMine(entry: KrakenEntry | undefined, t: Tally) {
+    const pirate = me();
+    const b: OwnBoat | undefined = pirate ? t.own[pirate] : undefined;
+    $("kr-mine").hidden = !b;
+    if (!b || !pirate) return;
+    const lost = total(b.lostSunk) + total(b.lostTime);
+    const stat = (n: number, label: string, cls = "") => el("div", { className: cls }, el("b", { textContent: String(n) }), el("span", { textContent: label }));
+    $("kr-mine-stats").replaceChildren(stat(b.picked, "picked up"), stat(b.delivered, "delivered"), stat(b.boat.length, "in your boat"), stat(lost, "lost", lost ? "kr-lost" : ""));
+    const linked = [...readers.values()].some((r) => r.who.pirate === pirate && r.game);
+    const warn = b.unsure ? `${b.unsure} ${b.unsure === 1 ? "pickup" : "pickups"} couldn't be checked, so ${b.unsure === 1 ? "it isn't" : "they aren't"} counted. Add what got home with +.`
+      : openEntry(run) && !linked ? "Barnacle hasn't found this game's own log yet, so it can't tell when your boat gets home. Fix your count by hand." : "";
+    $("kr-mine-warn").textContent = warn;
+    $("kr-mine-warn").hidden = !warn;
+    $("kr-fixes").hidden = view === "run" || !entry;
+    const mine = t.rows.find((r) => r.pirate === pirate)!.counts;
+    $("kr-steps").replaceChildren(...LOOTS.map((l) => {
+      const step = (by: number, text: string, label: string) => {
+        const x = el("button", { type: "button", textContent: text, ariaLabel: `${label} ${NAMES[l].toLowerCase()}`, disabled: by < 0 && !mine[l] });
+        x.addEventListener("click", () => {
+          if (!entry) return;
+          fixLoot(entry, pirate, l, mine[l] + by, own(), Date.now());
+          keep(); render();
+          $("kr-steps").querySelector<HTMLElement>(`[data-loot="${l}"] button:${by < 0 ? "first" : "last"}-of-type`)?.focus();
+        });
+        return x;
+      };
+      const box = el("div", { className: "kr-step" }, el("span", { textContent: NAMES[l] }), el("div", {}, step(-1, "−", "One fewer"), el("b", { textContent: String(mine[l]) }), step(1, "+", "One more")));
+      box.dataset.loot = l;
+      return box;
+    }));
+  }
+
+  function renderEntries() {
+    const open = new Set([...$("kr-entries").querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.n));
+    const now = Date.now();
+    const done = run.entries.map((e, i) => ({ e, i })).filter(({ e }) => e.endedAt !== null).reverse();
+    $("kr-entries-title").hidden = !done.length;
+    $("kr-entries").replaceChildren(...done.map(({ e, i }) => {
+      const t = tallyEntry(e, own(), now);
+      const post = el("button", { type: "button", className: "secondary small-btn", textContent: "Post to vessel", ariaLabel: `Post entry ${i + 1} to vessel` });
+      const copy = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy entry ${i + 1}` });
+      post.addEventListener("click", async () => { $("kr-status").textContent = await host.post(entryLines(run, i, own(), Date.now()), true); });
+      copy.addEventListener("click", () => void host.copy(entryLines(run, i, own(), Date.now()), `Entry ${i + 1}`));
+      const d = el("details", { open: open.has(String(i)) },
+        el("summary", {}, el("span", {}, `Entry ${i + 1} `, el("span", { className: "quiet small", textContent: `${clock(e.startedAt)} to ${clock(e.endedAt!)}` })), el("span", { className: "small", textContent: lootText(t.total, " · ", "no treasure") })),
+        el("table", { className: "grid kr-loot" }, el("tbody", {}, el("tr", {}, el("th", { textContent: "Pirate" }), ...LOOTS.map((l) => el("th", { className: "num", textContent: NAMES[l] }))), ...lootTable(t, false))),
+        el("div", { className: "row" }, post, copy));
+      d.dataset.n = String(i);
+      return el("li", {}, d);
+    }));
+  }
+
+  function renderOver() {
+    $("kr-over").hidden = !run.over;
+    $("kr-end").hidden = !run.entries.length || !!run.over;
+    if (!run.over) return;
+    const s = runSummary(run, own(), Date.now());
+    const stat = (n: number, label: string) => el("div", {}, el("b", { textContent: String(n) }), el("span", { textContent: label }));
+    $("kr-over-why").textContent = `${run.over.why}. Run of ${s.entries} ${s.entries === 1 ? "entry" : "entries"}.`;
+    $("kr-over-stats").replaceChildren(stat(s.total.eggs, "eggs"), stat(s.total.pods, "pods"), stat(s.total.ink, "ink"), stat(s.total.other, "other"));
+    const line = (k: string, v: string) => [el("dt", { textContent: k }), el("dd", { textContent: v })];
+    const best = (x: { pirates: string[]; n: number } | null) => (x ? `${x.pirates.join(", ")} (${x.n})` : "nobody");
+    const lost = [total(s.lostSunk) ? `${lootText(s.lostSunk)} (sunk)` : "", total(s.lostTime) ? `${lootText(s.lostTime)} (time ran out)` : ""].filter(Boolean).join(", ");
+    $("kr-over-list").replaceChildren(...line("Most eggs", best(s.topEggs)), ...line("Most pods", best(s.topPods)), ...line("You lost", lost || "nothing"),
+      ...(s.bombs ? line("Heads you bombed", String(s.bombs)) : []), ...line("Time in lairs", `${Math.floor(s.minutes / 60)} h ${String(s.minutes % 60).padStart(2, "0")} min`));
+  }
+
+  function renderToday() {
+    const today = new Date().toDateString();
+    const done = host.history().filter((h) => h.kind === "kraken" && new Date(h.endedAt).toDateString() === today) as Extract<HistoryEntry, { kind: "kraken" }>[];
+    const now = run.over ? null : runSummary(run, own(), Date.now());
+    const entries = done.reduce((s, h) => s + h.entries, now?.entries ?? 0);
+    const eggs = done.reduce((s, h) => s + h.eggs, now?.total.eggs ?? 0);
+    $("kr-today").hidden = !entries;
+    $("kr-today").textContent = `Today: ${entries} ${entries === 1 ? "entry" : "entries"}, ${eggs} ${eggs === 1 ? "egg" : "eggs"}`;
+  }
+
+  function render() {
+    renderClock();
+    renderBomb();
+    const now = Date.now();
+    const entry = run.entries.at(-1);
+    const n = run.entries.length;
+    const t = view === "run" ? tallyRun(run, own(), now) : entry ? tallyEntry(entry, own(), now) : null;
+    $("kr-loot-title").textContent = view === "run" ? "Whole run" : openEntry(run) || !n ? "This entry" : `Entry ${n}`;
+    $("kr-view-entry").classList.toggle("on", view === "entry");
+    $("kr-view-run").classList.toggle("on", view === "run");
+    const rows = t ? lootTable(t, !!openEntry(run)) : [];
+    $("kr-rows").replaceChildren(...rows);
+    $("kr-total").replaceChildren(...(t && rows.length ? [el("tr", {}, el("td", { textContent: "Total" }), ...LOOTS.map((l) => el("td", { className: "num", textContent: String(t.total[l]) })))] : []));
+    $("kr-empty").hidden = !!t && total(t.total) > 0;
+    const both = [...readers.values()].filter((r) => r.chat).length > 1;
+    $("kr-both").hidden = !both;
+    $("kr-single").hidden = both;
+    if (t) renderMine(entry, t); else $("kr-mine").hidden = true;
+    renderEntries();
+    renderOver();
+    renderToday();
+  }
+
+  // ---------- Buttons ----------
+
+  $("kr-down").addEventListener("click", () => down());
+  $("kr-sank").addEventListener("click", sank);
+  for (const [id, v] of [["kr-post", "post"], ["kr-copy", "copy"]] as const) $(id).addEventListener("click", () => { localStorage.setItem("ivt_kraken_warn", v); renderChat(); });
+  $("kr-view-entry").addEventListener("click", () => { view = "entry"; render(); });
+  $("kr-view-run").addEventListener("click", () => { view = "run"; render(); });
+  $("kr-fix-open").addEventListener("click", () => { $("kr-fix").hidden = false; $("kr-fix-open").hidden = true; $("kr-fix-time").focus(); });
+  const fixClock = () => {
+    const e = openEntry(run);
+    const left = parseBreakIn($<HTMLInputElement>("kr-fix-time").value);
+    $("kr-fix-error").textContent = left === null ? "Type it like the game shows it, for example 18:40." : "";
+    if (!e || left === null) return;
+    e.startedAt = Date.now() + left - ENTRY_MS;
+    delete e.approx;
+    $<HTMLInputElement>("kr-fix-time").value = "";
+    $("kr-fix").hidden = true;
+    keep(); render();
+  };
+  $("kr-fix-go").addEventListener("click", fixClock);
+  $("kr-fix-time").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") fixClock(); });
+  $("kr-totals-go").addEventListener("click", () => {
+    const entry = run.entries.at(-1), pirate = me();
+    if (!entry || !pirate) return;
+    const typed: Partial<Counts> = {};
+    for (const i of document.querySelectorAll<HTMLInputElement>("#kr-totals [data-total]")) {
+      const v = Math.floor(Number(i.value));
+      if (i.value.trim() && v >= 0 && v <= 999) typed[i.dataset.total as Loot] = v;
+    }
+    const mine = mineFromTotals(entry, pirate, typed, own(), Date.now());
+    for (const l of LOOTS) if (mine[l] !== undefined) fixLoot(entry, pirate, l, mine[l]!, own(), Date.now());
+    $("kr-mine-status").textContent = Object.keys(mine).length ? `Yours is now: ${LOOTS.filter((l) => mine[l] !== undefined).map((l) => `${NAMES[l].toLowerCase()} ${mine[l]}`).join(", ")}.` : "Type at least one total.";
+    keep(); render();
+  });
+  $("kr-end").addEventListener("click", async () => {
+    if (await host.confirm("End this kraken run? It's added to History, and the next entry starts a new run.")) finishRun("You ended it");
+  });
+  $("kr-over-undo").addEventListener("click", () => {
+    if (!run.over) return;
+    const at = run.over.at;
+    const h = saved ?? host.history().find((x) => x.kind === "kraken" && x.endedAt === at);
+    if (h) host.removeHistory(h);
+    saved = null;
+    run.over = null;
+    keep(); render();
+  });
+  $("kr-over-post").addEventListener("click", async () => { $("kr-status").textContent = await host.post(runLines(run, own(), Date.now()), true); });
+  $("kr-over-copy").addEventListener("click", () => void host.copy(runLines(run, own(), Date.now()), "Run summary"));
+  $("kr-lines-hide").addEventListener("click", () => { $("kr-lines").hidden = true; $("kr-status").textContent = ""; });
+
+  renderChat();
+  render();
+  setInterval(() => void read(), 1000);
+  setInterval(() => {
+    if (!host.active()) return;
+    if (timeOutEntry(run, Date.now())) { bomb = null; keep(); render(); return; }
+    renderClock();
+    if (bomb) renderBomb();
+  }, 500);
+  // A docked boat counts a few seconds after the log says so (kraken.ts), and games get linked: draw again when that changes something
+  let drawn = "";
+  setInterval(() => {
+    if (!host.active()) return;
+    const last = run.entries.at(-1);
+    const now = JSON.stringify([last && tallyEntry(last, own(), Date.now()), [...readers.values()].map((r) => [r.who.pirate, !!r.chat, !!r.game]), new Date().getDate()]);
+    if (now !== drawn) { drawn = now; render(); }
+  }, 1000);
+
+  return { render, down: () => down(true), inLair: () => !!openEntry(run) };
+}

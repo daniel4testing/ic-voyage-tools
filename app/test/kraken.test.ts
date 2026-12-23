@@ -1,0 +1,181 @@
+// Kraken Hunt (2.0): counted from the lines seen in two live entries on Dec 19 2026.
+import { describe, expect, it } from "vitest";
+import { ownerFromLines } from "../src/clientlog";
+import {
+  ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, headDown, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
+  parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
+} from "../src/kraken";
+
+const DAY = new Date(2026, 11, 19);
+const at = (hms: string) => { const [h, m, s] = hms.split(":").map(Number); return new Date(2026, 11, 19, h, m, s).getTime(); };
+const g = (hms: string, text: string, ms = "300") => `2026/12/19 ${hms}:${ms} INFO hn.doLog: ${text}`;
+const LATER = at("23:00:00");
+
+/** Reads chat lines and game log lines of one or more pirates into a run, as the app does. */
+function play(logs: { pirate: string; chat?: string[]; game?: string[] }[], run: KrakenRun = newRun(), ship: string | null = null): KrakenRun {
+  const events: KrakenEvent[] = logs.flatMap(({ pirate, chat = [], game = [] }) => {
+    const r = new GameLogReader(pirate);
+    return [...chatEvents(chat, LATER, pirate), ...game.map((l) => r.read(l)).filter((e): e is KrakenEvent => !!e)];
+  });
+  for (const e of events.sort((a, b) => a.t - b.t)) applyKraken(run, e, ship);
+  return run;
+}
+const row = (run: KrakenRun, pirate: string, own = ["Pengybr"], now = LATER) => tallyEntry(run.entries.at(-1)!, own, now).rows.find((r) => r.pirate === pirate)?.counts;
+
+const START = "[01:34:00] 7 lifeboats have been removed from yer hold and provided to the crew.";
+const END = ["[02:04:29] Imperial Barnacle disengaged from the battle.", "[02:04:29] Elerrina has come aboard.", "[02:04:30] A displeased kraken dips into the dark depths and disappears."];
+const trip = (from: string) => [g(from, "Skirmish did start."), g(from, "Enabling environment mod for skirmish [mod=kraken]"), g(from, "Kraken head added. [monster=12]")];
+const dock = (t: string) => g(t, "Skirmish should finish. [executing=true, sinkings=0]");
+const pick = (t: string, what = "unit of kraken's ink") => `[${t}] Ye've picked up 1 ${what}. Return to a safe zone to keep this treasure!`;
+
+describe("kraken lines", () => {
+  it("reads the chat log's", () => {
+    expect(krakenChat("7 lifeboats have been removed from yer hold and provided to the crew.", 1, "Pengybr")).toEqual({ kind: "start", t: 1, boats: 7 });
+    expect(krakenChat("1 lifeboat has been removed from yer hold and provided to the crew.", 1, "Pengybr")).toMatchObject({ kind: "start", boats: 1 });
+    expect(krakenChat("Elerrina loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle", 1, "Pengybr")).toEqual({ kind: "load", t: 1, pirate: "Elerrina", loot: "ink", n: 1, ship: "Imperial Barnacle" });
+    expect(krakenChat("Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle.", 1, "Pengybr")).toMatchObject({ loot: "eggs", ship: "Imperial Barnacle" });
+    expect(krakenChat("The booty has been divided!", 1, "Pengybr")).toMatchObject({ kind: "over" });
+    expect(krakenChat("This vessel is now Evading.", 1, "Pengybr")).toMatchObject({ kind: "over", why: "The ship is now Evading" });
+    // Chat can't fake them
+    expect(krakenChat('Elerrina says, "Bob loaded 1 egg safely aboard the X"', 1, "Pengybr")).toBeNull();
+  });
+  it("sorts the loot", () => {
+    expect(["kraken's egg", "cephalo pod", "unit of kraken's ink", "cuttle box", "tentacle locker"].map(lootOf)).toEqual(["eggs", "pods", "ink", "other", "other"]);
+  });
+  it("knows a lair by its kind of name", () => {
+    expect(lairName("the Slime-wreathed Fiend of the Yawning Abyss")).toBe("Slime-wreathed Fiend of the Yawning Abyss");
+    expect(lairName("the Immense Destroyer of Neptune's Kingdom")).toBe("Immense Destroyer of Neptune's Kingdom");
+    for (const other of ["Atlantis", "the Haunted Seas", "the Cursed Isles"]) expect(lairName(other)).toBeNull();
+  });
+  it("dates chat lines back from now, over midnight, and leaves out the session before", () => {
+    const now = new Date(2026, 11, 20, 0, 10, 0).getTime();
+    const e = chatEvents(["====== 2026/12/19 ======", "[23:55:00] 2 lifeboats have been removed from yer hold and provided to the crew.", "[00:05:00] Jo loaded 1 kraken's egg safely aboard the X"], now, "Pengybr");
+    expect(e.map((x) => new Date(x.t).getDate())).toEqual([19, 20]);
+    expect(chatEvents(["[23:55:00] 2 lifeboats have been removed from yer hold", "====== 2026/12/20 ======", "[00:05:00] hi"], now, "Pengybr")).toEqual([]);
+  });
+  it("tells whose game log it is from the boat with their name", () => {
+    expect(ownerFromLines([g("01:34:05", "Vessel change [ovid=-1, nvid=900]"), g("01:34:05", "Got vessel object [vobj=Pengybr (900, Midnight Aurora, harpoonboat)]"), g("01:34:06", "Got vessel object [vobj=Elerrina (901, Midnight Aurora, rowboat)]")])).toBe("Pengybr");
+    expect(ownerFromLines([g("01:34:05", "Vessel change [ovid=-1, nvid=6713577]"), g("01:34:05", "Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]")])).toBeNull();
+  });
+});
+
+describe("counting an entry", () => {
+  it("counts your pickup when the boat docks, and loses it when you sink", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, pick("01:40:00"), pick("01:51:49")],
+      game: [...trip("01:34:10"), dock("01:42:20"), ...trip("01:42:40"), g("01:57:02", "Starting sink animation. [vesselId=900, sinkings=1]"), g("01:57:02", "Player sinking."), g("01:57:04", "Skirmish should finish. [executing=true, sinkings=1]")] }]);
+    expect(row(run, "Pengybr")).toMatchObject({ ink: 1 });
+    expect(tallyEntry(run.entries[0], ["Pengybr"], LATER).own.Pengybr).toMatchObject({ picked: 2, delivered: 1, boat: [], lostSunk: { ink: 1 }, lostTime: { ink: 0 } });
+  });
+  it("treasure held when the lair closes is lost, though the trip ends just like a delivery", () => {
+    const logs = [{ pirate: "Pengybr", chat: [START, pick("02:04:09"), ...END], game: [...trip("01:34:10"), dock("02:04:29")] }];
+    expect(tallyEntry(play(logs).entries[0], ["Pengybr"], LATER).own.Pengybr).toMatchObject({ picked: 1, delivered: 0, lostTime: { ink: 1 } });
+    // and it isn't counted for a moment before the end line has been read
+    const early = play([{ pirate: "Pengybr", chat: [START, pick("02:04:09")], game: logs[0].game }]);
+    expect(tallyEntry(early.entries[0], ["Pengybr"], at("02:04:31")).own.Pengybr).toMatchObject({ delivered: 0, boat: ["ink"] });
+  });
+  it("another boat sinking in the same turn doesn't undo your delivery", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, pick("01:40:00", "kraken's egg")], game: [...trip("01:34:10"), g("01:42:20", "Skirmish should finish. [executing=true, sinkings=1]")] }]);
+    expect(row(run, "Pengybr")).toMatchObject({ eggs: 1 });
+  });
+  it("a boat holds one treasure and one ink", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, pick("01:40:00", "kraken's egg"), pick("01:40:20")], game: [...trip("01:34:10"), dock("01:42:20")] }]);
+    expect(row(run, "Pengybr")).toEqual({ eggs: 1, pods: 0, ink: 1, other: 0 });
+  });
+  it("without the game log, a pickup is never guessed", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, pick("01:40:00"), pick("01:50:00"), ...END] }]);
+    expect(tallyEntry(run.entries[0], ["Pengybr"], LATER).own.Pengybr).toMatchObject({ picked: 2, delivered: 0, unsure: 2, lostTime: { ink: 0 } });
+  });
+  it("two games: each load once, the missed ones filled in, and yours not twice", () => {
+    const load = (t: string, p: string) => `[${t}] ${p} loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle`;
+    const run = play([
+      { pirate: "Pengybr", chat: [START, pick("01:40:00"), load("01:41:00", "Elerrina"), load("01:50:00", "Silvestras"), ...END], game: [...trip("01:34:10"), dock("01:42:20")] },
+      { pirate: "Silvestras", chat: [START.replace("01:34:00", "01:34:01"), load("01:41:01", "Elerrina"), load("01:42:20", "Pengybr"), load("01:45:00", "Elthoron"), pick("01:48:00"), ...END], game: [...trip("01:34:10"), dock("01:50:00")] },
+    ]);
+    expect(run.entries).toHaveLength(1);
+    const t = tallyEntry(run.entries[0], ["Pengybr"], LATER);
+    expect(Object.fromEntries(t.rows.map((r) => [r.pirate, r.counts.ink]))).toEqual({ Elerrina: 1, Elthoron: 1, Pengybr: 1, Silvestras: 1 });
+  });
+  it("leaves out loads aboard another ship", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Jo loaded 1 kraken's egg safely aboard the Hot Carp"] }], newRun(), "Imperial Barnacle");
+    expect(tallyEntry(run.entries[0], ["Pengybr"], LATER).total.eggs).toBe(0);
+  });
+  it("reading the same lines again changes nothing", () => {
+    const logs = [{ pirate: "Pengybr", chat: [START, pick("01:40:00"), "[01:41:00] Jo loaded 1 kraken's egg safely aboard the X", ...END], game: [...trip("01:34:10"), dock("01:42:20")] }];
+    const once = play(logs);
+    const copy = structuredClone(once);
+    expect(play(logs, copy)).toEqual(once);
+  });
+  it("fixes by hand and from the ship totals", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Jo loaded 1 unit of kraken's ink safely aboard the X"] }]);
+    const e = run.entries[0];
+    fixLoot(e, "Pengybr", "ink", 2, ["Pengybr"], LATER);
+    expect(row(run, "Pengybr")!.ink).toBe(2);
+    expect(mineFromTotals(e, "Pengybr", { ink: 5, eggs: 0 }, ["Pengybr"], LATER)).toEqual({ ink: 4, eggs: 0 });
+    fixLoot(e, "Pengybr", "ink", -3, ["Pengybr"], LATER);
+    expect(row(run, "Pengybr")!.ink).toBe(0);
+  });
+});
+
+describe("entries and runs", () => {
+  it("starts, ends, and starts the next one", () => {
+    const run = play([{ pirate: "Pengybr", chat: ["[00:53:00] 5 lifeboats have been removed from yer hold and provided to the crew.", "[01:23:10] A displeased kraken dips into the dark depths and disappears.", START, ...END] }]);
+    expect(run.entries.map((e) => [e.startedAt, e.endedAt])).toEqual([[at("00:53:00"), at("01:23:10")], [at("01:34:00"), at("02:04:29")]]);
+  });
+  it("an entry whose start line was missed runs from the first boat trip, until the line turns up", () => {
+    const run = play([{ pirate: "Pengybr", game: trip("01:34:10") }]);
+    expect(run.entries[0]).toMatchObject({ approx: true });
+    applyKraken(run, { kind: "start", t: at("01:34:00"), boats: 1 });
+    expect(run.entries).toHaveLength(1);
+    expect(run.entries[0].approx).toBeUndefined();
+    expect(run.entries[0].startedAt).toBe(at("01:34:00"));
+  });
+  it("an entry with no end line is closed by the clock, and a late end line still counts", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START] }]);
+    expect(timeOutEntry(run, at("02:04:30"))).toBe(false);
+    expect(timeOutEntry(run, at("02:06:01"))).toBe(true);
+    expect(openEntry(run)).toBeNull();
+    expect(run.entries[0].endedAt).toBe(at("01:34:00") + ENTRY_MS);
+    applyKraken(run, { kind: "end", t: at("02:04:29") });
+    expect(run.entries[0].endedAt).toBe(at("02:04:29"));
+  });
+  it("lines from a finished run don't start it again", () => {
+    const run = newRun(at("02:10:00"));
+    play([{ pirate: "Pengybr", chat: [START, ...END], game: trip("01:34:10") }], run);
+    expect(run.entries).toEqual([]);
+  });
+  it("sums a run up in lines the app may type", () => {
+    const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Elerrina loaded 1 kraken's egg safely aboard the X", "[01:43:00] Elerrina loaded 1 kraken's egg safely aboard the X", "[01:44:00] Jo loaded 1 cephalo pod safely aboard the X", ...END] }]);
+    expect(runLines(run, ["Pengybr"], LATER)).toEqual(["Kraken run, 1 entry: 2 eggs, 1 pod, most eggs: Elerrina with 2, most pods: Jo with 1"]);
+    expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: Elerrina 2 eggs, Jo 1 pod"]);
+    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ entries: 1, minutes: 30, topEggs: { pirates: ["Elerrina"], n: 2 } });
+    expect(tallyRun(run, ["Pengybr"], LATER).total).toEqual({ eggs: 2, pods: 1, ink: 0, other: 0 });
+    expect(runLines(newRun(), [], LATER)).toEqual(["Kraken run, 0 entries: no treasure"]);
+  });
+  it("reads the game's counter", () => {
+    expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);
+    expect([parseBreakIn("30:01"), parseBreakIn("5:75"), parseBreakIn("soon")]).toEqual([null, null, null]);
+  });
+});
+
+describe("the bombing count", () => {
+  const T = DAY.getTime();
+  const s = (n: number) => T + n * 1000;
+  it("follows the game's turns", () => {
+    const turns = [s(0)];
+    const b = headDown(turns, s(6)); // pressed 6 s after the turn that sank the head
+    expect(bombView(b, turns, s(8))).toMatchObject({ turn: 1, leftMs: 12_000, synced: true });
+    expect(bombView(b, turns, s(21))).toMatchObject({ turn: 1, leftMs: 0 }); // the next turn's line is a moment late
+    turns.push(s(20.2));
+    expect(bombView(b, turns, s(22))).toMatchObject({ turn: 2, leftMs: 18_200 });
+    turns.push(s(40.2), s(60.2), s(80.2));
+    expect(bombView(b, turns, s(81))).toMatchObject({ turn: 5, late: false });
+    turns.push(s(100.2));
+    expect(bombView(b, turns, s(101))).toMatchObject({ turn: 5, late: true, leftMs: 0 });
+  });
+  it("without the game log, runs from the press", () => {
+    const b = headDown([], s(5));
+    expect(bombView(b, [], s(10))).toMatchObject({ turn: 1, leftMs: 15_000, synced: false });
+    expect(bombView(b, [], s(50))).toMatchObject({ turn: 3, leftMs: 15_000 });
+    expect(bombView(b, [], s(106))).toMatchObject({ late: true });
+  });
+});

@@ -480,11 +480,11 @@ impl GameCommand {
     }
 }
 
-/// Short messages of plain characters only (used for the damage report).
+/// Short messages of plain characters only (the damage report, greedy counts, kraken warnings and so on).
 fn is_safe_message(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 120
-        && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%".contains(c))
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%!".contains(c))
 }
 
 /// Types a chat command and Enter into the Puzzle Pirates client.
