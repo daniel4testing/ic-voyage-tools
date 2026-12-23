@@ -1,5 +1,8 @@
 // Turns chat log lines into the events the app cares about.
 // Lines look like: "[15:17:04] Sicksf has come aboard."
+import type { Boxes } from "./run-details";
+
+export type ChestKind = "atlantean" | "kraken" | "cursed" | "haunted" | "lavish";
 
 export type LogEvent =
   | { kind: "applied"; pirate: string; time: string }
@@ -11,7 +14,7 @@ export type LogEvent =
   | { kind: "melee"; enemy: string; grappler: string; time: string }
   | { kind: "greedy"; pirate: string; target: string; time: string }
   | { kind: "plundered"; amount: number; time: string }
-  | { kind: "initialCut"; time: string }
+  | { kind: "initialCut"; time: string; amount?: number }
   | { kind: "reclaimed"; time: string }
   | { kind: "disengaged"; time: string }
   | { kind: "sunk"; time: string }
@@ -25,11 +28,16 @@ export type LogEvent =
   | { kind: "ferry"; time: string }
   | { kind: "jobAccepted"; crew: string; time: string }
   | { kind: "jobTaken"; pirate: string; crew: string; time: string }
-  | { kind: "huntStart"; time: string }
+  | { kind: "huntStart"; time: string; place?: string }
   | { kind: "treasure"; amount: number; time: string }
   | { kind: "peteStart"; time: string }
   | { kind: "peteEnd"; time: string }
-  | { kind: "segmentEnd"; time: string }
+  | { kind: "segmentEnd"; time: string; took?: Partial<Boxes> } // the Atlantis boxes the mercenaries took
+  // Only for the saved run details (run-details.ts)
+  | { kind: "divisionCut"; amount: number; time: string }
+  | { kind: "chestsOpened"; opened: number; items: number; poe: number; aside: number; time: string }
+  | { kind: "chestPoe"; from: ChestKind; amount: number; time: string }
+  | { kind: "boxesAboard"; boxes: Partial<Boxes> | null; time: string } // null: another hunt's boxes
   | { kind: "stationLeft"; pirate: string; station: string; time: string }
   | { kind: "tell"; pirate: string; text: string; time: string }
   | { kind: "chat"; channel: ChatChannel; pirate: string; text: string; time: string }
@@ -62,6 +70,17 @@ const CHANNEL_BY_TEXT: Record<string, ChatChannel> = {
 const CHANNEL_RE = Object.keys(CHANNEL_BY_TEXT).sort((a, b) => b.length - a.length).join("|");
 const LINE = /^\[(\d{2}:\d{2}:\d{2})\] (.*)$/;
 
+const number = (s: string) => Number(s.replace(/,/g, ""));
+/** "2 Sunken box", "3 sunken boxes and 1 ancient locker": how many of each Atlantis box, or null if there are none. */
+function atlantisBoxes(text: string): Partial<Boxes> | null {
+  const out: Partial<Boxes> = {};
+  for (const [, n, kind] of text.matchAll(/\b([\d,]+) (sunken|ancient|antediluvian) (?:box|locker|chest)/gi)) {
+    const k = kind.toLowerCase() as keyof Boxes;
+    out[k] = (out[k] ?? 0) + number(n);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 type Rule = [RegExp, (m: RegExpExecArray, time: string) => LogEvent];
 
 const rules: Rule[] = [
@@ -79,7 +98,7 @@ const rules: Rule[] = [
 
   [/^This vessel is now Pillaging\b/, (_m, time) => ({ kind: "pillageStart", time })],
   // Sea monster hunts are "Exploring the …" voyages.
-  [/^This vessel is now Exploring\b/, (_m, time) => ({ kind: "huntStart", time })],
+  [/^This vessel is now Exploring\b(?: (.+)\.$)?/, (m, time) => ({ kind: "huntStart", time, ...(m[1] ? { place: m[1] } : {}) })],
   // Any other voyage ("This vessel is now Evading."): a hunt in progress is over.
   [/^This vessel is now ([A-Z][A-Za-z ,'-]{1,60})\.$/, (m, time) => ({ kind: "voyageChange", voyage: m[1], time })],
   [/^Ye received ([\d,]+) pieces of eight from treasure recently hauled aboard!$/, (m, time) => ({ kind: "treasure", amount: Number(m[1].replace(/,/g, "")), time })],
@@ -88,7 +107,7 @@ const rules: Rule[] = [
   [/^Manifest checked\.$/, (_m, time) => ({ kind: "peteEnd", time })],
   // Also written at a segment end, when the ship has mercenaries (and a segment with no treasure has
   // no "Ye received" line).
-  [/^The mercenaries have taken .+ as their share last round\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
+  [/^The mercenaries have taken (.+) as their share last round\.$/, (m, time) => { const took = atlantisBoxes(m[1]); return { kind: "segmentEnd", time, ...(took ? { took } : {}) }; }],
   [/^Yer mercenaries contributed [\d,]+ PoE towards restocking\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
   // "Gravee abandoned a Gunning station." Logged for everyone aboard, including pirates who were
   // aboard before you (who never get a "has come aboard" line).
@@ -99,7 +118,13 @@ const rules: Rule[] = [
   [/^You (have been intercepted by|intercepted) the (.+?) '(.+)'!$/, (m, time) => ({ kind: "battleStart", shipType: m[2], enemy: m[3], time, attacked: m[1] !== "intercepted" })],
   [/^(.+) has grappled (.+)\. A melee breaks out between the crews!$/, (m, time) => ({ kind: "melee", grappler: m[1], enemy: m[2], time })],
   [/^The victors plundered ([\d,]+) pieces of eight.* from the defeated vessel\.$/, (m, time) => ({ kind: "plundered", amount: Number(m[1].replace(/,/g, "")), time })],
-  [/^Ye received [\d,]+ pieces of eight as your initial cut of the booty!$/, (_m, time) => ({ kind: "initialCut", time })],
+  [/^Ye received ([\d,]+) pieces of eight as your initial cut of the booty!$/, (m, time) => ({ kind: "initialCut", time, amount: number(m[1]) })],
+  [/^(?:You|Ye) received ([\d,]+) pieces of eight as your cut of the booty!$/, (m, time) => ({ kind: "divisionCut", amount: number(m[1]), time })],
+  [/^The crew opens ([\d,]+) chests? and finds ([\d,]+) items? and ([\d,]+) pieces of eight\.\s+(No|[\d,]+) chests? (?:is|are) set aside for the vessel owner\.$/, (m, time) =>
+    ({ kind: "chestsOpened", opened: number(m[1]), items: number(m[2]), poe: number(m[3]), aside: m[4] === "No" ? 0 : number(m[4]), time })],
+  [/^Ye received ([\d,]+) pieces of eight from (Atlantean|kraken|cursed|haunted|lavish) (?:chests|lockers)!$/i, (m, time) => ({ kind: "chestPoe", amount: number(m[1]), from: m[2].toLowerCase() as ChestKind, time })],
+  // Won from a citadel (Atlantis); the other hunts have the same line with their own boxes
+  [/^Ye have taken aboard (.+)!$/, (m, time) => ({ kind: "boxesAboard", boxes: atlantisBoxes(m[1]), time })],
   [/^The victors reclaim .+ that had been stolen during the fight\.$/, (_m, time) => ({ kind: "reclaimed", time })],
   [/^.+ disengaged from the battle\.$/, (_m, time) => ({ kind: "disengaged", time })],
   [/^The ship has been sunk!$/, (_m, time) => ({ kind: "sunk", time })],
