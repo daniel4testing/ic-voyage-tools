@@ -1,6 +1,9 @@
 # Sea monster hunts (SMH mode)
 
-Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for the **Hunt** tab, and greedy features are off, since hunts have no greedies.
+Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
+
+- **Atlantis**: the segment timer and gunner pay, for hunts played in segments.
+- **Kraken**: the entry clock, who brought what, and the bombing timer, for kraken lairs. It's described [further down](#kraken-hunt).
 
 ## The segment timer
 
@@ -52,3 +55,49 @@ The hunt ends by itself, and goes to History, when:
 Leaving the ship only **pauses** the hunt: the clock stops, no segments end and nobody is paid while you're away. Come back aboard and sync the counter again to carry on.
 
 When a hunt ends, a card at the top says why and what was saved. **Undo** (for 10 minutes) puts the hunt back and takes it out of History, in case it ended when it shouldn't have. **End this hunt** ends it yourself.
+
+## Kraken hunt
+
+The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboats go out. When SMH mode starts on a voyage to a lair, it opens on this tab.
+
+### The entry clock
+
+An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
+
+### Who brought what
+
+The table counts eggs, pods, ink and other treasure (cuttle boxes, chests and tentacle lockers) for each pirate, as it reaches the ship. **Entry** shows this entry, **Whole run** adds up every entry since the run began.
+
+With two games open on the same ocean, Barnacle reads both and counts each load once. With one, a load in the same second your own boat docks or sinks can be missed, because the game doesn't write it down. Compare with the ship totals in the game's left panel now and then.
+
+### Your own loot
+
+The game never says when you load treasure yourself. Barnacle counts what you pick up, and checks what your boat did next: back at the ship, it's **delivered**; if you sink, or the lair closes while you're still out, it's **lost**.
+
+If a number is wrong, use **−** and **+**. Or open **Work mine out from the ship totals** and type the totals from the game's left panel: yours becomes the ship's total less what everyone else brought.
+
+### Bombing
+
+The count starts by itself when a keg sinks the head, because the game's own log says so. Barnacle counts the five turns until the head is back, in step with the game's own turns:
+
+| Turn | What happens |
+|---|---|
+| 1 and 2 | Safe: no tentacles |
+| 3 | Tentacles come back |
+| 4 | Guard tentacles come back: get out of the zone |
+| 5 | The head rises, and its wave sinks boats nearby |
+
+A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
+
+The count starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
+
+Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
+
+- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
+- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+
+### The run summary
+
+The run ends when the booty is divided, the ship changes voyage, or you take a ferry, or when you click **End this run**. The summary shows the run's treasure, who brought the most eggs and pods, what you lost and the time spent in lairs. **Post to vessel** and **Copy** give it in one line, and it's saved to History. If the run ended too early, click **Carry on this run**.
+
+Each entry that's over is listed under **Entries this run**: open one for its own table, with **Post to vessel** and **Copy**.

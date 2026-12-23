@@ -41,6 +41,10 @@ ICONS = {
              "oeeeekkeeeeo", ".oeeekkeeeo.", ".oeeekkeeeo.", "..oeekkeeo..", "...ooeeoo...", ".....oo....."],
  'bell': [".....yy.....", "....yyyy....", "...yyyyyy...", "...yyyyyy...", "...yyyyyy...", "..yyyyyyyy..",
           ".yyyyyyyyyy.", ".oooooooooo.", ".....oo.....", "............", "............", "............"],
+ 'kraken': ["........tt..", ".......tppt.", "......tpt...", ".....tpt....", "....tpt.....", "...tppt.....",
+            "..tpptt.....", ".tpt.tt.....", "tpt.........", "tt..........", "............", "............"],
+ 'keg': ["......y.....", ".....k......", "...bbkbbb...", "..boooooob..", "..kkkkkkkk..", "..boooooob..",
+         "..boooooob..", "..kkkkkkkk..", "..boooooob..", "...bbbbbb...", "............", "............"],
  # lighter than the shot icon, so it shows on the dark background behind headings
  'ball': ["............", "....mmmm....", "...mlllsm...", "..mlwwllsm..", "..mlwlllsm..", "..mllllssm..",
           "..msllsssm..", "...mssssm...", "....mmmm....", "............", "............", "............"],

@@ -1,0 +1,227 @@
+// Kraken Hunt (1.8): the entry clock, who brought what, your own boat, two games at once, bombing, and the run summary.
+import { expect, test, type Page } from "@playwright/test";
+import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+
+const SILV = "Puzzle Pirates - Silvestras on the Emerald ocean";
+const CHAT = "C:\\logs\\Pengybr_emerald_x", CHAT2 = "C:\\logs\\Silvestras_emerald_x";
+const GAME = "C:\\pp\\yohoho_1000.log", GAME2 = "C:\\pp\\yohoho_2000.log";
+const settings = { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_log_path: CHAT, ivt_checklist_hidden: "1", ivt_mode: "smh" };
+const boat = (p: string, id: number, kind = "rowboat") => `2026/12/19 20:00:00:000 INFO hn.doLog: Vessel change [ovid=-1, nvid=${id}]\n2026/12/19 20:00:00:001 INFO hn.doLog: Got vessel object [vobj=${p} (${id}, Midnight Aurora, ${kind})]\n`;
+const one = { windows: [PENGYBR], files: { [CHAT]: "[19:59:00] Going aboard the Imperial Barnacle...\n", [GAME]: boat("Pengybr", 900) }, clientLogs: [GAME], settings };
+
+/** Writes lines to the logs, stamped with the page's clock. */
+const say = async (page: Page, path: string, ...lines: string[]) => {
+  const t = await page.evaluate(() => new Date().toTimeString().slice(0, 8));
+  await append(page, path, lines.map((l) => `[${t}] ${l}\n`).join(""));
+};
+const log = async (page: Page, path: string, ...lines: string[]) => {
+  const t = await page.evaluate(() => { const d = new Date(), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${d.toTimeString().slice(0, 8)}:500`; });
+  await append(page, path, lines.map((l) => `${t} INFO hn.doLog: ${l}\n`).join(""));
+};
+const OUT = ["Skirmish did start.", "Enabling environment mod for skirmish [mod=kraken]"];
+const DOCK = "Skirmish should finish. [executing=true, sinkings=0]";
+const START = "3 lifeboats have been removed from yer hold and provided to the crew.";
+const PICK = (what: string) => `Ye've picked up 1 ${what}. Return to a safe zone to keep this treasure!`;
+const row = (page: Page, name: string) => page.locator("#kr-rows tr", { hasText: name }).locator("td.num");
+
+async function openKraken(page: Page, world: Parameters<typeof fakeNative>[1]) {
+  await page.clock.install({ time: new Date(2026, 11, 19, 20, 0, 5) });
+  await fakeNative(page, world);
+  await page.goto("/");
+  await page.clock.runFor(4_000);
+  await page.click('.tabs [data-tab="kraken"]');
+}
+
+test("an entry from start to finish: the clock, the table, your own boat", async ({ page }) => {
+  await openKraken(page, one);
+  await expect(page.locator("#kr-title")).toHaveText("Not in a lair");
+  await say(page, CHAT, "This vessel is now Exploring the Ink-spewing Fiend of the Salty Abyss.");
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-title")).toHaveText("Entry 1 · Ink-spewing Fiend of the Salty Abyss");
+  await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
+
+  await say(page, CHAT, "Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle", PICK("unit of kraken's ink"));
+  await page.clock.runFor(2_000);
+  await expect(row(page, "Elerrina")).toHaveText(["1", "0", "0", "0"]);
+  await expect(page.locator("#kr-rows tr", { hasText: "Pengybr" })).toContainText("in your boat: 1 ink");
+  await expect(row(page, "Pengybr")).toHaveText(["0", "0", "0", "0"]);
+
+  // The boat docks: it counts once it's sure the whole entry hasn't ended
+  await log(page, GAME, DOCK);
+  await page.clock.runFor(8_000);
+  await expect(row(page, "Pengybr")).toHaveText(["0", "0", "1", "0"]);
+  await expect(page.locator("#kr-mine-stats")).toHaveText("1picked up1delivered0in your boat0lost");
+
+  // Out again, sunk with an egg aboard
+  await log(page, GAME, ...OUT);
+  await say(page, CHAT, PICK("kraken's egg"));
+  await page.clock.runFor(20_000);
+  await log(page, GAME, "Player sinking.", "Skirmish should finish. [executing=true, sinkings=1]");
+  await page.clock.runFor(8_000);
+  await expect(page.locator("#kr-mine-stats")).toHaveText("2picked up1delivered0in your boat1lost");
+
+  // Fix by hand, and from the ship totals
+  await page.click('#kr-steps [data-loot="pods"] button[aria-label="One more pods"]');
+  await expect(row(page, "Pengybr")).toHaveText(["0", "1", "1", "0"]);
+  await page.click("#kr-totals summary");
+  await page.fill('#kr-totals [data-total="eggs"]', "3");
+  await page.click("#kr-totals-go");
+  await expect(row(page, "Pengybr")).toHaveText(["2", "1", "1", "0"]);
+
+  // The lair closes, then the voyage ends: summary, History, and the way back
+  await say(page, CHAT, "Imperial Barnacle disengaged from the battle.", "A displeased kraken dips into the dark depths and disappears.");
+  await page.clock.runFor(8_000);
+  await expect(page.locator("#kr-entries li")).toContainText("3 eggs · 1 pod · 1 ink");
+  await say(page, CHAT, "This vessel is now Evading.");
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-over-why")).toHaveText("The ship is now Evading. Run of 1 entry.");
+  await expect(page.locator("#kr-over-list")).toContainText("Pengybr (2)");
+  await expect(page.locator("#kr-over-list")).toContainText("1 egg (sunk)");
+  await expect(page.locator("#kr-today")).toHaveText("Today: 1 entry, 3 eggs");
+  await page.click("#kr-over-post");
+  await page.clock.runFor(500);
+  expect((await calls(page, "game_command")).map((c: any) => c.command.text)).toEqual(["Kraken run, 1 entry: 3 eggs, 1 pod, 1 ink, most eggs: Pengybr with 2, most pods: Pengybr with 1"]);
+  const kinds = () => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_history:pengybr@emerald") ?? "[]").map((h: any) => h.kind));
+  expect(await kinds()).toEqual(["kraken"]);
+  await page.click("#kr-over-undo");
+  await expect(page.locator("#kr-over")).toBeHidden();
+  expect(await kinds()).toEqual([]);
+});
+
+test("opened in the middle of an entry, and restarted: it catches up and counts nothing twice", async ({ page }) => {
+  await openKraken(page, { ...one, files: { ...one.files,
+    [CHAT]: `====== 2026/12/19 ======\n[19:50:00] ${START}\n[19:52:00] Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle\n[19:58:00] ${PICK("unit of kraken's ink")}\n`,
+    [GAME]: `${boat("Pengybr", 900)}2026/12/19 19:50:05:000 INFO hn.doLog: Enabling environment mod for skirmish [mod=kraken]\n2026/12/19 19:59:00:000 INFO hn.doLog: ${DOCK}\n` } });
+  for (const again of [false, true]) {
+    if (again) { await page.reload(); await page.clock.runFor(4_000); await page.click('.tabs [data-tab="kraken"]'); }
+    await expect(page.locator("#kr-left")).toHaveText(/^19:[45]\d$/);
+    await expect(row(page, "Elerrina")).toHaveText(["1", "0", "0", "0"]);
+    await expect(row(page, "Pengybr")).toHaveText(["0", "0", "1", "0"]);
+    await expect(page.locator("#kr-total .num")).toHaveText(["1", "0", "1", "0"]);
+  }
+});
+
+test("two games open: both logs count, each load once", async ({ page }) => {
+  await openKraken(page, { ...one, windows: [PENGYBR, SILV], clientLogs: [GAME, GAME2],
+    files: { ...one.files, [CHAT2]: "[19:59:00] Going aboard the Imperial Barnacle...\n", [GAME2]: boat("Silvestras", 901) } });
+  await expect(page.locator("#kr-both")).toBeVisible();
+  await say(page, CHAT, START); await say(page, CHAT2, START);
+  await log(page, GAME, ...OUT); await log(page, GAME2, ...OUT);
+  await page.clock.runFor(3_000);
+  const load = (p: string) => `${p} loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle`;
+  await say(page, CHAT, load("Elerrina"), PICK("unit of kraken's ink")); await say(page, CHAT2, load("Elerrina"));
+  await page.clock.runFor(20_000);
+  await log(page, GAME, DOCK); await say(page, CHAT2, load("Pengybr"), load("Elthoron")); // Pengybr's game missed Elthoron's
+  await page.clock.runFor(8_000);
+  await expect(page.locator("#kr-title")).toHaveText("Entry 1");
+  await expect(page.locator("#kr-total .num")).toHaveText(["0", "0", "3", "0"]);
+  for (const p of ["Elerrina", "Elthoron", "Pengybr"]) await expect(row(page, p)).toHaveText(["0", "0", "1", "0"]);
+});
+
+test("bombing: copied by hand unless you choose otherwise, then typed at its turn; sinking stops it", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(2_000);
+  const turn = () => log(page, GAME, "Executing skirmish hands...");
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  await turn(); await page.clock.runFor(5_000);
+  await page.click("#kr-down");
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 1");
+  await expect(page.locator("#kr-bomb-phase")).toHaveText("left in turn 1 · in step with the game's turns");
+  await page.clock.runFor(15_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(3_000);
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 3");
+  expect(await typed()).toEqual([]);
+  await page.click("#kr-chat summary");
+  await page.click("#kr-msgs li:nth-child(3) button");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Out of zone!");
+
+  await page.click("#kr-post");
+  await page.click("#kr-down"); // again
+  await page.clock.runFor(1_500);
+  expect(await typed()).toEqual(["Kraken down! Tentacles back in 2 turns."]);
+  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
+  expect((await typed()).slice(1)).toEqual(["Tentacles are back. Head up in 2 turns.", "Out of zone!"]);
+  await log(page, GAME, "Player sinking.");
+  await page.clock.runFor(3_000);
+  expect((await typed()).at(-1)).toBe("Bomber sunk! No bombing for now.");
+  await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
+test("the clock can be fixed, and the tab opens by itself from Atlantis only", async ({ page }) => {
+  await openKraken(page, one);
+  await page.click('.tabs [data-tab="crew"]');
+  await say(page, CHAT, START); await page.clock.runFor(2_000);
+  await expect(page.locator('.tabs [data-tab="crew"]')).toHaveAttribute("aria-selected", "true");
+  await page.click('.tabs [data-tab="kraken"]');
+  await page.click("#kr-fix-open");
+  await page.fill("#kr-fix-time", "18:40");
+  await page.click("#kr-fix-go");
+  await expect(page.locator("#kr-left")).toHaveText("18:40");
+  // No end line: the entry closes by itself; the next one opens the tab from Atlantis
+  await page.clock.runFor(21 * 60_000);
+  await expect(page.locator("#kr-phase")).toContainText("Entry 1 ended at");
+  await page.click('.tabs [data-tab="hunt"]');
+  await say(page, CHAT, START); await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-title")).toHaveText("Entry 2");
+  await expect(page.locator("#tab-kraken")).toBeVisible();
+});
+
+test("bombing starts by itself from the game log; only the bomber's warnings are typed", async ({ page }) => {
+  await openKraken(page, { ...one, files: { ...one.files, [GAME]: boat("Pengybr", 900, "powderboat") } });
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  const turn = () => log(page, GAME, "Executing skirmish hands...");
+  const fiveTurns = async () => {
+    await turn(); await page.clock.runFor(7_000);
+    await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(2_000);
+    await expect(page.locator("#kr-turns .now")).toContainText("Turn 1");
+    await expect(page.locator("#kr-bomb-phase")).toHaveText("left in turn 1 · in step with the game's turns");
+    await page.clock.runFor(11_000);
+    for (let i = 0; i < 4; i++) { await turn(); await page.clock.runFor(20_000); }
+    await turn(); await log(page, GAME, "Kraken head surfacing."); await page.clock.runFor(2_000);
+    await expect(page.locator("#kr-bomb-left")).toHaveText("Head up");
+  };
+  await page.click("#kr-chat summary"); await page.click("#kr-post");
+  await log(page, GAME, ...OUT); await page.clock.runFor(2_000); // with swabbies: no lifeboats line
+  await expect(page.locator("#kr-title")).toHaveText("Entry 1");
+  await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
+  await fiveTurns();
+  const said = ["Kraken down! Tentacles back in 2 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
+  expect(await typed()).toEqual(said);
+  // Pressed as well, a moment before the log says so: still one count and one warning
+  await page.clock.runFor(18_000);
+  await turn(); await page.clock.runFor(5_000);
+  await page.click("#kr-down"); await page.clock.runFor(1_500);
+  await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(3_000);
+  expect(await typed()).toEqual([...said, said[0]]);
+  // Sunk, and out again in a plain rowboat: the next head is someone else's, so it's counted but nothing is typed
+  await log(page, GAME, "Player sinking."); await page.clock.runFor(3_000);
+  await append(page, GAME, boat("Pengybr", 901)); await log(page, GAME, ...OUT); await page.clock.runFor(2_000);
+  const before = await typed();
+  expect(before.at(-1)).toBe("Bomber sunk! No bombing for now.");
+  await fiveTurns();
+  expect(await typed()).toEqual(before);
+  await page.click("#kr-end"); await page.clock.runFor(1_000);
+  await expect(page.locator("#kr-over-list")).toContainText("Heads you bombed2");
+});
+
+test("a keg while the head is down: the count starts over, or it says the head is still down", async ({ page }) => {
+  await openKraken(page, { ...one, files: { ...one.files, [GAME]: boat("Pengybr", 900, "powderboat") } });
+  const turn = () => log(page, GAME, "Executing skirmish hands...");
+  await log(page, GAME, ...OUT, "Executing skirmish hands..."); await page.clock.runFor(6_000);
+  await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(14_000);
+  for (let i = 0; i < 3; i++) { await turn(); await page.clock.runFor(20_000); }
+  await turn(); await page.clock.runFor(5_000);
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 5");
+  await log(page, GAME, ...[1, 2, 3, 4, 5, 6].map((n) => `Starting sink animation. [vesselId=${n}, sinkings=${n}]`));
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-turns .now")).toContainText("Turn 1");
+  await page.clock.runFor(13_000);
+  for (let i = 0; i < 4; i++) { await turn(); await page.clock.runFor(20_000); }
+  await turn(); await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-bomb-left")).toHaveText("Still down");
+  await log(page, GAME, "Kraken head surfacing."); await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-bomb-left")).toHaveText("Head up");
+});

@@ -20,6 +20,7 @@ export interface LogVessel { id: number; name: string; ship: string }
 
 // "2026/12/09 18:42:44:789 INFO hn.doLog: Skirmish did start."  (older lines have no "xx.doLog:")
 const LINE = /^\d{4}\/\d{2}\/\d{2} (\d{2}:\d{2}:\d{2}):\d{3} [A-Z]+ (?:[A-Za-z]+\.doLog: )?(.*?)\r?$/;
+const PIRATE = /^[A-Z][a-z]+(?:-(?:East|West))?$/;
 const GAME = /^Entering game (?:[a-z]+\.)*([A-Za-z]+)Object:\d+\((.*)\):\d+\.$/;
 
 export function parseClientLine(line: string): ClientEvent | null {
@@ -86,13 +87,17 @@ export function clientStateFromLines(lines: string[]): ClientState {
 
 /**
  * Whose client log is this? Duty puzzles (gunnery, sailing, navigation…) list only the pirate
- * playing them, so a one-name puzzle line names the log's owner. Returns the latest one found.
+ * playing them, so a one-name puzzle line names the log's owner. So does the boat you're put in at a
+ * kraken lair, which carries your name. Returns the latest one found.
  */
 export function ownerFromLines(lines: string[]): string | null {
   let owner: string | null = null;
+  let vessel = -1;
   for (const l of lines) {
     const e = parseClientLine(l);
-    if (e?.kind === "puzzleStart" && e.players.length === 1 && /^[A-Z][a-z]+(?:-(?:East|West))?$/.test(e.players[0])) owner = e.players[0];
+    if (e?.kind === "vesselChange") vessel = e.to;
+    if (e?.kind === "vesselObject" && e.id === vessel && /^[a-z]+boat(?:_|$)/.test(e.code) && PIRATE.test(e.name)) owner = e.name;
+    if (e?.kind === "puzzleStart" && e.players.length === 1 && PIRATE.test(e.players[0])) owner = e.players[0];
   }
   return owner;
 }

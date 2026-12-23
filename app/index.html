@@ -26,7 +26,8 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="warnings" aria-selected="true">Warnings<span id="badge" class="badge" hidden></span></button>
     <button role="tab" data-tab="pillage">Pillage</button>
-    <button role="tab" data-tab="hunt" hidden>Hunt</button>
+    <button role="tab" data-tab="hunt" hidden>Atlantis</button>
+    <button role="tab" data-tab="kraken" hidden>Kraken</button>
     <button role="tab" data-tab="damage">Damage</button>
     <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
@@ -292,7 +293,7 @@
       </div>
     </section>
 
-    <!-- Hunt (SMH mode) -->
+    <!-- Atlantis (SMH mode): the segment clock and gunner pay, for hunts in segments -->
     <section id="tab-hunt" class="tab" hidden>
       <div id="hunt-over" class="panel small hunt-over" hidden role="status">
         <p id="hunt-over-text"></p>
@@ -359,6 +360,90 @@
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
+    </section>
+
+    <!-- Kraken (SMH mode, 1.8): entry clock, who brought what, bombing timer, run summary (krakentab.ts) -->
+    <section id="tab-kraken" class="tab" hidden>
+      <section id="kr-over" class="panel paycard" hidden>
+        <div class="head-q"><h1 data-icon="chest">Kraken run summary</h1><button class="qhelp" data-help="smh#the-run-summary" aria-label="Help: the run summary" title="How does this work?"></button></div>
+        <p id="kr-over-why" class="small"></p>
+        <div id="kr-over-stats" class="stats"></div>
+        <dl id="kr-over-list" class="summary-list"></dl>
+        <div class="row"><button id="kr-over-post" class="secondary small-btn" type="button">Post to vessel</button><button id="kr-over-copy" class="secondary small-btn" type="button">Copy</button><button id="kr-over-undo" class="link" type="button">Carry on this run</button></div>
+        <p class="quiet small">Saved to History (in Pillage mode, on the Pillage tab).</p>
+      </section>
+
+      <div id="kr-clock" class="hunt-clock">
+        <p class="hunt-seg" id="kr-title" data-icon="kraken">Not in a lair</p>
+        <p class="hunt-left" id="kr-left">–</p>
+        <p class="hunt-phase quiet" id="kr-phase">The clock starts by itself when your lifeboats go out.</p>
+        <button id="kr-fix-open" class="link small" type="button" hidden>Fix the clock</button>
+        <div id="kr-fix" class="row kr-fix" hidden>
+          <label for="kr-fix-time">The game's "Break in"</label>
+          <input id="kr-fix-time" type="text" inputmode="numeric" placeholder="18:40" maxlength="5" autocomplete="off" spellcheck="false">
+          <button id="kr-fix-go" class="primary small-btn" type="button">Set</button>
+        </div>
+        <p id="kr-fix-error" class="hint warn"></p>
+      </div>
+
+      <section id="kr-bomb" class="panel kr-bomb">
+        <div class="head-q"><h1 data-icon="keg">Bombing</h1><button class="qhelp" data-help="smh#bombing" aria-label="Help: the bombing timer" title="How does this work?"></button><span id="kr-bomb-note" class="quiet small kr-right"></span></div>
+        <div id="kr-bomb-on" hidden>
+          <p id="kr-bomb-left" class="hunt-left" role="timer"></p>
+          <p id="kr-bomb-phase" class="quiet small"></p>
+          <ol id="kr-turns" class="kr-turns">
+            <li data-turn="1"><b>Turn 1</b><span>Safe: no tentacles</span></li>
+            <li data-turn="2"><b>Turn 2</b><span>Safe: no tentacles</span></li>
+            <li data-turn="3"><b>Turn 3</b><span>Tentacles come back</span></li>
+            <li data-turn="4"><b>Turn 4</b><span>Guard tentacles back: out of zone!</span></li>
+            <li data-turn="5"><b>Turn 5</b><span>Head rises: its wave sinks boats nearby</span></li>
+          </ol>
+        </div>
+        <div class="kr-bomb-btns"><button id="kr-down" class="primary" type="button">Head down</button><button id="kr-sank" class="secondary danger" type="button" hidden>I sank</button></div>
+        <p id="kr-bomb-hint" class="small">Starts by itself when a keg sinks the head. Barnacle counts the 5 turns and has a warning ready for the ship at each step. If it doesn't start, press Head down.</p>
+        <details id="kr-chat" class="kr-chat"><summary>Warnings for vessel chat</summary>
+          <div class="seg mini" role="group" aria-label="Warnings for vessel chat"><button id="kr-post" type="button">Post for me</button><button id="kr-copy" type="button">I copy them</button></div>
+          <p id="kr-chat-how" class="small"></p>
+          <ul id="kr-msgs" class="kr-msgs"></ul>
+        </details>
+        <p id="kr-chat-status" class="quiet small" role="status"></p>
+      </section>
+
+      <section class="panel">
+        <div class="head-q"><h1 id="kr-loot-title" data-icon="chest">This entry</h1><button class="qhelp" data-help="smh#who-brought-what" aria-label="Help: who brought what" title="How does this work?"></button>
+          <span class="seg mini kr-right" role="group" aria-label="Show loot for"><button id="kr-view-entry" type="button">Entry</button><button id="kr-view-run" type="button">Whole run</button></span></div>
+        <p id="kr-both" class="kr-both" hidden>Both games combined</p>
+        <table class="grid kr-loot"><thead><tr><th>Pirate</th><th class="num">Eggs</th><th class="num">Pods</th><th class="num">Ink</th><th class="num">Other</th></tr></thead><tbody id="kr-rows"></tbody><tfoot id="kr-total"></tfoot></table>
+        <p id="kr-empty" class="quiet">Treasure shows up here as it reaches the ship.</p>
+        <p class="hint keep">Other is cuttle boxes, chests and tentacle lockers.</p>
+        <div id="kr-mine" class="kr-mine" hidden>
+          <div class="head-q"><h2>Your loot</h2><button class="qhelp" data-help="smh#your-own-loot" aria-label="Help: your own loot" title="How does this work?"></button></div>
+          <p class="small">The game never says when you load treasure yourself, so Barnacle counts your pickups. One counts once your boat is back at the ship. It's lost if you sink or time runs out first.</p>
+          <div id="kr-mine-stats" class="stats kr-four"></div>
+          <p id="kr-mine-warn" class="hint keep warn" hidden></p>
+          <div id="kr-fixes">
+            <p class="small">Wrong? Fix it:</p>
+            <div id="kr-steps" class="kr-four"></div>
+            <details id="kr-totals"><summary>Work mine out from the ship totals</summary>
+              <p class="small">Type the totals from the game's left panel. Yours becomes the ship's total less what everyone else brought. Leave a box empty to skip it.</p>
+              <div class="kr-four"><label>Eggs <input data-total="eggs" type="number" min="0" max="999" step="1"></label><label>Pods <input data-total="pods" type="number" min="0" max="999" step="1"></label><label>Ink <input data-total="ink" type="number" min="0" max="999" step="1"></label><label>Other <input data-total="other" type="number" min="0" max="999" step="1"></label></div>
+              <button id="kr-totals-go" class="secondary small-btn" type="button">Set mine</button>
+            </details>
+          </div>
+          <p id="kr-mine-status" class="quiet small" role="status"></p>
+        </div>
+        <p id="kr-single" class="hint keep">With one game open, a load in the same second your own boat docks or sinks can be missed. Compare with the ship totals in the game's left panel.</p>
+      </section>
+
+      <h2 id="kr-entries-title" data-icon="scroll" hidden>Entries this run</h2>
+      <ul id="kr-entries" class="kr-entries"></ul>
+      <p id="kr-today" class="kr-today" hidden></p>
+      <p id="kr-status" class="quiet small" role="status"></p>
+      <div id="kr-lines" class="greedy-lines" hidden>
+        <p class="greedy-lines-head"><span id="kr-lines-title"></span> <button id="kr-lines-hide" class="link" type="button">Hide</button></p>
+        <ol id="kr-lines-list"></ol>
+      </div>
+      <div class="actions"><button id="kr-end" class="secondary small-btn danger" type="button" hidden>End this run</button></div>
     </section>
 
     <!-- Damage -->
@@ -483,7 +568,7 @@
         <div>
           <dt>Tabs to show</dt>
           <dd>
-            <label class="check"><input type="checkbox" data-showtab="pillage" checked> Pillage / Hunt</label>
+            <label class="check"><input type="checkbox" data-showtab="pillage" checked> Pillage / Atlantis and Kraken</label>
             <label class="check"><input type="checkbox" data-showtab="damage" checked> Damage</label>
             <label class="check"><input type="checkbox" data-showtab="crew" checked> Crew</label>
             <p class="hint">Hide what you don't use. Warnings and Settings are always shown. In SMH mode, Damage is hidden anyway.</p>
@@ -522,7 +607,7 @@
         <div class="full">
           <dt>Shortcuts</dt>
           <dd>
-            <label class="check"><input id="shortcuts-on" type="checkbox"> Keyboard shortcuts for the damage counter</label>
+            <label class="check"><input id="shortcuts-on" type="checkbox"> Keyboard shortcuts for the damage counter and kraken bombing</label>
             <p class="hint">They work everywhere while the app is open, including while you're in the game. They only change the counter; they never type into the game.</p>
             <div id="shortcut-list" hidden>
               <div class="shortcuts" id="shortcut-rows"></div>

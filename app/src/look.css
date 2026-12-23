@@ -839,3 +839,78 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
   .crew-actions { min-width: 0; }
   .crew-actions .secondary.small-btn { padding-inline: 0.35rem; }
 }
+
+/* 1.8: Kraken tab (krakentab.ts) */
+[data-icon="kraken"] { --icon: var(--icon-kraken); } [data-icon="keg"] { --icon: var(--icon-keg); }
+#tab-kraken .panel { display: flex; flex-direction: column; gap: 0.55rem; }
+#tab-kraken .panel > *, #tab-kraken .panel p { margin: 0; }
+#tab-kraken .panel [hidden] { display: none; }
+#tab-kraken .kr-right { margin: 0 0 0 auto; }
+#tab-kraken .head-q h2 { margin: 0; }
+#tab-kraken .panel .hunt-left { color: var(--yellow); }
+#tab-kraken .panel .row { flex-wrap: wrap; }
+#tab-kraken .panel .row button { white-space: nowrap; }
+#tab-kraken .head-q { flex-wrap: wrap; row-gap: 0.3rem; }
+#kr-title { line-height: 1.25; }
+.kr-fix { justify-content: center; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.kr-fix input { width: 4.5rem; text-align: center; }
+.kr-fix label { font-size: 0.85rem; color: var(--salt); }
+#kr-fix-error:empty, #kr-over-why:empty, #kr-chat-status:empty, #kr-mine-status:empty, #kr-status:empty { display: none; }
+.kr-bomb.on { border-top: 4px solid var(--brass); }
+#kr-bomb-on { text-align: center; }
+.kr-turns { list-style: none; margin: 0.5rem 0 0; padding: 0; text-align: left; }
+.kr-turns li { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border-left: 4px solid var(--steel); border-bottom: 1px solid var(--rule); font-size: 0.85rem; color: var(--salt); }
+.kr-turns b { flex: none; width: 3.2rem; font-family: var(--head); font-weight: 400; font-size: 0.95rem; color: var(--parchment); }
+.kr-turns li[data-turn="1"], .kr-turns li[data-turn="2"] { border-left-color: var(--good); }
+.kr-turns li[data-turn="4"] { border-left-color: var(--sun); }
+.kr-turns li[data-turn="5"] { border-left-color: var(--alarm); }
+.kr-turns li.done { opacity: 0.55; }
+.kr-turns li.now { background: #22465a; color: var(--parchment); }
+.kr-turns li.now::after { content: "now"; margin-left: auto; font-size: 0.72rem; font-weight: 700; color: var(--navy); background: var(--brass); border-radius: 8px; padding: 1px 7px; }
+.kr-bomb-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
+.kr-bomb-btns button { margin: 0; min-height: 44px; font-size: 1rem; }
+.kr-bomb.on .kr-bomb-btns .primary { font-size: 0.92rem; }
+.kr-chat summary, #kr-totals summary { cursor: pointer; color: #a9c9e6; font-size: 0.88rem; }
+.kr-chat .seg, .kr-chat p, #kr-totals p { margin: 0.5rem 0 0 !important; }
+.kr-msgs { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.kr-msgs li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-size: 0.83rem; }
+.kr-both { align-self: flex-start; font-size: 0.75rem; font-weight: 700; border-radius: 8px; padding: 1px 8px; }
+#tab-kraken .panel .kr-both { color: var(--navy); background: var(--good); }
+.kr-loot { font-variant-numeric: tabular-nums; }
+.kr-loot tfoot td { border-bottom: 0; font-family: var(--head); }
+.kr-loot tfoot .num { color: var(--yellow); }
+.kr-loot td:first-child { overflow-wrap: break-word; }
+@media (max-width: 335px) { .kr-loot { font-size: 0.82rem; } .kr-loot th, .kr-loot td { padding-left: 0.1rem; padding-right: 0.1rem; } .kr-msgs li { grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: 0.35rem; } }
+.kr-tag { font-size: 0.7rem; color: var(--sage-2); border: 1px solid #4a6878; border-radius: 4px; padding: 0 4px; margin-left: 5px; }
+.kr-boat { display: block; font-size: 0.75rem; color: var(--sun); }
+.kr-mine { border-top: 1px solid #2f4b5a; padding-top: 0.6rem; }
+.kr-mine:not([hidden]), #kr-fixes:not([hidden]) { display: flex; flex-direction: column; gap: 0.5rem; }
+.kr-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; margin: 0; width: auto; }
+.stats.kr-four { border: 0; border-radius: 8px; overflow: visible; }
+.stats.kr-four div { padding: 0.35rem 0.1rem; text-align: center; background: var(--deck-2); border: 0; }
+.stats.kr-four .kr-lost b { color: var(--alarm); }
+.stats.kr-four span { font-size: 0.74rem; line-height: 1.2; display: block; }
+.kr-step { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--salt); }
+.kr-step > div { display: flex; align-items: center; gap: 0.1rem; }
+.kr-step b { min-width: 1.05rem; text-align: center; font-family: var(--head); font-weight: 400; font-size: 1.05rem; color: var(--yellow); }
+.kr-step button { width: 24px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: #22465a; color: var(--parchment); font: 700 1rem/1 Tahoma, Verdana, sans-serif; cursor: pointer; }
+.kr-step button:hover:not(:disabled) { background: #356a86; }
+.kr-step button:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 335px) { #kr-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.5rem; } }
+#kr-totals .kr-four { margin: 0.5rem 0; }
+#kr-totals label { font-size: 0.78rem; color: var(--salt); min-width: 0; }
+#kr-totals input { width: 100%; box-sizing: border-box; }
+.kr-entries { list-style: none; margin: 0; padding: 0; }
+.kr-entries li { border-bottom: 1px solid var(--rule); padding: 0.45rem 0; }
+.kr-entries summary { cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.1rem 0.5rem; }
+.kr-entries summary::before { content: "▸"; color: #a9c9e6; }
+.kr-entries details[open] summary::before { content: "▾"; }
+.kr-entries summary > span:first-child { flex: 1; color: #a9c9e6; }
+.kr-entries .row { gap: 0.4rem; margin-top: 0.4rem; }
+.kr-today { background: var(--sage); color: var(--navy); font-family: var(--head); font-size: 0.95rem; box-shadow: inset 0 0 0 1px #8a8c74;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); padding: 0.45rem 1.6rem 0.45rem 0.7rem; }
+#kr-over .summary-list { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0; font-size: 0.9rem; }
+#kr-over .summary-list dt { color: var(--salt); }
+#kr-over .summary-list dd { margin: 0; }
+#kr-over .stats { width: auto; margin: 0; }
+#kr-over .stats div { background: var(--deck-2); }

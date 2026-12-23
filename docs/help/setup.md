@@ -27,7 +27,7 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 ## Tabs
 
 - **Warnings**: blocklist warnings.
-- **Pillage**: battles, greedies and greedy pay. In SMH mode, this becomes **Hunt**.
+- **Pillage**: battles, greedies and greedy pay. In SMH mode, this becomes **Atlantis** and **Kraken**.
 - **Damage**: the damage counter.
 - **Crew**: who's aboard.
 - **Settings**.

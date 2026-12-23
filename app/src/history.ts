@@ -4,7 +4,9 @@ export type HistoryEntry =
   | { kind: "pillage"; endedAt: number; minutes: number | null; battles: number; won: number; lost: number; plunder: number; greedies: number; top: string | null; topGreedies: number; paid: number;
       /** Which battles the greedies were counted from (the pay rules at the time). Missing: recorded before 1.4.6, from all battles. */
       counted?: "won" | "all" }
-  | { kind: "hunt"; endedAt: number; minutes: number | null; segments: number; treasure: number; gunnerPay: number };
+  | { kind: "hunt"; endedAt: number; minutes: number | null; segments: number; treasure: number; gunnerPay: number }
+  /** A kraken run (1.8): minutes are the time spent in lairs. */
+  | { kind: "kraken"; endedAt: number; minutes: number | null; entries: number; eggs: number; pods: number; ink: number; other: number; bombs: number; topEggs: string | null };
 
 const DAY = 86_400_000;
 
@@ -12,7 +14,7 @@ export function weekStats(entries: HistoryEntry[], now: number) {
   const week = entries.filter((e) => now - e.endedAt < 7 * DAY);
   const pillages = week.filter((e) => e.kind === "pillage") as Extract<HistoryEntry, { kind: "pillage" }>[];
   const hunts = week.filter((e) => e.kind === "hunt") as Extract<HistoryEntry, { kind: "hunt" }>[];
-  const lengths = week.map((e) => e.minutes).filter((m): m is number => m !== null);
+  const lengths = [...pillages, ...hunts].map((e) => e.minutes).filter((m): m is number => m !== null);
   return {
     pillages: pillages.length,
     hunts: hunts.length,
@@ -33,12 +35,13 @@ export function topText(e: Extract<HistoryEntry, { kind: "pillage" }>): string {
 
 /** Tab-separated, for pasting into a spreadsheet. */
 export function historyTable(entries: HistoryEntry[]): string {
-  const rows = [["Type", "Ended", "Minutes", "Battles", "Won", "Plunder / treasure", "Greedies", "Top greedier", "Segments", "Greedy / gunner pay"].join("\t")];
+  const rows = [["Type", "Ended", "Minutes", "Battles", "Won", "Plunder / treasure", "Greedies", "Top greedier", "Segments", "Greedy / gunner pay", "Kraken entries", "Eggs", "Pods", "Ink", "Other"].join("\t")];
   for (const e of entries) {
     const when = new Date(e.endedAt).toISOString().slice(0, 16).replace("T", " ");
     rows.push(e.kind === "pillage"
       ? ["Pillage", when, e.minutes ?? "", e.battles, e.won, e.plunder, e.greedies, e.top ?? "", "", e.paid].join("\t")
-      : ["Hunt", when, e.minutes ?? "", "", "", e.treasure, "", "", e.segments, e.gunnerPay].join("\t"));
+      : e.kind === "hunt" ? ["Hunt", when, e.minutes ?? "", "", "", e.treasure, "", "", e.segments, e.gunnerPay].join("\t")
+      : ["Kraken", when, e.minutes ?? "", "", "", "", "", "", "", "", e.entries, e.eggs, e.pods, e.ink, e.other].join("\t"));
   }
   return rows.join("\n");
 }

@@ -482,6 +482,14 @@
 <td>The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game&#39;s segment-end lines</td>
 </tr>
 <tr>
+<td><code>src/kraken.ts</code></td>
+<td>Kraken Hunt (1.8): reads the chat and game log lines about a kraken lair, and works out who brought what, your own boat&#39;s pickups, and the bombing count</td>
+</tr>
+<tr>
+<td><code>src/krakentab.ts</code></td>
+<td>The Kraken tab: reads the logs of every game open on the same ocean (with the same commands as above, only in SMH mode), shows the clock and the counts, and has the vessel chat warnings. It types those by itself only if you choose <strong>Post for me</strong>, and never after 5 minutes without input</td>
+</tr>
+<tr>
 <td><code>src/coffee.ts</code></td>
 <td>Barney&#39;s coffee notes (1.6.0): when the small &quot;Buy Barney a coffee&quot; card shows on the Warnings tab. Keeps a few dates in the app&#39;s storage; the button only opens <a href="https://buymeacoffee.com/barnacledev" rel="noopener">https://buymeacoffee.com/barnacledev</a> in the browser, and nothing is sent anywhere. Off with a switch in Settings.</td>
 </tr>

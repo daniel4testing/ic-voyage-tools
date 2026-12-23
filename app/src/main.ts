@@ -19,6 +19,8 @@ import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 import { startSantaHat } from "./santa-hat";
 import { setupTabOrder } from "./taborder";
+import { setupKraken } from "./krakentab";
+import { lairName } from "./kraken";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { $, el, load, save } from "./util";
@@ -870,7 +872,7 @@ function applyMode() {
   $("mode-smh").classList.toggle("on", smh);
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
   tabBtn("pillage").hidden = smh || !show.pillage;
-  tabBtn("hunt").hidden = !smh || !show.pillage;
+  tabBtn("hunt").hidden = tabBtn("kraken").hidden = !smh || !show.pillage;
   tabBtn("damage").hidden = smh || !show.damage;
   tabBtn("crew").hidden = !show.crew;
   if (tabBtn(activeTab)?.hidden) showTab("warnings");
@@ -884,7 +886,7 @@ function setMode(mode: "pillage" | "smh") {
   settings.mode = mode;
   $("mode-banner").hidden = true;
   applyMode();
-  showTab(mode === "smh" ? "hunt" : "pillage");
+  showTab(mode === "smh" ? (krakenAhead() ? "kraken" : "hunt") : "pillage");
 }
 
 let offeredFor: string | null = null;
@@ -1423,6 +1425,9 @@ function renderHistory() {
   $("history-list").replaceChildren(...historyEntries.slice(0, 50).map((e) => e.kind === "pillage"
     ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small", textContent: `${e.battles} battles, ${e.won} won${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: topText(e) })))
+    : e.kind === "kraken"
+    ? el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "Kraken" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.entries} ${e.entries === 1 ? "entry" : "entries"}${e.minutes !== null ? `. ${fmtMin(e.minutes)} in lairs` : ""}` })),
+        el("div", { className: "num" }, `${e.eggs} ${e.eggs === 1 ? "egg" : "eggs"}`, el("span", { className: "quiet small", textContent: `${e.pods} ${e.pods === 1 ? "pod" : "pods"}, ${e.ink} ink, ${e.other} other` })))
     : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
   $("history-empty").hidden = historyEntries.length > 0;
@@ -2546,6 +2551,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   renderPillage();
   renderDamage();
   renderCrew();
+  kraken.render();
 }
 
 function renderFollowing() {
@@ -2715,13 +2721,16 @@ async function readLog() {
           if (event.kind === "ferry" && !catchingUp) finishHunt("You took a ferry"); // a new log-in alone doesn't end a hunt (e.g. after a crash)
           break;
         case "huntStart":
+          krakenVoyage = lairName(/Exploring (.+)\.\s*$/.exec(line)?.[1] ?? "") !== null;
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
           break;
         case "pillageStart":
+          krakenVoyage = false;
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The ship is now Pillaging", true);
           if (!catchingUp && settings.mode === "smh") offerMode("pillage");
           break;
         case "voyageChange":
+          krakenVoyage = false;
           // "This vessel is now Evading." and the like: the hunt is over (it used to keep counting segments).
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`, true);
           break;
@@ -3736,7 +3745,7 @@ $("greedy-battle-btn").addEventListener("click", () => {
 });
 /** The game's chat takes one short line at a time, so a long list is copied line by line: Copy takes the first
  *  line and shows them all, each with its own Copy button. The lines stay as they were when Copy was clicked. */
-async function copyLines(box: "greedy-lines" | "hunt-lines", status: HTMLElement, lines: string[], what: string) {
+async function copyLines(box: "greedy-lines" | "hunt-lines" | "kr-lines", status: HTMLElement, lines: string[], what: string) {
   $(box).hidden = true;
   if (lines.length === 1) {
     try { await navigator.clipboard.writeText(lines[0]); status.textContent = `${what} copied.`; }
@@ -4418,7 +4427,7 @@ $("diag-btn").addEventListener("click", async () => {
 
 // ---------- Keyboard shortcuts ----------
 
-let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutMap());
+let shortcutMap: Record<string, string> = load("ivt_shortcuts", defaultShortcutMap()); // shortcuts added later start with their usual keys
 const shortcutErrors: Record<string, string> = {};
 let recording: string | null = null;
 
@@ -4451,7 +4460,8 @@ async function registerShortcuts() {
     try {
       await register(keys, (event) => {
         if (event.state !== "Pressed") return;
-        dispatch(structuredClone(def.action));
+        if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
+        else dispatch(structuredClone(def.action));
         if (settings.sound) playTick();
       });
     } catch {
@@ -4511,6 +4521,39 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+
+// ---------- Kraken (1.8): krakentab.ts ----------
+
+/** This voyage is to a kraken lair, going by its name in the chat log: SMH mode opens on that tab. */
+let krakenVoyage = false;
+const krakenAhead = () => krakenVoyage || kraken.inLair();
+const kraken = setupKraken({
+  active: () => settings.mode === "smh",
+  followed: () => client,
+  open: () => openClients,
+  vessel: () => currentVessel,
+  gameLogFolder: chosenLogFolder,
+  chatLog: async (who) => {
+    const known = logPaths[keyOf(who)];
+    if (known) return known;
+    const near = localStorage.getItem("ivt_log_path");
+    return near ? await invoke<string | null>("find_chat_log", { near, pirate: who.pirate, ocean: who.ocean }) : null;
+  },
+  post: async (lines, manual) => !manual && settings.holdInPuzzle && inPuzzle() ? "Not posted: you're in a puzzle." : await postLines(lines, manual),
+  copy: (lines, what) => copyLines("kr-lines", $("kr-status"), lines, what),
+  history: () => historyEntries,
+  addHistory,
+  removeHistory: (e) => {
+    historyEntries = historyEntries.filter((h) => !(h.kind === e.kind && h.endedAt === e.endedAt));
+    save(keyed("ivt_history"), historyEntries);
+    renderHistory();
+  },
+  // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
+  show: (why) => { if (settings.mode === "smh" && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
+  confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
+  shortcut: () => (settings.shortcutsOn && shortcutMap.krakenDown && !shortcutErrors.krakenDown ? prettyKeys(shortcutMap.krakenDown) : null),
+});
+
 renderStatus();
 renderAlerts();
 renderSkillPicker();

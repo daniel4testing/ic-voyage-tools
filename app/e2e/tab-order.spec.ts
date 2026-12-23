@@ -96,7 +96,7 @@ test("hidden tabs come back in their own place", async ({ page }) => {
   await page.locator('[data-showtab="damage"]').check();
   expect(await order(page)).toBe("warnings crew settings damage pillage");
   await page.click("#mode-smh");
-  expect(await order(page)).toBe("warnings crew hunt settings");
+  expect(await order(page)).toBe("warnings crew hunt kraken settings");
   await expect(tab(page, "hunt")).toHaveAttribute("aria-selected", "true");
 });
 

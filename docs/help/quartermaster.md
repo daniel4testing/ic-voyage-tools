@@ -16,7 +16,7 @@
 | **Sea battle damage calculator** | [A damage counter](damage.md) for both ships, with keyboard shortcuts |
 | **Vessel crew list** | [The Crew tab](crew.md): who's aboard, jobbers and applicants, and their Yoweb standings |
 | **Audio alerts for chat** | A sound for blocklist warnings, and optional [Discord DMs](discord-dms.md) for tells and chosen chat |
-| **Kraken's blood pay** | Not yet: Kraken Hunt is [in progress for 2.0](roadmap.md) |
+| **Kraken's blood pay** | Not yet: [Kraken Hunt](roadmap.md), coming in 1.8, counts who brought what but doesn't work out pay |
 | **Auto jobbing** | No. Barnacle never types `/job`: hiring stays with you |
 | **Chat in tabs, voyage rum planner** | No |
 
