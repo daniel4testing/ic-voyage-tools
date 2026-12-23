@@ -9,6 +9,10 @@
 //   game log; not if you sank first, or if the trip only ended because the whole entry did.
 // - A game misses other pirates' loads in the second its own boat docks or sinks, so with two games open, both logs
 //   are read and the same load is counted once.
+// And on a solo bombing run (Dec 22 2026):
+// - Going in with swabbies there's no lifeboats line: the first boat trip is the start.
+// - The game log says "Kraken head sinking." about 7 s after the turn whose keg did it, and "Kraken head surfacing."
+//   with the fifth turn after that one. Everyone out in a boat gets both lines, not only the bomber.
 import { chunk } from "./pillage";
 
 export const LOOTS = ["eggs", "pods", "ink", "other"] as const;
@@ -42,6 +46,9 @@ export type KrakenEvent =
   | { kind: "home"; t: number; pirate: string }
   | { kind: "sunk"; t: number; pirate: string }
   | { kind: "turn"; t: number; pirate: string }
+  /** The head goes down. `mine`: that pirate is in a powder boat, so it's most likely their keg. */
+  | { kind: "headdown"; t: number; pirate: string; mine: boolean }
+  | { kind: "headup"; t: number; pirate: string }
   | { kind: "boat"; t: number; pirate: string; code: string };
 
 const NAME = "[A-Z][a-z]+(?:-(?:East|West))?";
@@ -114,6 +121,7 @@ export function chatEvents(lines: string[], now: number, pirate: string): Kraken
 export class GameLogReader {
   private inLair = false;
   private vessel = -1;
+  private bomber = false;
   constructor(readonly pirate: string) {}
   read(line: string): KrakenEvent | null {
     const m = GAME_LINE.exec(line);
@@ -125,9 +133,15 @@ export class GameLogReader {
     let r = /^Vessel change \[ovid=-?\d+, nvid=(-?\d+)\]$/.exec(text);
     if (r) { this.vessel = Number(r[1]); return null; }
     r = /^Got vessel object \[vobj=(.+) \((\d+), .*, ([a-z]+boat)(?:_\w+)?\)\]$/.exec(text);
-    if (r) return r[1] === pirate || Number(r[2]) === this.vessel ? { kind: "boat", t, pirate, code: r[3] } : null;
+    if (r) {
+      if (r[1] !== pirate && Number(r[2]) !== this.vessel) return null;
+      this.bomber = r[3] === "powderboat";
+      return { kind: "boat", t, pirate, code: r[3] };
+    }
     if (!this.inLair) return null;
     if (text === "Executing skirmish hands...") return { kind: "turn", t, pirate };
+    if (text === "Kraken head sinking.") return { kind: "headdown", t, pirate, mine: this.bomber };
+    if (text === "Kraken head surfacing.") return { kind: "headup", t, pirate };
     if (text === "Player sinking.") return { kind: "sunk", t, pirate };
     if (/^Skirmish should finish\b/.test(text)) { this.inLair = false; return { kind: "home", t, pirate }; }
     return null;
@@ -137,7 +151,7 @@ export class GameLogReader {
 // ---------- The run and its entries ----------
 
 /** What an entry keeps: loads and your own boats' comings and goings. */
-export type EntryEvent = Extract<KrakenEvent, { kind: "load" | "pickup" | "out" | "home" | "sunk" }>;
+export type EntryEvent = Extract<KrakenEvent, { kind: "load" | "pickup" | "out" | "home" | "sunk" | "headdown" }>;
 
 export interface KrakenEntry {
   startedAt: number;
@@ -151,6 +165,7 @@ export interface KrakenEntry {
   events: EntryEvent[];
   /** Your corrections by hand (−/+), added to the count. */
   fix: Record<string, Counts>;
+  /** Heads you sank that only your press of Head down told about; the game log's are in `events`. */
   bombs: number;
 }
 
@@ -177,7 +192,7 @@ const addEntry = (run: KrakenRun, startedAt: number, ship: string | null, approx
  * a lone boat trip says too little to start an entry from. Returns whether anything changed.
  */
 export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null = null, old = false): boolean {
-  if (e.t <= run.since || e.kind === "turn" || e.kind === "boat") return false;
+  if (e.t <= run.since || e.kind === "turn" || e.kind === "boat" || e.kind === "headup") return false;
   const last = run.entries.at(-1);
   if (e.kind === "lair") {
     if (run.lair === e.name) return false;
@@ -215,6 +230,14 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
     if (entry.ship && entry.ship !== e.ship) return false; // your other game is on another ship
     entry.ship ??= e.ship;
     if (entry.events.some((x) => x.kind === "load" && x.pirate === e.pirate && x.loot === e.loot && Math.abs(x.t - e.t) <= SAME_LOAD_MS)) return false;
+  } else if (e.kind === "headdown") {
+    // Every open game logs it: once is enough, and it's yours if either pirate is the bomber
+    const same = entry.events.find((x) => x.kind === "headdown" && Math.abs(x.t - e.t) <= SAME_LOAD_MS);
+    if (same?.kind === "headdown") {
+      if (same.mine || !e.mine) return false;
+      same.mine = true;
+      return true;
+    }
   } else if (entry.events.some((x) => x.kind === e.kind && x.t === e.t && x.pirate === e.pirate)) return false;
   entry.events.push(e);
   entry.events.sort((a, b) => a.t - b.t);
@@ -374,7 +397,7 @@ export function runSummary(run: KrakenRun, own: string[], now: number) {
   for (const b of Object.values(t.own)) for (const l of LOOTS) { lostSunk[l] += b.lostSunk[l]; lostTime[l] += b.lostTime[l]; }
   return {
     entries: run.entries.length, total: t.total, topEggs: top("eggs"), topPods: top("pods"), lostSunk, lostTime,
-    bombs: run.entries.reduce((s, e) => s + e.bombs, 0),
+    bombs: run.entries.reduce((s, e) => s + e.bombs + e.events.filter((x) => x.kind === "headdown" && x.mine).length, 0),
     minutes: Math.round(run.entries.reduce((s, e) => s + ((e.endedAt ?? now) - e.startedAt), 0) / 60_000),
   };
 }
@@ -412,7 +435,7 @@ export const BOMB_TEXT = {
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
 
-/** `from`: when turn 1 began, the game turn that was played just before the press. */
+/** `from`: when turn 1 began, the game turn that was played just before the head went down. */
 export interface Bomb { downAt: number; from: number }
 
 export function headDown(turns: number[], now: number): Bomb {

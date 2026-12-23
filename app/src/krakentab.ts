@@ -6,7 +6,7 @@ import { ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOMB_TEXT, ENTRY_MS, GameLogReader, LOOTS, TURN_MS, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
+  BOMB_TEXT, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
   mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry,
   type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
 } from "./kraken";
@@ -62,7 +62,11 @@ export function setupKraken(host: KrakenHost) {
   const readers = new Map<string, Reader>();
   const turns = new Map<string, number[]>();
   const kits = new Map<string, string>();
-  let bomb: (Bomb & { warned: number }) | null = null;
+  /**
+   * The count that's going on. `pirate`: whose game log it follows. `auto`: that log said the head went down, rather
+   * than you pressing. `mine`: you're the bomber, so the ship hears from you. `up`: the game said the head is back.
+   */
+  let bomb: (Bomb & { warned: number; pirate: string; auto: boolean; mine: boolean; up: boolean }) | null = null;
   const keep = () => save("ivt_kraken", run);
   const me = () => host.followed()?.pirate ?? null;
   const own = () => { const p = me(); return p ? [p] : []; };
@@ -156,6 +160,7 @@ export function setupKraken(host: KrakenHost) {
       if (last && !run.over && e.t > run.since && e.t > last.startedAt) finishRun(e.why, e.t);
       return;
     }
+    if (e.kind === "headup") { if (bomb && e.t > bomb.downAt) { bomb.up = true; renderBomb(); } return; }
     const before = run.entries.length;
     if (e.t > run.since && (e.kind === "start" || (e.kind === "out" && !old))) {
       const last = run.entries.at(-1);
@@ -166,7 +171,8 @@ export function setupKraken(host: KrakenHost) {
     const changed = applyKraken(run, e, host.vessel(), old);
     if (run.entries.length > count && (before === 0 || changed)) { bomb = null; view = "entry"; host.show("entry"); }
     if (e.kind === "end" && changed) bomb = null;
-    if (e.kind === "sunk" && bomb && !old && e.pirate === me() && e.t > bomb.downAt) sank();
+    if (e.kind === "sunk" && bomb && !old && e.pirate === me() && bomb.mine && e.t > bomb.downAt) sank();
+    if (e.kind === "headdown" && changed) downFromLog(e);
   }
 
   // ---------- The run's end ----------
@@ -191,10 +197,34 @@ export function setupKraken(host: KrakenHost) {
     const send = async () => { $("kr-chat-status").textContent = `"${text}" ${await host.post([text], false)}`; };
     if (afterPress) setTimeout(() => void send(), POST_AFTER_PRESS_MS); else void send();
   }
+  /** The game log said the head went down, so there's nothing to press. */
+  function downFromLog(e: Extract<KrakenEvent, { kind: "headdown" }>) {
+    const now = Date.now();
+    const mine = e.mine && e.pirate === me();
+    // You pressed for this same keg, or both open games said so: one count, one warning, one bomb
+    if (bomb && !bomb.up && Math.abs(e.t - bomb.downAt) < TURN_MS) {
+      const entry = openEntry(run);
+      if (!bomb.auto && e.mine && entry?.bombs) { entry.bombs--; keep(); }
+      const told = !bomb.auto || bomb.mine;
+      const at = bomb.auto ? {} : { ...headDown(turns.get(e.pirate) ?? [], e.t), pirate: e.pirate };
+      bomb = { ...bomb, ...at, auto: true, mine: bomb.mine || mine };
+      renderBomb();
+      if (mine && !told && now - e.t <= WARN_WITHIN_MS) warn(BOMB_TEXT.down);
+      return;
+    }
+    if (now - e.t >= HEAD_TURNS * TURN_MS || !openEntry(run)) return; // read late: that head is up again
+    bomb = { ...headDown(turns.get(e.pirate) ?? [], e.t), warned: 0, pirate: e.pirate, auto: true, mine, up: false };
+    $("kr-chat-status").textContent = "";
+    renderBomb();
+    if (mine && now - e.t <= WARN_WITHIN_MS) warn(BOMB_TEXT.down);
+  }
   function down(fromGame = false) {
     if (fromGame && !host.active()) return;
     const now = Date.now();
-    bomb = { ...headDown(turns.get(me() ?? "") ?? [], now), warned: 0 };
+    // Pressed just after the game log had already started the count
+    if (bomb?.auto && !bomb.up && now - bomb.downAt < TURN_MS) { if (fromGame) host.show("bomb"); return; }
+    const pirate = me() ?? "";
+    bomb = { ...headDown(turns.get(pirate) ?? [], now), warned: 0, pirate, auto: false, mine: true, up: false };
     const entry = openEntry(run);
     if (entry) { entry.bombs++; keep(); }
     if (fromGame) host.show("bomb");
@@ -210,7 +240,8 @@ export function setupKraken(host: KrakenHost) {
   }
 
   function renderBomb() {
-    const v = bomb && bombView(bomb, turns.get(me() ?? "") ?? [], Date.now());
+    const v = bomb && bombView(bomb, turns.get(bomb.pirate) ?? [], Date.now());
+    if (v && bomb!.up) v.late = true;
     const kit = kits.get(me() ?? "") === "powderboat";
     const keys = host.shortcut();
     $("kr-bomb-on").hidden = $("kr-sank").hidden = !v;
@@ -220,8 +251,8 @@ export function setupKraken(host: KrakenHost) {
     $("kr-bomb").classList.toggle("on", !!v);
     if (!v || !bomb) return;
     $("kr-bomb-left").textContent = v.late ? "Head up" : mmss(v.leftMs);
-    $("kr-bomb-phase").textContent = v.late ? "The five turns are over. Press Head down again when the next keg sinks it."
-      : `left in turn ${v.turn} · ${v.synced ? "in step with the game's turns" : "timed from your press"}`;
+    $("kr-bomb-phase").textContent = v.late ? "The head is back. The count starts again when the next keg sinks it."
+      : `left in turn ${v.turn} · ${v.synced ? "in step with the game's turns" : bomb.auto ? "timed from the game log" : "timed from your press"}`;
     for (const li of $("kr-turns").querySelectorAll("li")) {
       const n = Number(li.dataset.turn);
       li.className = v.late || n < v.turn ? "done" : n === v.turn ? "now" : "";
@@ -229,7 +260,7 @@ export function setupKraken(host: KrakenHost) {
     }
     if ((v.turn === 3 || v.turn === 4) && !v.late && bomb.warned < v.turn) {
       bomb.warned = v.turn;
-      if (TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
+      if (bomb.mine && TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
     }
   }
 
@@ -271,7 +302,7 @@ export function setupKraken(host: KrakenHost) {
     const left = entryLeft(e, now);
     $("kr-title").textContent = `Entry ${n}${e.lair ? ` · ${e.lair}` : ""}`;
     $("kr-left").textContent = mmss(left);
-    $("kr-phase").textContent = !left ? "The lair is closing" : e.approx ? "about, the start wasn't seen: fix the clock below" : "left in this entry";
+    $("kr-phase").textContent = !left ? "The lair is closing" : e.approx ? "counted from the first boat: fix the clock below if it's off" : "left in this entry";
   }
 
   function lootTable(t: Tally, tags: boolean): HTMLTableRowElement[] {

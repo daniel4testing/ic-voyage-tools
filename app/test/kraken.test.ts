@@ -179,3 +179,55 @@ describe("the bombing count", () => {
     expect(bombView(b, [], s(106))).toMatchObject({ late: true });
   });
 });
+
+// Copied from the game log of a solo bombing run (Dec 22 2026), going in with swabbies
+describe("a real bombing run", () => {
+  const L = (t: string, text: string) => `2026/12/22 ${t} INFO rp.doLog: ${text}`;
+  const LOG = [
+    L("22:43:18:843", "Vessel change [ovid=6713577, nvid=5889079]"),
+    L("22:43:19:291", "Got vessel object [vobj=Pengybr (5889079, Midnight Aurora, powderboat)]"),
+    L("22:43:19:616", "Skirmish did start."),
+    L("22:43:19:616", "Enabling environment mod for skirmish [mod=kraken]"),
+    L("22:43:19:780", "Kraken head added. [monster=1489352991]"),
+    L("22:46:18:456", "Executing skirmish hands..."),
+    L("22:46:38:461", "Executing skirmish hands..."),
+    L("22:46:45:194", "Starting sink animation. [vesselId=5886908, sinkings=1]"),
+    L("22:46:45:429", "Kraken head sinking."),
+    ...["22:46:58:501", "22:47:18:520", "22:47:38:463", "22:47:58:480", "22:48:18:349"].map((t) => L(t, "Executing skirmish hands...")),
+    L("22:48:18:483", "Kraken head surfacing."),
+    L("22:48:28:545", "Player sinking."),
+    L("22:48:31:132", "Vessel change [ovid=5889079, nvid=5883380]"),
+    L("22:48:31:606", "Got vessel object [vobj=Pengybr (5883380, Midnight Aurora, powderboat)]"),
+    L("22:48:31:903", "Enabling environment mod for skirmish [mod=kraken]"),
+  ];
+  const read = (pirate = "Pengybr", lines = LOG) => { const r = new GameLogReader(pirate); return lines.map((l) => r.read(l)).filter((e): e is KrakenEvent => !!e); };
+  const when = (h: number, m: number, s: number) => new Date(2026, 11, 22, h, m, s).getTime();
+  it("the clock starts with the first boat, as there's no lifeboats line, and the next boat isn't a new entry", () => {
+    const run = newRun();
+    for (const e of read()) applyKraken(run, e);
+    expect(run.entries).toHaveLength(1);
+    expect(run.entries[0].approx).toBe(true);
+    expect(Math.abs(run.entries[0].startedAt - when(22, 43, 20))).toBeLessThan(1_000);
+    expect(runSummary(run, ["Pengybr"], when(22, 50, 0)).bombs).toBe(1);
+  });
+  it("the head goes down by the log, and comes back with the fifth turn", () => {
+    const events = read();
+    const down = events.find((e) => e.kind === "headdown")!, up = events.find((e) => e.kind === "headup")!;
+    expect(down).toMatchObject({ mine: true });
+    const turns = events.filter((e) => e.kind === "turn").map((e) => e.t);
+    const b = headDown(turns, down.t);
+    expect(bombView(b, turns, when(22, 46, 50))).toMatchObject({ turn: 1, synced: true });
+    expect(bombView(b, turns, when(22, 47, 25))).toMatchObject({ turn: 3 });
+    expect(bombView(b, turns, when(22, 48, 10))).toMatchObject({ turn: 5, late: false });
+    expect(bombView(b, turns, up.t)).toMatchObject({ late: true });
+  });
+  it("with two games open it's one bomb, and somebody else's keg isn't yours", () => {
+    const run = newRun();
+    const other = LOG.map((l) => l.replace("powderboat", "rowboat").replaceAll("Pengybr", "Silvestras").replace("22:46:45:429", "22:46:45:600"));
+    for (const e of [...read("Silvestras", other), ...read()].sort((a, b) => a.t - b.t)) applyKraken(run, e);
+    expect(runSummary(run, ["Pengybr"], when(22, 50, 0)).bombs).toBe(1);
+    const watching = newRun();
+    for (const e of read("Silvestras", other)) applyKraken(watching, e);
+    expect(runSummary(watching, ["Silvestras"], when(22, 50, 0)).bombs).toBe(0);
+  });
+});

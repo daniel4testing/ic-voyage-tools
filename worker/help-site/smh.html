@@ -68,7 +68,7 @@
 <h2 id="kraken-hunt">Kraken hunt</h2>
 <p>The <strong>Kraken</strong> tab follows a kraken lair by itself, from the moment your lifeboats go out. When SMH mode starts on a voyage to a lair, it opens on this tab.</p>
 <h3 id="the-entry-clock">The entry clock</h3>
-<p>An entry lasts <strong>30 minutes</strong>. The clock starts from the game&#39;s &quot;lifeboats have been removed from yer hold&quot; line and shows about the same as the game&#39;s <strong>Break in</strong> counter. If it&#39;s off, click <strong>Fix the clock</strong> and type what the game shows, for example <code>18:40</code>.</p>
+<p>An entry lasts <strong>30 minutes</strong>. The clock starts from the game&#39;s &quot;lifeboats have been removed from yer hold&quot; line and shows about the same as the game&#39;s <strong>Break in</strong> counter. Going in with only swabbies, the game doesn&#39;t write that line, so the clock starts with your first boat. If it&#39;s off, click <strong>Fix the clock</strong> and type what the game shows, for example <code>18:40</code>.</p>
 <h3 id="who-brought-what">Who brought what</h3>
 <p>The table counts eggs, pods, ink and other treasure (cuttle boxes, chests and tentacle lockers) for each pirate, as it reaches the ship. <strong>Entry</strong> shows this entry, <strong>Whole run</strong> adds up every entry since the run began.</p>
 <p>With two games open on the same ocean, Barnacle reads both and counts each load once. With one, a load in the same second your own boat docks or sinks can be missed, because the game doesn&#39;t write it down. Compare with the ship totals in the game&#39;s left panel now and then.</p>
@@ -76,7 +76,7 @@
 <p>The game never says when you load treasure yourself. Barnacle counts what you pick up, and checks what your boat did next: back at the ship, it&#39;s <strong>delivered</strong>; if you sink, or the lair closes while you&#39;re still out, it&#39;s <strong>lost</strong>.</p>
 <p>If a number is wrong, use <strong>−</strong> and <strong>+</strong>. Or open <strong>Work mine out from the ship totals</strong> and type the totals from the game&#39;s left panel: yours becomes the ship&#39;s total less what everyone else brought.</p>
 <h3 id="bombing">Bombing</h3>
-<p>When your keg sinks the head, press <strong>Head down</strong> (or Ctrl + Alt + B in the game, once keyboard shortcuts are on in Settings). Barnacle counts the five turns until the head is back, in step with the game&#39;s own turns:</p>
+<p>The count starts by itself when a keg sinks the head, because the game&#39;s own log says so. Barnacle counts the five turns until the head is back, in step with the game&#39;s own turns:</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -102,11 +102,11 @@
 </tr>
 </tbody></table>
 </div>
-<p>Press <strong>Head down again</strong> when the next keg sinks it. If your boat sinks, the count stops by itself; <strong>I sank</strong> does the same by hand.</p>
+<p>It starts again with the next keg. If it ever doesn&#39;t start (the game&#39;s own log isn&#39;t linked, for example), press <strong>Head down</strong>, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; <strong>I sank</strong> does the same by hand.</p>
 <p>Open <strong>Warnings for vessel chat</strong> to choose what happens with the warnings for the ship:</p>
 <ul>
 <li><strong>I copy them</strong> (how it starts): each warning has a <strong>Copy</strong> button, and Barnacle types nothing.</li>
-<li><strong>Post for me</strong>: Barnacle types each one with <code>/vessel</code> at its turn, only while the game or Barnacle is in front. A warning that would come too late isn&#39;t typed.</li>
+<li><strong>Post for me</strong>: Barnacle types each one with <code>/vessel</code> at its turn, only while the game or Barnacle is in front. A warning that would come too late isn&#39;t typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn&#39;t hear it twice.</li>
 </ul>
 <h3 id="the-run-summary">The run summary</h3>
 <p>The run ends when the booty is divided, the ship changes voyage, or you take a ferry, or when you click <strong>End this run</strong>. The summary shows the run&#39;s treasure, who brought the most eggs and pods, what you lost and the time spent in lairs. <strong>Post to vessel</strong> and <strong>Copy</strong> give it in one line, and it&#39;s saved to History. If the run ended too early, click <strong>Carry on this run</strong>.</p>

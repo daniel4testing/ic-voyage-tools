@@ -168,3 +168,41 @@ test("the clock can be fixed, and the tab opens by itself from Atlantis only", a
   await expect(page.locator("#kr-title")).toHaveText("Entry 2");
   await expect(page.locator("#tab-kraken")).toBeVisible();
 });
+
+test("bombing starts by itself from the game log; only the bomber's warnings are typed", async ({ page }) => {
+  await openKraken(page, { ...one, files: { ...one.files, [GAME]: boat("Pengybr", 900, "powderboat") } });
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  const turn = () => log(page, GAME, "Executing skirmish hands...");
+  const fiveTurns = async () => {
+    await turn(); await page.clock.runFor(7_000);
+    await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(2_000);
+    await expect(page.locator("#kr-turns .now")).toContainText("Turn 1");
+    await expect(page.locator("#kr-bomb-phase")).toHaveText("left in turn 1 · in step with the game's turns");
+    await page.clock.runFor(11_000);
+    for (let i = 0; i < 4; i++) { await turn(); await page.clock.runFor(20_000); }
+    await turn(); await log(page, GAME, "Kraken head surfacing."); await page.clock.runFor(2_000);
+    await expect(page.locator("#kr-bomb-left")).toHaveText("Head up");
+  };
+  await page.click("#kr-chat summary"); await page.click("#kr-post");
+  await log(page, GAME, ...OUT); await page.clock.runFor(2_000); // with swabbies: no lifeboats line
+  await expect(page.locator("#kr-title")).toHaveText("Entry 1");
+  await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
+  await fiveTurns();
+  const said = ["Kraken down! Tentacles back in 2 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
+  expect(await typed()).toEqual(said);
+  // Pressed as well, a moment before the log says so: still one count and one warning
+  await page.clock.runFor(18_000);
+  await turn(); await page.clock.runFor(5_000);
+  await page.click("#kr-down"); await page.clock.runFor(1_500);
+  await log(page, GAME, "Kraken head sinking."); await page.clock.runFor(3_000);
+  expect(await typed()).toEqual([...said, said[0]]);
+  // Sunk, and out again in a plain rowboat: the next head is someone else's, so it's counted but nothing is typed
+  await log(page, GAME, "Player sinking."); await page.clock.runFor(3_000);
+  await append(page, GAME, boat("Pengybr", 901)); await log(page, GAME, ...OUT); await page.clock.runFor(2_000);
+  const before = await typed();
+  expect(before.at(-1)).toBe("Bomber sunk! No bombing for now.");
+  await fiveTurns();
+  expect(await typed()).toEqual(before);
+  await page.click("#kr-end"); await page.clock.runFor(1_000);
+  await expect(page.locator("#kr-over-list")).toContainText("Heads you bombed2");
+});

@@ -62,7 +62,7 @@ The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboa
 
 ### The entry clock
 
-An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
+An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
 
 ### Who brought what
 
@@ -78,7 +78,7 @@ If a number is wrong, use **−** and **+**. Or open **Work mine out from the sh
 
 ### Bombing
 
-When your keg sinks the head, press **Head down** (or Ctrl + Alt + B in the game, once keyboard shortcuts are on in Settings). Barnacle counts the five turns until the head is back, in step with the game's own turns:
+The count starts by itself when a keg sinks the head, because the game's own log says so. Barnacle counts the five turns until the head is back, in step with the game's own turns:
 
 | Turn | What happens |
 |---|---|
@@ -87,12 +87,12 @@ When your keg sinks the head, press **Head down** (or Ctrl + Alt + B in the game
 | 4 | Guard tentacles come back: get out of the zone |
 | 5 | The head rises, and its wave sinks boats nearby |
 
-Press **Head down again** when the next keg sinks it. If your boat sinks, the count stops by itself; **I sank** does the same by hand.
+It starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
 - **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
-- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed.
+- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
 
 ### The run summary
 
