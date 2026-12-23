@@ -10,7 +10,7 @@ echo "=== log files"; ls -la "$G/Contents/app/" | grep -iE "log|txt"; find ~/Lib
 echo "=== start of the game's own log"; head -25 "$G"/Contents/app/yohoho*.log | cut -c1-200
 ps axo pid,comm | grep -iE "java|puzzle" | grep -v grep
 codesign -v "$G" 2>&1 | head -3
-cd .github/mactest; sed -e "s/func game() .*/func game() -> [String: Any]? { windows().first { ((\$0[kCGWindowLayer as String] as? Int) ?? 1) == 0 \cd .github/mactest; sed -e 's/contains("java")/contains("puzzle")/' -e 's/^type(.*$//' probe.swift > /tmp/gp.swift; swiftc /tmp/gp.swift -o /tmp/gprobe\cd .github/mactest; sed -e 's/contains("java")/contains("puzzle")/' -e 's/^type(.*$//' probe.swift > /tmp/gp.swift; swiftc /tmp/gp.swift -o /tmp/gprobe [\"java\",\"YoApp\",\"Puzzle Pirates\",\"yohoho\"].contains((\$0[kCGWindowOwnerName as String] as? String) ?? \"\") } }/" -e "s/^type(.*$//" probe.swift > /tmp/gp.swift; swiftc /tmp/gp.swift -o /tmp/gprobe
+cd .github/mactest; swiftc gprobe.swift -o /tmp/gprobe
 echo "=== what another app can see of it"; (cd /tmp; perl -e 'alarm 40; exec @ARGV' /tmp/gprobe /tmp/g.txt); cat /tmp/g.txt
 mkdir -p /tmp/shots; screencapture -x /tmp/shots/game.png
 sips -Z 1100 -s format jpeg -s formatOptions 60 /tmp/shots/game.png --out /tmp/s.jpg >/dev/null
