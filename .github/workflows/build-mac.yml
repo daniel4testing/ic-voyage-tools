@@ -1,13 +1,13 @@
 name: Build Mac beta
 
-# Builds Barnacle for Mac (one app for Apple chips and Intel) and opens it beside a stand-in game to check it.
-# It's put on a draft release without a certificate; it's signed with Barnacle's own certificate outside GitHub,
+# Builds Barnacle for Mac (one app for Apple chips and Intel) and puts it on the version's draft release (make that
+# first) without a certificate. try-mac.yml then opens it beside a stand-in game. It's signed with Barnacle's own certificate outside GitHub,
 # so the certificate's private key is never in this public repository.
 on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-4oc25e]
-    paths: [".github/workflows/build-mac.yml", ".github/mactest/**", "app/src-tauri/tauri.macos.conf.json"]
+    paths: [".github/workflows/build-mac.yml", "app/src-tauri/tauri.macos.conf.json"]
 
 concurrency:
   group: build-mac-${{ github.ref }}
@@ -33,6 +33,17 @@ jobs:
           npx playwright install webkit
           npx playwright test -c playwright.webkit.config.ts --trace off
 
+  native:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - name: Test the Mac parts
+        run: mkdir -p app/dist && cd app/src-tauri && cargo test --lib
+
   build:
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -48,12 +59,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: app/src-tauri -> target
+          cache-on-failure: true
       - name: Install app packages
         working-directory: app
         run: npm ci --no-audit --no-fund
-      - name: Test the Mac parts
-        working-directory: app/src-tauri
-        run: cargo test --lib
       - name: Build
         working-directory: app
         run: |
@@ -61,12 +70,9 @@ jobs:
           cd src-tauri/target/universal-apple-darwin/release/bundle/macos
           lipo -archs Barnacle.app/Contents/MacOS/*
           ditto -c -k --keepParent Barnacle.app "$RUNNER_TEMP/Barnacle-mac-unsigned.zip"
-      - name: Open it beside a stand-in game
-        run: bash .github/mactest/run.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Barnacle.app
-      - name: Put it on a draft release
+      - name: Put it on the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=$(node -p "require('./app/src-tauri/tauri.macos.conf.json').version")
-          gh release view "app-v$v" >/dev/null 2>&1 || gh release create "app-v$v" --draft --prerelease --target "$GITHUB_SHA" --title "Barnacle for Mac v$v" --notes "Being tested."
           gh release upload "app-v$v" "$RUNNER_TEMP/Barnacle-mac-unsigned.zip" --clobber

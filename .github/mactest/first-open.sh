@@ -1,0 +1,11 @@
+# What a player sees: a downloaded Barnacle, opened for the first time. Usage: first-open.sh <zip>
+W=/tmp/first; mkdir -p $W; cd "$(dirname "$0")"; swiftc ax.swift -o $W/ax & swiftc wins.swift -o $W/wins & wait
+shot() { screencapture -x $W/$1.png; sips -Z 1400 -s format jpeg -s formatOptions 70 $W/$1.png --out $W/$1.jpg >/dev/null; echo "B64START $1"; base64 -i $W/$1.jpg | fold -w 4000; echo "B64END"; }
+press() { for p in $(pgrep -f "$1"); do $W/ax $p press "$2"; done; sleep 3; }
+sw_vers; ditto -x -k "$1" /Applications; app=/Applications/Barnacle.app
+codesign -dvvv --entitlements - $app 2>&1; codesign -d -r- $app; codesign --verify --deep --strict --verbose=2 $app; spctl -a -vv $app
+xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;$(uuidgen)" $app
+open $app; sleep 8; $W/wins; shot 1-blocked; press CoreServicesUIAgent Done
+open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 8; shot 2-settings
+press "System Settings" "Open Anyway"; $W/wins; shot 3-open-anyway; press CoreServicesUIAgent "Open Anyway"; shot 4-password
+pgrep -lf Barnacle.app || echo "not running"

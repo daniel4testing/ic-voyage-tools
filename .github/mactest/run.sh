@@ -11,7 +11,8 @@ echo "2026/12/23 18:42:44:789 INFO hn.doLog: Starting." > "$game/app/yohoho_$(($
 chat=~/Documents/Tester_emerald_chat; mkdir -p ~/Documents; echo "[$(date +%T)] Ahoy" > $chat; sleep 6
 open "$app"; sleep 10
 pid=$(pgrep -f "$app/Contents/MacOS" | head -1); echo "Barnacle runs as $pid"; [ -n "$pid" ] || exit 1
-ax() { $W/ax $pid "$@"; sleep 2; }
+# The window can take a moment to answer: up to 6 tries
+ax() { for i in 1 2 3 4 5 6; do r=$($W/ax $pid "$@"); case "$r" in *"NOT FOUND"*) sleep 2;; *) break;; esac; done; echo "$r" | cut -c1-600; sleep 2; }
 shot 1-terms
 ax press "I agree"; ax press "Let's start"; sleep 4; echo "SAYS: $($W/ax $pid text)"; shot 2-chatlog
 ax press "Next"; echo "SAYS: $($W/ax $pid text)"; ax press "Next"; ax press "Next"; ax press "Left of the game"; sleep 2
