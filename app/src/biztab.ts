@@ -13,6 +13,7 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     const urgent = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size, badge = $("shoppes-badge");
     badge.hidden = !urgent;
     badge.textContent = String(urgent);
+    fit();
     $("shoppes-none").hidden = names.size > 0;
     $("shoppes-fine").hidden = !names.size || due.length > 0;
     $("shoppes-due").replaceChildren(...[...names].flatMap(([id, name]) => {
@@ -37,6 +38,15 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     if (who) localStorage.setItem(BUSINESS_WHO, who);
     o.openWindow().catch((e) => { $("shoppes-status").textContent = "The window couldn't be opened."; o.error("shoppes window", String(e)); });
   });
+  // The pirate's name always fits: the button drops its word for that when it has to
+  const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
+  const fit = () => {
+    bar.classList.remove("tight", "tighter");
+    for (const c of ["tight", "tighter"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(c);
+  };
+  new ResizeObserver(fit).observe(bar);
+  new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
+  void document.fonts?.ready.then(fit);
   setInterval(() => void refresh(), 30 * 60_000); // days pass: rent, badges, labor
   return { refresh };
 }

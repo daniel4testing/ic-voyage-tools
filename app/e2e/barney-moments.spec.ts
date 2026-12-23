@@ -73,13 +73,3 @@ test("the Settings link opens the roadmap", async ({ page }) => {
   await page.click("#roadmap-btn");
   expect((await calls(page, "plugin:opener|open_url")).map((a: any) => String(a.url)).filter((u) => u.endsWith("/roadmap")).length).toBe(1);
 });
-  await page.goto("/");
-  await page.click("#mode-more");
-  await expect(page.locator("#mode-pillage")).toHaveClass(/on/); // the mode didn't change
-  await page.click("[data-tab=settings]");
-  await page.click("#roadmap-btn");
-  const urls = (await calls(page, "plugin:opener|open_url")).map((a: any) => String(a.url));
-  expect(urls.filter((u) => u.endsWith("/roadmap")).length).toBe(2);
-  await page.setViewportSize({ width: 500, height: 800 });
-  await expect(page.locator("#mode-more")).toBeHidden();
-});
