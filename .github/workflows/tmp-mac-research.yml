@@ -1,8 +1,7 @@
 # TEMPORARY: research only. Does Barnacle build and open on a Mac, and what does macOS let it do? Removed afterwards.
 name: Mac research (temporary)
 on:
-  push:
-    branches: [claude/project-thread-4oc25e]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

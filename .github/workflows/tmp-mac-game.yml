@@ -1,0 +1,17 @@
+# TEMPORARY: research only. Opens the official Mac game to its login screen to see where it keeps its log. Removed afterwards.
+name: Mac game (temporary)
+on:
+  push:
+    branches: [claude/project-thread-4oc25e]
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash .github/mactest/game.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: game, path: /tmp/shots, retention-days: 1 }
