@@ -1,5 +1,6 @@
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
+import { handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
@@ -235,6 +236,10 @@ export default {
       return json({ error: "server_error" }, { status: 500 });
     }
   },
+  /** 2.0: only phone notifications have timers. A failure there never touches a request. */
+  async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
+    await phoneTimer(env, event.cron, event.scheduledTime);
+  },
 };
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -259,6 +264,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     // 2.0: pirate pages, barnacle.here/<ocean>/<pirate>
     if (url.hostname === "barnacle.here") {
+      const phone = await handlePhonePage(request, env); // 2.0: barnacle.here/phone
+      if (phone) return phone;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
     }
@@ -273,6 +280,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
   if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
+  if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
   if (handoffGet) return handleHandoff(request, env, handoffGet[1]);

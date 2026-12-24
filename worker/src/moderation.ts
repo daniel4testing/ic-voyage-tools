@@ -7,6 +7,7 @@
 import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
 import { isSignedOut, tooFast, type LimitEnv } from "./gate";
+import { phoneAction, phonesSection } from "./phone";
 import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
@@ -267,6 +268,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       "delete-list": ["Delete this list for everyone? Its entries and members are removed and it can't be undone.", "Yes, delete it"],
       "page-down": [`Take down barnacle.here/${esc(form.get("name") || id)}? What it shows is deleted, and its owner can't switch it on until you allow it.`, "Yes, take it down"],
       "page-delete": [`Delete barnacle.here/${esc(form.get("name") || id)} and everything kept about it? It can't be undone.`, "Yes, delete it"],
+      "phone-delete": [`Delete the shoppe dates and phones kept for ${esc(id)}? It can't be undone.`, "Yes, delete them"],
       ban: [`Ban ${esc(form.get("name") || id)} from Barnacle's online features?`, "Yes, ban"],
       "barney-all": [`Show ${esc(form.get("name") || "this Barney")} on every player's Discord profile, until you stop it?`, "Yes, show it"],
       "barney-delete": [`Delete ${esc(form.get("name") || "this Barney")}? It also leaves the schedule, and it can't be undone.`, "Yes, delete it"],
@@ -305,6 +307,8 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       done = "Ban lifted.";
     } else if (action.startsWith("page-")) {
       done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
+    } else if (action.startsWith("phone-")) {
+      done = await phoneAction(env.DB, action, id, now);
     } else if (action.startsWith("barney-")) {
       const r = await barneyAction(env.DB, action, form, now);
       if (r.error) return adminPage(`<h1>Barnacle admin</h1><p>${esc(r.error)} <a href="/admin#barneys">Back</a></p>`, 400);
@@ -375,6 +379,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
+${await phonesSection(env.DB, btn, when, token)}
 ${await barneySection(env.DB, token, btn, esc, nowSeconds())}
 ${rulesSection(env, token)}
 <h2>Discord: old /block command</h2>

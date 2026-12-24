@@ -9,7 +9,7 @@ import { shoppeCosts, type Context } from "./biz-tree";
 export type Tab = "overview" | "orders" | "staff" | "restock" | "costs";
 export const state = {
   me: "", ocean: "emerald",
-  page: "shoppes" as "shoppes" | "recipes" | "staff",
+  page: "shoppes" as "shoppes" | "recipes" | "staff" | "phone",
   shoppe: null as string | null, tab: "overview" as Tab,
   /** A form that's open. The page isn't drawn again under it when something else changes. */
   form: null as string | null,

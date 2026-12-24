@@ -7,6 +7,7 @@ import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
 import { parsePaste } from "./biz-parse";
 import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from "./biz-read";
+import { openPhone, phonePage } from "./biz-phone-page";
 import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
@@ -39,7 +40,7 @@ function draw() {
   const shoppe = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
   if (state.shoppe && !shoppe) state.shoppe = null;
   const cards = found?.panel ? [foundCard(found.panel, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); })] : [];
-  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : listPage()));
+  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "phone" ? phonePage() : listPage()));
   for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) { b.classList.toggle("on", b.dataset.page === state.page); if (b.dataset.page === state.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   const oceans = [...new Set([state.ocean, ...state.all.shoppes.map((s) => s.ocean)])];
   const pickOcean = $<HTMLSelectElement>("ocean");
@@ -163,7 +164,7 @@ const outside = () => { document.querySelector(".bz-head")!.className = `bz-head
 outside();
 setInterval(outside, 10 * 60_000);
 
-for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; state.shoppe = null; state.form = null; render(); });
+for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; if (state.page === "phone") openPhone(); state.shoppe = null; state.form = null; render(); });
 $<HTMLSelectElement>("ocean").addEventListener("change", (e) => { state.ocean = (e.target as HTMLSelectElement).value; state.shoppe = null; state.form = null; render(); });
 new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", () => void reload().then(() => { if (!state.form) render(); }));
 function who() {

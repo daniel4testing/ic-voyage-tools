@@ -82,6 +82,24 @@ Barnacle reminds you a few days before either one.
 
 If you have a [pirate page](pirate-page.md), a shoppe can be on it. Open the shoppe, and in **Overview** switch on **Show on (your pirate)'s page**. Add a line of your own, tick **Now hiring** if you need staff, and pick up to five things it sells. It's off until you switch it on, and it never shows the coffers, orders, staff or how much the shoppe has.
 
+## Notifications on your phone
+
+Barnacle can tap you on the phone when a shoppe needs you. There's no app to install from a store, and it's off until you switch it on.
+
+1. In Barnacle for Business, click **Phone**, sign in with Discord if you haven't, and click **Switch it on**.
+2. Click **Link a phone**. It shows a code that works once, for ten minutes.
+3. On your phone, open **barnacle.here/phone**, type the code, and allow notifications. On an iPhone or iPad, add that page to your Home Screen first and open it from there: Apple only allows notifications that way. The page shows how.
+
+**Send me a test** on the phone checks that it works. You can link up to five phones, and choose what they get:
+
+- **Rent**, the day before and on the day, and **badges and labor**, three days before and on the day. They come once a day, at the time you pick, even with your PC off.
+- **What Barnacle notices** while it's open on your PC: orders that should be ready, coffers too low for the rent, and more labor than a shoppe can use.
+- **At the market** (both off until you tick them): something of yours sold out or was taken off sale, or somebody on your island sells it cheaper. Barnacle's server reads the ocean's public market list at most once an hour, once for everybody who asked. For this, a shoppe needs its island filled in, and prices you've pasted.
+
+Dates come from what you put into Barnacle. If you renew a badge in the game and don't update it here, the reminder still comes. Changes reach the server while Barnacle is open.
+
+For this, a small copy goes to our server: the names of your shoppes and staff, and the dates. Never coffers, prices, orders or notes. **Switch it off and delete the copy** removes all of it. More in the [privacy policy](../PRIVACY.md).
+
 ## What Barnacle can't do
 
 - See your shoppe while you're somewhere else in the game. It knows what it last read, and shows when that was.

@@ -42,6 +42,7 @@ import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
 import { setupBusinessTab } from "./biztab";
 import { PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
+import { setupPhone } from "./phonetab";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -1454,6 +1455,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
+setupPhone({ error: noteError });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */

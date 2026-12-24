@@ -9,6 +9,7 @@
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
+//   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -236,6 +237,8 @@ export function buildSite() {
   for (const [id, icon] of Object.entries({ skull: "skull", pirate: "pirate", anchorlight: "anchorlight", compass: "compass", chest: "chest", coins: "coin", kraken: "kraken", keg: "keg", flag: "flag", bottle: "bottle" }))
     files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
+  // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
+  for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
   files["index.html"] = frontPage(readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)

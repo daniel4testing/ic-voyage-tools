@@ -119,6 +119,18 @@ export async function fakeNative(page: Page, world: World) {
                 case "/delete": P.splice(P.indexOf(mine), 1); keep(); return reply(200, { ok: true });
               }
             }
+            if (a.path.startsWith("/api/phone")) { // 2.0: shoppe notifications on a phone
+              if (!a.token) return reply(401, { error: "Sign in" });
+              const F = JSON.parse(sessionStorage.getItem("__phone") ?? '{"on":false,"phones":[],"saved":null,"told":[]}'), done = (status: number, data: unknown) => { sessionStorage.setItem("__phone", JSON.stringify(F)); return reply(status, data); };
+              switch (a.path.slice("/api/phone".length)) {
+                case "": return reply(200, { on: F.on, phones: F.phones });
+                case "/save": if (!F.on && !body.start) return reply(200, { gone: true }); F.on = true; F.saved = body; return done(200, { ok: true });
+                case "/code": return reply(200, { code: "K7Q2-M9XD", seconds: 600 });
+                case "/remove": F.phones = F.phones.filter((p: any) => p.id !== body.id); return done(200, { ok: true });
+                case "/tell": F.told.push(body); return done(200, { ok: true, sent: 1 });
+                case "/delete": F.on = false; F.phones = []; F.saved = null; return done(200, { ok: true });
+              }
+            }
             if (a.path === "/api/signout-everywhere") return g.__signoutDown ? reply(500, { error: "Something went wrong." }) : reply(200, { ok: true });
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
             const [, , id, what] = parts;

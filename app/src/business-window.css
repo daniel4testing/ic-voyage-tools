@@ -126,3 +126,8 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .switch:checked { background: var(--good); } .switch:checked::after { left: 23px; }
 .shown .bz-field { margin: 4px 0 8px; } .shown select { width: 100%; margin: 6px 0; } .shown .bz-check { margin: 4px 0; } .shown .hint:empty { display: none; }
 .pw-on ~ .bz-row { margin-top: 10px; }
+
+/* On your phone */
+.ph-pick { padding: 7px 0; } .ph-pick small { display: block; margin-left: 28px; }
+.ph-steps { margin: 0 0 12px; padding-left: 1.3rem; } .ph-steps li { margin: 5px 0; }
+.ph-code { background: #dcdcc3; color: var(--navy); font: 700 2rem/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; text-align: center; border: 2px solid var(--edge); border-radius: 12px; padding: 18px 10px; margin: 4px 0 10px; user-select: text; }

@@ -34,7 +34,7 @@
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
 <li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. From 1.8, in SMH mode, it reads their public trophy pages the same way, for pirates you look up or, once you tick <strong>Kraken</strong>, job applicants. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
-<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in and the Discord DMs you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
+<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page and phone notifications you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
@@ -124,7 +124,12 @@
 <tr>
 <td>Your shoppes and staff (2.0): orders, stock, prices, wages, rent, coffers, notes, and the names of owners, managers, staff and buyers</td>
 <td>The app&#39;s own database on your PC (IndexedDB <code>barnacle-business</code>, <code>src/biz-db.ts</code>)</td>
-<td>Only you. Never sent anywhere. Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe or a pirate erases it.</td>
+<td>Only you. Never sent anywhere, except what you put on a pirate page and what phone notifications need (next row). Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe or a pirate erases it.</td>
+</tr>
+<tr>
+<td>Phone notifications (2.0, off unless switched on): shoppe names and rent days; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
+<td>The Worker&#39;s database (<code>phone_people</code>, <code>phones</code>, <code>phone_codes</code>, <code>0014_phones.sql</code>), under your Discord ID</td>
+<td>Only you, on your phones. The maintainer&#39;s admin page shows how many people use it, not their data. Never coffers, prices, orders, stock or notes. Deleted when you switch it off, or after 180 days without the app being in touch.</td>
 </tr>
 <tr>
 <td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
@@ -143,7 +148,7 @@
 </tr>
 </tbody></table>
 </div>
-<p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.</p>
+<p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data (except hand-off codes and pirate pages you make), or anything about your PC (except its time zone, for phone notifications).</p>
 <p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.</p>
 <p><strong>Who can sign in:</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). From 1.6.0 there&#39;s no flag channel check any more; shared lists check membership on every request (<code>getAppUser</code>, tested in <code>worker/test/lists.test.ts</code>).</p>
 <p><strong>Sign out everywhere</strong> (from 1.7, Settings › Account): the Worker notes when you pressed it (<code>sign_outs</code>, <code>0012_sign_outs.sql</code>: your Discord ID and the time, deleted after 30 days) and refuses every sign-in made before that, on any PC and on the web pages. A PC signed out this way keeps the copies of joined lists it already had. Plain <strong>Sign out</strong> only forgets the sign-in on that PC.</p>
@@ -246,8 +251,8 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0) and <strong>Sign out everywhere</strong></td>
-<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/phone…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -337,7 +342,7 @@
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
-<td>Not used</td>
+<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This is the one thing that happens with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops it for everyone.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -358,6 +363,7 @@
 <li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days. If you think someone has it, use <strong>Settings › Account › Sign out everywhere</strong> (from 1.7).</li>
 <li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
 <li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed.</li>
+<li><strong>Phone notifications (2.0):</strong> a phone is linked with a code shown on the PC: 8 characters, 10 minutes, once, and 20 tries a minute from one connection (counted in memory, not stored). Whoever types it gets that person&#39;s notifications until the phone is removed, so don&#39;t show it to others. The Worker only sends to the push services of Google, Apple, Mozilla and Microsoft (<code>isPushAddress</code>), and encrypts each notification for that phone (RFC 8291). Its signing key is made on first use and kept in the database, encrypted with the sign-in signing key.</li>
 <li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
 <li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
 </ul>
@@ -406,7 +412,7 @@
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
-<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all). None of the blocklist&#39;s addresses answer on the help address.</td>
+<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone runs its own script). None of the blocklist&#39;s addresses answer on the help address.</td>
 </tr>
 <tr>
 <td><code>help-site/</code></td>
@@ -457,6 +463,14 @@
 <td>Pirate pages (2.0): the phrase check, saving, switching off, deleting, showing one, and the admin&#39;s part</td>
 </tr>
 <tr>
+<td><code>migrations/0014_phones.sql</code></td>
+<td>Phone notifications: the dates, the linked phones, codes, the signing key, and when each market list was last read (2.0)</td>
+</tr>
+<tr>
+<td><code>src/phone.ts</code>, <code>src/phone-news.ts</code>, <code>src/push.ts</code></td>
+<td>Phone notifications (2.0): the app&#39;s and the phone page&#39;s requests, the timer (dates every 5 minutes, one ocean&#39;s market list at a time), what&#39;s worth telling, and sending it encrypted</td>
+</tr>
+<tr>
 <td><code>src/page-view.ts</code></td>
 <td>What a pirate page looks like, and the check on everything it shows. The app&#39;s preview uses the same file</td>
 </tr>
@@ -470,7 +484,7 @@
 </tr>
 <tr>
 <td><code>src/retention.ts</code></td>
-<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
+<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes phone notifications unused for 180 days (2.0), shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
 </tr>
 <tr>
 <td><code>src/lists.ts</code></td>
@@ -623,6 +637,10 @@
 <td>What a pirate page says about a shoppe (2.0): the fields in My page, and the switch in the shoppe</td>
 </tr>
 <tr>
+<td><code>src/biz-phone-page.ts</code>, <code>src/phone-data.ts</code>, <code>src/phonetab.ts</code></td>
+<td>Notifications on your phone (2.0): the Phone page, exactly what leaves the PC for it, and sending it from the main window</td>
+</tr>
+<tr>
 <td><code>src/biz-mine.ts</code></td>
 <td><strong>Add my shoppes</strong> (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page</td>
 </tr>
@@ -745,6 +763,10 @@
 <tr>
 <td><code>docs/PRIVACY.md</code></td>
 <td>The privacy policy (also the Store&#39;s privacy policy link)</td>
+</tr>
+<tr>
+<td><code>docs/site/phone/</code></td>
+<td>The page at barnacle.here/phone (2.0): its look, its script, and the small part that shows a notification when it arrives. It loads nothing from other sites</td>
 </tr>
 <tr>
 <td><code>docs/help/</code></td>

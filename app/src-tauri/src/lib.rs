@@ -321,6 +321,8 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || (path.starts_with("/api/lists/") && safe(&path))
         || path == "/api/signout-everywhere"
         || path == "/api/handoff"
+        || path == "/api/phone" // shoppe notifications on a phone (2.0)
+        || (path.starts_with("/api/phone/") && safe(&path))
         || path == "/api/pages" // pirate pages (2.0)
         || (path.starts_with("/api/pages/") && safe(&path))
         || (path.starts_with("/api/handoff/") && safe(&path));
