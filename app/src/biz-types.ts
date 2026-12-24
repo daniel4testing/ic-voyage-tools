@@ -69,7 +69,7 @@ export interface Craft { level: Labor | null; /** When their labor stops unless 
 export interface Job { shoppe: string }
 /** A labor badge: the day it turns to dust, or just that they have one. */
 export type Badge = { dusts: number } | "yes" | null;
-export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; jobs: Job[]; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
+export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; /** The badge is a deluxe one: 72 hours a day instead of 24. */ deluxe?: boolean; jobs: Job[]; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
 export const craftOf = (h: Helper, t: Trade): Craft => h.crafts?.[t] ?? { level: null, renewBy: null };
 
 /** The most labor an hour of each kind, by size: small, medium and deluxe stall, shoppe, upgraded. Basic is also the most of all kinds together (YPPedia). */

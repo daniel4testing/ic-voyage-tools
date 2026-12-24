@@ -1,5 +1,5 @@
 // Watching the game (2.0). While it's switched on, Barnacle looks at the game's window every two seconds, tells by the
-// colours whether a shoppe's orders or staff are open, and reads only those. Anything else is dropped unread, and while
+// colours whether a shoppe's orders, staff or wages are open, and reads only those. Anything else is dropped unread, and while
 // you're in a puzzle it takes no picture at all. It's off every time the window opens, and stops by itself.
 import { invoke } from "@tauri-apps/api/core";
 import { addsUp, joinOrders, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
@@ -35,7 +35,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (re
     const p = unpack(raw), seen = p && look(p);
     if (!p || !seen) {
       if (Date.now() - lastPage > STOP_AFTER_MS) return stop("Stopped watching: no shoppe page for 15 minutes.");
-      return o.status(p ? "Watching. Open a shoppe's orders or staff in the game." : "Watching. Click on the game to go on.");
+      return o.status(p ? "Watching. Open a shoppe's orders, staff or wages in the game." : "Watching. Click on the game to go on.");
     }
     lastPage = Date.now();
     if (seen.key === lastKey) return;
@@ -43,7 +43,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (re
     const read = await o.reader.read(p, seen, o.known());
     if (mine !== turn) return;
     lastKey = seen.key;
-    if (!read.orders && !read.staff) return o.status("Watching. Open a shoppe's orders or staff in the game.");
+    if (!read.orders && !read.staff && !read.wages) return o.status("Watching. Open a shoppe's orders, staff or wages in the game.");
     if (!read.panel) return o.status("Barnacle can't see which shoppe this is. Click Shoppe on the game's wheel, on the right.");
     let whole: boolean | null = null;
     if (read.orders) {
@@ -60,7 +60,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (re
   };
   return {
     on: () => running,
-    start: () => { if (running) return; running = true; lastPage = Date.now(); o.status("Watching. Open a shoppe's orders or staff in the game."); void loop(++turn); },
+    start: () => { if (running) return; running = true; lastPage = Date.now(); o.status("Watching. Open a shoppe's orders, staff or wages in the game."); void loop(++turn); },
     stop,
   };
 }

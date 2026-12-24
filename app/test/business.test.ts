@@ -7,8 +7,10 @@ import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from 
 import { addsUp, joinOrders } from "../src/biz-read";
 import { RECIPES, eachCost, onlyIn, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
+import { dayOf, tooMuch } from "../src/biz-labor";
+import { shoppesFrom } from "../src/biz-mine";
 import { orderTax, parseTaxes } from "../src/biz-tax";
-import { INVENTORY, PRICES, TAXES } from "../e2e/business-seed";
+import { INVENTORY, MY_SHOPPES, PRICES, TAXES } from "../e2e/business-seed";
 
 const NOW = new Date(2026, 11, 23, 15).getTime();
 const WAGES = { basic: 10, skilled: 20, expert: 30 };
@@ -190,6 +192,45 @@ it("reading the staff page: labor is only set for the pirate whose page is open,
   expect(c.staff.find((h) => h.pirate === "Marrowind")!.crafts).toEqual({ "Iron monger": { level: "skilled", renewBy: null } });
   expect(c.staff.find((h) => h.pirate === "Testmate")).toMatchObject({ jobs: [{ shoppe: s.id }], crafts: {} });
   expect(c.staff.find((h) => h.id === "h")).toMatchObject({ badge: "yes", jobs: [] });
+});
+
+describe("hours of labor, shared between jobs", () => {
+  const low = shoppe("Low", "Weavery", { wages: { basic: 10, skilled: 20, expert: 30 }, size: "small" }), high = shoppe("High", "Weavery", { wages: { basic: 12, skilled: 18, expert: 40 } }), blank = shoppe("Blank", "Tailor", { wages: { basic: null, skilled: null, expert: null } });
+  const mate = (level: "basic" | "skilled" | "expert", more: Partial<Helper> = {}): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: "yes", jobs: [{ shoppe: low.id }, { shoppe: high.id }], crafts: { Weavery: { level, renewBy: null } }, changedAt: 0, ...more });
+  const day = (s: Shoppe, h: Helper) => dayOf(s, [h], [low, high, blank], NOW);
+  it("the best pay for what they can do goes first, and the rest gets what's left", () => {
+    expect(day(high, mate("expert"))).toMatchObject({ sure: 24, perhaps: 0, most: 360 });
+    expect(day(low, mate("expert"))).toMatchObject({ sure: 0, perhaps: 24, most: 96 });
+    expect(day(low, mate("skilled"))).toMatchObject({ sure: 24 }); // 20 there against 18
+  });
+  it("more labor than a shoppe can use: only what no other shoppe takes, and from a whole badge's day", () => {
+    const many = (n: number, more: Partial<Helper> = {}) => Array.from({ length: n }, (_, i) => mate("basic", { id: `${i}`, pirate: `Mate${i}`, jobs: [{ shoppe: low.id }], ...more }));
+    const over = (staff: Helper[]) => tooMuch([low, high], staff, NOW).get(low.id);
+    expect(over(many(4))).toBeUndefined(); // 96, just what a small weavery stall can use
+    expect(over(many(5))).toMatchObject({ hours: 24, room: [{ shoppe: high, hours: 360 }] });
+    expect(over(many(2, { deluxe: true }))).toMatchObject({ hours: 48, who: [{ pirate: "Mate1", hours: 48 }] });
+    const both = Array.from({ length: 5 }, (_, i) => mate("skilled", { id: `${i}` }));
+    expect(over(both)).toBeUndefined(); // paid best there, but the other shoppe takes the rest
+    expect(over([...many(4), mate("basic", { id: "x", jobs: [{ shoppe: low.id }, { shoppe: "elsewhere" }] })])).toBeUndefined();
+    expect(dueNow([low], many(6), NOW, [low, high]).map((d) => d.text)).toEqual(["48 hours of labor a day more than it can use"]);
+  });
+  it("72 with a deluxe badge, none once it dusted or labor stopped, and no guess without one", () => {
+    expect(day(high, mate("expert", { deluxe: true })).sure).toBe(72);
+    expect(day(high, mate("expert", { badge: { dusts: dayStart(NOW, -1) } }))).toMatchObject({ sure: 0, perhaps: 0, unset: 0 });
+    expect(day(high, mate("expert", { crafts: { Weavery: { level: "expert", renewBy: dayStart(NOW, -1) } } })).sure).toBe(0);
+    expect(day(high, mate("expert", { badge: null }))).toMatchObject({ sure: 0, unset: 1 });
+    expect(day(low, mate("basic", { jobs: [{ shoppe: low.id }, { shoppe: blank.id }] }))).toMatchObject({ sure: 0, perhaps: 24 }); // its wages aren't known
+  });
+});
+
+it("the shoppes and stalls on a pirate's page, and nothing else that's there", () => {
+  expect(shoppesFrom(MY_SHOPPES)).toEqual([
+    { name: "Test Potions", trade: "Apothecary", island: "Admiral Island", role: "owner", stall: false },
+    { name: "Test Forge", trade: "Iron monger", island: "Barbary Island", role: "manager", stall: false },
+    { name: "Fire on Ice & Steel", trade: "Iron monger", island: "Sayers Rock", role: "manager", stall: false },
+    { name: "Test's Tailoring Stall", trade: "Tailor", island: "Admiral Island", role: "manager", stall: true },
+  ]);
+  expect(shoppesFrom("<p>No such pirate</p>")).toEqual([]);
 });
 
 describe("labor levels from a pirate's page", () => {

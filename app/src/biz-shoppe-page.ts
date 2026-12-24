@@ -12,6 +12,7 @@ import { removeShoppe } from "./biz-db";
 import { shoppeStaff } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
+import { mineCard, openMine } from "./biz-mine";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
 import { goods, room, saying, talk, thing } from "./biz-art";
@@ -30,17 +31,18 @@ const when = (t: number) => (new Date(t).toDateString() === new Date().toDateStr
 export function listPage(): Node[] {
   const now = Date.now(), all = shoppes(), due = dueNow(all, staff(), now);
   if (!all.length) {
-    return [...(state.form === "shoppe:new" ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
+    return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
-      el("p", { textContent: "Add your first shoppe by hand. Or switch on Watch the game above, go to your shoppe and open its orders or staff: Barnacle reads the rest." }), row(main("Add a shoppe", () => open("shoppe:new"))))]),
-      ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : [])];
+      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new"))))]),
+      ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : [])];
   }
   const kinds = [...new Set(all.map((s) => s.trade))].sort();
   if (trade && !kinds.includes(trade as Trade)) trade = "";
   const type = pick("Type", [["", "Every type"], ...kinds.map((t): [string, string] => [t, t])], trade);
   type.addEventListener("change", () => { trade = type.value; render(); });
-  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), main("Add shoppe", () => open("shoppe:new")))];
+  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
   if (state.form === "shoppe:new") out.push(details(null));
+  else if (state.form === "shoppe:mine") out.push(mineCard());
   else { const said = saying(due, null, state.ocean), many = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size; out.push(talk(said.mood, said.words, quiet(many ? `${many} of ${all.length} ${all.length === 1 ? "needs" : "need"} you.` : "Nothing urgent anywhere."))); }
   out.push(el("div", { className: "shops" }, ...all.filter((s) => !trade || s.trade === trade).map((s) => {
     const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : "");
@@ -59,7 +61,7 @@ const dueLine = (d: Due) => el("span", { className: levelClass[d.level], textCon
 export function shoppePage(s: Shoppe): Node[] {
   const others = pick("Switch shoppe", shoppes().map((x): [string, string] => [x.id, x.name]), s.id);
   others.addEventListener("change", () => go(others.value, state.tab));
-  const due = dueNow([s], staff(), Date.now()), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
+  const due = dueNow([s], staff(), Date.now(), shoppes()), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
     head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : [])), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
@@ -68,7 +70,7 @@ export function shoppePage(s: Shoppe): Node[] {
 }
 
 function overview(s: Shoppe): Node[] {
-  const now = Date.now(), due = dueNow([s], staff(), now), ready = s.orders.filter(isReady).length, todo = s.orders.filter((o) => !isReady(o) && !isAbandoned(o)).length;
+  const now = Date.now(), due = dueNow([s], staff(), now, shoppes()), ready = s.orders.filter(isReady).length, todo = s.orders.filter((o) => !isReady(o) && !isAbandoned(o)).length;
   const late = s.rentDue !== null && s.rentDue < now - 86_400_000, near = s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000, most = limitOf(s.trade, s.size), total = s.throughput ?? most.basic;
   const out: Node[] = [el("div", { className: "hk" },
     kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? "Rent was due" : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : "", "hourglass"),

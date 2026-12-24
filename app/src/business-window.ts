@@ -99,7 +99,7 @@ async function readPicture(file: Blob) {
   try {
     const p = await pixelsOf(file), seen = look(p);
     const read = seen && await reader.read(p, seen, known());
-    if (!read || (!read.orders && !read.staff)) { say("There's no orders or staff page in that picture. It has to show the table and the shoppe's name on the right."); return; }
+    if (!read || (!read.orders && !read.staff && !read.wages)) { say("There's no orders, staff or wages page in that picture. It has to show the whole page and the shoppe's name on the right."); return; }
     if (!read.panel) {
       const s = shoppeById(state.page === "shoppes" ? state.shoppe : null);
       if (!s) { say("The picture doesn't show which shoppe it is. Open the shoppe here first, then paste it again."); return; }

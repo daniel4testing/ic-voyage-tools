@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number } }
+export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] } }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -55,6 +55,15 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
     ["Basic", "Skilled", "Expert"].forEach((l, i) => say(`${l} labor: ${s.wages[i]} per hour`, 160, 134 + i * 27, s.can[i] ? "#000" : "#888876"));
     say(`Employees: ${s.names.length}`, 15, 860); say(`Maximum labor throughput: ${s.throughput}/hr`, 129, 860);
   }
+  if (d.wages) {
+    ["Configure the wages you will pay to", "people that take jobs at your refinery."].forEach((t, i) => say(t, 414, 408 + i * 21, "#000", undefined, "center"));
+    ["Configure the price you charge for", "each unit of labor that is used to", "produce an order."].forEach((t, i) => say(t, 713, 397 + i * 21, "#000", undefined, "center"));
+    const frame = (x: number, y: number, w: number, h: number, c: string) => { box(x, y, w, 1, c); box(x, y + h - 1, w, 1, c); box(x, y, 1, h, c); box(x + w - 1, y, 1, h, c); };
+    for (const [x, y, hours, tick] of [[279, 486, d.wages.pay, "Now hiring"], [579, 496, d.wages.charge, "Open for business"]] as const) {
+      say(tick, x + 32, y - 15); frame(x, y, 270, 107, "#000000");
+      ["Basic", "Skilled", "Expert"].forEach((l, i) => { const at = y + 11 + i * 30; say(`${l} labor:`, x + 12, at + 18); box(x + 110, at, 49, 25, "#ebf0f2"); frame(x + 110, at, 49, 25, "#080a0c"); say(hours[i], x + 154, at + 18, "#000", undefined, "right"); say("per hour", x + 196, at + 18); });
+    }
+  }
   // The panel on the right
   box(1160, 0, 270, H, "#c5c7ae"); box(1170, 354, 252, 71, "#022158"); box(1171, 355, 250, 69, "#b5b686");
   say(d.shoppe, 1296, 374, "#000", "bold 16px Arial, Liberation Sans, sans-serif", "center"); say(d.trade, 1296, 396, "#000", "14px Arial, Liberation Sans, sans-serif", "center"); say("Since April 2023", 1296, 417, "#000", "14px Arial, Liberation Sans, sans-serif", "center");
@@ -66,3 +75,13 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   (window as any).__picture = out.buffer;
   return c.toDataURL("image/png");
 }, d);
+
+/** The shoppes on a public pirate page, laid out like the real one. Nobody's real shoppes. */
+export const MY_SHOPPES = `<table>
+<tr valign="middle"><td><img src="/i/shop-apothecary.png" width="28"></td><td align="left"><font size="-1"><b>Owns:</b> Test Potions on Admiral Island    </font></td></tr>
+<tr valign="middle"><td><img src="/i/shop-managed-ironmonger.png" width="28"></td><td align="left"><font size="-1"><b>Manages:</b>     Test Forge on Barbary Island
+,     Fire on Ice &amp; Steel on Sayers Rock
+    </font></td></tr>
+<tr valign="middle"><td><img src="/i/shop-managed-inn.png" width="28"></td><td align="left"><font size="-1"><b>Manages:</b> Sleepy Gull on Barbary Island</font></td></tr></table>
+<p><b>Stalls</b></p><p><img src="/i/shop-managed-tailor.png" title="Test's Tailoring Stall on Admiral Island" alt="Test's Tailoring Stall on Admiral Island"></p>
+<p><b>Houses</b></p><p><img src="/i/shack.png" title="Gull House on Admiral Island" alt="Gull House on Admiral Island"></p>`;

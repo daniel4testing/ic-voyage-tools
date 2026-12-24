@@ -2,22 +2,22 @@
 // The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
 import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type PanelRead, type StaffRead } from "./biz-parse";
-import { findPanel, findStaff, findTable, ink, print, rowAt, type Box, type Pixels, type Table } from "./biz-see";
-import type { Order } from "./biz-types";
+import { findPanel, findStaff, findTable, findWages, ink, print, rowAt, type Box, type Pixels, type Table } from "./biz-see";
+import { LABORS, type Order, type PerLabor } from "./biz-types";
 
 export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
-export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null }
+export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null; /** What the shoppe pays for an hour of each labor; null where a number couldn't be read. */ wages?: PerLabor<number | null> | null }
 /** Names that are already known, so a letter read wrong can be put right. */
 export interface Known { items: string[]; names: string[] }
 
-export interface Seen { panel: ReturnType<typeof findPanel>; table: Table | null; staff: ReturnType<typeof findStaff>; key: string }
-/** What's on the picture, without reading it. Null: not a shoppe's orders or staff. */
+export interface Seen { panel: ReturnType<typeof findPanel>; table: Table | null; staff: ReturnType<typeof findStaff>; wages: ReturnType<typeof findWages>; key: string }
+/** What's on the picture, without reading it. Null: not a shoppe's orders, staff or wages. */
 export function look(p: Pixels): Seen | null {
-  const table = findTable(p), staff = table ? null : findStaff(p);
-  if (!table && !staff) return null;
+  const table = findTable(p), staff = table ? null : findStaff(p), wages = table || staff ? null : findWages(p);
+  if (!table && !staff && !wages) return null;
   const panel = findPanel(p);
-  const parts: Box[] = [...(panel ? [panel.box, panel.below] : []), ...(table ? [{ x0: table.head.x0, x1: Math.min(p.width, table.head.x1 + 14), y0: table.head.y0, y1: table.bottom }] : []), ...(staff ? [staff.list, staff.detail, staff.bottom] : [])];
-  return { panel, table, staff, key: parts.map((b) => print(p, b)).join() };
+  const parts: Box[] = [...(panel ? [panel.box, panel.below] : []), ...(table ? [{ x0: table.head.x0, x1: Math.min(p.width, table.head.x1 + 14), y0: table.head.y0, y1: table.bottom }] : []), ...(staff ? [staff.list, staff.detail, staff.bottom] : []), ...(wages ? [wages.title, ...wages.fields] : [])];
+  return { panel, table, staff, wages, key: parts.map((b) => print(p, b)).join() };
 }
 
 type Line = { text: string; y0: number; y1: number };
@@ -63,6 +63,11 @@ export class ShoppeReader {
     if (seen.panel) out.panel = readPanel(await texts(seen.panel.box), await texts(seen.panel.below), now, known.names);
     const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
     if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
+    if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
+      const paid: (number | null)[] = [];
+      for (const f of seen.wages.fields) paid.push(readCount((await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
+      if (paid.some((x) => x !== null)) out.wages = Object.fromEntries(LABORS.map((l, i) => [l, paid[i]])) as PerLabor<number | null>;
+    }
     if (seen.staff) {
       const { list, detail, bottom } = seen.staff;
       const page = await this.lines(p, detail), dark = ink(p, detail).dark;

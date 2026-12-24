@@ -1,6 +1,8 @@
 // What needs you: rent, badges, labor and orders. Used by both windows, so it only looks at what's saved.
 import { craftOf, daysTo, hasBadges, type Helper, type Order, type Shoppe } from "./biz-types";
 
+import { tooMuch } from "./biz-labor";
+
 export type Level = "bad" | "soon" | "good" | "info";
 export interface Due { shoppe: string; /** Which page of the shoppe it's about. */ page: "overview" | "orders" | "staff" | "restock"; level: Level; text: string; /** The most urgent first. */ rank: number }
 
@@ -27,8 +29,9 @@ export function shortOf(s: Shoppe): { item: string; have: number; get: number; w
 /** How far the coffers are from paying the rent, as last seen: 0 is enough, null isn't known. The game takes the rent from them on the day. */
 export const rentShort = (s: Shoppe) => (s.rent === null || s.coffers === null ? null : Math.max(0, s.rent - s.coffers));
 
-export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number): Due[] {
-  const out: Due[] = [];
+/** `all`: every shoppe of the ocean, when only some of them are asked about; staff share their hours between them. */
+export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number, all = shoppes): Due[] {
+  const out: Due[] = [], extra = tooMuch(all, staff, now);
   for (const s of shoppes) {
     const add = (page: Due["page"], level: Level, text: string, rank: number) => out.push({ shoppe: s.id, page, level, text, rank });
     if (s.rentDue !== null) {
@@ -41,6 +44,8 @@ export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number): Due[] {
     if (s.reminders.length) add("orders", "soon", `${s.reminders.length} to order`, 12);
     const short = shortOf(s).length;
     if (short) add("restock", "soon", `${short} ${short === 1 ? "thing" : "things"} to restock`, 14);
+    const over = extra.get(s.id);
+    if (over) add("staff", "soon", `${over.hours} hours of labor a day more than it can use`, 11);
     for (const h of staff) {
       if (!h.jobs.some((j) => j.shoppe === s.id)) continue;
       const { renewBy } = craftOf(h, s.trade);

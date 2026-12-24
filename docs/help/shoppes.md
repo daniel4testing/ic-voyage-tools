@@ -6,8 +6,9 @@ Click **Shoppes** at the top of the app. What needs you is listed there, and **O
 
 ## Adding a shoppe
 
-There are two ways, and you can mix them:
+There are three ways, and you can mix them:
 
+- **All at once:** click **Add my shoppes**. Barnacle looks at your public page on the game's website, lists the shoppes and stalls you own or manage there, and adds the ones you leave ticked. The page doesn't say how big each one is, so check the sizes.
 - **By hand:** click **Add shoppe** and fill in what you know. Only the name and the type are needed.
 - **By watching the game:** click **Watch the game**, go to your shoppe and open **Manage Orders** or **Staff**. Barnacle reads the name, type, owner, managers and rent day by itself, and asks if the shoppe is yours.
 
@@ -15,7 +16,7 @@ It works for shoppes you own and for shoppes you manage.
 
 ## Watching the game
 
-While **Watch the game** is on, Barnacle looks at the game's window every two seconds. When a shoppe's orders or staff page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
+While **Watch the game** is on, Barnacle looks at the game's window every two seconds. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
 
 - **Long lists:** scroll the table in the game once, and Barnacle adds the rows it couldn't see before.
 - **Checked:** the orders' escrow is added up and compared with the game's own total. Barnacle tells you when they don't match, so you can look for a line it read wrong.
@@ -48,7 +49,7 @@ So Barnacle warns you when the coffers it last read don't cover a rent that's du
 Costs shows what each thing costs you to make there: materials at what your shoppe pays for them, plus the labor at its wages and the sales tax. Beside it is your selling price and what's left.
 
 - **Materials:** Barnacle uses your **buying** price. **Use/Cost** in the game is something else: what you charge others for a material in an order. It only stands in for things you don't buy.
-- **Wages:** the game keeps paying staff what you offered on the day they took the job. If you change your wages, the ones who were already there cost what they did before.
+- **Wages:** what you **pay** for an hour, not what you charge customers for it. Fill them in by hand, or open **Wages and Charged rates** or **Staff** there while Barnacle watches the game. The game keeps paying staff what you offered on the day they took the job. If you change your wages, the ones who were already there cost what they did before.
 - **Sales tax:** you pay it on every order, also your own ones to sell on the dock: the tax values of all the materials and of the hours of labor. The game can change those values without notice, so Barnacle reads your ocean's public Tax Rates page again every hour while you look at costs, and says from when they are. **Check again** reads them right away. If it couldn't yet, it says so and calls what's left "before tax".
 - **Doubloons aren't counted either.** On the doubloon oceans, some orders cost doubloons to deliver, like most paints: 1 for each order of 12, 2 for black, gold and purple, none for tan. Whoever delivers them pays.
 - **Paints of the month:** banana can only be ordered in May, periwinkle in June, plum in July, sea green in August and chocolate in September. You can sell them all year.
@@ -70,6 +71,8 @@ Add the pirates who work for you, with up to three jobs each (six on Obsidian).
 - **Crafting puzzles:** each pirate has a level for each puzzle, because the labor they can do depends on their standing in it. Able and Proficient give basic labor, Distinguished to Master skilled, and Renowned to Ultimate expert. The level counts at every shoppe of that type.
 - **Levels stay up to date:** when you open a shoppe, Barnacle reads the levels of everyone who works there from their public page on the game's website, once a day, one every few seconds. It tells you when somebody's level changed. **Read everyone's levels** does it for all your staff at once.
 - **Badge:** put in the day it dusts, or just tick that they have one. Cerulean has subscriptions instead of badges, so there's none to fill in there.
+- **Hours a day:** a labor badge gives 24 hours of labor a day, and a deluxe one 72. All of a pirate's jobs share them, and the best-paying one goes first while it has work. Each shoppe's **Staff** tab shows who works there first, who goes to a better-paying shoppe of yours before, and how many hours a day you can count on. It's an estimate: Barnacle doesn't know jobs at other people's shoppes, and staff keep the pay from the day they were hired.
+- **Too much labor:** each shoppe can only use so many hours a day, by its type and size. When its staff have at least a whole badge's day more than that, and none of their other shoppes takes it, Barnacle warns you, says who has hours to spare and which of your shoppes have room. A little extra is fine: the game doesn't always use every hour. Staff without a badge filled in aren't counted.
 - **Renew labor by:** a pirate's labor stops when they haven't done that puzzle for 31 days. Each puzzle has its own day. Tailors, furnishers and estate agents have no puzzle, so there's nothing to renew there.
 - **Logging in:** a pirate who doesn't log in for 10 days loses all their jobs. Barnacle can't see that until it reads the Staff page again.
 

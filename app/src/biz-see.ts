@@ -110,6 +110,46 @@ export function findStaff(p: Pixels): { list: Box; detail: Box; bottom: Box } | 
   return null;
 }
 
+const BLACK = 0x000000, FIELD = 0x080a0c;
+/** The Wages page: two thin black frames side by side, with three fields each. What's paid is in the left one. */
+export function findWages(p: Pixels): { title: Box; fields: Box[] } | null {
+  const frames: Box[] = [];
+  for (let y = 40; y < p.height - 60 && frames.length < 2; y++) {
+    for (let x = 0; x < p.width; x += 60) {
+      if (!is(p, x, y, BLACK)) continue;
+      let x0 = x, x1 = x;
+      while (is(p, x0 - 1, y, BLACK)) x0--;
+      while (is(p, x1 + 1, y, BLACK)) x1++;
+      if (x1 - x0 < 180 || x1 - x0 > 460 || frames.some((f) => x0 < f.x1 && x1 > f.x0)) { x = Math.max(x, x1); continue; }
+      let y1 = y;
+      while (is(p, x0, y1 + 1, BLACK) && is(p, x1, y1 + 1, BLACK)) y1++;
+      if (y1 - y >= 60 && y1 - y <= 240) frames.push({ x0, x1, y0: y, y1 });
+      x = Math.max(x, x1);
+    }
+  }
+  if (frames.length < 2) return null;
+  const [pay, charge] = frames.sort((a, b) => a.x0 - b.x0);
+  if (charge.x0 - pay.x1 > 120 || Math.abs(charge.y0 - pay.y0) > 40) return null;
+  const fields: Box[] = [];
+  for (let y = pay.y0 + 2; y < pay.y1 - 8; y++) {
+    let run = 0;
+    for (let x = pay.x0 + 2; x < pay.x1; x++) {
+      if (is(p, x, y, FIELD)) { run++; continue; }
+      if (run >= 30) {
+        const x0 = x - run, x1 = x;
+        let y1 = y + 4;
+        while (y1 < pay.y1 && !(is(p, x0 + 3, y1, FIELD) && is(p, x1 - 4, y1, FIELD))) y1++;
+        if (y1 >= pay.y1) return null;
+        fields.push({ x0: x0 + 3, x1: x1 - 3, y0: y + 3, y1: y1 - 2 });
+        y = y1;
+        break;
+      }
+      run = 0;
+    }
+  }
+  return fields.length === 3 ? { title: { x0: Math.max(0, pay.x0 - 10), x1: Math.min(p.width, (pay.x1 + charge.x0) >> 1), y0: Math.max(0, pay.y0 - 110), y1: pay.y0 - 34 }, fields } : null;
+}
+
 /** A number that changes when anything in the box does: the page is only read again when it's another picture. */
 export function print(p: Pixels, b: Box): number {
   let h = 17;

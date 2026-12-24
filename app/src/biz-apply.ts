@@ -49,6 +49,10 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     said.push(s.orders.length < s.ordersTotal ? `${s.orders.length} of ${s.ordersTotal} orders. Scroll the table to read the rest` : `${s.orders.length} ${s.orders.length === 1 ? "order" : "orders"}`);
     if (s.reminders.length < before) said.push(`${before - s.reminders.length} no longer to order`);
   }
+  if (read.wages) {
+    s.wages = Object.fromEntries(LABORS.map((l) => [l, read.wages![l] ?? s.wages[l]])) as Shoppe["wages"];
+    said.push(LABORS.every((l) => read.wages![l] !== null) ? `Wages: ${LABORS.map((l) => `${s.wages[l]} ${l}`).join(", ")}` : "Some of the wages. Check them in About");
+  }
   if (read.staff) {
     const r = read.staff, here = staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id));
     for (const pirate of r.names) {

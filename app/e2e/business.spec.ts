@@ -1,7 +1,7 @@
 // Barnacle for Business (2.0): its own window, and the Shoppes side of the main one. Every shoppe here is made up.
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, calls, fakeNative } from "./fake-native";
-import { INVENTORY, PRICES, TAXES, drawGame, type Drawn, type Row } from "./business-seed";
+import { INVENTORY, MY_SHOPPES, PRICES, TAXES, drawGame, type Drawn, type Row } from "./business-seed";
 
 const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
 async function business(page: Page, pages: Record<string, string> = {}) {
@@ -184,6 +184,41 @@ test("a paint of the month says when it can be ordered, and an estate agent is n
   await expect(page.locator(".bz-form")).toContainText("An estate agent can't be a stall");
 });
 
+test("somebody with two jobs: the better-paying shoppe gets their hours first", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Low Loom", "Weavery", WAGES);
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await addShoppe(page, "High Loom", "Weavery", { "basic labor": "15", "skilled labor": "25", "expert labor": "45" });
+  await button(page, "Staff").click();
+  await button(page, "Add staff").click();
+  await page.getByLabel("Pirate", { exact: true }).fill("Testmate");
+  await page.getByLabel("Deluxe badge").check();
+  await expect(page.getByLabel("Has a labor badge")).toBeChecked();
+  await page.getByLabel("Add a job").selectOption({ label: "Low Loom" });
+  await button(page, "Save").click();
+  await expect(cell(page, "Testmate")).toContainText("here first, best pay");
+  await expect(page.locator("#page")).toContainText("You can count on 72 hours of labor a day, of the 360");
+  await page.getByLabel("Switch shoppe").selectOption({ label: "Low Loom" });
+  await expect(cell(page, "Testmate")).toContainText("after High Loom, which pays more");
+  await expect(page.locator("#page")).toContainText("You can count on 0 hours");
+  // A second deluxe badge at a small stall is more than it can use
+  await button(page, "Overview").click();
+  await button(page, "Edit").last().click();
+  await page.getByLabel("Size").selectOption("small");
+  await button(page, "Save").click();
+  await button(page, "Staff").click();
+  for (const n of ["Matey", "Mateyo"]) {
+    await button(page, "Add staff").click();
+    await page.getByLabel("Pirate", { exact: true }).fill(n);
+    await page.getByLabel("Deluxe badge").check();
+    await button(page, "Save").click();
+  }
+  await expect(page.locator(".hp", { hasText: "More labor than it can use" })).toContainText("48 hours a day to spare");
+  await expect(page.locator(".hp", { hasText: "More labor than it can use" })).toContainText("Room for more: High Loom (288 hours a day)");
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await expect(cell(page, "Low Loom")).toContainText("48 hours of labor a day more than it can use");
+});
+
 test("opening a shoppe updates its staff's levels, once a day", async ({ page }) => {
   await business(page, { "emerald:Testmate": '<table><tr><td><img alt="Weaving"></td><td>Broad/<b>Renowned</b></td></tr></table>' });
   await addShoppe(page, "Test Weavery", "Weavery");
@@ -211,7 +246,7 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   await page.click("#watch");
   await expect(page.locator("#watch-text")).toContainText("Click on the game to go on");
   await drawGame(page, { ...FORGE });
-  await expect(page.locator("#watch-text")).toContainText("Open a shoppe's orders or staff");
+  await expect(page.locator("#watch-text")).toContainText("Open a shoppe's orders, staff or wages");
   await drawGame(page, { ...FORGE, rows: ORDERS, total: "1,616,000" });
   await expect(page.locator("#page")).toContainText("Is Test Forge yours?", { timeout: 40_000 });
   await button(page, "Add it").click();
@@ -238,6 +273,41 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   await page.waitForTimeout(2500);
   expect(await asked()).toBe(before);
   expect(errors).toEqual([]);
+});
+
+test("add my shoppes: found on the pirate's page, only the ticked ones, and not twice", async ({ page }) => {
+  test.slow(); // pages are read six seconds apart
+  await business(page, { "emerald:Pengybr": MY_SHOPPES, "emerald:Testmate": "<p>nothing</p>" });
+  await button(page, "Add my shoppes").click();
+  await expect(page.locator(".bz-form .bz-line")).toHaveCount(4);
+  await button(page, "Add them").click();
+  await expect(page.locator(".shop")).toHaveCount(4);
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".shop")).toHaveCount(0);
+  await button(page, "Add my shoppes").click();
+  await expect(page.locator(".bz-form .bz-line")).toHaveCount(4, { timeout: 15_000 });
+  await expect(page.locator(".bz-form .bz-line").nth(2)).toContainText("Iron monger · Sayers Rock · Manager");
+  await page.getByLabel("Fire on Ice & Steel").uncheck();
+  await button(page, "Add them").click();
+  await expect(page.locator(".shop")).toHaveCount(3);
+  await expect(page.locator(".shop", { hasText: "Test Potions" })).toContainText("Admiral · Owner");
+  await button(page, "Add my shoppes").click();
+  await expect(page.locator(".bz-form .bz-line")).toHaveCount(1, { timeout: 15_000 }); // the one left out
+  await expect(page.locator(".bz-form")).toContainText("3 more are here already");
+  await page.getByLabel("Pirate", { exact: true }).fill("nobody");
+  await button(page, "Look up").click();
+  await expect(page.locator(".bz-form")).toContainText("Couldn't read Nobody's page", { timeout: 20_000 });
+  await button(page, "Close").click();
+});
+
+test("a pasted picture of the Wages page: what the shoppe pays, not what it charges", async ({ page }) => {
+  test.slow();
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger");
+  const url = await drawGame(page, { ...FORGE, wages: { pay: ["21", "34", "8"], charge: ["35", "45", "60"] } });
+  await page.evaluate(async (u) => { const d = new DataTransfer(); d.items.add(new File([await (await fetch(u)).blob()], "x.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, url);
+  await expect(page.locator("#undo")).toContainText("Wages: 21 basic, 34 skilled, 8 expert", { timeout: 40_000 });
+  await expect(page.locator("#page")).toContainText("21 basic, 34 skilled, 8 expert");
 });
 
 test("a pasted picture of the Staff page adds everyone, their labor and what it pays", async ({ page }) => {
