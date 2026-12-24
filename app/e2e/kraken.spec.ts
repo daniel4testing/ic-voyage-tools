@@ -225,3 +225,34 @@ test("a keg while the head is down: the count starts over, or it says the head i
   await log(page, GAME, "Kraken head surfacing."); await page.clock.runFor(2_000);
   await expect(page.locator("#kr-bomb-left")).toHaveText("Head up");
 });
+
+test("posting by hand: a double click posts once", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(2_000);
+  await say(page, CHAT, "Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle");
+  await say(page, CHAT, "Imperial Barnacle disengaged from the battle.", "A displeased kraken dips into the dark depths and disappears.");
+  await page.clock.runFor(8_000);
+  await page.click("#kr-entries summary");
+  const post = page.getByRole("button", { name: "Post entry 1 to vessel" });
+  await post.dblclick();
+  await page.clock.runFor(15_000);
+  await expect(page.locator("#kr-status")).toHaveText(/^(Posted|Typed) at/);
+  const lines = (await calls(page, "game_command")).map((c: any) => c.command.text);
+  expect(lines.length).toBeGreaterThan(0);
+  expect(new Set(lines).size).toBe(lines.length);
+});
+
+test("the previous session's game log (yohoho-o.log) is never read", async ({ page }) => {
+  const OLD = "C:\\pp\\yohoho-o.log";
+  const mine = "2026/12/19 19:00:10:000 INFO hn.doLog: Entering game gunnery.GunneryObject:7(Pengybr):0.\n";
+  await openKraken(page, { ...one, files: { ...one.files, [OLD]: mine }, clientLogs: [OLD, GAME] });
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await say(page, CHAT, PICK("unit of kraken's ink"));
+  await page.clock.runFor(2_000);
+  await log(page, GAME, DOCK); // only this session's log says the boat docked
+  await page.clock.runFor(8_000);
+  await expect(row(page, "Pengybr")).toHaveText(["0", "0", "1", "0"]);
+});

@@ -40,7 +40,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, putRun, removeRun } from "./run-db";
-import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
+import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
@@ -3032,8 +3032,6 @@ const linkedPirate = () => client?.pirate ?? null;
 let clientLogWaiting = ""; // why it isn't linked yet, for the status line
 let clientLogPlace = ""; // where the linked log was found: standard, older install, Steam, chosen folder
 /** A folder the officer chose by hand (picking a log file): searched too, and preferred. */
-/** "yohoho-o.log" is the session before this one: the game renames the old log when it starts, and never writes to it again. */
-const isPreviousLog = (path: string) => fileName(path).toLowerCase() === "yohoho-o.log";
 const chosenLogFolder = () => localStorage.getItem("ivt_client_log_dir");
 
 /**
