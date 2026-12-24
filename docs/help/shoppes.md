@@ -2,7 +2,7 @@
 
 From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
 
-Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md) or put a shoppe on [your pirate page](pirate-page.md).
+Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
 
 ![Your shoppes in Barnacle for Business](img/shoppes.png)
 
@@ -28,6 +28,7 @@ You don't have to do them all. The list goes away when the first five are done o
 - [The ledger: what your shoppes earn](shoppe-ledger.md)
 - [Recipes and the production tree](shoppe-recipes.md)
 - [Staff, badges and labor](shoppe-staff.md)
+- [Sharing a shoppe with its managers](shoppe-sharing.md)
 - [Notifications on your phone](shoppe-phone.md)
 - [Showing a shoppe on your pirate page](pirate-page.md#your-shoppes-on-it)
 
@@ -49,7 +50,7 @@ Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffe
 
 **Notes** are only for you.
 
-**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
+**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. **Delete this shoppe** is under them, and **Delete** is on each card in **All shoppes** too. It takes a second click, and you can undo it for a few seconds. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
 
 ## More than one ocean
 

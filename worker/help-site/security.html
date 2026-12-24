@@ -35,7 +35,7 @@
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
 <li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. From 1.8, in SMH mode, it reads their public trophy pages the same way, for pirates you look up or, once you tick <strong>Kraken</strong>, job applicants. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
-<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page and phone notifications you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
+<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page, shared shoppes and phone notifications you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
@@ -125,7 +125,12 @@
 <tr>
 <td>Your shoppes and staff (2.0): orders, stock, prices, wages, rent, coffers, notes, the Building Records you paste (sales, purchases, orders and rent, line by line, with the pirates and ships in them), and the names of owners, managers, staff and buyers</td>
 <td>The app&#39;s own database on your PC (IndexedDB <code>barnacle-business</code>, <code>src/biz-db.ts</code>)</td>
-<td>Only you. Never sent anywhere, except what you put on a pirate page and what phone notifications need (next row). Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe erases it with its records, and deleting a pirate erases them; <strong>Delete these records</strong> erases only the records.</td>
+<td>Only you. Never sent anywhere, except what you put on a pirate page, what phone notifications need and the shoppes you share (next rows). Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe erases it with its records, and deleting a pirate erases them; <strong>Delete these records</strong> erases only the records.</td>
+</tr>
+<tr>
+<td>A shared shoppe (2.0, off unless you share or join one): everything above about that one shoppe, the prices typed for materials it can use, and who changed what</td>
+<td>The Worker&#39;s database (<code>shared_shoppes</code>, <code>shared_shoppe_parts</code>, <code>shared_shoppe_people</code>, <code>shared_shoppe_invites</code>, <code>0015_shared_shoppes.sql</code>), encrypted in the app; and on the PC of everybody in it. The keys are in the app&#39;s own database on those PCs</td>
+<td>The people who were invited. The Worker and the maintainer see only which Discord accounts share something, when, and how big it is. Deleted when the one who shares it stops, or after a year without use.</td>
 </tr>
 <tr>
 <td>Phone notifications (2.0, off unless switched on): shoppe names and rent days; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
@@ -252,8 +257,8 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
-<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/phone…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/shoppes…</code>, <code>/api/phone…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -364,6 +369,7 @@
 <li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days. If you think someone has it, use <strong>Settings › Account › Sign out everywhere</strong> (from 1.7).</li>
 <li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
 <li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed. If another program comes to the front while it&#39;s typing, it stops, so nothing is typed there. Posts are looked for in your chat log before the app says &quot;Posted&quot;.</li>
+<li><strong>Shared shoppes (2.0):</strong> each has a random 256-bit key, made in the app of whoever shares it. What&#39;s sent is gzipped and encrypted with AES-GCM, tied to that shoppe and that part of it (<code>lock</code> in <code>src/biz-share.ts</code>). An invite code has 100 random bits. From it the app makes two things: a fingerprint, which the server finds the invite by, and the key that the shoppe&#39;s key is locked with. The code itself never reaches the server: in the link it&#39;s after the #, and barnacle.here/join may not connect to anything (<code>connect-src &#39;none&#39;</code>). An invite works once, for 7 days. The server checks the membership for every request, lets only the owner invite and remove people, and only takes a save made on top of the newest version. Taking somebody off stops what they get, but the key isn&#39;t changed: it can&#39;t take back what they had. What comes in is checked before it&#39;s used (<code>checkDoc</code>), because whoever has the code runs their own app.</li>
 <li><strong>Phone notifications (2.0):</strong> a phone is linked with a code shown on the PC: 8 characters, 10 minutes, once, and 20 tries a minute from one connection (counted in memory, not stored). Whoever types it gets that person&#39;s notifications until the phone is removed, so don&#39;t show it to others. The Worker only sends to the push services of Google, Apple, Mozilla and Microsoft (<code>isPushAddress</code>), and encrypts each notification for that phone (RFC 8291). Its signing key is made on first use and kept in the database, encrypted with the sign-in signing key.</li>
 <li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
 <li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
@@ -413,7 +419,7 @@
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
-<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone runs its own script). None of the blocklist&#39;s addresses answer on the help address.</td>
+<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone and barnacle.here/join run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
 </tr>
 <tr>
 <td><code>help-site/</code></td>
@@ -472,6 +478,14 @@
 <td>Phone notifications (2.0): the app&#39;s and the phone page&#39;s requests, the timer (dates every 5 minutes, one ocean&#39;s market list at a time), what&#39;s worth telling, and sending it encrypted</td>
 </tr>
 <tr>
+<td><code>migrations/0015_shared_shoppes.sql</code></td>
+<td>Shared shoppes: the encrypted parts, who&#39;s in them, and open invites (2.0)</td>
+</tr>
+<tr>
+<td><code>src/shared-shoppes.ts</code></td>
+<td>Shared shoppes (2.0): who may read and save them, invites, leaving and deleting, the page an invite opens, and the admin&#39;s part</td>
+</tr>
+<tr>
 <td><code>src/page-view.ts</code></td>
 <td>What a pirate page looks like, and the check on everything it shows. The app&#39;s preview uses the same file</td>
 </tr>
@@ -485,7 +499,7 @@
 </tr>
 <tr>
 <td><code>src/retention.ts</code></td>
-<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes phone notifications unused for 180 days (2.0), shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
+<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes phone notifications unused for 180 days (2.0), shared shoppes unused for a year (2.0), shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
 </tr>
 <tr>
 <td><code>src/lists.ts</code></td>
@@ -638,6 +652,10 @@
 <td>What a pirate page says about a shoppe (2.0): the fields in My page, and the switch in the shoppe</td>
 </tr>
 <tr>
+<td><code>src/biz-share.ts</code>, <code>src/biz-share-sync.ts</code>, <code>src/biz-share-page.ts</code></td>
+<td>Sharing a shoppe (2.0): what goes along and how it&#39;s encrypted, how two people&#39;s changes become one, keeping it up to date from the main window, and the Sharing tab</td>
+</tr>
+<tr>
 <td><code>src/biz-phone-page.ts</code>, <code>src/phone-data.ts</code>, <code>src/phonetab.ts</code></td>
 <td>Notifications on your phone (2.0): the Phone page, exactly what leaves the PC for it, and sending it from the main window</td>
 </tr>
@@ -776,6 +794,10 @@
 <tr>
 <td><code>docs/PRIVACY.md</code></td>
 <td>The privacy policy (also the Store&#39;s privacy policy link)</td>
+</tr>
+<tr>
+<td><code>docs/site/join/</code></td>
+<td>The page at barnacle.here/join (2.0), which an invite to a shared shoppe opens. It shows the code and loads nothing from other sites</td>
 </tr>
 <tr>
 <td><code>docs/site/phone/</code></td>
