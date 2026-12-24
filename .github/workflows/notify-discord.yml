@@ -1,0 +1,140 @@
+# Posts a new version in the Barnacle Discord server: betas (pre-releases) in #beta-builds,
+# normal releases in #announcements. Each channel has its own Discord webhook, kept in a
+# repository secret so the address never shows in this public code:
+#   DISCORD_WEBHOOK_BETA           → #beta-builds
+#   DISCORD_WEBHOOK_ANNOUNCEMENTS  → #announcements
+# Until a secret is added, that kind of post is skipped quietly (the run stays green).
+#
+# When it runs:
+# - After every "Build app" run (build-app.yml calls it with the new tag). Releases made by a
+#   workflow don't start other workflows on their own, so this call is what covers our builds.
+# - When a release is published by hand on GitHub, or a pre-release is edited into a normal
+#   release (then it's announced in #announcements).
+# - By hand: Actions → "Tell Discord" → Run workflow, with a tag like app-v1.6.0-beta.9.17.
+#   "Only show the message" (on by default) prints it in the run's log without posting.
+name: Tell Discord
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      DISCORD_WEBHOOK_BETA:
+        required: false
+      DISCORD_WEBHOOK_ANNOUNCEMENTS:
+        required: false
+  release:
+    types: [published, released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to post, like app-v1.6.0-beta.9.17"
+        required: true
+        type: string
+      dry_run:
+        description: "Only show the message in this run's log, don't post it"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    name: Post to Discord
+    runs-on: ubuntu-latest
+    # For release events: "published" fires for every new release and "released" for a normal
+    # release (also when a pre-release becomes one). Taking pre-releases from the first and normal
+    # releases from the second posts each version once.
+    if: >-
+      github.event_name != 'release'
+      || (github.event.action == 'published' && github.event.release.prerelease)
+      || (github.event.action == 'released' && !github.event.release.prerelease)
+    steps:
+      - name: Post the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          WEBHOOK_BETA: ${{ secrets.DISCORD_WEBHOOK_BETA }}
+          WEBHOOK_ANNOUNCEMENTS: ${{ secrets.DISCORD_WEBHOOK_ANNOUNCEMENTS }}
+        run: |
+          set -euo pipefail
+
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          if [ "$(jq -r .draft <<<"$release")" = "true" ]; then
+            echo "::notice::$TAG is still a draft, so nothing was posted."
+            exit 0
+          fi
+
+          prerelease=$(jq -r .prerelease <<<"$release")
+          name=$(jq -r '.name // empty' <<<"$release")
+          url=$(jq -r .html_url <<<"$release")
+          version=${TAG#app-v}
+          [ -n "$name" ] || name="Barnacle v$version"
+
+          # The release notes are everything above the "---" line (below it is the install help).
+          notes=$(jq -r '.body // ""' <<<"$release" | tr -d '\r' | awk '/^---[[:space:]]*$/ { exit } { print }')
+
+          # Barney as the poster, from this version's own icon.
+          avatar="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/app/src-tauri/icons/icon.png"
+
+          if [ "$prerelease" = "true" ]; then
+            webhook=$WEBHOOK_BETA
+            secret_name=DISCORD_WEBHOOK_BETA
+            content="🧪 **Barnacle $version** is out for testing."
+            footer="Download the file ending in -setup.exe from the release page. Betas aren't offered as in-app updates."
+            color=15783498 # sun yellow, f0d64a
+          else
+            webhook=$WEBHOOK_ANNOUNCEMENTS
+            secret_name=DISCORD_WEBHOOK_ANNOUNCEMENTS
+            content="⚓ **Barnacle $version** is out!"
+            footer="Download and full notes on the release page."
+            color=13148491 # brass, c8a14b
+          fi
+
+          # Discord allows 4096 characters in an embed; keep the notes well under that.
+          payload=$(jq -n \
+            --arg content "$content" \
+            --arg avatar "$avatar" \
+            --arg title "$name" \
+            --arg url "$url" \
+            --arg notes "$notes" \
+            --arg footer "$footer" \
+            --argjson color "$color" '
+            ($notes | gsub("^\\s+|\\s+$"; "")) as $n
+            | ($n | if length > 1800 then .[0:1800] + "…" else . end) as $short
+            | {
+                username: "Barney",
+                avatar_url: $avatar,
+                content: $content,
+                allowed_mentions: { parse: [] },
+                embeds: [
+                  { title: ($title | .[0:256]), url: $url, color: $color, footer: { text: $footer } }
+                  + (if $short == "" then {} else { description: $short } end)
+                ]
+              }')
+
+          echo "Message for $TAG:"
+          jq . <<<"$payload"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::notice::Only showing the message (dry run), nothing was posted."
+            exit 0
+          fi
+          if [ -z "$webhook" ]; then
+            echo "::notice::The $secret_name secret isn't set yet, so nothing was posted for $TAG."
+            exit 0
+          fi
+
+          rm -f response.json
+          if ! curl -sS --fail-with-body --retry 3 -o response.json \
+              -H "Content-Type: application/json" -d "$payload" "$webhook?wait=true"; then
+            echo "::error::Discord didn't accept the message for $TAG. Its answer:"
+            cat response.json || true
+            exit 1
+          fi
+          echo "Posted $TAG to Discord."

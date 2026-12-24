@@ -69,6 +69,8 @@ jobs:
   build:
     needs: test
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.checksums.outputs.tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -149,6 +151,7 @@ jobs:
 
       - name: Add checksums to the release
         # So anyone can check the installer they downloaded is exactly the one built here
+        id: checksums
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -159,6 +162,20 @@ jobs:
           Set-Content -Path SHA256SUMS.txt -Value $lines
           Get-Content SHA256SUMS.txt
           gh release upload "app-v$v" SHA256SUMS.txt --clobber
+          "tag=app-v$v" >> $env:GITHUB_OUTPUT
+
+  # Posts the new version in the Barnacle Discord server: betas in #beta-builds, normal releases
+  # in #announcements (notify-discord.yml). Skipped quietly until the two webhook secrets,
+  # DISCORD_WEBHOOK_BETA and DISCORD_WEBHOOK_ANNOUNCEMENTS, are added.
+  discord:
+    name: Tell Discord
+    needs: build
+    uses: ./.github/workflows/notify-discord.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}
+    secrets:
+      DISCORD_WEBHOOK_BETA: ${{ secrets.DISCORD_WEBHOOK_BETA }}
+      DISCORD_WEBHOOK_ANNOUNCEMENTS: ${{ secrets.DISCORD_WEBHOOK_ANNOUNCEMENTS }}
 
   # The Microsoft Store package (MSIX). Microsoft signs it when it's published, so Store installs have
   # no virus or SmartScreen warnings. Runs once the Store identity is set up: repository variables
