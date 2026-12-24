@@ -12,6 +12,9 @@ export const BUSINESS_HELP: Pages = {
   "Costs": "shoppe-costs", "To fill this in": "shoppe-costs#when-something-is-missing", "Missing a price": "shoppe-costs#when-something-is-missing",
   "Recipes": "shoppe-recipes", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
   "Staff": "shoppe-staff", "No staff yet": "shoppe-staff", "Add staff": "shoppe-staff#basic-skilled-or-expert", "Everyone": "shoppe-staff#basic-skilled-or-expert", "More labor than it can use": "shoppe-staff#too-much-labor",
+  "Ledger": "shoppe-ledger", "Paste your Building Records": "shoppe-ledger#getting-the-records-in", "Nothing here yet": "shoppe-ledger#getting-the-records-in", "Which shoppe are these from?": "shoppe-ledger#getting-the-records-in",
+  "Some records may be missing": "shoppe-ledger#when-something-is-missing", "What are these?": "shoppe-ledger#lines-barnacle-doesnt-know", "Week by week": "shoppe-ledger#the-numbers-at-the-top", "By shoppe": "shoppe-ledger#the-numbers-at-the-top",
+  "What earned the most": "shoppe-ledger#how-profit-is-worked-out", "Where it came from": "shoppe-ledger#where-it-came-from-and-where-it-went", "Where it went": "shoppe-ledger#where-it-came-from-and-where-it-went", "Taken out for yourselves": "shoppe-ledger#how-profit-is-worked-out", "Every record": "shoppe-ledger#every-record",
   "On your phone": "shoppe-phone", "Link your phone": "shoppe-phone#linking-a-phone", "Your phones": "shoppe-phone#linking-a-phone", "Turn it off": "shoppe-phone#what-goes-online",
   "Even with your PC off": "shoppe-phone#what-you-get", "While Barnacle is open on your PC": "shoppe-phone#what-you-get", "At the market": "shoppe-phone#what-you-get",
 };

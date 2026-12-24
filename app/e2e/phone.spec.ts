@@ -10,7 +10,7 @@ test.use({ channel: "chromium" });
 
 const HOUR = 3_600_000, server = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("__phone") ?? "{}"));
 const seed = (page: Page, more: object = {}) => page.evaluate(async (more) => {
-  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 1); r.onupgradeneeded = () => { r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 2); r.onupgradeneeded = () => { r.result.createObjectStore("ledger", { keyPath: "id" }); r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
   const soon = new Date(); soon.setHours(0, 0, 0, 0); soon.setDate(soon.getDate() + 2);
   const line = (item: string, sell: number | null) => ({ item, have: 500, sell, buy: 3, use: null, min: 0, max: 0 }), t = db.transaction(["shoppes", "staff"], "readwrite");
   t.objectStore("shoppes").put({ id: "1", ocean: "emerald", name: "Test Forge", trade: "Iron monger", size: "shoppe", island: "Admiral Island", role: "owner", owner: "", managers: [], notes: "my secret note", wages: { basic: 10, skilled: 20, expert: 30 }, throughput: null, rent: 7654, rentDue: soon.getTime(), stock: [line("Large cannon balls", 4321), line("Iron", null)], stockAt: Date.now(), coffers: 98765, orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, ...more });
@@ -139,6 +139,8 @@ test.describe("barnacle.here/phone", () => {
     await context.grantPermissions(["notifications"], { origin: base });
     await page.goto(`${base}/phone`);
     await expect(page.getByLabel("The code from your PC")).toBeVisible();
+    // A push that comes before the service worker is running is dropped, by the browser
+    await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state)).toBe("activated");
     const cdp = await context.newCDPSession(page), id = new Promise<string>((ok) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e: any) => { if (e.registrations[0]) ok(e.registrations[0].registrationId); }));
     await cdp.send("ServiceWorker.enable");
     await cdp.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: await id, data: JSON.stringify({ title: "Rent today", body: "Test Forge.", tag: "day" }) });

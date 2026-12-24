@@ -1,6 +1,6 @@
 # Shoppes and stalls (Barnacle for Business)
 
-From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock and what everything costs you to make. You don't need to pillage to use it.
+From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
 
 Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md) or put a shoppe on [your pirate page](pirate-page.md).
 
@@ -15,7 +15,8 @@ The window starts with a **Getting started** list. Each step ticks itself off, a
 3. **Paste its prices** from the game. That's two double-clicks and a Ctrl+V.
 4. **Let Barnacle read its orders** while you have them open in the game.
 5. **Add your staff**, or let Barnacle read them from the Staff page.
-6. **Get it on your phone** (optional).
+6. **See what you earn**: paste the Building Records (optional).
+7. **Get it on your phone** (optional).
 
 You don't have to do them all. The list goes away when the first five are done or when you click **Hide this**, and **Getting started** at the bottom of the window brings it back.
 
@@ -24,6 +25,7 @@ You don't have to do them all. The list goes away when the first five are done o
 - [Orders, and watching the game](shoppe-orders.md)
 - [Stock, prices and rent](shoppe-stock.md)
 - [What things cost you to make](shoppe-costs.md)
+- [The ledger: what your shoppes earn](shoppe-ledger.md)
 - [Recipes and the production tree](shoppe-recipes.md)
 - [Staff, badges and labor](shoppe-staff.md)
 - [Notifications on your phone](shoppe-phone.md)
@@ -41,13 +43,13 @@ It works for shoppes you own and for shoppes you manage.
 
 ## Inside a shoppe
 
-Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffers and the orders, as Barnacle last read them. The other tabs are **Orders**, **Staff**, **Restock** and **Costs**.
+Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffers and the orders, as Barnacle last read them. The other tabs are **Orders**, **Staff**, **Restock**, **Costs** and **Ledger**.
 
 **Needs you** lists what to do next, the most urgent first: rent, orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
 
 **Notes** are only for you.
 
-**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, with an **Undo** right after.
+**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
 
 ## More than one ocean
 

@@ -16,4 +16,6 @@ Costs shows what each thing costs you to make there: materials at what your shop
 
 **To fill this in** and **Missing a price** say what Barnacle still needs: a wage, or the price of a material. Set the wages with **Set wages**, and [paste the prices](shoppe-stock.md#pasting-prices-and-stock) for the rest. A material your shoppe doesn't buy needs a **Use/Cost** price in the game, or a price you type yourself in [Recipes](shoppe-recipes.md).
 
+What you really earned with it is in [the ledger](shoppe-ledger.md).
+
 Back to [shoppes and stalls](shoppes.md).

@@ -1,19 +1,23 @@
 // What the Barnacle for Business window is showing, and how its pages save.
-import { loadAll, saveAll, type Everything, type Usual } from "./biz-db";
+import { loadAll, loadLedgers, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
+import type { Choices, Ledger } from "./biz-ledger";
 import type { Helper, Shoppe } from "./biz-types";
 import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
+import { load, save } from "./util";
 import { freshTaxes, taxesOf } from "./biz-tax";
 import { shoppeCosts, type Context } from "./biz-tree";
 
-export type Tab = "overview" | "orders" | "staff" | "restock" | "costs";
+export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "ledger";
 export const state = {
   me: "", ocean: "emerald",
-  page: "shoppes" as "shoppes" | "recipes" | "staff" | "phone",
+  page: "shoppes" as "shoppes" | "recipes" | "staff" | "ledger" | "phone",
   shoppe: null as string | null, tab: "overview" as Tab,
   /** A form that's open. The page isn't drawn again under it when something else changes. */
   form: null as string | null,
   all: { shoppes: [], staff: [], usual: [] } as Everything,
+  /** Every shoppe's records, once a page of the ledger asked for them. */
+  ledgers: null as Map<string, Ledger> | null,
 };
 /** Only this ocean's: they have nothing to do with each other. */
 export const shoppes = () => state.all.shoppes.filter((s) => s.ocean === state.ocean);
@@ -30,6 +34,17 @@ export async function store(v: { shoppes?: Shoppe[]; staff?: Helper[]; usual?: U
   try { await saveAll(v); await reload(); } catch (e) { say(`That couldn't be saved (${String(e)}).`); }
   if (!state.form) draw(); // never under a form that's being filled in
 }
+/** Reads the records again, if they were wanted before. */
+export async function reloadLedgers(first = false) { if (first || state.ledgers) state.ledgers = await loadLedgers(); }
+export const ledgerOf = (id: string): Ledger => state.ledgers?.get(id) ?? { id, lines: [], spans: [] };
+export async function storeLedger(l: Ledger, s: Shoppe) {
+  try { await saveLedger(l, s); await reload(); await reloadLedgers(true); } catch (e) { say(`That couldn't be saved (${String(e)}).`); }
+  if (!state.form) draw();
+}
+const CHOICES = "ivt_ledger_lines";
+/** What you said about lines Barnacle didn't know. */
+export const choices = (): Choices => load<Choices>(CHOICES, {});
+export const choose = (kind: string, as: Choices[string]) => { save(CHOICES, { ...choices(), [kind]: as }); draw(); };
 /** Changes a few things about a shoppe, on top of whatever was saved meanwhile. */
 export const patch = (s: Shoppe, p: Partial<Shoppe>) => store({ shoppes: [{ ...(shoppeById(s.id) ?? s), ...p }] });
 

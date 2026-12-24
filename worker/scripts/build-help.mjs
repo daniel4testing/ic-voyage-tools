@@ -47,6 +47,7 @@ export const DESCRIPTIONS = {
   "shoppe-orders": "Keep track of a Puzzle Pirates shoppe's orders in Barnacle: it reads the Manage Orders and Staff pages while you look at them.",
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
+  "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
   "shoppe-recipes": "Production trees for Puzzle Pirates recipes: rum, dyes, paints, cloth, cannon balls and more, down to the raw materials.",
   "shoppe-staff": "Labor in Puzzle Pirates shoppes: staff, badges, basic, skilled and expert, hours a day, and when each pirate has to renew.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",

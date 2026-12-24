@@ -47,7 +47,7 @@ In **SMH mode** the Pillage and Damage tabs make way for **Atlantis** (the segme
 
 ### Shoppes and stalls (2.0)
 
-**Shoppes**, beside Pillage and SMH, lists what your shoppes and stalls need, and opens **Barnacle for Business** in its own window: rent, orders, staff, restocking, what everything costs you to make, and a production tree for each recipe. **Watch the game** reads the orders and staff pages while you have them open. See [the help page](docs/help/shoppes.md).
+**Shoppes**, beside Pillage and SMH, lists what your shoppes and stalls need, and opens **Barnacle for Business** in its own window: rent, orders, staff, restocking, what everything costs you to make, a ledger of what you earn, and a production tree for each recipe. **Watch the game** reads the orders and staff pages while you have them open. See [the help page](docs/help/shoppes.md).
 
 ### History
 

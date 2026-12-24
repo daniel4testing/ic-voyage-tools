@@ -52,6 +52,10 @@ export interface Shoppe {
   stock: StockLine[];
   stockAt: number | null;
   coffers: number | null;
+  /** When the coffers were read. */
+  coffersAt: number | null;
+  /** The newest line of its Building Records in the ledger. */
+  recordsAt: number | null;
   orders: Order[];
   ordersAt: number | null;
   /** How many orders the game's table has; fewer were read when it wasn't scrolled to the end. */
@@ -98,7 +102,7 @@ export const LABOR_DAYS = 31;
 
 export const newShoppe = (v: Pick<Shoppe, "ocean" | "name" | "trade"> & Partial<Shoppe>): Shoppe => ({
   id: crypto.randomUUID(), size: "shoppe", island: "", role: "owner", owner: "", managers: [], notes: "",
-  wages: { basic: null, skilled: null, expert: null }, throughput: null, rent: null, rentDue: null, stock: [], stockAt: null, coffers: null,
+  wages: { basic: null, skilled: null, expert: null }, throughput: null, rent: null, rentDue: null, stock: [], stockAt: null, coffers: null, coffersAt: null, recordsAt: null,
   orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: Date.now(), ...v,
 });
 

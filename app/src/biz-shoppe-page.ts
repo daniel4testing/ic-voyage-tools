@@ -7,8 +7,9 @@ import { RECIPES, onlyIn } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
 import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
-import { costs, open, patch, reload, render, say, shoppeById, shoppes, staff, state, store, taxNote, type Tab } from "./biz-state";
-import { removeShoppe } from "./biz-db";
+import { costs, open, patch, reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, type Tab } from "./biz-state";
+import { loadLedgers, removeShoppe } from "./biz-db";
+import { ledgerLinks, ledgerTab } from "./biz-ledger-page";
 import { shoppeStaff } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
@@ -21,11 +22,13 @@ import { goods, room, saying, talk, thing } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
 
-const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"]];
+const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["ledger", "Ledger", "book"]];
 let trade = "";
 export const go = (id: string | null, tab: Tab = "overview") => { state.page = "shoppes"; state.shoppe = id; state.tab = tab; state.form = null; render(); scrollTo(0, 0); };
 /** Asks the window to read what's on the clipboard (business-window.ts). */
 export const clip = { paste: () => {} };
+ledgerLinks.paste = () => clip.paste();
+ledgerLinks.go = (id, tab) => go(id, tab);
 const when = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? `today, ${clock(t)}` : day(t));
 
 // ---------- All shoppes ----------
@@ -68,7 +71,7 @@ export function shoppePage(s: Shoppe): Node[] {
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
     head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : [])), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
-  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage }[state.tab];
+  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, ledger: ledgerTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
 }
 
@@ -77,7 +80,7 @@ function overview(s: Shoppe): Node[] {
   const late = s.rentDue !== null && s.rentDue < now - 86_400_000, near = s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000, most = limitOf(s.trade, s.size), total = s.throughput ?? most.basic;
   const out: Node[] = [el("div", { className: "hk" },
     kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? "Rent was due" : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : "", "hourglass"),
-    kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.stockAt ? `, ${when(s.stockAt)}` : ""}`, "", "chest"),
+    kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.coffersAt ?? s.stockAt ? `, ${when((s.coffersAt ?? s.stockAt)!)}` : ""}`, "", "chest"),
     kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : "", "bell"), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting", "", "gear"))];
   if (state.form === "shoppe:edit") return [...out, details(s)];
   const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
@@ -125,7 +128,7 @@ function details(s: Shoppe | null): HTMLElement {
     const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
     state.form = null;
     const back = followShoppe(s, null);
-    void removeShoppe(s.id, people).then(reload).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }); }); });
+    void loadLedgers().then((all) => all.get(s.id)).then((had) => removeShoppe(s.id, people).then(reload).then(() => reloadLedgers()).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }).then(() => (had ? storeLedger(had, s) : undefined)); }); }));
   })] : [];
   return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
     field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...erase));

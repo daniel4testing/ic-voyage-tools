@@ -2,7 +2,7 @@
 export async function seedShoppes() {
   const noon = new Date(); noon.setHours(0, 0, 0, 0);
   const at = (d: number) => { const x = new Date(noon); x.setDate(x.getDate() + d); return x.getTime(); };
-  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 1); r.onupgradeneeded = () => { r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 2); r.onupgradeneeded = () => { r.result.createObjectStore("ledger", { keyPath: "id" }); r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
   const line = (item: string, have: number, min: number, max: number, buy: number | null, sell: number | null, use: number | null = null) => ({ item, have, min, max, buy, sell, use });
   const shoppe = (id: string, name: string, trade: string, more: object) => ({ id, ocean: "emerald", name, trade, size: "shoppe", island: "Admiral Island", role: "owner", owner: "Pengybr", managers: [], notes: "", wages: { basic: 10, skilled: 18, expert: 28 }, throughput: null, rent: 5000, rentDue: at(4),
     stock: [], stockAt: Date.now() - 3_600_000, coffers: 64_200, orders: [], ordersAt: Date.now() - 1_800_000, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, ...more });
@@ -17,7 +17,20 @@ export async function seedShoppes() {
   ];
   const staff = [["Seaspray", "expert", 2, 20], ["Oakenrum", "skilled", 12, 5], ["Gullwing", "basic", 25, 28], ["Kettledrum", "skilled", 18, 11]].map(([pirate, level, badge, renew], i) => ({ id: `h${i}`, ocean: "emerald", pirate, deluxe: i === 1, badge: { dusts: at(badge as number) }, jobs: i % 2 ? [{ shoppe: "1" }, { shoppe: "3" }] : [{ shoppe: "1" }], levelsAt: Date.now(),
     crafts: { "Iron monger": { level, renewBy: at(renew as number) }, "Weavery": { level: "basic", renewBy: at((renew as number) + 3) } }, changedAt: 1 }));
-  const t = db.transaction(["shoppes", "staff"], "readwrite");
+  // Eight weeks of records for the first two, with a rent every week and one kind of line Barnacle doesn't know
+  const lines = (id: string) => { const out: { at: number; poe: number; text: string }[] = [], put = (d: number, h: number, poe: number, text: string) => { const x = at(d) + h * 3_600_000; if (x < Date.now()) out.push({ at: x, poe, text }); };
+    for (let w = -56, i = 0; w <= 0; w += 7, i++) {
+      if (id === "1") {
+        put(w, 9, -4400 - i * 220, `Bought ${400 + i * 20} units of Iron from Tidewell at Gallant Perch.`); put(w, 10, -900, "Bought 180 units of Wood from Tidewell at Gallant Perch.");
+        put(w + 1, 11, 0, "Pengybr placed an order for 200 units of Large cannon balls."); put(w + 1, 11, -7000, "Pengybr placed a shoppe order at The Stubborn Anvil for 200 units of Large cannon balls."); put(w + 1, 11, 4100, "Work completed on Pengybr's order for 200 units of Large cannon balls.");
+        put(w + 2, 14, 48 * (150 + i * 14), `Sold ${150 + i * 14} units of Large cannon balls to Marrowind at Merry Haddock.`); put(w + 3, 18, 31 * (120 + (i % 3) * 40), `Sold ${120 + (i % 3) * 40} units of Medium cannon balls to Brinehart at Sleepy Sole.`);
+        put(w + 2, 8, 0, "Quillfin placed an order for 100 units of Small cannon balls."); put(w + 4, 8, 1500, "Work completed on Quillfin's order for 100 units of Small cannon balls."); put(w + 4, 16, -340, "Paid for labor in reserve or not covered by escrow.");
+        put(w + 5, 10, 0, "Pengybr transferred away 40 units of Large cannon balls to Merry Haddock"); put(w + 1, 7, -5000, "Weekly tax collected.");
+      } else { put(w, 13, -1300, "Bought 140 units of Madder from Tidewell at Gallant Perch."); put(w + 2, 19, 95 * (170 + i * 6), `Sold ${170 + i * 6} units of Red dye to Oakenrum at Gallant Perch.`); put(w + 6, 9, -5000, "Weekly tax collected."); }
+    }
+    return { id, lines: out.sort((a, b) => a.at - b.at), spans: [[out[0].at, Date.now() - 3_600_000]] }; };
+  const t = db.transaction(["shoppes", "staff", "ledger"], "readwrite");
+  for (const id of ["1", "2"]) t.objectStore("ledger").put(lines(id));
   for (const s of shoppes) t.objectStore("shoppes").put(s);
   for (const h of staff) t.objectStore("staff").put(h);
   await new Promise((ok, no) => { t.oncomplete = ok; t.onerror = no; });

@@ -122,9 +122,9 @@
 <td>Only you. Never sent anywhere. Deleted runs are erased after 30 days, and <strong>Clear history</strong> erases all of it.</td>
 </tr>
 <tr>
-<td>Your shoppes and staff (2.0): orders, stock, prices, wages, rent, coffers, notes, and the names of owners, managers, staff and buyers</td>
+<td>Your shoppes and staff (2.0): orders, stock, prices, wages, rent, coffers, notes, the Building Records you paste (sales, purchases, orders and rent, line by line, with the pirates and ships in them), and the names of owners, managers, staff and buyers</td>
 <td>The app&#39;s own database on your PC (IndexedDB <code>barnacle-business</code>, <code>src/biz-db.ts</code>)</td>
-<td>Only you. Never sent anywhere, except what you put on a pirate page and what phone notifications need (next row). Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe or a pirate erases it.</td>
+<td>Only you. Never sent anywhere, except what you put on a pirate page and what phone notifications need (next row). Reading a pirate&#39;s levels asks the game&#39;s website for that pirate&#39;s public page. Deleting a shoppe erases it with its records, and deleting a pirate erases them; <strong>Delete these records</strong> erases only the records.</td>
 </tr>
 <tr>
 <td>Phone notifications (2.0, off unless switched on): shoppe names and rent days; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
@@ -651,6 +651,10 @@
 <tr>
 <td><code>src/biz-mine.ts</code></td>
 <td><strong>Add my shoppes</strong> (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page</td>
+</tr>
+<tr>
+<td><code>src/biz-ledger.ts</code>, <code>src/biz-ledger-page.ts</code></td>
+<td>The ledger (2.0): reads the Building Records you paste, adds up what came in and went out, and works out the profit</td>
 </tr>
 <tr>
 <td><code>src/biz-tax.ts</code></td>

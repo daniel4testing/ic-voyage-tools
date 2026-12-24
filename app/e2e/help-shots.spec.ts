@@ -245,6 +245,11 @@ for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "rest
   await page.waitForTimeout(300);
   await shot(page, name);
 });
+test("shoppe-ledger", async ({ page }) => {
+  await shoppes(page);
+  await page.click(".bz-nav [data-page=ledger]");
+  await until(page, "shoppe-ledger", ".weeks", 900);
+});
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);
   await page.evaluate(() => localStorage.setItem("ivt_business_recipes", JSON.stringify({ item: "Purple paint", qty: 60, chosen: {} })));

@@ -8,10 +8,12 @@ import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
 import { parsePaste } from "./biz-parse";
 import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from "./biz-read";
 import { openPhone, phonePage } from "./biz-phone-page";
+import { ledgerPage, takeRecords } from "./biz-ledger-page";
+import { parseRecords } from "./biz-ledger";
 import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
-import { reload, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
+import { reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
 import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
 import { ITEMS } from "./biz-tree";
@@ -33,7 +35,8 @@ const notMine = new Set<string>();
 
 /** While costs are showing: reads the tax values again when they're too old (biz-tax.ts decides). */
 function keepTaxes() {
-  if (document.hidden || !(state.page === "recipes" || (state.page === "shoppes" && state.shoppe && state.tab === "costs"))) return;
+  const showing = state.page === "recipes" || state.page === "ledger" || (state.page === "shoppes" && state.shoppe && (state.tab === "costs" || state.tab === "ledger"));
+  if (document.hidden || !showing) return;
   void freshTaxes(state.ocean).then((news) => { if ((news === "new" || news === "same") && !state.form) render(); });
 }
 setInterval(keepTaxes, 5 * 60_000);
@@ -43,7 +46,7 @@ function draw() {
   const shoppe = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
   if (state.shoppe && !shoppe) state.shoppe = null;
   const cards = found?.panel ? [foundCard(found.panel, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); })] : [];
-  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "phone" ? phonePage() : listPage()));
+  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "ledger" ? ledgerPage() : state.page === "phone" ? phonePage() : listPage()));
   for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) { b.classList.toggle("on", b.dataset.page === state.page); if (b.dataset.page === state.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   const oceans = [...new Set([state.ocean, ...state.all.shoppes.map((s) => s.ocean)])];
   const pickOcean = $<HTMLSelectElement>("ocean");
@@ -61,7 +64,7 @@ function draw() {
 }
 
 /** Barney's face for a message: a coin when something's paid, glad when something went right, sad when it didn't. */
-const moodOf = (words: string): Mood => (/couldn't|isn't|don't add up|there's no|nothing from|doesn't show/i.test(words) ? "sad" : /rent day|ordered/i.test(words) ? "coin" : /add up|reminders sent|staff|orders|hold|prices/i.test(words) ? "cheer" : "calm");
+const moodOf = (words: string): Mood => (/couldn't|isn't|don't add up|there's no|nothing from|doesn't show/i.test(words) ? "sad" : /rent day|ordered/i.test(words) ? "coin" : /add up|reminders sent|staff|orders|hold|prices|new records?/i.test(words) ? "cheer" : "calm");
 let undoTimer = 0;
 wire(draw, (words, undo) => {
   clearTimeout(undoTimer);
@@ -122,6 +125,8 @@ async function readPicture(file: Blob) {
 }
 
 function pasteText(t: string): boolean {
+  const records = parseRecords(t);
+  if (records) { void takeRecords(records).catch((e) => say(`Those records couldn't be added (${String(e)}).`)); return true; }
   const p = parsePaste(t);
   if (!p) return false;
   const s = shoppeById(state.page === "shoppes" ? state.shoppe : null) ?? (shoppes().length === 1 ? shoppes()[0] : null);
@@ -134,7 +139,7 @@ const typing = () => document.activeElement instanceof HTMLElement && document.a
 document.addEventListener("paste", (e) => {
   const picture = pastedPicture(e), t = e.clipboardData?.getData("text/plain") ?? "";
   if (picture) { e.preventDefault(); void readPicture(picture); } else if (pasteText(t)) e.preventDefault();
-  else if (!typing() && t) say("That isn't a prices or inventory table from the game, or a picture.");
+  else if (!typing() && t) say("That isn't a prices or inventory table or the Building Records from the game, or a picture.");
 });
 clip.paste = () => { void (async () => {
   try {
@@ -173,7 +178,7 @@ setInterval(outside, 10 * 60_000);
 
 for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; if (state.page === "phone") openPhone(); state.shoppe = null; state.form = null; render(); });
 $<HTMLSelectElement>("ocean").addEventListener("change", (e) => { state.ocean = (e.target as HTMLSelectElement).value; state.shoppe = null; state.form = null; render(); });
-new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", () => void reload().then(() => { if (!state.form) render(); }));
+new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", (e: MessageEvent<string>) => void reload().then(() => (e.data === "ledger" ? reloadLedgers() : undefined)).then(() => { if (!state.form) render(); }));
 function who() {
   const [pirate = "", ocean = ""] = (localStorage.getItem(BUSINESS_WHO) ?? "").split("@");
   state.me = pirate;

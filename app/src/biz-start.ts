@@ -23,6 +23,7 @@ function steps(): Step[] {
     { done: all.some((s) => s.stock.length > 0), what: "Paste the prices from the game", how: "Open the shoppe's prices page, double-click its tab, then press Ctrl+V here.", help: "shoppe-stock#pasting-prices-and-stock", word: "Show me", go: at((s) => s.stock.length > 0, "restock") },
     { done: all.some((s) => s.ordersAt !== null), what: "Let Barnacle read the orders", how: "Switch on Watch the game, above, then open Manage Orders in the game.", help: "shoppe-orders#watching-the-game", word: "Watch the game", go: () => { const w = document.getElementById("watch")!; if (w.getAttribute("aria-pressed") !== "true") w.click(); } },
     { done: staff().length > 0, what: "Add your staff", how: "By hand, or open the Staff page in the game while Barnacle watches.", help: "shoppe-staff", word: "Add staff", go: () => { state.page = "staff"; state.shoppe = null; open("staff:new"); } },
+    { done: all.some((s) => s.recordsAt !== null), optional: true, what: "See what you earn (optional)", how: "Copy the Building Records in the game and paste them here.", help: "shoppe-ledger", word: "Show me", go: at((s) => s.recordsAt !== null, "ledger") },
     { done: phoneSettings().on, optional: true, what: "Get it on your phone (optional)", how: "Rent, badges and labor, even with your PC off.", help: "shoppe-phone", word: "Look", go: () => { openPhone(); state.page = "phone"; state.shoppe = null; state.form = null; render(); } },
   ];
 }

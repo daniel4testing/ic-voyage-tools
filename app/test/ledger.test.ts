@@ -1,0 +1,172 @@
+// Barnacle for Business: the ledger, from the game's Building Records. Every name and number here is made up.
+import { describe, expect, it } from "vitest";
+import { applyRecords } from "../src/biz-apply";
+import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
+import { dayStart, newShoppe } from "../src/biz-types";
+import { copied, ownOrder, type Record } from "../e2e/ledger-seed";
+
+const at = (d: number, h = 12, m = 0) => new Date(2026, 11, d, h, m).getTime();
+const empty: Ledger = { id: "1", lines: [], spans: [] };
+const book = (list: Record[]) => addLines(empty, parseRecords(copied(list))!).ledger;
+const known = (more: Partial<Known> = {}): Known => ({ make: () => null, usual: () => null, offer: () => null, ...more });
+const all = (l: Ledger, choices = {}) => entries(l.lines, "Test Still", ["Testmate"], choices);
+const EVER: [number, number] = [0, Infinity];
+
+const WEEK: Record[] = [
+  [at(22, 9, 10), -5000, "Weekly tax collected."],
+  [at(21, 12, 18), 0, "Testmate modified Rum Spice offer: Buying at 65, Selling at 136, cost (disabled), min stock: 0, max stock: 2500."],
+  [at(20, 13), -900, "Paid for labor in reserve or not covered by escrow."],
+  [at(20, 12, 55), 4000, "Sold 40 units of Rum Spice to Buyerbee at Proper Carp."],
+  [at(20, 12, 54), 0, "Testmate transferred away 10 units of Red dye to Proper Carp"],
+  ...ownOrder(at(20, 12, 53), "Testmate", "Test Still", 50, "Rum Spice", 3000, 2600, 150),
+  [at(19, 8), 1100, "Work completed on Buyerbee's order for 5 units of Grog."],
+  [at(19, 7), 0, "Buyerbee placed an order for 5 units of Grog."],
+  [at(18, 10), -600, "Bought 6 units of Allspice from Sellersue at Closed Bullhead."],
+];
+
+describe("reading the records", () => {
+  it("dates, amounts and lines without PoE, oldest first", () => {
+    const l = parseRecords(copied(WEEK))!;
+    expect(l).toHaveLength(WEEK.length);
+    expect(l[0]).toEqual({ at: at(18, 10), poe: -600, text: "Bought 6 units of Allspice from Sellersue at Closed Bullhead." });
+    expect(l[l.length - 1]).toMatchObject({ at: at(22, 9, 10), poe: -5000 });
+    expect(l.find((x) => /modified/.test(x.text))!.poe).toBe(0);
+    // Within a minute the order was placed before it was finished
+    const minute = l.filter((x) => x.at === at(20, 12, 53)).map((x) => x.text);
+    expect([minute[0], minute[3]]).toEqual(["Testmate placed an order for 50 units of Rum Spice.", "Work completed on Testmate's order for 50 units of Rum Spice."]);
+  });
+  it("midnight, noon, big amounts, and a narrow space before AM", () => {
+    expect(parseRecords("December 20, 2026, 12:05\u202fAM\t-1,073,160\tBought 1 units of X from Y at Z.")![0]).toMatchObject({ at: at(20, 0, 5), poe: -1_073_160 });
+    expect(parseRecords("December 20, 2026, 12:05 PM\t\tX accepted delivery of 1 units of Y from Z.")![0]).toMatchObject({ at: at(20, 12, 5), poe: 0 });
+  });
+  it("anything else isn't the records", () => {
+    for (const no of ["", "hello", "key,Commodity,On hand", "[12:00:01] Testmate says, \"hi\"", "Smarch 20, 2026, 1:00 PM\t5\tSold"]) expect(parseRecords(no), no).toBeNull();
+  });
+});
+
+describe("pasting again", () => {
+  it("nothing counts twice, whatever part is pasted", () => {
+    const l = book(WEEK);
+    for (const part of [WEEK, WEEK.slice(0, 4), WEEK.slice(3), WEEK.slice(2, 7)]) {
+      const again = addLines(l, parseRecords(copied(part))!);
+      expect(again.added).toBe(0);
+      expect(again.ledger.lines).toEqual(l.lines);
+    }
+    // In two pieces, in either order, it's the same as at once
+    const [a, b] = [WEEK.slice(0, 7), WEEK.slice(5)];
+    expect(addLines(book(a), parseRecords(copied(b))!).ledger.lines).toEqual(l.lines);
+    expect(addLines(book(b), parseRecords(copied(a))!).ledger.lines).toEqual(l.lines);
+  });
+  it("two equal purchases in one minute are two, and stay two", () => {
+    const twice: Record[] = [[at(20), -26, "Bought 1 units of Weld from A at B."], [at(20), -26, "Bought 1 units of Weld from A at B."]];
+    expect(book(twice).lines).toHaveLength(2);
+    expect(addLines(book(twice), parseRecords(copied(twice))!).added).toBe(0);
+    expect(addLines(book(twice.slice(1)), parseRecords(copied(twice))!).added).toBe(1);
+  });
+  it("a line that was cut off is made whole, not added", () => {
+    const cut = parseRecords(copied([[at(20), 4000, "Sold 40 units of Rum Spice to Buy"]]))!, whole = parseRecords(copied([[at(20), 4000, "Sold 40 units of Rum Spice to Buyerbee at Proper Carp."]]))!;
+    const l = addLines(addLines(empty, cut).ledger, whole);
+    expect(l.added).toBe(0);
+    expect(l.ledger.lines).toEqual(whole);
+    expect(addLines(l.ledger, cut).ledger.lines).toEqual(whole);
+  });
+  it("knows which days it has nothing about", () => {
+    expect(addLines(book(WEEK.slice(-1)), parseRecords(copied(WEEK.slice(0, 2)))!).ledger.spans).toEqual([[at(18, 10), at(18, 10)], [at(21, 12, 18), at(22, 9, 10)]]);
+    expect(addLines(book(WEEK.slice(3)), parseRecords(copied(WEEK.slice(0, 4)))!).ledger.spans).toHaveLength(1);
+  });
+});
+
+describe("adding up", () => {
+  const adds = (s: ReturnType<typeof sum>) => expect(s.totalIn - s.totalOut + s.moved).toBe(s.grew);
+  it("your own orders aren't income: only their tax and labor is spent", () => {
+    const s = sum(all(book(WEEK)), ...EVER, known());
+    expect(Object.fromEntries(s.in.map((r) => [r.label, r.poe]))).toEqual({ "Sold on the dock": 4000, "Orders for other pirates": 1100 });
+    expect(Object.fromEntries(s.out.map((r) => [r.label, r.poe]))).toEqual({ Rent: 5000, "Labor the orders didn't cover": 900, "Goods and materials": 600, "Tax and labor on your own orders": 250 });
+    expect(s.grew).toBe(WEEK.reduce((x, [, poe]) => x + poe, 0));
+    adds(s);
+  });
+  it("an order that isn't finished is held, and comes back when it is, also in another week", () => {
+    const l = book([[at(20), 2600, "Work completed on Testmate's order for 50 units of Rum Spice."], [at(10), -3000, "Testmate placed a shoppe order at Test Still for 50 units of Rum Spice."], [at(10), 0, "Testmate placed an order for 50 units of Rum Spice."]]);
+    const first = sum(all(l), at(9), at(12), known()), then = sum(all(l), at(12), at(30), known());
+    expect(first.out).toEqual([{ label: "Held for your own orders", poe: 3000, sub: "1 order" }]);
+    expect(then.in).toEqual([{ label: "Back from your own orders", poe: 2600, sub: "1 order" }]);
+    adds(first); adds(then);
+  });
+  it("the same pirate's own order, paid from their own pocket, is a customer's", () => {
+    const l = book([[at(20), 1100, "Work completed on Testmate's order for 5 units of Grog."], [at(19), 0, "Testmate placed an order for 5 units of Grog."]]);
+    expect(sum(all(l), ...EVER, known()).in[0].label).toBe("Orders for other pirates");
+    // With no beginning in the records, an owner's order counts as the shoppe's
+    expect(sum(all(book([[at(20), 1100, "Work completed on Testmate's order for 5 units of Grog."]])), ...EVER, known()).in[0].label).toBe("Back from your own orders");
+  });
+  it("an order placed at another shoppe is a purchase", () => {
+    const s = sum(all(book([[at(20), -500, "Testmate placed a shoppe order at Other Forge for 10 units of Iron."]])), ...EVER, known());
+    expect(s.out).toEqual([{ label: "Goods and materials", poe: 500, sub: "1 purchase" }]);
+  });
+  it("profit uses what it cost to make, or what was paid", () => {
+    const make = (item: string) => (item === "Rum Spice" ? { each: 60, materials: 40 } : item === "Grog" ? { each: 200, materials: 100 } : null);
+    const s = sum(all(book(WEEK)), ...EVER, known({ make }));
+    // 40 sold for 4,000 that cost 60 each, Grog for 1,100 with 500 of materials, and the rent
+    expect(s.products[0].cost).toEqual({ each: 60, how: "made" });
+    expect(s.profit).toBe(4000 - 40 * 60 + (1100 - 500) - 5000);
+    expect(s.unknown).toEqual([]);
+    expect(s.taken).toEqual([{ item: "Red dye", qty: 10, each: null }]);
+  });
+  it("made and bought are averaged; sold without a known cost isn't in the profit", () => {
+    const e = all(book([[at(22), 1000, "Sold 10 units of Grog to A at B."], [at(21), -300, "Bought 10 units of Grog from A at B."], [at(20), 50, "Work completed on Testmate's order for 30 units of Grog."]]));
+    expect(costOf("Grog", e, known({ make: () => ({ each: 10, materials: 5 }) }))).toEqual({ each: (300 + 300) / 40, how: "made and bought" });
+    const s = sum(e, ...EVER, known());
+    expect([s.profit, s.unknown]).toEqual([0, ["Grog"]]);
+  });
+  it("what the records don't show coming in counts your usual way: plundered is free", () => {
+    const e = all(book([[at(22), 1000, "Sold 100 units of Allspice to A at B."], [at(21), -300, "Bought 25 units of Allspice from A at B."]]));
+    expect(costOf("Allspice", e, known({ usual: () => ({ how: "plundered", each: 0 }) }))).toEqual({ each: 3, how: "bought and plundered" });
+    expect(costOf("Allspice", e, known())!.each).toBe(12);
+  });
+  it("several shoppes together", () => {
+    const one = sum(all(book(WEEK)), ...EVER, known({ make: () => ({ each: 10, materials: 5 }) })), two = together([one, one]);
+    expect([two.totalIn, two.profit, two.products[0].qty]).toEqual([one.totalIn * 2, one.profit * 2, 80]);
+    expect(two.in.find((r) => r.label === "Sold on the dock")!.sub).toBe("2 sales");
+    adds(two);
+  });
+});
+
+describe("lines Barnacle doesn't know", () => {
+  const l = book([[at(22), 100, "Something new happened to Testmate."], [at(21), -20_000, "Testmate withdrew 20,000 pieces of eight."], [at(20), -500, "Otherpirate withdrew 500 pieces of eight."]]);
+  it("the same words with other names and numbers are one kind; your own PoE isn't spent", () => {
+    const s = strangers(all(l));
+    expect(s.map((x) => [x.n, x.poe, x.as])).toEqual([[2, -20_500, "moved"], [1, 100, "earned"]]);
+    const t = sum(all(l), ...EVER, known());
+    expect([t.totalIn, t.totalOut, t.moved, t.grew, t.profit]).toEqual([100, 0, -20_500, -20_400, 100]);
+  });
+  it("what you say it is wins", () => {
+    const line: Line = l.lines[2];
+    expect(guessOf(line)).toBe("earned");
+    expect(sum(all(l, { [kindOf(line.text)]: "moved" }), ...EVER, known()).totalIn).toBe(0);
+  });
+});
+
+describe("the shoppe", () => {
+  const s = newShoppe({ ocean: "emerald", name: "Test Still", trade: "Distillery", rentDue: dayStart(at(22)), rent: 4000 });
+  it("the last rent says when the next one is due", () => {
+    const c = applyRecords(parseRecords(copied(WEEK))!, empty, s);
+    expect(c.shoppe).toMatchObject({ rent: 5000, rentDue: dayStart(at(29)), recordsAt: at(22, 9, 10) });
+    expect(c.said).toBe(`${WEEK.length} new records`);
+    expect(applyRecords(parseRecords(copied(WEEK))!, c.ledger, { ...c.shoppe, rentDue: dayStart(at(30)) }).shoppe.rentDue).toBe(dayStart(at(30)));
+  });
+  it("an order at itself names it", () => {
+    expect(shoppeIn(parseRecords(copied(WEEK))!)).toBe("Test Still");
+    expect(shoppeIn(parseRecords(copied([[at(20), -500, "Testmate placed a shoppe order at Other Forge for 10 units of Iron."]]))!)).toBeNull();
+  });
+  it("coffers go on from when they were read, only if nothing's missing since", () => {
+    const l = book(WEEK);
+    expect(coffersNow(l, 10_000, at(20, 12, 54) + 30_000)).toBe(10_000 + 4000 - 900 - 5000);
+    expect(coffersNow(l, 10_000, at(17))).toBeNull();
+    expect(coffersNow(l, 10_000, at(23))).toBeNull();
+  });
+  it("weeks start on Monday", () => {
+    const w = weeksOf(at(24), 4); // a Thursday
+    expect(w).toHaveLength(5);
+    expect(w[3]).toBe(new Date(2026, 11, 21).getTime());
+    expect(w.every((t) => new Date(t).getDay() === 1)).toBe(true);
+  });
+});

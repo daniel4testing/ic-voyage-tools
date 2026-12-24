@@ -132,3 +132,12 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .ph-pick { padding: 7px 0; } .ph-pick small { display: block; margin-left: 28px; }
 .ph-steps { margin: 0 0 12px; padding-left: 1.3rem; } .ph-steps li { margin: 5px 0; }
 .ph-code { background: #dcdcc3; color: var(--navy); font: 700 2rem/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; text-align: center; border: 2px solid var(--edge); border-radius: 12px; padding: 18px 10px; margin: 4px 0 10px; user-select: text; }
+
+/* The ledger */
+.legend { display: inline-flex; align-items: center; gap: 6px; font: 400 .85rem Tahoma, sans-serif; color: var(--salt); } .legend i { width: 11px; height: 11px; border-radius: 3px; } .legend .out { margin-left: 8px; }
+.legend .in { background: #3987e5; } .legend .out { background: #e0703f; }
+.weeks svg { max-height: 300px; } .weeks .in { fill: #3987e5; } .weeks .out { fill: #e0703f; } .weeks .wk:hover path { filter: brightness(1.2); }
+.hp .weeks svg .gain { fill: var(--good); font-weight: 700; } .hp .weeks svg .loss { fill: var(--alarm); font-weight: 700; }
+.bz-line.total { font-weight: 700; } .bz-line.total .bz-right { color: var(--yellow); }
+.hp.gap { border-color: var(--alarm); } .gap .bz-row { margin-top: 8px; }
+.weeks svg { min-width: 560px; } .earned .total td { font-weight: 700; border-bottom: 0; } .hp .scroll + .bz-row, .hp .scroll + .hint { margin-top: 10px; }

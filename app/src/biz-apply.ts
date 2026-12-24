@@ -1,7 +1,8 @@
 // Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
+import { addLines, lastRent, type Ledger, type Line } from "./biz-ledger";
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import type { PageRead } from "./biz-read";
-import { LABORS, PUZZLES, craftOf, newShoppe, sizeWith, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
+import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
@@ -41,7 +42,8 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     if (p.owner) s.owner = p.owner;
     if (p.managers.length) s.managers = p.managers;
     if (p.rent !== null) s.rent = p.rent;
-    if (p.rentDue !== null) s.rentDue = p.rentDue;
+    // "Due in 5 days" is said until the sixth begins: the day the ledger worked out from the last rent is as good
+    if (p.rentDue !== null && s.rentDue !== dayStart(p.rentDue, 1)) s.rentDue = p.rentDue;
   }
   if (read.orders) {
     const before = s.reminders.length;
@@ -73,8 +75,15 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
   return { shoppes: [s], staff: changed, said: said.join(". ") };
 }
 
+/** Building Records put into a shoppe's ledger. The rent in them says when the next one is due. */
+export function applyRecords(lines: Line[], old: Ledger, s: Shoppe): { ledger: Ledger; shoppe: Shoppe; said: string; added: number } {
+  const { ledger, added } = addLines(old, lines), rent = lastRent(ledger.lines), next = rent && dayStart(rent.at, 7), had = lines.length - added;
+  const shoppe = { ...s, recordsAt: ledger.lines[ledger.lines.length - 1]?.at ?? null, ...(next && next > (s.rentDue ?? 0) ? { rent: rent.poe, rentDue: next } : {}) };
+  return { ledger, shoppe, added, said: added ? `${added.toLocaleString("en-US")} new ${added === 1 ? "record" : "records"}${had ? `, and ${had.toLocaleString("en-US")} you already had` : ""}` : "Nothing new: you already had all of these records" };
+}
+
 export function applyPaste(p: Pasted, s: Shoppe, now: number): Change {
-  const next = { ...s, stock: withPaste(s.stock, p), stockAt: now, coffers: p.kind === "inventory" ? p.coffers ?? s.coffers : s.coffers };
+  const next = { ...s, stock: withPaste(s.stock, p), stockAt: now, ...(p.kind === "inventory" && p.coffers !== null ? { coffers: p.coffers, coffersAt: now } : {}) };
   // What a reminder needed and is in the hold now isn't needed any more
   next.needs = s.needs.filter((n) => (next.stock.find((l) => l.item === n.item)?.have ?? 0) < (s.stock.find((l) => l.item === n.item)?.have ?? 0) + n.qty);
   return { shoppes: [next], staff: [], said: p.kind === "prices" ? `Prices and stock for ${p.lines.length} things` : `What's in the hold: ${p.have.size} things` };
