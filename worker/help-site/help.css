@@ -126,10 +126,3 @@ form.contact button.link { font: inherit; color: var(--link); background: none; 
 @keyframes cf-blink { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(0.25); } }
 @keyframes cf-tear { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes cf-puff { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
-
-/* "Reduce motion" on: Barney sits still, and the coffee card shows its first face */
-@media (prefers-reduced-motion: reduce) {
-  .bn-cycle *, .cf-cycle * { animation: none !important; }
-  .bn-l, .cf-l { opacity: 0; }
-  .bn-s0, .cf-s0 { opacity: 1; }
-}

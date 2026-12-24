@@ -55,3 +55,23 @@ body.front footer { max-width: 64rem; }
   .bar .top a.nav-coffee { display: none; }
 }
 @media (max-width: 30rem) { .steps, .links { grid-template-columns: 1fr; } .bar .top { gap: 0.8rem; } .brand { font-size: 1.1rem; } .coffee { grid-template-columns: 1fr; text-align: center; padding: 1.1rem; } .coffee-face { width: 9rem; margin: 0 auto; } }
+
+.still { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: 0.6rem; cursor: pointer; }
+.still input { accent-color: var(--brass); margin: 0; }
+html:has(#still:checked) * { animation-play-state: paused !important; }
+
+/* The big Barney: looks around and blinks; every 18 s he ducks into his shell, peeks out both ways and pops back up */
+.hero-barney { overflow: visible; }
+.hero-barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: hero-blink 18s linear infinite; }
+.hero-barney .bn-pupil { animation: hero-look 18s ease-in-out infinite; }
+.hero-eyes { animation: hero-hide 18s ease-in-out infinite; }
+.hero-body { transform-origin: 50px 84px; animation: hero-pop 18s ease-in-out infinite; }
+@keyframes hero-blink { 0%, 7%, 8.6%, 24%, 25.6%, 27.2%, 46%, 47.6%, 93%, 94.6%, 100% { transform: scaleY(1); } 7.8%, 24.8%, 26.4%, 46.8%, 93.8% { transform: scaleY(0.1); } }
+@keyframes hero-look { 0%, 12% { transform: translate(0, 0); } 14%, 21% { transform: translate(-4.8px, 0.3px); } 23.5%, 33% { transform: translate(0, 0); } 35%, 41% { transform: translate(-2.4px, -2.6px); } 43%, 56% { transform: translate(0, 0); }
+  62%, 67% { transform: translate(-2.4px, -2.8px); } 69%, 72.5% { transform: translate(-5px, -2.6px); } 74.5%, 78% { transform: translate(0.4px, -2.6px); } 82%, 100% { transform: translate(0, 0); } }
+@keyframes hero-hide { 0%, 54% { transform: translateY(0); } 56%, 63% { transform: translateY(18px); } 67%, 79% { transform: translateY(4.6px); } 81%, 100% { transform: translateY(0); } }
+@keyframes hero-pop { 0%, 53.4% { transform: none; } 55.4% { transform: scale(1.03, 0.95); } 57.5%, 79% { transform: none; } 80% { transform: scale(1.03, 0.95); } 81.6% { transform: translateY(-4px) scale(0.98, 1.03); } 83.4% { transform: scale(1.02, 0.97); } 85%, 100% { transform: none; } }
+/* Steam while the mug is full */
+.cf-steam path { animation: cf-steam 2s ease-in-out infinite; }
+.cf-steam path + path { animation-delay: -1s; }
+@keyframes cf-steam { 0% { transform: translateY(4px); opacity: 0; } 45% { opacity: 0.95; } 100% { transform: translateY(-7px); opacity: 0; } }

@@ -2,7 +2,7 @@
 // being followed: each game misses some of the others' loads, and only your own game knows about your own boat.
 // What it all adds up to is worked out in kraken.ts.
 import { invoke } from "@tauri-apps/api/core";
-import { ownerFromLines } from "./clientlog";
+import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
@@ -93,7 +93,7 @@ export function setupKraken(host: KrakenHost) {
   }
 
   async function findGameLog(who: Who, games: number): Promise<string | null> {
-    const files = await invoke<{ path: string; place: string }[] | null>("find_client_logs", { extra: host.gameLogFolder() });
+    const files = (await invoke<{ path: string; place: string }[] | null>("find_client_logs", { extra: host.gameLogFolder() }))?.filter((f) => !isPreviousLog(f.path));
     const chosen = (files ?? []).filter((f) => f.place === "chosen folder");
     const recent = (chosen.length ? chosen : files ?? []).slice(0, Math.max(2, games + 1));
     for (const f of recent) {
@@ -354,6 +354,15 @@ export function setupKraken(host: KrakenHost) {
     }));
   }
 
+  let posting = false;
+  /** More clicks are ignored until the post is done, so a double click posts once. The entries' buttons are redrawn meanwhile, so this can't be kept on the button. */
+  async function postByHand(lines: () => string[]) {
+    if (posting) return;
+    posting = true;
+    $("kr-status").textContent = "Posting…";
+    try { $("kr-status").textContent = await host.post(lines(), true); } finally { posting = false; }
+  }
+
   function renderEntries() {
     const open = new Set([...$("kr-entries").querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.n));
     const now = Date.now();
@@ -363,7 +372,7 @@ export function setupKraken(host: KrakenHost) {
       const t = tallyEntry(e, own(), now);
       const post = el("button", { type: "button", className: "secondary small-btn", textContent: "Post to vessel", ariaLabel: `Post entry ${i + 1} to vessel` });
       const copy = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy entry ${i + 1}` });
-      post.addEventListener("click", async () => { $("kr-status").textContent = await host.post(entryLines(run, i, own(), Date.now()), true); });
+      post.addEventListener("click", () => void postByHand(() => entryLines(run, i, own(), Date.now())));
       copy.addEventListener("click", () => void host.copy(entryLines(run, i, own(), Date.now()), `Entry ${i + 1}`));
       const d = el("details", { open: open.has(String(i)) },
         el("summary", {}, el("span", {}, `Entry ${i + 1} `, el("span", { className: "quiet small", textContent: `${clock(e.startedAt)} to ${clock(e.endedAt!)}` })), el("span", { className: "small", textContent: lootText(t.total, " · ", "no treasure") })),
@@ -468,7 +477,7 @@ export function setupKraken(host: KrakenHost) {
     run.over = null;
     keep(); render();
   });
-  $("kr-over-post").addEventListener("click", async () => { $("kr-status").textContent = await host.post(runLines(run, own(), Date.now()), true); });
+  $("kr-over-post").addEventListener("click", () => void postByHand(() => runLines(run, own(), Date.now())));
   $("kr-over-copy").addEventListener("click", () => void host.copy(runLines(run, own(), Date.now()), "Run summary"));
   $("kr-lines-hide").addEventListener("click", () => { $("kr-lines").hidden = true; $("kr-status").textContent = ""; });
 

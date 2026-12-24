@@ -31,7 +31,19 @@ It works by reading the game's own log files on your computer, and types only th
 
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
-**What's new in this version** (1.6.5):
+**What's new in this version** (1.7):
+• Quick block and plank: Block and Plank next to a pirate on the Crew tab.
+• Damage counter: your ship's type fills in by itself when you board. "Posted" shows only once the line is in your chat, and a double click posts once.
+• Discord profile: friends see "Playing Barnacle", with a moving Barney. Choose how much it shows in Settings.
+• Thank-you message: when you divide the booty, Barnacle thanks your jobbers in vessel chat and mentions Barnacle. Untick it on the Pillage tab if you'd rather not.
+• Put the tabs in your own order: drag them.
+• Docked, Barnacle stays with the game instead of on top of everything, and minimises and comes back with it.
+• Long greedy lists and pay reports: copy them one chat line at a time.
+• Hand-off codes are always short. Making one needs a Discord sign-in; taking over doesn't.
+• Sign out everywhere: a new button in Settings that signs you out on every PC.
+• Fixes: Copy score follows "Score only"; Barnacle no longer picks up the game log from your last session; security fixes.
+
+**What was new in 1.6.5:**
 • Blockade warnings: 5 minutes before jobbing opens for a blockade on your ocean, Barney fires up a card with the island, the flags and the times, in your own computer's time. Once it starts, the card shows each round, the breaks and the score until it's over.
 • End pillage: end a pillage by hand. It goes to History and you can still pay. Start new pillage also saves an unfinished pillage to History first.
 • The hand-off code now carries the crew list too.
@@ -72,5 +84,7 @@ Testing without the game: the app opens and all tabs and settings can be explore
 Buy Barney a coffee: now and then, when nothing is happening, the app shows a small note asking for an optional donation. Its button only opens https://buymeacoffee.com/barnacledev in the browser; no payment happens inside the app, nothing is unlocked by paying, and the switch in Settings › Updates & help › Support Barnacle turns the notes off.
 
 Blockade warnings (1.6.5): the app reads the game's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm) a few times a day, and about every minute while a blockade on the player's ocean is being played; nothing is sent.
+
+Discord profile (1.7): while the app is open it tells the Discord desktop app on the same PC to show "Playing Barnacle", with a picture and a button to barnacle.here. Settings › Discord profile chooses how much it shows; pirate, ship and crew names are never included. Without Discord running, nothing happens.
 
 runFullTrust is needed because it's a desktop app that reads the game's log files and types into the game window. It doesn't install drivers or services, and has no background tasks after it's closed. Source code: https://github.com/daniel4testing/ic-voyage-tools
