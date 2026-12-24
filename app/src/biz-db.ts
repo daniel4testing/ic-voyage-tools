@@ -1,7 +1,7 @@
 // Where shoppes and staff are kept: the app's own database on this PC (IndexedDB), apart from the pillage history.
 // Both windows read it; a message tells the other one when something changed.
 import { TRADES, SIZES, newShoppe, type Helper, type Shoppe } from "./biz-types";
-import type { Ledger } from "./biz-ledger";
+import { withoutScraps, type Ledger } from "./biz-ledger";
 import type { Link, Put } from "./biz-share";
 import type { Source } from "./biz-tree";
 
@@ -77,7 +77,7 @@ export async function within(id: string, work: (now: { shoppe: Shoppe | null; st
     for (const r of got) r.onsuccess = () => {
       if (--left) return;
       try {
-        const [shoppe, staff, usual, ledger, link] = got.map((x) => x.result), out = work({ shoppe: shoppe ? newShoppe(shoppe) : null, staff, usual, ledger, link });
+        const [shoppe, staff, usual, ledger, link] = got.map((x) => x.result), out = work({ shoppe: shoppe ? newShoppe(shoppe) : null, staff, usual, ledger: ledger && withoutScraps(ledger), link });
         if (out.put) { get("shoppes").put(out.put.shoppe); for (const h of out.put.staff) get("staff").put({ ...h, changedAt: Date.now() }); for (const u of out.put.usual) get("usual").put(u); for (const k of out.put.forget) get("usual").delete(k); touched = true; }
         if (out.ledger) { if (out.ledger.lines.length) get("ledger").put(out.ledger); else get("ledger").delete(id); touched = true; }
         if (out.link) { get("shared").put(out.link); touched = true; }
@@ -99,7 +99,7 @@ export async function loadAll(): Promise<Everything> {
 /** Every shoppe's records. Apart from the rest, because they grow: only the ledger's own pages need them. */
 export async function loadLedgers(): Promise<Map<string, Ledger>> {
   const db = await open();
-  try { return new Map(await new Promise<[string, Ledger][]>((resolve, reject) => { const r = db.transaction("ledger").objectStore("ledger").getAll(); r.onsuccess = () => resolve((r.result as Ledger[]).map((l) => [l.id, l])); r.onerror = () => reject(r.error); })); }
+  try { return new Map(await new Promise<[string, Ledger][]>((resolve, reject) => { const r = db.transaction("ledger").objectStore("ledger").getAll(); r.onsuccess = () => resolve((r.result as Ledger[]).map((l) => [l.id, withoutScraps(l)])); r.onerror = () => reject(r.error); })); }
   finally { db.close(); }
 }
 /** Who is playing ("<pirate>@<ocean>"); the main window sets it before opening this one. */

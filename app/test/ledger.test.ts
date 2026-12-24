@@ -1,7 +1,7 @@
 // Barnacle for Business: the ledger, from the game's Building Records. Every name and number here is made up.
 import { describe, expect, it } from "vitest";
 import { applyRecords } from "../src/biz-apply";
-import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
+import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
 import { dayStart, newShoppe } from "../src/biz-types";
 import { copied, ownOrder, type Record } from "../e2e/ledger-seed";
 
@@ -43,6 +43,23 @@ describe("reading the records", () => {
     const l = parseRecords(copied(WEEK));
     for (const between of ["\r", "\r\n", "\u2028", "\n\n", "\0", " ", "\t"]) expect(parseRecords(copied(WEEK).replaceAll("\n", between)), JSON.stringify(between)).toEqual(l);
     for (const date of ["December 20, 2026, 12:05 PM", "Dec 20, 2026, 12:05:33 PM", "December 20, 2026 at 12:05 PM", "Dec 20, 2026 12:05", "December 20, 2026, 12:05 p.m."]) expect(parseRecords(`1. ${date}\t-50\tWeekly tax collected.`), date).toEqual([{ at: at(20, 12, 5), poe: -50, text: "Weekly tax collected." }]);
+  });
+  it("a record's time, PoE and message on lines of their own", () => {
+    const l = parseRecords(copied(WEEK));
+    for (const between of ["\n", "\r\n", "\r", "\0", "\v", " \n "]) {
+      expect(parseRecords(copied(WEEK).replaceAll("\t", between)), JSON.stringify(between)).toEqual(l);
+      expect(parseRecords(copied(WEEK).replaceAll("\t", between).replace(/ (?=[AP]M)/g, "\u202f")), JSON.stringify(between)).toEqual(l);
+    }
+    // Without the empty line where the PoE would be, and with only the PoE beside the time
+    expect(parseRecords(copied(WEEK).replace(/\t+/g, "\n"))).toEqual(l);
+    expect(parseRecords(copied(WEEK).replace(/\t(?=[^\t\n]*$)/gm, "\n"))).toEqual(l);
+    expect(parseRecords("December 20, 2026, 12:05 PM\n\nDecember 20, 2026, 12:04 PM\t-50")).toBeNull();
+    expect(parseRecords("December 20, 2026, 12:05 PM\t-50\tWeekly tax collected.\nsomething else")![0].text).toBe("Weekly tax collected.");
+  });
+  it("what beta 2 kept of those is taken out", () => {
+    const good = { at: at(20, 5), poe: 5, text: "Weekly tax collected." }, scrap = { at: at(19, 5), poe: 0, text: "AM" };
+    expect(withoutScraps({ id: "1", lines: [scrap, good], spans: [[scrap.at, good.at]] })).toEqual({ id: "1", lines: [good], spans: [[good.at, good.at]] });
+    expect(withoutScraps({ id: "1", lines: [scrap], spans: [[scrap.at, scrap.at]] })).toEqual({ id: "1", lines: [], spans: [] });
   });
   it("tickets, rent paid early, somebody at the coffers, and selling by hand", () => {
     const e = all(book([[at(20, 5), 99_500, "Testmate accessed the coffers."], [at(20, 4), -4684, "Testmate pre-paid the weekly tax."], [at(20, 3), 792, "Testmate Sold 132 units of Hemp to Threads of Test."],

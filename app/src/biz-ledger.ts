@@ -9,13 +9,15 @@ export interface Ledger { id: string; lines: Line[]; spans: [number, number][] }
 // ---------- Reading ----------
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
-const ROW = new RegExp(`^(${MONTH})\\.? (\\d{1,2}),? (\\d{4}),?(?: at)?\\s+(\\d{1,2}):(\\d\\d)(?::\\d\\d)?\\s*(?:([AP])\\.?M\\.?)?(?:\\s+([-+−]?\\d[\\d,]*)(?=\\s))?\\s+(\\D.*?)\\s*$`, "i");
-/** Where a line starts. Not only at a line break: what's between the lines depends on how they were copied. */
-const START = new RegExp(`[\\r\\n\\u0085\\u2028\\u2029\\v\\f\\0]+|(?=(?<![A-Za-z])${MONTH}\\.? \\d{1,2},? \\d{4},?(?: at)?\\s+\\d{1,2}:\\d\\d)`, "i");
+const ROW = new RegExp(`^(${MONTH})\\.? (\\d{1,2}),? (\\d{4}),?(?: at)?\\s+(\\d{1,2}):(\\d\\d)(?::\\d\\d)?\\s*(?:([AP])\\.?M\\.?)?(?:\\s+([-+−]?\\d[\\d,]*)(?=\\s))?\\s+(?![AP]\\.?M\\.?(?:\\s|$)|[-+−]?\\d)(.+?)\\s*$`, "i");
+/** Where a record starts: at its date. What's between the records depends on how they were copied. */
+const START = new RegExp(`(?=(?<![A-Za-z])${MONTH}\\.? \\d{1,2},? \\d{4},?(?: at)?\\s+\\d{1,2}:\\d\\d)`, "i");
+const BREAK = /[\r\n\u0085\u2028\u2029\v\f\0]+/;
 const amount = (s: string) => Number(s.replace(/,/g, ""));
 
+/** A record is on one line, or the game put its time, PoE and message on lines of their own. */
 function readRow(row: string): Line | null {
-  const m = ROW.exec(row.trim());
+  const parts = row.split(BREAK), m = ROW.exec(parts[0].trim()) ?? ROW.exec(parts.join("\t").trim());
   if (!m) return null;
   const month = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), hour = Number(m[4]);
   if (m[6] ? hour < 1 || hour > 12 : hour > 23) return null;
@@ -30,6 +32,12 @@ export function parseRecords(text: string): Line[] | null {
   // The game puts the newest first, also within a minute
   if (lines[0].at >= lines[lines.length - 1].at) lines.reverse();
   return lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.at - b.l.at || a.i - b.i).map((x) => x.l);
+}
+
+/** Takes out what 2.0.0-beta.2 kept of records whose parts were on lines of their own: only an "AM" or "PM". */
+export function withoutScraps(l: Ledger): Ledger {
+  const lines = l.lines.filter((x) => !/^[AP]\.?M\.?$/i.test(x.text));
+  return lines.length === l.lines.length ? l : { ...l, lines, spans: lines.length ? [[lines[0].at, lines[lines.length - 1].at]] : [] };
 }
 
 /** The same line, or one that was cut off where the copying stopped. */
