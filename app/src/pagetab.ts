@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { wordsOf } from "../../worker/src/phrases";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL } from "./biz-db";
-import { PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, keep, kept, pagesApi, sendPage, type Listen, type MyPage, type PageNote } from "./page-api";
+import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, keep, kept, pagesApi, sendPage, type Listen, type MyPage, type PageNote } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
 import { load } from "./util";
 
@@ -27,12 +27,14 @@ export function setupPages(o: { who: () => string | null; signIn: () => Promise<
       if (!now?.on || page.paused) return;
       const r = await sendPage(who, now, page.content);
       if (r.status !== 200) o.error("pirate page", r.data.error ?? String(r.status));
+      else { const after = kept(who); if (after?.turnOn) keep(who, { ...after, turnOn: undefined }); }
     } catch (e) { o.error("pirate page", String(e)); }
     finally { sending = false; }
   }
   /** After a while: a division, its edits and Kraken's blood come close together. */
   function soon(wait = SOON) { clearTimeout(timer); timer = window.setTimeout(() => void send(), wait); }
   for (const c of [HISTORY_CHANNEL, BUSINESS_CHANNEL]) new BroadcastChannel(c).addEventListener("message", () => soon());
+  window.addEventListener("storage", (e) => { if (e.key === PAGES_KEY) soon(); }); // a shoppe was put on the page, or taken off
   setInterval(() => soon(), AGAIN); // "Last 30 days" moves on by itself
   soon(60_000);
 

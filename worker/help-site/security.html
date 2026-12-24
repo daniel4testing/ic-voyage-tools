@@ -155,7 +155,7 @@
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
-<li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. At most 12 pages an account.</li>
+<li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
@@ -450,7 +450,7 @@
 </tr>
 <tr>
 <td><code>migrations/0013_pirate_pages.sql</code></td>
-<td>Pirate pages, who else claimed one, and the phrases to say (2.0)</td>
+<td>Pirate pages, who else claimed one, the phrases to say, and the names pages leave out (2.0)</td>
 </tr>
 <tr>
 <td><code>src/pages.ts</code>, <code>src/phrases.ts</code></td>
@@ -617,6 +617,10 @@
 <tr>
 <td><code>src/biz-labor.ts</code></td>
 <td>How a pirate&#39;s hours of labor are shared between their jobs, and shoppes with more labor than they can use (2.0)</td>
+</tr>
+<tr>
+<td><code>src/biz-show.ts</code></td>
+<td>What a pirate page says about a shoppe (2.0): the fields in My page, and the switch in the shoppe</td>
 </tr>
 <tr>
 <td><code>src/biz-mine.ts</code></td>

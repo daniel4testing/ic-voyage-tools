@@ -31,6 +31,7 @@ async function claim(page: Page) {
 test("a page is made by saying the phrase, and nothing is sent until it's switched on", async ({ page }) => {
   const errors = await open(page);
   await claim(page);
+  await expect(page.locator(".shops")).toContainText("Do you own or manage a shoppe");
   await page.getByLabel("Motto").fill("One more battle");
   await expect(page.locator(".preview")).toContainText("One more battle");
   await expect(page.locator("#saved")).toHaveText("Saved.");
@@ -77,6 +78,33 @@ test("a page that couldn't be switched on stays off, and deleting asks twice", a
   expect(await saved(page)).toBeTruthy();
   await page.getByRole("button", { name: /Press again/ }).click();
   await expect(button(page, "Make my page")).toBeVisible();
+});
+
+test("a shoppe shows what it sells, a change made in the shoppe comes in, and the address is the server's", async ({ page }) => {
+  await open(page);
+  await page.goto("/business.html");
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 1); r.onsuccess = () => ok(r.result); }), line = (item: string, have: number, sell: number | null) => ({ item, have, sell, buy: null, use: null, min: 0, max: 0 });
+    db.transaction("shoppes", "readwrite").objectStore("shoppes").put({ id: "1", ocean: "emerald", name: "Test Still", trade: "Distillery", size: "shoppe", island: "Admiral Island", role: "owner", owner: "", managers: [], notes: "", wages: {}, throughput: null, rent: null, rentDue: null, coffers: 777_777, orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, stockAt: Date.now(), stock: [line("Swill", 500, 3), line("Grog", 0, 9), line("Sugar cane", 90, null)] });
+    await new Promise((ok) => setTimeout(ok, 300));
+  });
+  await page.addInitScript(() => { (window as any).__address = "emerald/the-kraken"; });
+  await page.goto("/mypage.html");
+  await claim(page);
+  await expect(page.locator(".address")).toContainText("barnacle.here/emerald/the-kraken");
+  const shops = page.locator(".shops"), preview = page.locator(".preview");
+  await shops.getByLabel("Test Still", { exact: true }).check();
+  for (const item of ["Swill", "Grog"]) await shops.getByLabel("Something it sells").selectOption(item);
+  await expect(shops).toContainText("Not on sale now");
+  await expect(preview).toContainText("3 PoE");
+  await expect(preview).not.toContainText("Grog"); // sold out
+  await shops.getByLabel("Show the prices").uncheck();
+  await expect(preview).not.toContainText("3 PoE");
+  await page.getByRole("switch").check();
+  await expect.poll(async () => (await saved(page)).content?.shoppes).toEqual([{ name: "Test Still", trade: "Distillery", island: "Admiral Island", role: "owner", about: "", sells: [{ item: "Swill", price: null }] }]);
+  await page.evaluate(() => { const all = JSON.parse(localStorage.getItem("ivt_pages")!); all["pengybr@emerald"].shoppes["Test Still|Distillery"].hiring = true; localStorage.setItem("ivt_pages", JSON.stringify(all)); window.dispatchEvent(new StorageEvent("storage", { key: "ivt_pages" })); });
+  await expect(preview).toContainText("Now hiring");
+  await expect(shops.getByLabel("Now hiring")).toBeChecked();
 });
 
 test("two people with the same pirate, and someone who isn't signed in", async ({ page }) => {

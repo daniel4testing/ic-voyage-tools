@@ -45,7 +45,11 @@ function draw() {
   const pickOcean = $<HTMLSelectElement>("ocean");
   pickOcean.hidden = oceans.length < 2;
   pickOcean.replaceChildren(...oceans.map((o) => new Option(o.charAt(0).toUpperCase() + o.slice(1), o, false, o === state.ocean)));
-  if (at) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
+  if (at) {
+    const again = document.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`);
+    again?.focus({ preventScroll: true });
+    if (again instanceof HTMLInputElement && again.type === "text") again.setSelectionRange(again.value.length, again.value.length); // somebody was typing there
+  }
   if (state.form) $("page").querySelector<HTMLElement>(".bz-form input, .bz-form textarea")?.focus({ preventScroll: true });
   if (shoppe) freshen(shoppe);
   keepTaxes();

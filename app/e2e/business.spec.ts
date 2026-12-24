@@ -167,7 +167,7 @@ test("a paint of the month says when it can be ordered, and an estate agent is n
   await page.clock.setFixedTime(new Date(2027, 2, 10, 12));
   await business(page);
   await addShoppe(page, "Test Potions", "Apothecary", WAGES);
-  await expect(page.locator(".hp", { hasText: "About" })).toContainText("10 hours, every hour");
+  await expect(page.locator(".hp", { hasText: "Most labor" })).toContainText("10 hours, every hour");
   await button(page, "Costs").click();
   await expect(page.locator("#page")).toContainText("Banana paint");
   await page.locator(".bz-nav [data-page=recipes]").click();
@@ -378,4 +378,33 @@ test("setup asks what Barnacle is for, and shoppes alone need no chat log", asyn
   await page.click("#guide-next");
   await page.click("#guide-next");
   await expect(page.locator("#tab-shoppes")).toBeVisible();
+});
+
+test("a shoppe goes on the pirate page from its own page, with what it sells and that it's hiring", async ({ page }) => {
+  const errors = await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger");
+  const card = page.locator(".hp", { hasText: "On your pirate page" }), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_pages") ?? "{}")["pengybr@emerald"]);
+  await button(page, "Make my page").click();
+  expect(await calls(page, "open_page_window")).toHaveLength(1);
+  await page.evaluate(() => localStorage.setItem("ivt_pages", JSON.stringify({ "pengybr@emerald": { on: true, look: { order: ["month", "shoppes"], on: ["month"], picture: "cheer", colour: "sea", motto: "" }, shoppes: {} } })));
+  await paste(page, PRICES);
+  await card.getByRole("switch", { name: "Show on Pengybr's page" }).check();
+  await card.getByLabel("About Test Forge").fill("Cannon balls all day");
+  await card.getByLabel("Now hiring").check();
+  await expect(card.getByLabel("Something it sells").locator("option")).toHaveText(["Pick something it sells", "Large cannon balls"]); // not the iron it buys
+  await card.getByLabel("Something it sells").selectOption("Large cannon balls");
+  await expect(card).toContainText("60 PoE");
+  expect(await kept()).toMatchObject({ turnOn: true, look: { on: ["month", "shoppes"] }, shoppes: { "Test Forge|Iron monger": { about: "Cannon balls all day", hiring: true, sells: ["Large cannon balls"], prices: true } } });
+  await button(page, "Edit").first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Better Forge");
+  await button(page, "Save").click();
+  await expect(page.locator(".bz-title h1")).toContainText("Better Forge");
+  expect(Object.keys((await kept()).shoppes)).toEqual(["Better Forge|Iron monger"]);
+  await button(page, "Edit").first().click();
+  await button(page, "Delete this shoppe").click();
+  await expect(page.locator("#undo")).toContainText("deleted");
+  expect((await kept()).shoppes).toEqual({});
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => Object.keys((await kept()).shoppes)).toEqual(["Better Forge|Iron monger"]);
+  expect(errors).toEqual([]);
 });

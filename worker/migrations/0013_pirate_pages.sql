@@ -1,9 +1,11 @@
 -- 2.0: pirate pages (barnacle.here/<ocean>/<pirate>), made in the app by players signed in with Discord.
 -- key: "emerald/pengybr". content is what the page shows; it's emptied when the page is switched off. look is how it's
 -- laid out (sections, picture, colour, motto), which stays. paused: two people claimed the pirate, until the admin settles
--- it; settled: it was, so a new claim can't pause it again. taken_down: hidden by the admin.
+-- it; settled: it was, so a new claim can't pause it again. taken_down: hidden by the admin. address: where the page is; the same
+-- as key unless the admin changed it.
 CREATE TABLE pirate_pages (
   key TEXT PRIMARY KEY,
+  address TEXT NOT NULL UNIQUE,
   ocean TEXT NOT NULL,
   pirate TEXT NOT NULL,
   owner TEXT NOT NULL,
@@ -34,4 +36,10 @@ CREATE TABLE pirate_page_phrases (
   key TEXT NOT NULL,
   phrase TEXT NOT NULL,
   expires_at INTEGER NOT NULL
+);
+
+-- Pirates who asked not to be named on other people's pages ("emerald/pengybr").
+CREATE TABLE pirate_page_unnamed (
+  key TEXT PRIMARY KEY,
+  asked_at INTEGER NOT NULL
 );

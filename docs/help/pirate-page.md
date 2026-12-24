@@ -20,13 +20,19 @@ Tick what you want, and drag to change the order:
 - **By ship and by day**
 - **Pirates who sailed with you**, which shows other players' names, so think of them first
 - **Sea monsters**: your Atlantis and kraken runs
-- **Shoppes**: the ones you pick in [Barnacle for Business](shoppes.md), with a line of your own
+- **Shoppes**: the ones you pick from [Barnacle for Business](shoppes.md), with a line of your own. You can also show that you're hiring, and up to five things each one sells, with or without prices
 
 You also choose a picture, a color and a motto. **Preview** shows the page as other people see it.
 
-Only runs you led count, not the ones you jobbed on. It **never** shows chat, greedy pay, your blocklist, or a shoppe's coffers, costs, orders or staff.
+Only runs you led count, not the ones you jobbed on. It **never** shows chat, greedy pay, your blocklist, or a shoppe's coffers, costs, orders, staff, or how much it has.
 
 To keep one run off the page, open it in the full history and click **Hide from my page**. If you corrected a run by hand, the page says it was edited.
+
+## Your shoppes on it
+
+Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its Overview.
+
+The things you can pick are the ones it sells on the dock, from the prices you last pasted. If one runs out or is taken off sale, the page leaves it off after you paste the prices or the inventory again. With prices, the page says from which day they are.
 
 ## Keeping it up to date
 
@@ -48,4 +54,5 @@ The page is paused until it's settled. Log in as that pirate and send a /tell to
 - Anyone with the address can see it. Search engines are asked not to list it.
 - The numbers come from each player's own PC and aren't checked.
 - Pages follow the [terms of use](terms.md). To report one, use the link at the bottom of the page.
-- If your name is on somebody else's page and you'd rather it wasn't, [write to us](contact.md).
+- If your name is on somebody else's page and you'd rather it wasn't, [write to us](contact.md). We can take it off every page, and it stays off.
+- If you want your page and everything kept about it deleted and can't do it in the app, [write to us](contact.md) too.

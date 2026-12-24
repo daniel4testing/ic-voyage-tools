@@ -24,6 +24,7 @@ export const SAYINGS = {
     "Weavery": "I followed the thread like they said. I'm now part of a tablecloth.",
     "Estate agent": "Location, location, adhesion. That's the whole trade.",
   } as Record<Trade, string>,
+  noPage: "Want customers? I'll hold up the sign. Holding on is what I do best.",
   first: "Every trading empire starts with one counter. This one comes with a barnacle.",
   recipes: "Tell me what you want to make. I'll work out who has to do all the lifting.",
   staffPage: "My crew! I know them all by their boots.",

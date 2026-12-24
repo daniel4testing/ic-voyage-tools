@@ -7,7 +7,7 @@
 import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
 import { isSignedOut, tooFast, type LimitEnv } from "./gate";
-import { pageAction, pagesSection } from "./pages";
+import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
 
@@ -181,7 +181,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
 /** "Report this page" on a pirate page opens the form with the page's address in it. */
 function contactStart(request: Request): Record<string, string> {
   const page = new URL(request.url).searchParams.get("page") ?? "";
-  return /^[a-z]+\/[a-z-]{1,40}$/.test(page) ? { topic: "page", message: `The page barnacle.here/${page}: ` } : {};
+  return /^[a-z]+\/[a-z0-9-]{1,40}$/.test(page) ? { topic: "page", message: `The page barnacle.here/${page}: ` } : {};
 }
 
 export async function handleContact(request: Request, env: ModEnv, assets: Fetcher | undefined): Promise<Response> {
@@ -224,7 +224,7 @@ export async function handleContact(request: Request, env: ModEnv, assets: Fetch
 const ADMIN_CSS = `
 body{margin:0;background:#0f2531;color:#e6ecee;font:15px/1.45 Tahoma,Verdana,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px}
-h1{font:400 28px "Bree Serif",Georgia,serif;margin:0 0 4px}h2{font:400 20px "Bree Serif",Georgia,serif;margin:28px 0 8px;color:#f0d64a}
+h1{font:400 28px "Bree Serif",Georgia,serif;margin:0 0 4px}h2{font:400 20px "Bree Serif",Georgia,serif;margin:28px 0 8px;color:#f0d64a}h3{font:400 16px "Bree Serif",Georgia,serif;margin:20px 0 4px}
 a{color:#7cc0ea}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #2b4a5a;vertical-align:top}
 th{color:#d1b82a;font-weight:700}td.reason{max-width:26rem;overflow-wrap:anywhere}.quiet{color:#9fb3bb}.small{font-size:13px}
 form.inline{display:inline}button{font:inherit;padding:4px 12px;border-radius:12px;border:1px solid #7f7442;background:#2b5670;color:#e6ecee;cursor:pointer}
@@ -247,7 +247,7 @@ const whenMs = (ms: number | null | undefined) => ms ? new Date(ms).toISOString(
 interface ListRow { id: string; name: string; owner: string; owner_name: string; owner_pirate: string | null; created_at: number; show_reasons: number }
 
 export async function handleAdmin(request: Request, env: ModEnv, pathname: string): Promise<Response> {
-  if (!/^\/admin(\/do|\/list\/[\w-]+|\/barney\/\w+\.gif)?$/.test(pathname)) return new Response("Not found", { status: 404 });
+  if (!/^\/admin(\/do|\/list\/[\w-]+|\/page\/[a-z]+\/[a-z-]+|\/barney\/\w+\.gif)?$/.test(pathname)) return new Response("Not found", { status: 404 });
   if (!env.ADMIN_DISCORD_ID) return adminPage(`<h1>Barnacle admin</h1><p>Not set up: the Worker needs the ADMIN_DISCORD_ID setting.</p>`, 503);
   const s = await cookieSession(request, env, "admin");
   if (!s) return adminPage(`<h1>Barnacle admin</h1><p><a href="/auth/login?for=admin">Sign in with Discord</a> (the admin's account only).</p>`, 401);
@@ -266,6 +266,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     const ask: Record<string, [string, string]> = {
       "delete-list": ["Delete this list for everyone? Its entries and members are removed and it can't be undone.", "Yes, delete it"],
       "page-down": [`Take down barnacle.here/${esc(form.get("name") || id)}? What it shows is deleted, and its owner can't switch it on until you allow it.`, "Yes, take it down"],
+      "page-delete": [`Delete barnacle.here/${esc(form.get("name") || id)} and everything kept about it? It can't be undone.`, "Yes, delete it"],
       ban: [`Ban ${esc(form.get("name") || id)} from Barnacle's online features?`, "Yes, ban"],
       "barney-all": [`Show ${esc(form.get("name") || "this Barney")} on every player's Discord profile, until you stop it?`, "Yes, show it"],
       "barney-delete": [`Delete ${esc(form.get("name") || "this Barney")}? It also leaves the schedule, and it can't be undone.`, "Yes, delete it"],
@@ -303,7 +304,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       await env.DB.prepare("DELETE FROM banned_users WHERE user_id = ?").bind(id).run();
       done = "Ban lifted.";
     } else if (action.startsWith("page-")) {
-      done = (await pageAction(env.DB, action, id, String(form.get("user") ?? ""), now)) ?? "Nothing changed.";
+      done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
     } else if (action.startsWith("barney-")) {
       const r = await barneyAction(env.DB, action, form, now);
       if (r.error) return adminPage(`<h1>Barnacle admin</h1><p>${esc(r.error)} <a href="/admin#barneys">Back</a></p>`, 400);
@@ -346,6 +347,13 @@ ${reports.length ? `<h2>Reports</h2><table><tr><th>When</th><th>By</th><th>Note<
 <table><tr><th>Pirate</th><th>Discord</th><th>Role</th><th>Joined</th><th></th></tr>${members.map((m) => `<tr><td>${esc(m.pirate ?? "")}</td><td>${esc(m.name)} <span class="quiet small">${esc(m.user_id)}</span></td><td>${esc(m.role)}</td><td>${when(m.joined_at)}</td><td>${btn("Ban", { action: "ban", id: m.user_id, name: m.name, reason: `Member of "${list.name}"`, back }, "danger")}</td></tr>`).join("")}</table>`);
   }
 
+  // One pirate page
+  const pirate = pathname.match(/^\/admin\/page\/([a-z]+\/[a-z-]+)$/);
+  if (pirate) {
+    const body = await managePage(env.DB, pirate[1], btn, when, token);
+    return adminPage(`${head}${body ?? `<p>That page doesn't exist (any more). <a href="/admin#pages">Back</a></p>`}`, body ? 200 : 404);
+  }
+
   if (pathname !== "/admin") return adminPage(`${head}<p>Not found. <a href="/admin">Back</a></p>`, 404);
   const reports = (await env.DB.prepare(`SELECT r.id, r.list_id, r.reporter_name, r.note, r.reported_at, l.name AS list_name FROM list_reports r LEFT JOIN shared_lists l ON l.id = r.list_id WHERE r.resolved_at IS NULL ORDER BY r.reported_at DESC`)
     .all<{ id: number; list_id: string; reporter_name: string; note: string | null; reported_at: number; list_name: string | null }>()).results;
@@ -366,7 +374,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="ban">
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
-${await pagesSection(env.DB, btn, when)}
+${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
 ${await barneySection(env.DB, token, btn, esc, nowSeconds())}
 ${rulesSection(env, token)}
 <h2>Discord: old /block command</h2>

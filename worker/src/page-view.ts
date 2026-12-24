@@ -26,7 +26,8 @@ export const DEFAULT_LOOK: Look = { order: Object.keys(SECTIONS) as Section[], o
 export interface Best { value: number; at: number; ship: string | null }
 export interface Latest { at: number; route: string | null; from: string | null; to: string | null; ship: string | null; won: number; battles: number; poe: number; kb: number | null; edited: "all" | "some" | null }
 export interface Group { name: string; perHour: number | null; won: number; battles: number; pillages: number }
-export interface ShoppeCard { name: string; trade: string; island: string | null; role: "owner" | "manager"; about: string }
+export interface ShoppeCard { name: string; trade: string; island: string | null; role: "owner" | "manager"; about: string; hiring?: true; /** Goods picked by the player; a price is null when they keep it to themselves. */ sells?: { item: string; price: number | null }[]; /** When the prices were read in the game. */ pricedAt?: number }
+export const SELLS_MAX = 5;
 export interface Content {
   /** Which PC sent it, and how many runs it knew: another PC with fewer adds to the page instead of replacing it. */
   pc: string;
@@ -91,7 +92,10 @@ export function cleanContent(raw: unknown, on: Section[]): Content | null {
     for (const s of list(r.shoppes, 12)) {
       const about = ownWords(s.about), called = ownWords(s.name);
       if (about === null || called === null) return null;
-      if (called) out.shoppes.push({ name: called, trade: name(s.trade, 30), island: nameOrNull(s.island), role: s.role === "owner" ? "owner" : "manager", about });
+      const sells = list(s.sells, SELLS_MAX).map((x) => ({ item: ownWords(x.item), price: orNull(x.price) })).filter((x) => x.item !== "");
+      if (sells.some((x) => x.item === null)) return null;
+      if (called) out.shoppes.push({ name: called, trade: name(s.trade, 30), island: nameOrNull(s.island), role: s.role === "owner" ? "owner" : "manager", about,
+        ...(s.hiring === true ? { hiring: true } : {}), ...(sells.length ? { sells: sells as NonNullable<ShoppeCard["sells"]> } : {}), ...(sells.some((x) => x.price !== null) && count(s.pricedAt) ? { pricedAt: count(s.pricedAt, 1e14) } : {}) });
     }
   }
   return out;
@@ -155,12 +159,12 @@ const DRAW: Record<Section, (c: Content) => string> = {
     return (a ? `<h2>Atlantis</h2><div class="k k3">${tile(num(a.runs), a.runs === 1 ? "run" : "runs")}${tile(num(a.citadels), "citadels won")}${tile(num(a.chests), "chests opened")}</div>` : "")
       + (k ? `<h2>Kraken</h2><div class="k">${tile(num(k.runs), k.runs === 1 ? "run" : "runs")}${tile(num(k.eggs), "eggs")}${tile(num(k.pods), "pods")}${tile(num(k.ink), "ink")}</div>` : "");
   },
-  shoppes: ({ shoppes: s }) => (s?.length ? `<div class="k k2">${s.map((x) => `<div class="t shop"><b>${esc(x.name)}</b><i>${x.role === "owner" ? "Owner" : "Manager"}</i><span>${esc([x.trade, x.island].filter(Boolean).join(" · "))}</span>${x.about ? `<p>${esc(x.about)}</p>` : ""}</div>`).join("")}</div>` : ""),
+  shoppes: ({ shoppes: s }) => (s?.length ? `<div class="k k2">${s.map((x) => `<div class="t shop"><b>${esc(x.name)}</b><i>${x.role === "owner" ? "Owner" : "Manager"}</i><span>${esc([x.trade, x.island].filter(Boolean).join(" · "))}</span>${x.hiring ? `<em class="hiring">Now hiring</em>` : ""}${x.about ? `<p>${esc(x.about)}</p>` : ""}${x.sells?.length ? `<ul>${x.sells.map((g) => `<li>${esc(g.item)}${g.price === null ? "" : `<b>${num(g.price)} PoE</b>`}</li>`).join("")}</ul>` : ""}${x.pricedAt ? `<small>Prices from ${day(x.pricedAt)}. The game has the newest ones.</small>` : ""}</div>`).join("")}</div>` : ""),
 };
 
 export type Tab = "pillages" | "monsters" | "shoppes";
 const TABS: Record<Tab, string> = { pillages: "Pillages", monsters: "Sea monsters", shoppes: "Shoppes" };
-export interface View { ocean: string; pirate: string; look: Look; content: Content; tab: Tab | null; /** Where a picture is. */ pic: (file: string) => string; /** Address of a tab; the app's preview has none, and listens for data-tab instead. */ link: (t: Tab) => string | null }
+export interface View { /** After barnacle.here/. */ address: string; ocean: string; pirate: string; look: Look; content: Content; tab: Tab | null; /** Where a picture is. */ pic: (file: string) => string; /** Address of a tab; the app's preview has none, and listens for data-tab instead. */ link: (t: Tab) => string | null }
 
 /** The page's body. */
 export function pageBody(v: View): string {
@@ -175,12 +179,11 @@ export function pageBody(v: View): string {
   }
   const tabs = (Object.keys(TABS) as Tab[]).filter((t) => body[t]), now = v.tab && tabs.includes(v.tab) ? v.tab : tabs[0];
   const nav = tabs.length > 1 ? `<nav class="tabs">${tabs.map((t) => { const to = v.link(t); return `<a${to ? ` href="${esc(to)}"` : ' role="button" tabindex="0"'} data-tab="${t}"${t === now ? ' class="on" aria-current="page"' : ""}>${TABS[t]}</a>`; }).join("")}</nav>` : "";
-  const at = `${v.ocean.toLowerCase()}/${v.pirate.toLowerCase()}`;
   return `<div class="pf c-${look.colour}"><div class="ban"><a class="brand" href="https://barnacle.here/"><img src="${esc(v.pic("calm.svg"))}" alt="">Barnacle</a>
 <svg viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true"><path class="w1" d="M0 40Q62 10 125 40T250 40T375 40T500 40T625 40T750 40T875 40T1000 40V80H0z"/><path class="w2" d="M0 56Q50 34 100 56T200 56T300 56T400 56T500 56T600 56T700 56T800 56T900 56T1000 56V80H0z"/></svg></div>
 <div class="in"><div class="top"><div class="por${look.picture in PICTURES.Icons ? " icon" : ""}"><img src="${esc(v.pic(pictureFile(look.picture)))}" alt=""></div><div class="who"><h1>${esc(v.pirate)}</h1>${look.motto ? `<p class="mot">"${esc(look.motto)}"</p>` : ""}<p>${esc(v.ocean)} ocean. <a href="https://${esc(v.ocean.toLowerCase())}.puzzlepirates.com/yoweb/pirate.wm?target=${encodeURIComponent(v.pirate)}" rel="noopener nofollow">See on Yoweb</a></p></div></div>
 ${nav}${now ? body[now] : `<section><p class="none">Nothing here yet. Come back after the next pillage.</p></section>`}
-<footer><img src="${esc(v.pic("calm.svg"))}" alt=""><div><b>Made with Barnacle</b>The free helper for Puzzle Pirates: pillages, sea monsters and shoppes. Numbers come from the player's own PC and aren't checked. <a href="/contact?page=${esc(at)}">Report this page</a></div><a class="button" href="/download">Download Barnacle</a></footer></div></div>`;
+<footer><img src="${esc(v.pic("calm.svg"))}" alt=""><div><b>Made with Barnacle</b>The free helper for Puzzle Pirates: pillages, sea monsters and shoppes. Numbers come from the player's own PC and aren't checked. <a href="/contact?page=${esc(v.address)}">Report this page</a></div><a class="button" href="/download">Download Barnacle</a></footer></div></div>`;
 }
 
 export const PAGE_CSS = `.pf{--harbor:#142f3d;--deck:#1b3d4f;--deck-2:#0f2633;--parchment:#e6ecee;--salt:#9fb3bb;--brass:#d1b82a;--rule:#2b5670;--sun:#f0d64a;--yellow:#fff262;--navy:#022158;--frame:#7f7442;--edge:#3a2f0c;--head:"Bree Serif",Georgia,serif;--a:#1d5068;--b:#123243;--w:#2b6d8a;background:var(--harbor);color:var(--parchment);font:15px/1.5 Tahoma,Verdana,"Segoe UI",sans-serif;min-height:100vh}
@@ -197,6 +200,6 @@ export const PAGE_CSS = `.pf{--harbor:#142f3d;--deck:#1b3d4f;--deck-2:#0f2633;--
 .pf .t{background:var(--deck);border:2px solid var(--frame);box-shadow:0 0 0 1px var(--edge);border-radius:10px;padding:12px 14px;overflow-wrap:anywhere}.pf .t>b{display:block;font:400 1.6rem var(--head);color:var(--yellow)}.pf .t>span,.pf .none{color:var(--salt);font-size:.9rem}.pf .t em{display:block;font-style:normal;font-weight:700;font-size:.88rem;margin-bottom:4px}.pf .k3 .t>b,.pf .k2 .t>b{font-size:1.3rem}
 .pf .scroll{overflow-x:auto}.pf table{width:100%;border-collapse:collapse}.pf th{font:400 .95rem var(--head);color:var(--sun);text-align:left;border-bottom:2px solid var(--brass);padding:5px 8px}.pf td{padding:8px;border-bottom:1px solid var(--rule);white-space:nowrap}.pf tr:last-child td{border-bottom:0}.pf .n{text-align:right}.pf td small{display:block;color:var(--salt)}.pf .kb{color:var(--yellow)}
 .pf .names{display:flex;flex-wrap:wrap;gap:6px 18px}.pf .names>span{color:var(--salt)}.pf .names b{color:var(--parchment);font:700 .92rem Tahoma,sans-serif}
-.pf .shop{position:relative;padding-right:100px}.pf .shop>b{color:var(--parchment)}.pf .shop i{position:absolute;right:14px;top:14px;font-style:normal;font-size:.8rem;background:var(--deck-2);border:1px solid #4a6878;border-radius:12px;padding:2px 10px}.pf .shop p{margin:8px 0 0}
+.pf .shop{position:relative}.pf .shop>b{color:var(--parchment);padding-right:86px}.pf .shop i{position:absolute;right:14px;top:14px;font-style:normal;font-size:.8rem;background:var(--deck-2);border:1px solid #4a6878;border-radius:12px;padding:2px 10px}.pf .shop p{margin:8px 0 0}.pf .shop .hiring{width:fit-content;margin:8px 0 0;background:var(--brass);color:var(--navy);border-radius:12px;padding:2px 12px}.pf .shop ul{list-style:none;margin:10px 0 0;padding:0}.pf .shop li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--rule)}.pf .shop li b{color:var(--yellow);white-space:nowrap}.pf .shop small{display:block;color:var(--salt);margin-top:6px}
 .pf footer{margin-top:32px;border-top:1px solid var(--rule);padding-top:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pf footer img{width:56px}.pf footer div{flex:1 1 280px;font-size:.86rem;color:var(--salt)}.pf footer div b{display:block;color:var(--parchment);font-size:1rem}.pf .button{background:var(--brass);color:var(--navy);font-weight:700;border-radius:14px;padding:9px 18px;text-decoration:none}
 @media (max-width:640px){.pf .in{padding:0 14px 24px}.pf .por{width:112px;height:112px}.pf .por img{width:92px;height:92px}.pf .por.icon img{width:72px;height:72px}.pf .top{gap:14px;margin-top:-40px;align-items:flex-start}.pf .who{padding-top:48px}.pf h1{font-size:1.6rem}.pf .k,.pf .k3{grid-template-columns:repeat(2,minmax(0,1fr))}.pf .k2{grid-template-columns:minmax(0,1fr)}}`;

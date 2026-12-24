@@ -78,6 +78,10 @@ Add the pirates who work for you, with up to three jobs each (six on Obsidian).
 
 Barnacle reminds you a few days before either one.
 
+## Showing a shoppe to customers
+
+If you have a [pirate page](pirate-page.md), a shoppe can be on it. Open the shoppe, and in **Overview** switch on **Show on (your pirate)'s page**. Add a line of your own, tick **Now hiring** if you need staff, and pick up to five things it sells. It's off until you switch it on, and it never shows the coffers, orders, staff or how much the shoppe has.
+
 ## What Barnacle can't do
 
 - See your shoppe while you're somewhere else in the game. It knows what it last read, and shows when that was.

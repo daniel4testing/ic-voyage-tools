@@ -26,6 +26,7 @@ function setup() {
   const db: Db = { prepare: (sql) => statement(sql), batch: async (all) => { for (const s of all) await s.run(); } };
   const dms: string[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => { if (String(url).endsWith("/messages")) dms.push(JSON.parse(String(init!.body)).content); return new Response(JSON.stringify({ id: "1" })); });
+  const see = async (path: string) => (await worker.fetch(new Request(`https://lists.barnacle.here${path}`, { headers: { Cookie: `ivt_session=${await token(admin, "admin")}` } }), env as never)).text();
   const env = { DB: db, SESSION_SECRET: SECRET, ADMIN_DISCORD_ID: ADMIN, DISCORD_BOT_TOKEN: "t", ASSETS: { fetch: async () => new Response("nope", { status: 404 }) } };
   const token = (p: Person, kind: Session["kind"]) => signSession({ uid: p.id, name: p.name, exp: now() + 3600, checked: now(), kind }, SECRET);
   const api = async (who: Person | null, method: string, path: string, body?: unknown) => {
@@ -44,7 +45,7 @@ function setup() {
     await worker.fetch(new Request("https://lists.barnacle.here/admin/do", { method: "POST", headers: { Cookie: cookie, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ t, sure: "1", ...fields }) }), env as never);
     return page;
   };
-  return { raw, db, api, claim, open, act, dms };
+  return { raw, db, api, claim, open, act, see, dms };
 }
 const look = (more: Partial<Look> = {}): Look => ({ ...DEFAULT_LOOK, motto: "One more battle, then we port.", ...more });
 const content = (more: Partial<Content> = {}): Content => ({ pc: "pc1", runs: 40, month: { perHour: 32_600, won: 41, battles: 50, kb: 10, pillages: 10 }, ...more });
@@ -153,6 +154,60 @@ it("the admin takes a page down, and its owner can't bring it back by deleting i
   expect((await save(o, ann)).status).toBe(200);
 });
 
+describe("what the admin can do with a page", () => {
+  it("changes its address, never to one that's somebody else's", async () => {
+    const o = setup(), key = "emerald/testmate", move = (address: string) => o.act({ action: "page-address", id: key, address });
+    await o.claim(ann); await save(o, ann); await o.claim(bob, "Other");
+    expect(await o.see(`/admin/page/${key}`)).toContain("One more battle, then we port.");
+    for (const bad of ["other", "a b", "<x>", ""]) { await move(bad); expect((await o.open("/emerald/testmate")).status, bad).toBe(200); }
+    await move("The-Kraken2");
+    expect((await o.open("/emerald/testmate")).status).toBe(404); // the old one doesn't lead to the new one
+    const html = await (await o.open("/emerald/the-kraken2")).text();
+    expect(html).toContain("<h1>Testmate</h1>");
+    expect(html).toContain("/contact?page=emerald/the-kraken2");
+    expect((await save(o, ann)).data.page).toMatchObject({ key, address: "emerald/the-kraken2" }); // the app goes on saving it
+    await o.act({ action: "page-address", id: "emerald/other", address: "testmate" });
+    expect((await o.open("/emerald/the-kraken2")).status).toBe(200);
+    await move("newmate");
+    expect((await o.claim(bob, "Newmate")).status).toBe(409); // a pirate whose name is somebody's address
+    await o.act({ action: "page-delete", id: key });
+    expect((await o.claim(bob, "Newmate")).data.page).toMatchObject({ address: "emerald/newmate" });
+  });
+  it("deletes it with everything kept about it, after asking", async () => {
+    const o = setup();
+    await o.claim(ann); await save(o, ann); await o.claim(bob); await o.api(bob, "POST", "/phrase", mate);
+    await o.act({ action: "page-delete", id: "emerald/testmate", sure: "0" });
+    expect((await o.api(ann, "GET", "")).data.pages).toHaveLength(1);
+    await o.act({ action: "page-delete", id: "emerald/testmate" });
+    for (const t of ["pirate_pages", "pirate_page_claims", "pirate_page_phrases"]) expect(o.raw.prepare(`SELECT * FROM ${t}`).all(), t).toEqual([]);
+    expect((await save(o, ann)).status).toBe(403); // the app can't bring it back by itself
+    expect(await o.see("/admin/page/emerald/testmate")).toContain("doesn't exist");
+  });
+  it("takes a pirate's name off everybody's page, and it stays off", async () => {
+    const o = setup(), with2 = { look: look({ on: ["month", "mates"] }), content: content({ mates: [{ pirate: "Goodmate", n: 4 }, { pirate: "Shymate", n: 2 }] }) };
+    const names = () => (JSON.parse((o.raw.prepare("SELECT content FROM pirate_pages").get() as any).content) as Content).mates!.map((m) => m.pirate);
+    await o.claim(ann); await save(o, ann, with2);
+    await o.act({ action: "page-unname", id: "shymate", ocean: "Meridian" });
+    expect(names()).toEqual(["Goodmate", "Shymate"]);
+    await o.act({ action: "page-unname", id: "shymate", ocean: "Emerald" });
+    expect(names()).toEqual(["Goodmate"]);
+    await save(o, ann, with2);
+    expect(names()).toEqual(["Goodmate"]);
+    await o.act({ action: "page-name", id: "emerald/shymate" });
+    await save(o, ann, with2);
+    expect(names()).toEqual(["Goodmate", "Shymate"]);
+  });
+  it("finds pages by pirate, address or Discord", async () => {
+    const o = setup();
+    await o.claim(ann); await o.claim(bob, "Other");
+    const found = async (q: string) => [...(await o.see(`/admin?find=${encodeURIComponent(q)}`)).matchAll(/href="\/admin\/page\/([^"]+)"/g)].map((m) => m[1]);
+    expect(await found("")).toHaveLength(2);
+    expect(await found("testm")).toEqual(["emerald/testmate"]);
+    expect(await found("bob")).toEqual(["emerald/other"]);
+    expect(await found("%")).toEqual([]);
+  });
+});
+
 describe("what can be on a page", () => {
   it("no links, and nothing gets through as code", async () => {
     for (const bad of ["see www.x.com", "https://a", "join discord.gg/x", "a://b"]) expect(ownWords(bad), bad).toBeNull();
@@ -174,6 +229,13 @@ describe("what can be on a page", () => {
     expect(c.shoppes![0]).toEqual({ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "" });
     expect(cleanLook({ order: ["mates", "mates", "x"], on: ["x", "month"] })).toMatchObject({ order: ["mates", ...DEFAULT_LOOK.order.filter((s) => s !== "mates")], on: ["month"], picture: "cheer" });
     expect(cleanContent({ month: { perHour: Infinity, won: -5, battles: "7" } }, ["month"])!.month).toEqual({ perHour: null, won: 0, battles: 0, kb: 0, pillages: 0 });
+  });
+  it("a shoppe shows what it sells and that it's hiring, and nothing else", () => {
+    const shoppe = (more: object) => cleanContent({ ...content(), shoppes: [{ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "", ...more }] }, ["shoppes"]);
+    const goods = ["A", "B", "C", "D", "E", "F"].map((item) => ({ item, price: 10, have: 400 }));
+    expect(shoppe({ sells: goods, hiring: "yes", pricedAt: 5 })!.shoppes![0]).toEqual({ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "", pricedAt: 5, sells: goods.slice(0, 5).map(({ item, price }) => ({ item, price })) });
+    expect(shoppe({ sells: [{ item: "Rum", price: null }], hiring: true, pricedAt: 5 })!.shoppes![0]).toMatchObject({ hiring: true, sells: [{ item: "Rum", price: null }] });
+    expect(shoppe({ sells: [{ item: "www.x.com", price: 1 }] })).toBeNull();
   });
   it("a new PC with little history adds to the page instead of emptying it", () => {
     const t = Date.now(), run = (at: number, poe: number) => ({ at, route: null, from: null, to: null, ship: null, won: 1, battles: 1, poe, kb: null, edited: null });

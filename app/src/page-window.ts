@@ -1,11 +1,13 @@
 import "@fontsource/bree-serif/latin-400.css";
 // My page (2.0): make barnacle.here/<ocean>/<pirate>. The main window hears the phrase in the chat log and signs in; the rest is here.
+import { invoke } from "@tauri-apps/api/core";
 import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Tab } from "../../worker/src/page-view";
 import { getToken } from "./auth";
-import { BUSINESS_CHANNEL, loadAll } from "./biz-db";
+import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
+import { NOTHING, shownFields } from "./biz-show";
 import type { Shoppe } from "./biz-types";
-import { PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, type Kept, type Listen, type MyPage, type PageNote } from "./page-api";
+import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
 import { $, el } from "./util";
 
@@ -23,7 +25,8 @@ let turn = 0;
 
 const pirate = () => { const n = (who ?? "").split("@")[0]; return n.split("-").map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join("-"); };
 const ocean = () => { const o = (who ?? "").split("@")[1] ?? ""; return o.charAt(0).toUpperCase() + o.slice(1); };
-const address = () => `barnacle.here/${ocean().toLowerCase()}/${pirate().toLowerCase()}`;
+const key = () => `${ocean()}/${pirate()}`.toLowerCase();
+const address = () => `barnacle.here/${page?.address ?? key()}`;
 const say = (t: string) => { $("saved").textContent = t; };
 const show = (...n: Node[]) => $("page").replaceChildren(...n);
 const one = (title: string, ...body: (Node | string)[]) => { const c = card(title, ...body); c.classList.add("pw-one"); return c; };
@@ -46,9 +49,8 @@ async function start() {
   if (now !== turn) return;
   if (r.status === 401) return signedOut();
   if (r.status !== 200) return show(one("The page couldn't be loaded", p(r.data.error ?? "Try again in a minute."), row(small("Try again", () => void start()))));
-  const key = address().slice("barnacle.here/".length);
-  page = r.data.pages.find((x) => x.key === key) ?? null;
-  waiting = r.data.waiting.includes(key);
+  page = r.data.pages.find((x) => x.key === key()) ?? null;
+  waiting = r.data.waiting.includes(key());
   if (waiting || page?.paused) return settling();
   if (page) return edit();
   show(one(`A page for ${pirate()}`, p("Your own page on the web, with your best pillages, your sea monster hunts and your shoppes. You choose what shows, and switch it on or off whenever you like."),
@@ -106,7 +108,7 @@ async function claimed(said: string, at: string) {
 
 const preview = el("div", { className: "preview" }), shadow = preview.attachShadow({ mode: "open" });
 function drawPreview() {
-  const v = { ocean: ocean(), pirate: pirate(), look: mine.look, content: content ?? { pc: "", runs: 0 }, tab, pic, link: () => null };
+  const v = { address: page?.address ?? key(), ocean: ocean(), pirate: pirate(), look: mine.look, content: content ?? { pc: "", runs: 0 }, tab, pic, link: () => null };
   shadow.innerHTML = `<style>${PAGE_CSS} .pf{min-height:0}</style>${pageBody(v)}`; // pageBody escapes everything it's given
 }
 shadow.addEventListener("click", (e) => {
@@ -116,10 +118,12 @@ shadow.addEventListener("click", (e) => {
   if (a.dataset.tab) { tab = a.dataset.tab as Tab; drawPreview(); }
 });
 
+const withShoppes = (l: Look): Look => (l.on.includes("shoppes") ? l : { ...l, on: [...l.on, "shoppes"] });
 async function edit() {
   const now = ++turn, here = kept(who!);
   // The server's own layout wins: it may have been changed on another PC. Shoppes picked elsewhere stay picked
-  mine = { on: page!.on, look: page!.look ?? here?.look ?? DEFAULT_LOOK, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), s.about])) };
+  const look = page!.look ?? here?.look ?? DEFAULT_LOOK;
+  mine = { on: page!.on, look: here?.turnOn ? withShoppes(look) : look, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
   keep(who!, mine);
   shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
   if (now !== turn) return;
@@ -146,7 +150,7 @@ async function send(): Promise<boolean> {
   try {
     const r = await sendPage(whose, mine, page?.content ?? null);
     if (n !== saves || whose !== who) return r.status === 200;
-    if (r.status === 200) { page = r.data.page; say(mine.on ? "Saved. It's online." : "Saved."); return true; }
+    if (r.status === 200) { page = r.data.page; if (mine.turnOn) { mine.turnOn = undefined; keep(whose, mine); } say(mine.on ? "Saved. It's online." : "Saved."); return true; }
     say(r.data.error ?? "That couldn't be saved.");
   } catch (e) { say(`That couldn't be saved (${String(e)}).`); }
   return false;
@@ -180,7 +184,7 @@ function drawEditor() {
     card("", el("div", { className: "pw-on" }, title, on), el("div", { className: "address" }, el("code", { textContent: address() }), copy),
       hint(page!.takenDown ? "This page was taken down for breaking the terms of use. If you think that's wrong, use the contact form on barnacle.here." : "Turn it off and on whenever you like. Off, everything it shows is deleted from the server, and the address stays yours. Anyone who knows the address can see it while it's on; search engines are asked not to list it."), remove),
     card("What shows, in this order", order(), hint("Drag to change the order, or press the up and down keys. Pirates who sailed with you shows other players' names.")),
-    ...(shoppes.length || Object.keys(mine.shoppes).length ? [shops()] : []),
+    shops(),
     card("Picture", ...Object.entries(PICTURES).flatMap(([group, list]) => [hint(group), el("div", { className: `pics ${group.toLowerCase()}` }, ...Object.entries(list).map(([id, name]) =>
       choice(el("img", { src: pic(pictureFile(id)), alt: "" }), name, mine.look.picture === id, () => { mine.look = { ...mine.look, picture: id }; })))])),
     card("Look", el("label", { className: "bz-field" }, el("span", { textContent: "Motto" }), motto), wrong,
@@ -204,6 +208,7 @@ function order(): HTMLElement {
     const li = el("li", { className: c.input.checked ? "" : "off" }, grip, c.box);
     li.dataset.s = s;
     c.input.addEventListener("change", () => {
+      mine.turnOn = undefined;
       mine.look = { ...mine.look, on: c.input.checked ? [...mine.look.on, s] : mine.look.on.filter((x) => x !== s) };
       li.className = c.input.checked ? "" : "off";
       if (s === "shoppes" || s === "monsters") tab = c.input.checked ? s : null; // see what was just switched on
@@ -239,31 +244,28 @@ function order(): HTMLElement {
   return ul;
 }
 
-/** Which shoppes show, each with a line of the player's own. */
+/** Which shoppes show, and what the page says about each. */
 function shops(): HTMLElement {
-  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => shoppeKey(x) === shoppeKey(s)))], wrong = hint("");
-  const c = card("Shoppes on your page", ...all.map((s) => {
-    const key = shoppeKey(s), k = check(s.name, key in mine.shoppes), about = text(mine.shoppes[key] ?? "", `About ${s.name}`, MOTTO_MAX), f = el("label", { className: "bz-field" }, about);
-    about.placeholder = "Taking cloth orders.";
-    f.hidden = !k.input.checked;
+  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => shoppeKey(x) === shoppeKey(s)))];
+  const business = small("Open my shoppes", () => { localStorage.setItem(BUSINESS_WHO, who!); void invoke("open_business_window").catch((e) => say(`That window couldn't be opened (${String(e)}).`)); });
+  const c = card("Shoppes on your page", ...(all.length ? [] : [hint("Do you own or manage a shoppe or a stall? Add it to Barnacle for Business, and it can be on your page too.")]), ...all.map((s) => {
+    const key = shoppeKey(s), k = check(s.name, key in mine.shoppes), body = el("div");
+    let last = mine.shoppes[key] ?? NOTHING;
+    const put = (v: Shown | null) => { const { [key]: _, ...others } = mine.shoppes; mine = { ...mine, shoppes: v ? { ...others, [key]: v } : others }; tab = "shoppes"; changed(true); };
+    const draw = () => body.replaceChildren(...(k.input.checked ? [shownFields(shoppes.find((x) => x === s) ?? null, s.name, last, (v) => { last = v; put(v); })] : []));
     k.input.addEventListener("change", () => {
-      const next = { ...mine.shoppes };
-      if (k.input.checked) next[key] = ownWords(about.value) ?? ""; else delete next[key];
-      f.hidden = !k.input.checked;
-      const first = k.input.checked && !mine.look.on.includes("shoppes");
-      mine = { ...mine, shoppes: next, look: first ? { ...mine.look, on: [...mine.look.on, "shoppes"] } : mine.look };
-      tab = "shoppes";
-      if (first) document.querySelector<HTMLInputElement>('.order [data-s="shoppes"] input')!.checked = true;
-      if (first) document.querySelector('.order [data-s="shoppes"]')!.className = "";
-      changed(true);
+      if (k.input.checked && !mine.look.on.includes("shoppes")) {
+        mine = { ...mine, look: withShoppes(mine.look) };
+        const li = document.querySelector('.order [data-s="shoppes"]')!;
+        li.querySelector("input")!.checked = true;
+        li.className = "";
+      }
+      put(k.input.checked ? last : null);
+      draw();
     });
-    about.addEventListener("input", () => {
-      const ok = ownWords(about.value);
-      wrong.textContent = ok === null ? "No web addresses here, please." : "";
-      if (ok !== null) { mine = { ...mine, shoppes: { ...mine.shoppes, [key]: ok } }; tab = "shoppes"; changed(true); }
-    });
-    return el("div", {}, k.box, f);
-  }), wrong, hint("People see the name, type, island, whether you own or manage it, and your line. Never its coffers, prices, orders or staff."));
+    draw();
+    return el("div", {}, k.box, body);
+  }), ...(all.length ? [hint("People see the name, type, island, whether you own or manage it, and what you fill in here. Never its coffers, orders, staff, or how much it has.")] : []), row(business));
   c.classList.add("shops");
   return c;
 }
@@ -275,6 +277,15 @@ channel.onmessage = (e: MessageEvent<PageNote>) => {
   if ("signedIn" in e.data) { if (e.data.signedIn === null) void start(); else signInFailed(e.data.signedIn); }
 };
 for (const c of [HISTORY_CHANNEL, BUSINESS_CHANNEL]) new BroadcastChannel(c).addEventListener("message", () => { if (page && !page.paused) void count(); });
+// A shoppe was put on the page, or taken off, in its own window
+window.addEventListener("storage", (e) => {
+  const now = e.key === PAGES_KEY && who && page && !page.paused ? kept(who) : null;
+  if (!now || JSON.stringify(now.shoppes) === JSON.stringify(mine.shoppes)) return;
+  mine = { ...mine, shoppes: now.shoppes, turnOn: now.turnOn, look: now.turnOn ? withShoppes(mine.look) : mine.look };
+  tab = "shoppes";
+  drawEditor();
+  void count();
+});
 // Opened again from the main window, maybe for another pirate
 window.addEventListener("storage", (e) => { if (e.key === PAGE_WHO && e.newValue !== who) void start(); });
 void start().then(() => { document.body.dataset.ready = "1"; });

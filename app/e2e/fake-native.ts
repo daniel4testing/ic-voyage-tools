@@ -112,7 +112,7 @@ export async function fakeNative(page: Page, world: World) {
                 case "/phrase": return reply(200, { phrase: "Barney the barnacle hums on the mast", seconds: 300 });
                 case "/claim": {
                   if (g.__twoClaims) { g.__waiting = [key]; return reply(200, { waiting: true }); }
-                  const page = { key, ocean: body.ocean, pirate: body.pirate, on: false, paused: false, takenDown: false, look: null, content: null, updatedAt: 1 };
+                  const page = { key, address: g.__address ?? key, ocean: body.ocean, pirate: body.pirate, on: false, paused: false, takenDown: false, look: null, content: null, updatedAt: 1 };
                   P.push(page); keep(); return reply(200, { page });
                 }
                 case "/save": if (g.__pagesDown) return reply(500, { error: "Something went wrong." }); if (!mine) return reply(404, { error: "No page" }); Object.assign(mine, { on: body.on, look: body.look, content: body.on ? body.content : null }); keep(); return reply(200, { page: mine });

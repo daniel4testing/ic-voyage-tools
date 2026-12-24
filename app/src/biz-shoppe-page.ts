@@ -12,6 +12,7 @@ import { removeShoppe } from "./biz-db";
 import { shoppeStaff } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
+import { followShoppe, showCard } from "./biz-show";
 import { mineCard, openMine } from "./biz-mine";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
@@ -78,8 +79,8 @@ function overview(s: Shoppe): Node[] {
     kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : "", "bell"), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting", "", "gear"))];
   if (state.form === "shoppe:edit") return [...out, details(s)];
   const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
-  out.push(el("div", { className: "two" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
-    ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])),
+  out.push(el("div", { className: "two" }, el("div", { className: "stack" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
+    ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])), showCard(s)),
     el("div", { className: "stack" }, notes, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
       line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
       line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set"))))));
@@ -114,13 +115,15 @@ function details(s: Shoppe | null): HTMLElement {
     const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { name: n, trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! } };
     const next = s ? { ...(shoppeById(s.id) ?? s), ...v } : newShoppe({ ocean: state.ocean, ...v });
     state.form = null;
+    if (s) followShoppe(s, next);
     void store({ shoppes: [next] }).then(() => { if (!s) go(next.id); });
     return null;
   };
   const erase = s ? [small("Delete this shoppe", () => {
     const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
     state.form = null;
-    void removeShoppe(s.id, people).then(reload).then(() => { go(null); say(`${s.name} deleted.`, () => void store({ shoppes: [s], staff: people })); });
+    const back = followShoppe(s, null);
+    void removeShoppe(s.id, people).then(reload).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }); }); });
   })] : [];
   return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
     field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...erase));
