@@ -11,6 +11,10 @@ The game copies these for you:
 
 Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
 
+## Changing them by hand
+
+Click **Edit** on the Restock tab to change what's in the hold, the minimums and maximums, the prices and the coffers, or to add something. This only changes Barnacle, so set the same in the game. The next table you paste takes the place of yours.
+
 ## What to get
 
 **To get** lists what's down to the minimum you set in the game, and how much to get to reach your maximum. It also lists what you need for the orders you [planned in Recipes](shoppe-recipes.md). Click **Got it** when you have it.

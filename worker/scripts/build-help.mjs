@@ -49,6 +49,7 @@ export const DESCRIPTIONS = {
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
+  "shoppe-goals": "Set goals for your Puzzle Pirates shoppes, like stocking up for a blockade or saving for an upgrade, and see how far you are.",
   "shoppe-recipes": "Production trees for Puzzle Pirates recipes: rum, dyes, paints, cloth, cannon balls and more, down to the raw materials.",
   "shoppe-staff": "Labor in Puzzle Pirates shoppes: staff, badges, basic, skilled and expert, hours a day, and when each pirate has to renew.",
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
@@ -65,7 +66,7 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-costs", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page"]);
+export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page"]);
 const TESTING_NOTE = `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle 2.0, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
