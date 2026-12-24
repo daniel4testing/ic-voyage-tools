@@ -7,12 +7,13 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 | What | Where in the app | Status |
 |---|---|---|
 | **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis: the entry clock, who brought what, and the bombing timer | In testing |
-| **Your game mute list, anywhere** | Warnings tab: copy the pirates you've muted in the game into a blocklist, or move them to another PC with a file | In testing |
+| **Move or mute a list** | Warnings tab: save a blocklist as a file for another PC, and mute everyone on it in the game | In testing |
 
 ## Then: 2.0
 
 | What | Where in the app | Status |
 |---|---|---|
+| **Your game mute list** | Warnings tab: read the pirates you've already muted off the game's own Mute list, and add them to a blocklist | Planned |
 | **Evade mode** | A new mode in the mode switch | Planned |
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |

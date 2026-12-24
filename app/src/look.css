@@ -915,12 +915,12 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 #kr-over .stats { width: auto; margin: 0; }
 #kr-over .stats div { background: var(--deck-2); }
 
-/* ---- 1.8: the game's mute list ---- */
+/* ---- 1.8: move or mute a list ---- */
 .mute-open { margin-top: 0.5rem; }
 .mute-panel .row.mu-start { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin: 0.5rem 0; }
 .mute-panel .mu-start button { margin: 0; padding-inline: 0.2rem; }
 .mu-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 0.85rem; color: var(--salt); margin-top: 0.4rem; }
-.mu-field select, .mu-field input { flex: 1 1 9rem; min-width: 0; font: inherit; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; }
+.mu-field select, #mu-from { flex: 1 1 9rem; min-width: 0; font: inherit; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; }
 .mu-names { list-style: none; margin: 0.4rem 0 0; padding: 0 0.5rem; max-height: 11rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--deck-2); }
 .mu-names li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0; font-size: 0.88rem; border-bottom: 1px solid var(--rule); }
 .mu-names li:last-child { border-bottom: 0; }

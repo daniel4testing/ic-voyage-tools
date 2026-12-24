@@ -1,12 +1,4 @@
-// The game's mute list (1.8): which pirates to add to a blocklist, and typing /mute for each one on a new PC.
-// The panel is in mutepanel.ts; reading the list and its file is done by the native side (src-tauri/src/mutelist.rs).
-import { has, type ListEntry } from "./lists";
-
-/** One ocean's mute list. `account` only when two game accounts on this PC have one for the same ocean. */
-export interface MuteList { ocean: string; pirates: string[]; account?: string }
-
-/** The pirates that aren't on a blocklist yet. Those already there keep their own reason and end date. */
-export const notListed = (pirates: string[], ocean: string, entries: ListEntry[]) => pirates.filter((p) => !has(entries, p, ocean));
+// Typing /mute in the game for the pirates on a blocklist (1.8). The panel is in listpanel.ts.
 
 /** "about 5 minutes" for muting this many. */
 export function muteTime(n: number): string {

@@ -1,6 +1,6 @@
 mod discord;
+mod listfile;
 mod logpath;
-mod mutelist;
 
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -489,7 +489,7 @@ const THANKS_LINE: &str = "/vessel /shout Thanks for jobbing, mates! This pillag
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum GameCommand {
     Plank { pirate: String },
-    /// From 1.8: the pirates in a mute list file, only when the player asks for it.
+    /// From 1.8: pirates on a blocklist, only when the player asks for it.
     Mute { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
@@ -1176,9 +1176,8 @@ pub fn run() {
             discord_notify,
             lists_api,
             set_discord_activity,
-            mutelist::read_mute_lists,
-            mutelist::save_mute_file,
-            mutelist::open_mute_file
+            listfile::save_list_file,
+            listfile::open_list_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Barnacle");

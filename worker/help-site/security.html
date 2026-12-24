@@ -29,7 +29,7 @@
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only four kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for a mute list you opened) and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>The app <strong>types into Puzzle Pirates only four kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>) and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
 <li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
@@ -244,14 +244,9 @@
 <td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
 </tr>
 <tr>
-<td><code>read_mute_lists</code></td>
-<td>Reads the game&#39;s mute list on this PC (1.8, <code>src/mutelist.rs</code>), when you click <strong>Get it from the game</strong></td>
-<td>The game keeps its settings in Windows&#39; registry (<code>HKEY_CURRENT_USER\Software\JavaSoft\Prefs\rsrc\config\yohoho\client</code>). Only the names of the settings there are listed, and only those ending in <code>.mutelist</code> are opened. Read-only: nothing is ever written there. It gives the window oceans and pirate names, plus the game account&#39;s name only when two accounts on the PC have a mute list for the same ocean, so you can tell them apart.</td>
-</tr>
-<tr>
-<td><code>save_mute_file</code>, <code>open_mute_file</code></td>
-<td>Save a mute list to a file, and open one on another PC (1.8)</td>
-<td>You pick the file in Windows&#39; own box, never the app window. A saved file holds only oceans and pirate names, no account name. An opened file must be one Barnacle saved, up to 1 MB, and anything in it that isn&#39;t an ocean or a pirate name is left out.</td>
+<td><code>save_list_file</code>, <code>open_list_file</code></td>
+<td>Save a blocklist to a file, and open one on another PC (1.8, <code>src/listfile.rs</code>)</td>
+<td>You pick the file in Windows&#39; own box, never the app window. It holds only oceans, pirate names, reasons and end dates. An opened file must be one Barnacle saved, up to 4 MB, and anything in it that isn&#39;t an ocean or a pirate name is left out.</td>
 </tr>
 <tr>
 <td><code>start_login_listener</code></td>
@@ -294,10 +289,6 @@
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
 <td>Not used</td>
-</tr>
-<tr>
-<td>Reading the game&#39;s saved settings (not on the list)</td>
-<td>From 1.8, only the mute list, and only when you click <strong>Get it from the game</strong>. Nothing is ever written there.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -511,8 +502,8 @@
 <td>The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game&#39;s segment-end lines</td>
 </tr>
 <tr>
-<td><code>src/mutes.ts</code>, <code>src/mutepanel.ts</code></td>
-<td>The game&#39;s mute list (1.8): the <strong>Game mute list</strong> panel on the Warnings tab, and when each <code>/mute</code> may be typed</td>
+<td><code>src/listpanel.ts</code>, <code>src/mutes.ts</code></td>
+<td><strong>Move or mute a list</strong> on the Warnings tab (1.8): a blocklist to a file and back, and when each <code>/mute</code> may be typed</td>
 </tr>
 <tr>
 <td><code>src/kraken.ts</code></td>
@@ -671,8 +662,8 @@
 <td>The native part: reading the chat log, finding the game window, idle time, typing the allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
 </tr>
 <tr>
-<td><code>src-tauri/src/mutelist.rs</code></td>
-<td>Reads the game&#39;s mute list, and saves and opens mute list files (1.8)</td>
+<td><code>src-tauri/src/listfile.rs</code></td>
+<td>Saves and opens blocklist files, and checks what&#39;s in them (1.8)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>

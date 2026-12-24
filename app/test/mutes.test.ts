@@ -1,6 +1,7 @@
-// 1.8: the game's mute list: who to add to a blocklist, and typing /mute without ever running unattended.
+// 1.8: adding a blocklist file's pirates, and typing /mute without ever running unattended.
 import { describe, expect, it } from "vitest";
-import { MUTE_AWAY_MS, MUTE_EVERY_MS, muteAll, muteTime, notListed, type MuteHost } from "../src/mutes";
+import { MUTE_AWAY_MS, MUTE_EVERY_MS, muteAll, muteTime, type MuteHost } from "../src/mutes";
+import { notListed } from "../src/lists";
 
 /** A pretend PC with its own clock. `input` is when someone last touched the keyboard or mouse, Barnacle's typing included. */
 function pc(over: Partial<MuteHost> = {}, eachTick: (w: World) => void = () => {}) {
@@ -26,7 +27,8 @@ const names = (n: number) => Array.from({ length: n }, (_, i) => `P${i}`);
 describe("notListed", () => {
   it("leaves out who's already on the list, on that ocean only", () => {
     const e = (pirate: string, ocean: string) => ({ pirate, ocean, addedAt: 0 });
-    expect(notListed(["Abe", "Cat", "Zed"], "Emerald", [e("abe", "Emerald"), e("Cat", "Cerulean")])).toEqual(["Cat", "Zed"]);
+    const want = [e("Abe", "Emerald"), e("Cat", "Emerald"), e("Zed", "Emerald")];
+    expect(notListed(want, [e("abe", "Emerald"), e("Cat", "Cerulean")]).map((x) => x.pirate)).toEqual(["Cat", "Zed"]);
   });
 });
 

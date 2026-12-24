@@ -21,7 +21,7 @@ import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } fro
 import { startSantaHat } from "./santa-hat";
 import { setupTabOrder } from "./taborder";
 import { setupKraken } from "./krakentab";
-import { setupMutePanel } from "./mutepanel";
+import { FILE_REASON, setupListPanel, type SavedEntry } from "./listpanel";
 import { lairName } from "./kraken";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
@@ -149,7 +149,7 @@ let listsError: string | null = null;
 // Kept across restarts, so a banned officer still sees why they were signed out.
 const BANNED_TEXT = "This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this PC. Think it's a mistake? Use the contact form on the help site.";
 if (localStorage.getItem("ivt_banned") === "1") listsError = BANNED_TEXT;
-let mutePanel: ReturnType<typeof setupMutePanel> | null = null; // set further down; the lists can be drawn before that
+let listPanel: ReturnType<typeof setupListPanel> | null = null; // set further down; the lists can be drawn before that
 let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
@@ -293,7 +293,7 @@ function renderStatusLine() {
 }
 
 function renderStatus() {
-  mutePanel?.refresh();
+  listPanel?.refresh();
   renderChecklist();
   renderStatusLine();
   const signedIn = !!getToken();
@@ -792,28 +792,30 @@ async function setOnList(target: string, e: { pirate: string; ocean: string; rea
 /** A shared list takes one pirate at a time, and the server allows about 120 requests a minute. */
 const SHARED_ADD_EVERY_MS = 650;
 
-/** Adds many pirates at once (the game's mute list, 1.8). None of them are on the list yet. */
-async function addManyToList(target: string, ocean: string, pirates: string[], reason: string, progress: (done: number) => void): Promise<{ added: number; error: string | null }> {
+/** Adds many pirates at once, from a blocklist file (1.8). None of them are on the list yet. */
+async function addManyToList(target: string, entries: SavedEntry[], progress: (done: number) => void): Promise<{ added: number; error: string | null }> {
   const online = target === "my" ? myList.sharedId : target;
-  const by = client?.pirate;
+  const by = client?.pirate, now = Date.now();
   if (!online) {
-    const now = Date.now();
-    for (const pirate of pirates) myList = { ...myList, entries: upsert(myList.entries, { pirate, ocean, reason, ...(by ? { by } : {}), addedAt: now, expiresAt: null }) };
+    let list = myList.entries;
+    for (const e of entries) list = upsert(list, { pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? FILE_REASON, ...(by ? { by } : {}), addedAt: now, expiresAt: e.expiresAt ?? null });
+    myList = { ...myList, entries: list };
     saveLists();
     rebuildBlocklist();
-    return { added: pirates.length, error: null };
+    return { added: entries.length, error: null };
   }
   let added = 0, error: string | null = null;
   try {
-    for (const pirate of pirates) {
+    for (const e of entries) {
       if (added) await sleepMs(SHARED_ADD_EVERY_MS);
-      const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "add", pirate, ocean, reason, ...(by ? { by } : {}), days: null });
+      const days = e.expiresAt == null ? null : Math.min(MAX_DAYS, Math.max(1, Math.ceil((e.expiresAt - now) / DAY_MS)));
+      const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "add", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? FILE_REASON, ...(by ? { by } : {}), days });
       if (r.status !== 200) { error = errorOf(r); break; }
       progress(++added);
     }
     if (added) await refreshList(online);
   } catch (err) {
-    noteError("blocklist import", String(err));
+    noteError("blocklist file", String(err));
     error = "Couldn't reach the server. Try again.";
   }
   return { added, error };
@@ -2112,7 +2114,7 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   if (e.kind === "unknownCommand") {
     // Our /pay got mixed with something typed by hand ("Unknown command '/shout/pay'"): nothing was paid
     if (awaitingPay && /\/pay\b/i.test(e.text)) awaitingPay.resolve(false, LOST);
-    mutePanel?.unknownCommand(e.text);
+    listPanel?.unknownCommand(e.text);
     return;
   }
   if (e.kind === "paid") {
@@ -3546,7 +3548,7 @@ function renderLists() {
   }
   $("lists-rows").replaceChildren(...rows);
   if (!$("lists-manage").hidden) renderManage();
-  mutePanel?.refresh();
+  listPanel?.refresh();
 }
 
 function textInput(value: string, maxLength: number, readOnly = false): HTMLInputElement {
@@ -4690,9 +4692,9 @@ $("shortcuts-reset").addEventListener("click", () => {
 loadHunt();
 loadHistory();
 
-// ---------- The game's mute list (1.8): mutepanel.ts ----------
+// ---------- Blocklist files, and /mute for a list (1.8): listpanel.ts ----------
 
-mutePanel = setupMutePanel({
+listPanel = setupListPanel({
   followed: () => client,
   gameOpen: () => clientOpen,
   inPuzzle,
