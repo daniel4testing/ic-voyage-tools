@@ -5,6 +5,9 @@ import { createServer, type Server } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { fakeNative } from "./fake-native";
 
+// The small headless browser that Playwright picks by itself has no notifications, so these need the whole one
+test.use({ channel: "chromium" });
+
 const HOUR = 3_600_000, server = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("__phone") ?? "{}"));
 const seed = (page: Page, more: object = {}) => page.evaluate(async (more) => {
   const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 1); r.onupgradeneeded = () => { r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
