@@ -1,14 +1,17 @@
-// How long data is kept (docs/PRIVACY.md, "How long we keep it"). There's no scheduled job: the
+// How long data is kept (docs/PRIVACY.md, "How long we keep it"). No timer does it: the
 // cleanup runs inside ordinary requests, at most once a day, and never makes a request fail.
 //   shared lists nobody has used for over 2 years: deleted, with everything in them
+//   pirate pages not changed for over 2 years: deleted
+//   phone notifications: deleted 180 days after the app last sent the dates
 //   reports: deleted 90 days after they're dealt with
 // (Hand-off codes go after 24 hours and contact-form limits after a day, in their own files.)
 
 import type { Db } from "./db";
+import { cleanPhones } from "./phone";
 import { APP_TOKEN_TTL } from "./session";
 
 const DAY_S = 86_400;
-export const RETENTION = { idleListDays: 730, resolvedReportDays: 90 } as const;
+export const RETENTION = { idleListDays: 730, idlePageDays: 730, resolvedReportDays: 90 } as const;
 
 let lastLook = 0; // per Worker instance, so the database is asked at most once an hour
 
@@ -37,10 +40,17 @@ export async function cleanup(db: Db, now: number): Promise<void> {
     await db.prepare("DELETE FROM shared_lists WHERE id = ?").bind(id).run();
   }
 
-  // "Sign out everywhere": after 30 days the sign-ins it ended have run out anyway (seconds)
-  await db.prepare("DELETE FROM sign_outs WHERE signed_out_at < ?").bind(now - APP_TOKEN_TTL).run()
-    .catch(() => {}); // the table isn't there yet (migration 0012 not run)
+  // 2.0: pirate pages nobody has changed or switched on for over 2 years, and phrases that have run out (seconds)
+  await db.batch([
+    db.prepare("DELETE FROM pirate_page_claims WHERE key IN (SELECT key FROM pirate_pages WHERE updated_at < ?)").bind(now - RETENTION.idlePageDays * DAY_S),
+    db.prepare("DELETE FROM pirate_pages WHERE updated_at < ?").bind(now - RETENTION.idlePageDays * DAY_S),
+    db.prepare("DELETE FROM pirate_page_phrases WHERE expires_at < ?").bind(now),
+    ...cleanPhones(db, now),
+  ]).catch(() => {}); // the tables aren't there yet (2.0's migrations, 0013 and 0014, not run)
 
-  // Reports: 90 days after the maintainer dealt with them (seconds)
-  await db.prepare("DELETE FROM list_reports WHERE resolved_at IS NOT NULL AND resolved_at < ?").bind(now - RETENTION.resolvedReportDays * DAY_S).run();
+  // Reports: 90 days after the maintainer dealt with them (seconds). "Sign out everywhere": after 30 days the sign-ins it
+  // ended have run out anyway. Together in one trip to the database
+  const reports = () => db.prepare("DELETE FROM list_reports WHERE resolved_at IS NOT NULL AND resolved_at < ?").bind(now - RETENTION.resolvedReportDays * DAY_S);
+  await db.batch([reports(), db.prepare("DELETE FROM sign_outs WHERE signed_out_at < ?").bind(now - APP_TOKEN_TTL)])
+    .catch(() => reports().run()); // sign_outs isn't there yet (migration 0012 not run)
 }
