@@ -2,6 +2,8 @@
 // and links to the help pages (helpme.barnacle.here, and the same pages on barnacle.here). No scripts:
 // the site's policy allows none. Barney is the locked master drawing (docs/barney/barney-master.svg).
 
+import { HERO_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
+
 const REPO = "https://github.com/daniel4testing/ic-voyage-tools";
 const STORE = "https://apps.microsoft.com/detail/9NTN6SD06B56";
 const DOWNLOAD = `${REPO}/releases/latest`;
@@ -39,7 +41,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** The front page. `barney` is the master SVG's markup. */
 export function frontPage(barney, small = "", coffee = "", tags = "") {
-  const art = barney.replace(/<!--[\s\S]*?-->/g, "").replace(/ style="[^"]*"/g, "").replace("<svg ", '<svg class="barney" role="img" aria-label="Barney the barnacle" ');
+  const art = scenes(barney).hero;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -114,7 +116,7 @@ ${STEPS.map(([t, d, l, m]) => `    <li><b>${esc(t)}</b><span>${esc(d)}</span><a 
   <a class="card" href="/contact"><b>Contact</b><span>Anything else, straight to the maintainer.</span></a>
 </section>
 </main>
-<footer>Made by players. Not made or endorsed by Grey Havens. · <a href="/help">Help</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="${REPO}">Source</a></footer>
+<footer>Made by players. Not made or endorsed by Grey Havens. · <a href="/help">Help</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="${REPO}">Source</a> ${PAUSE}</footer>
 </body>
 </html>
 `;
@@ -177,4 +179,4 @@ body.front footer { max-width: 64rem; }
   .bar .top a.nav-coffee { display: none; }
 }
 @media (max-width: 30rem) { .steps, .links { grid-template-columns: 1fr; } .bar .top { gap: 0.8rem; } .brand { font-size: 1.1rem; } .coffee { grid-template-columns: 1fr; text-align: center; padding: 1.1rem; } .coffee-face { width: 9rem; margin: 0 auto; } }
-`;
+${HERO_CSS}`;
