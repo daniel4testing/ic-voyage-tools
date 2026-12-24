@@ -56,8 +56,11 @@ test("on another tab, the Warnings tab shows 1 for a new blockade warning, until
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="damage"]');
   await expect(page.locator("#badge")).toBeHidden();
+  expect(await calls(page, "plugin:window|request_user_attention")).toHaveLength(0);
   await page.clock.runFor(60_000); // 20:55: the warning
   await expect(page.locator("#badge")).toHaveText("1");
+  // it flashes in the taskbar too: docked, the app can be minimised with the game (1.7)
+  expect(await calls(page, "plugin:window|request_user_attention")).toHaveLength(1);
   await page.click('.tabs [data-tab="warnings"]');
   await expect(card(page)).toBeVisible();
   await expect(page.locator("#badge")).toBeHidden();

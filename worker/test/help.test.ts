@@ -37,7 +37,7 @@ describe("help site build", () => {
   });
 
   it("every help page, privacy and security are there; links between them are clean", () => {
-    for (const p of ["index", "install", "chat-log", "sign-in", "setup", "warnings", "pillage", "damage", "smh", "crew", "discord-dms", "troubleshooting", "terms", "contact", "privacy", "security"]) expect(files[`${p}.html`], p).toBeTruthy();
+    for (const p of ["index", "install", "chat-log", "sign-in", "setup", "warnings", "pillage", "damage", "smh", "crew", "discord-dms", "discord-profile", "troubleshooting", "terms", "contact", "privacy", "security"]) expect(files[`${p}.html`], p).toBeTruthy();
     const all = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([, c]) => String(c)).join("\n");
     expect(all).not.toMatch(/href="[^"]*\.md/); // no links to the raw files
     expect(all).not.toContain("github.com/YOUR-NAME");

@@ -12,13 +12,26 @@ GUILD_ID = "630846973439639553"
 BLOCKLIST_CHANNEL_ID = "1579934351414661150"
 
 # Secrets (never stored here), set each with: npx wrangler secret put NAME
-#   DISCORD_PUBLIC_KEY, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, SESSION_SECRET, APP_API_KEY
+#   DISCORD_PUBLIC_KEY, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, SESSION_SECRET
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ic-voyage-tools"
 database_id = "f5c3bc05-6e1f-4588-8c3b-948ca241dbad"
 migrations_dir = "migrations"
+
+# How fast one signed-in account can call the server (security audit L4). Counted by Cloudflare in memory, per
+# account; the app itself sends about 8 DM batches and a few list checks a minute. The IDs only have to be
+# different from each other and from other Workers' on the same Cloudflare account.
+[[ratelimits]]
+name = "NOTIFY_LIMIT"
+namespace_id = "1701"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1702"
+simple = { limit = 120, period = 60 }
 
 [assets]
 directory = "./help-site"

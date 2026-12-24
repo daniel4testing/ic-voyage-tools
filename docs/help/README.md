@@ -19,6 +19,7 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [Sea monster hunts (SMH mode)](smh.md): the segment timer and gunner pay
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
+- [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
 
 **Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).
 

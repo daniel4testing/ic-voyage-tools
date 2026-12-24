@@ -1,6 +1,7 @@
-import { bannedAnswer, handleAdmin, handleContact, handleReport } from "./moderation";
+import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
+import { signOutEverywhere, type LimitEnv } from "./gate";
 import * as lists from "./lists";
 import { cleanupIfDue } from "./retention";
 import type { Db } from "./db";
@@ -9,14 +10,14 @@ import { handleHelp, isHelpHost } from "./help";
 import { handleBarney } from "./barneys";
 import { AGREE_BUTTON_ID, handleAgreeButton } from "./rules";
 
-export interface Env {
+export interface Env extends LimitEnv {
   DB: Db;
   DISCORD_PUBLIC_KEY: string;
   /** No longer used (1.6.0): the old Imperial Coalition flag blocklist and its /block command are gone. */
   GUILD_ID?: string;
   BLOCKLIST_CHANNEL_ID?: string;
-  /** Admin key for the link that removes the old /block command from Discord. */
-  APP_API_KEY: string;
+  /** No longer used (1.7): removing the old /block command is a button on the admin page now. */
+  APP_API_KEY?: string;
   DISCORD_APP_ID: string;
   DISCORD_CLIENT_SECRET: string;
   DISCORD_BOT_TOKEN: string;
@@ -42,13 +43,6 @@ const json = (data: unknown, init: ResponseInit = {}) =>
     headers: { "content-type": "application/json", ...(init.headers ?? {}) },
   });
 
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 async function handleInteraction(request: Request, env: Env): Promise<Response> {
@@ -60,7 +54,7 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
     env.DISCORD_PUBLIC_KEY,
   );
   if (!valid) {
-    console.warn("Rejected a Discord request: the signature didn't match DISCORD_PUBLIC_KEY.");
+    console.warn("Rejected a Discord request: the signature didn't match DISCORD_PUBLIC_KEY, or it was over 5 minutes old.");
     return new Response("Bad request signature", { status: 401 });
   }
 
@@ -211,29 +205,21 @@ async function handleInvitePage(env: Env, invite: string): Promise<Response> {
   const info = /^[A-Za-z0-9_-]{10,40}$/.test(invite) ? await lists.inviteInfo(env.DB, invite) : null;
   const body = info
     ? `<h1>You're invited to a blocklist</h1>
-       <p><b>${escapeHtml(info.name)}</b>${info.owner ? `, shared by ${escapeHtml(info.owner)}` : ""} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
+       <p><b>${escapeHtml(info.name)}</b>${info.owner ? `, shared by someone who says they're ${escapeHtml(info.owner)}` : ""} (${info.entries} ${info.entries === 1 ? "pirate" : "pirates"}).</p>
        <p>To join it, open <b>Barnacle</b>, go to the <b>Warnings</b> tab, choose <b>Join a list</b>, and paste this page's address.</p>
-       <p class="small">Only people with this link can join. The list's contents are only shown inside the app, to its members.</p>`
+       <p class="small">Only people with this link can join. The list's contents are only shown inside the app, to its members.${info.owner ? " Barnacle can't check pirate names, so only join if you trust whoever sent you the link." : ""}</p>`
     : `<h1>This invitation doesn't work</h1><p>It may have been replaced by a new link, or the list deleted. Ask the person who shared it for a new one.</p>`;
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blocklist invitation · Barnacle</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1f2a2e;background:#f4f1e8}h1{font-size:1.4rem}.small{font-size:.9rem;color:#5b6a6f}</style></head><body>${body}</body></html>`,
     { status: info ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } });
 }
 
-/**
- * 1.6.0: removes the old /block command from the flag's Discord server (it registers an empty command
- * list). Open once in a browser: https://<worker-url>/admin/register-commands?key=<APP_API_KEY>
- */
-async function registerCommands(request: Request, env: Env): Promise<Response> {
-  const key = new URL(request.url).searchParams.get("key") ?? "";
-  if (!env.APP_API_KEY || !timingSafeEqual(key, env.APP_API_KEY)) return new Response("Wrong or missing key.", { status: 401 });
-  const res = await fetch(`https://discord.com/api/v10/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, {
-    method: "PUT",
-    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify([]),
-  });
-  const text = res.ok ? "Done. The old /block command is removed from the server." : `Discord said ${res.status}: ${await res.text()}`;
-  return new Response(text, { status: res.ok ? 200 : 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+/** 1.7: the app's "Sign out everywhere": every sign-in this account has made until now stops working. */
+async function handleSignOutEverywhere(request: Request, env: Env): Promise<Response> {
+  const user = await getAppUser(request, env, nowSeconds());
+  if (!user) return json({ error: "Sign in with Discord first." }, { status: 401 });
+  await signOutEverywhere(env.DB, user.uid, nowSeconds());
+  return json({ ok: true });
 }
 
 export default {
@@ -264,7 +250,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (pathname === "/contact") return handleContact(request, env, env.ASSETS);
     if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
     if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
-    if (request.method === "GET" && pathname === "/auth/logout") return logout();
+    if (request.method === "POST" && pathname === "/auth/logout") return logout(request, "/contact");
     // 1.7: Barney on players' Discord profiles (loaded by Discord, not by the app)
     if (pathname.startsWith("/barney/")) {
       const barney = await handleBarney(request, env.DB, env.ASSETS);
@@ -272,18 +258,20 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     return handleHelp(request, env.ASSETS);
   }
-  // 1.6.0: accounts banned under the terms of use get no online features
+  // 1.6.0: accounts banned under the terms of use get no online features. 1.7: nor do sign-ins ended with
+  // "Sign out everywhere", and nobody can call too fast
   if (pathname.startsWith("/api/")) {
-    const banned = await bannedAnswer(request, env);
-    if (banned) return banned;
+    const refused = await apiGate(request, env, pathname);
+    if (refused) return refused;
     await cleanupIfDue(env.DB, Math.floor(Date.now() / 1000)); // at most once a day; never fails the request
   }
+  if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
   if (handoffGet) return handleHandoff(request, env, handoffGet[1]);
   const report = request.method === "POST" && pathname.match(/^\/api\/lists\/([\w-]+)\/report$/);
   if (report) return handleReport(request, env, report[1]);
-  if (pathname === "/admin" || pathname.startsWith("/admin/") && pathname !== "/admin/register-commands") return handleAdmin(request, env, pathname);
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return handleAdmin(request, env, pathname);
   if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
   if (request.method === "POST" && pathname === "/api/notify") return handleNotify(request, env);
   if (pathname === "/api/lists" || pathname.startsWith("/api/lists/")) return handleLists(request, env, new URL(request.url));
@@ -294,7 +282,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "GET" && pathname === "/auth/login") return startLogin(request, env);
   if (request.method === "GET" && pathname === "/auth/app") return startAppLogin(request, env);
   if (request.method === "GET" && pathname === "/auth/callback") return finishLogin(request, env);
-  if (request.method === "GET" && pathname === "/auth/logout") return logout();
-  if (request.method === "GET" && pathname === "/admin/register-commands") return registerCommands(request, env);
+  if (request.method === "POST" && pathname === "/auth/logout") return logout(request, "/admin");
   return new Response("Not found", { status: 404 });
 }

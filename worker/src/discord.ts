@@ -52,14 +52,19 @@ function hexToBytes(hex: string): Uint8Array {
   return bytes;
 }
 
-/** Checks Discord's Ed25519 signature. Discord rejects the endpoint if this is missing or wrong. */
+/** How old a signed request from Discord can be, in seconds: a captured one can't be sent again later. */
+export const MAX_REQUEST_AGE = 300;
+
+/** Checks Discord's Ed25519 signature, and that it was signed just now. Discord rejects the endpoint if this is missing or wrong. */
 export async function verifyDiscordRequest(
   body: string,
   signature: string | null,
   timestamp: string | null,
   publicKeyHex: string,
+  now = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
   if (!signature || !timestamp || !/^[0-9a-f]+$/i.test(signature)) return false;
+  if (!/^\d{1,12}$/.test(timestamp) || Math.abs(now - Number(timestamp)) > MAX_REQUEST_AGE) return false;
   try {
     const key = await crypto.subtle.importKey("raw", hexToBytes(publicKeyHex), { name: "Ed25519" }, false, ["verify"]);
     return await crypto.subtle.verify(

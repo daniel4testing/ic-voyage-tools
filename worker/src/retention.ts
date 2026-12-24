@@ -5,6 +5,7 @@
 // (Hand-off codes go after 24 hours and contact-form limits after a day, in their own files.)
 
 import type { Db } from "./db";
+import { APP_TOKEN_TTL } from "./session";
 
 const DAY_S = 86_400;
 export const RETENTION = { idleListDays: 730, resolvedReportDays: 90 } as const;
@@ -35,6 +36,10 @@ export async function cleanup(db: Db, now: number): Promise<void> {
     }
     await db.prepare("DELETE FROM shared_lists WHERE id = ?").bind(id).run();
   }
+
+  // "Sign out everywhere": after 30 days the sign-ins it ended have run out anyway (seconds)
+  await db.prepare("DELETE FROM sign_outs WHERE signed_out_at < ?").bind(now - APP_TOKEN_TTL).run()
+    .catch(() => {}); // the table isn't there yet (migration 0012 not run)
 
   // Reports: 90 days after the maintainer dealt with them (seconds)
   await db.prepare("DELETE FROM list_reports WHERE resolved_at IS NOT NULL AND resolved_at < ?").bind(now - RETENTION.resolvedReportDays * DAY_S).run();

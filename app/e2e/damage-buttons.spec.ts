@@ -36,6 +36,10 @@ for (const [layout, width] of [["auto", 720], ["compact", 360], ["split", 360]] 
 
     await click("#copy-btn");
     expect(await page.evaluate(() => (window as any).__clipboard)).toContain("Damage - us:");
+    // Copy follows the Message choice, like Post to vessel: score only, enemy first.
+    await page.selectOption("#post-style", "score");
+    await click("#copy-btn");
+    expect(await page.evaluate(() => (window as any).__clipboard)).toBe("0-1");
 
     await click("#reverse-btn");
     expect(await page.evaluate(() => localStorage.getItem("ivt_cards_reversed"))).toBe("1");

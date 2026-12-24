@@ -6,6 +6,8 @@ import { clearToken, getToken, setToken, signIn } from "./auth";
 import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
+import { THANKS_LINE, thanksAfterDivision } from "./thanks";
+import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
@@ -17,6 +19,8 @@ import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 import { startSantaHat } from "./santa-hat";
+import { setupTabOrder } from "./taborder";
+import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { $, el, load, save } from "./util";
 import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
@@ -68,12 +72,18 @@ const settings = {
   /** 1.6.5: the blockade warning, 35 minutes before each blockade on your ocean. */
   get blockadeWarnings() { return localStorage.getItem("ivt_blockade_warn") !== "off"; },
   set blockadeWarnings(v: boolean) { localStorage.setItem("ivt_blockade_warn", v ? "on" : "off"); },
+  /** 1.7: how much Barnacle shows on your Discord profile. */
+  get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
+  set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
   get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
   set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
+  /** 1.7: thank the crew in vessel chat after you divide the booty (thanks.ts). On unless switched off. */
+  get thanks() { return localStorage.getItem("ivt_thanks") !== "off"; },
+  set thanks(v: boolean) { localStorage.setItem("ivt_thanks", v ? "on" : "off"); },
   get layout() { return (localStorage.getItem("ivt_layout") ?? "auto") as Layout; },
   set layout(v: Layout) { localStorage.setItem("ivt_layout", v); },
   get shortcutsOn() { return localStorage.getItem("ivt_shortcuts_on") === "1"; },
@@ -182,6 +192,11 @@ const score = () => pillageScore(tracker.pillage);
 const statsHidden: Record<Side, boolean> = load("ivt_stats_hidden", { us: false, them: false });
 /** Which ship type each of your vessels is, remembered when you pick "Our ship". */
 const vesselTypes: Record<string, string> = load("ivt_vessels", {});
+/**
+ * 1.7: the same, by the game's vessel id (two ships can share a name). Filled from the game log's boarding line,
+ * so Barnacle still knows the type when it's opened long after you boarded and that line is out of reach.
+ */
+const vesselTypesById: Record<string, string> = load("ivt_vessel_ids", {});
 /** Where you are, worked out from the log (the game doesn't log you leaving a ship). */
 let aboard: Aboard = NOT_ABOARD;
 let currentVessel: string | null = null;
@@ -191,7 +206,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -275,7 +290,8 @@ function renderStatus() {
   renderStatusLine();
   const signedIn = !!getToken();
   $("signin").hidden = signedIn;
-  $("signout-btn").hidden = !signedIn;
+  $("signout-btn").hidden = $("signout-all-btn").hidden = !signedIn;
+  if (!signedIn) $("signout-msg").hidden = true;
   $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
   $("who").textContent = client?.pirate ?? "";
   $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
@@ -321,23 +337,33 @@ function renderCrew() {
     ? `${here.length} aboard${where}: ${here.length - jobbers} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}.`
     : `Nobody listed yet${where}.`;
   $("crew-empty").hidden = here.length > 0;
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.crewBtn; // the rows are rebuilt: keep the keyboard's place
   $("crew-rows").replaceChildren(...here.map((m) => {
     const listed = ocean ? blocklist.find(ocean, m.pirate) : null;
     const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.role }));
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
-    const action = el("td", { className: "num" });
-    if (!listed) {
-      const b = el("button", { className: "secondary small-btn", textContent: "Block" });
-      b.addEventListener("click", () => openBlockForm({ mode: "add", pirate: m.pirate }));
-      action.append(b);
+    const isMe = m.pirate.toLowerCase() === client?.pirate.toLowerCase(); // a hand-off's crew list can include you
+    const planking = plankTargetFor(m.pirate);
+    if (planking?.plank?.state === "failed" || (planking && planking.id === HAND_PLANK && planking.plank?.state === "skipped")) {
+      name.append(el("span", { className: "plank-note", textContent: planking.plank!.note }));
     }
+    const buttons = el("div", { className: "crew-actions" });
+    if (!listed && !isMe) {
+      const b = el("button", { className: "secondary small-btn", textContent: "Block", title: `Add ${m.pirate} to ${MY_LIST}` });
+      b.dataset.crewBtn = `block:${m.pirate}`;
+      b.addEventListener("click", () => { b.disabled = true; void quickBlock(m.pirate).finally(() => { b.disabled = false; }); });
+      buttons.append(b);
+    }
+    if (!isMe) buttons.append(crewPlankButton(m.pirate, planking?.plank?.state));
+    const action = el("td", { className: "num" }, buttons);
     return el("tr", { className: listed ? "listed" : "" }, name,
       el("td", { className: "since", textContent: hm(m.since), title: m.since }),
       ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
   }));
+  if (focused) [...document.querySelectorAll<HTMLElement>("#crew-rows [data-crew-btn]")].find((b) => b.dataset.crewBtn === focused)?.focus();
   document.querySelector("#tab-crew thead th.num")?.toggleAttribute("hidden", smhMode);
   // People who applied for the posted job, with the skills you're hiring for.
   const apps = applicantsNow(crew);
@@ -358,7 +384,70 @@ function renderCrew() {
     el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
 }
 
+/** Plank, under Block. The first click asks, the second one planks. */
+function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement {
+  const key = `crew:${pirate}`;
+  const busy = state === "sending" || state === "sent";
+  const asking = !busy && plankAsked?.key === key;
+  const b = el("button", { className: `secondary small-btn${asking ? " danger" : ""}`, disabled: busy,
+    textContent: busy ? "Planking…" : asking ? "Sure?" : "Plank", title: asking ? `Click again to plank ${pirate}` : `Plank ${pirate}` });
+  b.dataset.crewBtn = `plank:${pirate}`;
+  b.addEventListener("click", () => { if (secondClick(key)) void plankByHand(pirate); });
+  return b;
+}
+
+/** Planking by hand takes two clicks, so nobody walks the plank by a slip of the mouse. */
+const PLANK_ASK_MS = 4000;
+let plankAsked: { key: string; at: number } | null = null;
+let plankAskTimer: ReturnType<typeof setTimeout> | undefined;
+/** True on the second click. A double-click counts as one: the second must come a moment later. */
+function secondClick(key: string): boolean {
+  const now = Date.now();
+  if (plankAsked?.key === key) {
+    if (now - plankAsked.at < 400) return false;
+    stopAsking();
+    return true;
+  }
+  plankAsked = { key, at: now };
+  clearTimeout(plankAskTimer);
+  plankAskTimer = setTimeout(stopAsking, PLANK_ASK_MS);
+  renderPlankAsk();
+  return false;
+}
+function stopAsking() {
+  clearTimeout(plankAskTimer);
+  if (!plankAsked) return;
+  plankAsked = null;
+  renderPlankAsk();
+}
+function renderPlankAsk() {
+  const asking = plankAsked?.key === "form";
+  $("bf-plank").textContent = asking ? "Sure? Click again" : "Add and plank";
+  $("bf-plank").classList.toggle("danger", asking);
+  renderCrew();
+}
+
 // ---------- Changing the blocklist from the app ----------
+
+const CREW_BLOCK_REASON = "Blocked from the Crew tab";
+
+/** Block on the Crew tab: straight onto My list, with a standard reason that can be changed afterwards. */
+async function quickBlock(pirate: string) {
+  const ocean = currentOcean();
+  if (!ocean) return openBlockForm({ mode: "add", pirate }); // the ocean isn't known: ask
+  const error = await setOnList("my", { pirate, ocean, reason: CREW_BLOCK_REASON }, { expiresAt: null });
+  if (error) { toast(error, true); return; }
+  dropRecheck(pirate);
+  toast(`${pirate} is on ${MY_LIST}.`, false, async () => {
+    const failed = await removeFromList("my", pirate, ocean);
+    toast(failed ?? `${pirate} was removed from ${MY_LIST}.`, !!failed);
+  }, { text: "Edit reason", run: () => openBlockForm({ mode: "reason", pirate, ocean, reason: CREW_BLOCK_REASON, list: "my" }) });
+}
+
+/** You just listed them yourself: no "came aboard" warning (or auto-plank) for a boarding you already saw. */
+function dropRecheck(pirate: string) {
+  listRecheck = listRecheck.filter((e) => e.pirate.toLowerCase() !== pirate.toLowerCase());
+}
 
 type FormMode = { mode: "add"; pirate?: string } | { mode: "reason"; pirate: string; ocean: string; reason: string; list: string };
 let formMode: FormMode | null = null;
@@ -387,6 +476,8 @@ function openBlockForm(m: FormMode) {
   $("bf-list-row").hidden = choices.length < 2;
   $("bf-title").textContent = m.mode === "add" ? "Add to a blocklist" : `Change the reason for ${m.pirate}`;
   $("bf-save").textContent = m.mode === "add" ? "Add" : "Save reason";
+  $("bf-plank").hidden = m.mode === "reason";
+  stopAsking();
   $("bf-error").textContent = "";
   (m.pirate ? $("bf-reason") : pirate).focus();
   $("main-area").scrollTop = 0;
@@ -395,17 +486,19 @@ function openBlockForm(m: FormMode) {
 function closeBlockForm() {
   formMode = null;
   $("block-form").hidden = true;
+  stopAsking();
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-function toast(text: string, bad = false, undo?: () => void) {
+function toast(text: string, bad = false, undo?: () => void, more?: { text: string; run: () => void }) {
   const t = $("toast");
   t.hidden = false;
   t.className = `toast${bad ? " bad" : ""}`;
   t.replaceChildren(text);
-  if (undo) {
-    const b = el("button", { className: "link small", textContent: "Undo" });
-    b.addEventListener("click", () => { t.hidden = true; undo(); });
+  for (const link of [undo && { text: "Undo", run: undo }, more]) {
+    if (!link) continue;
+    const b = el("button", { className: "link small", textContent: link.text });
+    b.addEventListener("click", () => { t.hidden = true; link.run(); });
     t.append(" ", b);
   }
   if (toastTimer) clearTimeout(toastTimer);
@@ -714,7 +807,7 @@ function editableListFor(pirate: string, ocean: string): string | null {
   return joined.find((j) => j.role !== "member" && has(j.entries, pirate, ocean))?.id ?? null;
 }
 
-async function saveBlockForm() {
+async function saveBlockForm(andPlank = false) {
   if (!formMode) return;
   const raw = $<HTMLInputElement>("bf-pirate").value.trim();
   const ocean = $<HTMLSelectElement>("bf-ocean").value;
@@ -727,16 +820,25 @@ async function saveBlockForm() {
   const daysRaw = formMode.mode === "add" ? $<HTMLInputElement>("bf-days").value.trim() : "";
   const days = daysRaw ? Number(daysRaw) : null;
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) { $("bf-error").textContent = `Days is a whole number from 1 to ${MAX_DAYS}, or empty to keep them until you remove them.`; return; }
-  const btn = $<HTMLButtonElement>("bf-save");
-  btn.disabled = true;
+  if (andPlank) {
+    const here = currentOcean();
+    const cant = !client || !clientOpen ? "Open Puzzle Pirates to plank someone, or use Add to only list them."
+      : ocean !== here ? `You're on the ${here} ocean, so you can't plank someone on ${ocean}. Use Add to only list them.`
+      : pirate.toLowerCase() === client.pirate.toLowerCase() ? "That's you! Barney won't let you plank yourself." : "";
+    $("bf-error").textContent = cant;
+    if (cant || !secondClick("form")) return;
+  }
+  const btn = $<HTMLButtonElement>("bf-save"), plankBtn = $<HTMLButtonElement>("bf-plank");
+  btn.disabled = plankBtn.disabled = true;
   const error = await setOnList(target, { pirate, ocean, reason },
     formMode.mode === "add" ? { expiresAt: days === null ? null : Date.now() + days * DAY_MS } : { edit: true });
-  btn.disabled = false;
+  btn.disabled = plankBtn.disabled = false;
   if (error) { $("bf-error").textContent = error; return; }
   const wasAdd = formMode.mode === "add";
-  if (wasAdd) localStorage.setItem("ivt_add_to", target);
+  if (wasAdd) { localStorage.setItem("ivt_add_to", target); dropRecheck(pirate); }
   closeBlockForm();
   toast(wasAdd ? `${pirate} is on ${listName(target)}${days ? ` for ${days} ${days === 1 ? "day" : "days"}` : ""}.` : `Reason updated for ${pirate}.`);
+  if (andPlank) void plankByHand(pirate, true);
 }
 
 async function removeFromBlocklist(target: string, pirate: string, ocean: string) {
@@ -1249,15 +1351,13 @@ function noteHandPaidGunner(pirate: string, amount: number): boolean {
 }
 
 function huntReport() { return huntReportLines(huntPaid(hunt.log, huntBonus), !hunt.clock); }
-$("hunt-report-post").addEventListener("click", async () => {
+onPostClick("hunt-report-post", async () => {
   const lines = huntReport();
   $("hunt-report-status").textContent = "Posting…";
   $("hunt-report-status").textContent = await postLines(lines, true);
 });
-$("hunt-report-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(huntReport().join("\n")); $("hunt-report-status").textContent = "Pay report copied."; }
-  catch { $("hunt-report-status").textContent = "Couldn't copy."; }
-});
+$("hunt-report-copy").addEventListener("click", () => void copyLines("hunt-lines", $("hunt-report-status"), huntReport(), "Pay report"));
+$("hunt-lines-hide").addEventListener("click", () => { $("hunt-lines").hidden = true; $("hunt-report-status").textContent = ""; });
 let resyncOpen = false;
 
 function syncHunt() {
@@ -1614,13 +1714,38 @@ function barneyAlarm() {
 
 // ---------- Planking ----------
 
-function setPlank(a: Alert, state: PlankState, note = "") {
-  if (a.plank?.state === "done" && state !== "done") return; // the game already confirmed it
-  a.plank = { state, note, at: Date.now() };
-  renderAlerts();
+/** Someone being planked: a warning, or a pirate without one, planked from the Crew tab or the Add form. */
+type PlankTarget = Pick<Alert, "id" | "pirate" | "plank"> & { tell?: boolean };
+const HAND_PLANK = -1; // the id of those without a warning
+const handPlanks = new Map<string, PlankTarget>();
+
+/** Their open warning if they have one (its card then shows the plank too), else the plank asked for by hand. */
+function plankTargetFor(pirate: string): PlankTarget | undefined {
+  const p = pirate.toLowerCase();
+  return alerts.find((a) => a.kind === "boarded" && a.id !== 0 && a.pirate.toLowerCase() === p && a.plank?.state !== "done") ?? handPlanks.get(p);
 }
 
-async function plank(a: Alert, manual: boolean) {
+/** Planks someone at a click. `tell`: say how it went in a message, for when no Crew row or warning shows it. */
+async function plankByHand(pirate: string, tell = false) {
+  let t = plankTargetFor(pirate);
+  if (t?.plank?.state === "sending" || t?.plank?.state === "sent") return; // already on its way
+  if (!t) handPlanks.set(pirate.toLowerCase(), t = { id: HAND_PLANK, pirate });
+  t.tell = tell;
+  await plank(t, true);
+}
+
+function setPlank(a: PlankTarget, state: PlankState, note = "") {
+  if (a.plank?.state === "done" && state !== "done") return; // the game already confirmed it
+  a.plank = { state, note, at: Date.now() };
+  if (a.tell && (state === "done" || state === "failed" || state === "skipped")) {
+    a.tell = false;
+    toast(`${a.pirate}: ${note}`, state !== "done");
+  }
+  renderAlerts();
+  renderCrew();
+}
+
+async function plank(a: PlankTarget, manual: boolean) {
   if (manual) { // planking by hand replaces any automatic plank still waiting
     for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1);
   }
@@ -1639,10 +1764,15 @@ async function plank(a: Alert, manual: boolean) {
 function confirmPlank(pirate: string, by: string) {
   const a = alerts.find((x) => x.kind === "boarded" && x.pirate.toLowerCase() === pirate.toLowerCase() && Date.now() - x.at < 30 * 60_000);
   if (a) setPlank(a, "done", `Walked the plank (by ${by})`);
+  const hand = handPlanks.get(pirate.toLowerCase());
+  if (hand) { setPlank(hand, "done", `Walked the plank (by ${by})`); handPlanks.delete(pirate.toLowerCase()); renderCrew(); }
 }
 
 function checkUnconfirmedPlanks() {
-  for (const a of alerts) {
+  for (const [key, t] of handPlanks) { // a note about a plank that didn't work goes after a minute
+    if ((t.plank?.state === "failed" || t.plank?.state === "skipped") && Date.now() - t.plank.at > 60_000) { handPlanks.delete(key); renderCrew(); }
+  }
+  for (const a of [...alerts, ...handPlanks.values()]) {
     if (a.plank?.state === "sent" && Date.now() - a.plank.at > PLANK_CONFIRM_MS) {
       setPlank(a, "failed", "The game didn't confirm the plank. Check you can plank on this ship, and that the chat box was empty.");
     }
@@ -1724,6 +1854,11 @@ function battleTotals(b: Battle) {
   return Object.values(b.greedies).reduce((s, n) => s + n, 0);
 }
 
+/** The battle list shows the latest few; the button above it brings the earlier ones back. */
+const BATTLES_SHOWN = 5;
+let allBattles = false;
+$("battles-more").addEventListener("click", () => { allBattles = !allBattles; renderPillage(); });
+
 function renderPillage() {
   { const p = tracker.pillage; const btn = document.getElementById("end-pillage-btn") as HTMLButtonElement | null;
     if (btn) { btn.disabled = p.ended || !p.battles.length; btn.title = p.ended ? "This pillage has ended (it's in History)." : p.battles.length ? "" : "No battles yet."; } }
@@ -1756,7 +1891,13 @@ function renderPillage() {
     $("summary-list").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
   }
 
-  $("battles").replaceChildren(...battles.map((b) => {
+  const older = Math.max(0, battles.length - BATTLES_SHOWN);
+  if (!older) allBattles = false; // the next long pillage starts short again
+  const more = $("battles-more");
+  more.hidden = !older;
+  more.setAttribute("aria-expanded", String(allBattles));
+  more.textContent = allBattles ? `Show only the last ${BATTLES_SHOWN}` : `Show ${older} earlier ${older === 1 ? "battle" : "battles"}`;
+  $("battles").replaceChildren(...(allBattles ? battles : battles.slice(-BATTLES_SHOWN)).map((b) => {
     const unfinished = b === battles.at(-1) ? false : b.result === "ongoing" || b.result === "checking";
     const cls = unfinished ? "unfinished" : b.result;
     const label = unfinished ? "Unfinished" : RESULT_TEXT[b.result];
@@ -2044,6 +2185,10 @@ function dispatch(a: DamageAction) {
   if (!applyAction(damage, a)) return;
   if (a.type === "hit" && a.kind === "shot") barneyReact(a.side, a.count);
   if (a.type === "pick" && a.side === "us" && currentVessel) { vesselTypes[currentVessel] = a.ship; save("ivt_vessels", vesselTypes); }
+  // Picked by hand when the game log didn't name the type (a cutter's code isn't confirmed yet): remember it by id too.
+  if (a.type === "pick" && a.side === "us" && !clientState.vessel && clientState.vesselId !== null) {
+    vesselTypesById[clientState.vesselId] = a.ship; save("ivt_vessel_ids", vesselTypesById);
+  }
   damageChanged(a.type !== "pick");
 }
 
@@ -2182,35 +2327,90 @@ async function postDamage(manual: boolean) {
     return;
   }
   if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
+  const seq = ++damagePostSeq;
+  const say = (text: string) => { if (seq === damagePostSeq) status.textContent = text; }; // a newer post has the last word
   try {
     const turn = clientLogPath && clientState.inBattle && clientState.turn ? `Turn ${clientState.turn} ` : "";
     const text = settings.postStyle === "score" ? damageMessage(damage, "score") : `${turn}${damageMessage(damage)}`;
-    await gameCommand({ kind: "vessel", text }, manual);
+    const version = damageVersion; // a hit added while typing isn't in this post
+    say("Posting…");
+    const check = await typePost({ kind: "vessel", text }, text, manual);
     lastPostAt = Date.now();
-    lastPostedVersion = damageVersion;
-    status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+    lastPostedVersion = version;
+    say(postResult(await check.shown, check.at));
   } catch (e) {
-    status.textContent = String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+    say(notPosted(e));
   }
+}
+
+let damagePostSeq = 0;
+
+// ---------- Checking that a post reached the chat ----------
+
+/** Lines just typed that the chat log hasn't shown yet. */
+const awaitedPosts: { pirate: string; text: string; seen: () => void }[] = [];
+
+type Shown = "yes" | "no" | "no log";
+
+/** Types a line into the game. Resolves once it's typed; `shown` then says whether the chat log showed it. */
+async function typePost(command: GameCommand, text: string, bringToFront: boolean): Promise<{ at: string; shown: Promise<Shown> }> {
+  const pirate = client?.pirate ?? null;
+  let seen = () => {};
+  const inLog = new Promise<"yes">((r) => { seen = () => r("yes"); });
+  const entry = { pirate: pirate ?? "", text, seen };
+  const forget = () => { const i = awaitedPosts.indexOf(entry); if (i >= 0) awaitedPosts.splice(i, 1); };
+  awaitedPosts.push(entry); // before typing: the log can be read before the typing reports back
+  try { await gameCommand(command, bringToFront); }
+  catch (e) { forget(); throw e; }
+  const at = new Date().toTimeString().slice(0, 8);
+  if (!pirate || !settings.logPath || logError) { forget(); return { at, shown: Promise.resolve("no log") }; }
+  const tooLate = new Promise<"no">((r) => setTimeout(() => r("no"), POST_CHECK_MS));
+  return { at, shown: Promise.race([inLog, tooLate]).finally(forget) };
+}
+
+/** A new chat log line: is it one of the posts just typed? */
+function checkPosted(line: string) {
+  const i = awaitedPosts.findIndex((p) => chatShows(line, p.pirate, p.text));
+  if (i >= 0) awaitedPosts.splice(i, 1)[0].seen();
+}
+
+const postResult = (shown: Shown, at: string) =>
+  shown === "yes" ? `Posted at ${at}.`
+    : shown === "no" ? `Typed at ${at}, but it didn't show in the chat log. Check the game's chat.`
+      : `Typed at ${at}. Barnacle can't read the chat log, so check the game's chat.`;
+const notPosted = (e: unknown) =>
+  String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+
+/** A Post button ignores more clicks until its post is done (a double click used to post twice). */
+function onPostClick(id: string, post: () => Promise<void>) {
+  const btn = $<HTMLButtonElement>(id);
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { await post(); } finally { btn.disabled = false; }
+  });
 }
 
 /** Types several vessel chat lines one after another, a moment apart. */
 async function postLines(lines: string[], manual: boolean): Promise<string> {
   if (!manual && (await isIdle())) return "Not posted: you've been away from the keyboard.";
   try {
+    const checks: Awaited<ReturnType<typeof typePost>>[] = [];
     for (const [i, line] of lines.entries()) {
       if (i > 0) await new Promise((r) => setTimeout(r, 1500));
-      await gameCommand({ kind: "vessel", text: line }, manual && i === 0);
+      checks.push(await typePost({ kind: "vessel", text: line }, line, manual && i === 0));
     }
-    return `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+    const shown = await Promise.all(checks.map((c) => c.shown));
+    return postResult(shown.find((s) => s !== "yes") ?? "yes", checks.at(-1)?.at ?? "");
   } catch (e) {
     if (String(e) !== "not_in_front") noteError("vessel post", String(e));
-    return String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+    return notPosted(e);
   }
 }
 
 /** After a battle: that battle's greedies only (the total is on the button, when the officer wants it). */
 async function postGreedyCount(battle: Battle, manual: boolean) {
+  $("greedy-post-status").textContent = "Posting…";
   $("greedy-post-status").textContent = await postLines(greedyBattleLines(battle), manual);
 }
 
@@ -2218,7 +2418,40 @@ async function postGreedyCount(battle: Battle, manual: boolean) {
 async function postGreedyTotal() {
   const lines = greedyTotalLines(tracker.pillage, rules.battles);
   if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
+  $("greedy-post-status").textContent = "Posting…";
   $("greedy-post-status").textContent = await postLines(lines, true);
+}
+
+/** Who the log last said "is dividing the booty": only that pirate's app posts the thank-you. */
+let divider: string | null = null;
+
+/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
+function thankCrew() {
+  const pirate = clientKey();
+  const vessel = aboard.vessel;
+  const post = async () => {
+    const status = $("thanks-status");
+    if (!settings.thanks) { status.textContent = ""; return; } // unticked while it waited
+    const why = async () => {
+      if (await isIdle()) return "you've been away from the keyboard.";
+      if (!(await waitQuiet())) return "you kept typing or clicking in the game.";
+      // Another pirate or another ship by now: this isn't the crew to thank
+      return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+    };
+    const no = await why();
+    if (no) { status.textContent = `Thank-you not posted: ${no}`; return; }
+    try {
+      const check = await typePost({ kind: "thanks" }, THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), false);
+      const shown = await check.shown;
+      status.textContent = shown === "yes" ? `Thank-you posted at ${check.at.slice(0, 5)}.` : `Thank-you: ${postResult(shown, check.at).replace(/^T/, "t")}`;
+    } catch (e) {
+      if (String(e) !== "not_in_front") noteError("thank-you", String(e));
+      status.textContent = `Thank-you not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`;
+    }
+  };
+  setTimeout(() => {
+    if (whenFree("thank-you", () => void post(), "thanks")) $("thanks-status").textContent = "Waiting until you finish your puzzle to thank the crew.";
+  }, 3000);
 }
 
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
@@ -2238,9 +2471,32 @@ function setAboard(next: Aboard) {
   if (hunt.leftAt && next !== NOT_ABOARD && (next.vessel || next.crew)) { hunt.leftAt = null; hunt.clock = null; saveHunt(); renderHunt(); }
   currentVessel = next.vessel;
   currentCrew = next.crew;
-  const known = currentVessel ? vesselTypes[currentVessel] : undefined;
+  // The game log's type wins over one remembered by name (a pick by hand there could be out of date).
+  const fromLog = clientState.vessel && clientState.vessel.name === currentVessel ? clientState.vessel.ship : undefined;
+  const known = fromLog ?? (currentVessel ? vesselTypes[currentVessel] : undefined);
   if (known && known !== damage.ourShip) { damage.ourShip = known; damageChanged(false); }
   else renderDamage();
+}
+
+/**
+ * 1.7: "Our ship" fills itself in from the game log, which names the ship and its type once per boarding
+ * ("Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]"). Done once per boarding,
+ * so a pick by hand after that stands until you board again. Without that line (Barnacle opened long after you
+ * boarded), the type last seen for that vessel id is used.
+ */
+let logShipFor: number | null = null; // the vessel id whose type was last filled in
+function shipFromGameLog() {
+  const v = clientState.vessel;
+  const id = v?.id ?? clientState.vesselId;
+  if (id === null || id === logShipFor) return;
+  const type = v ? v.ship : vesselTypesById[id];
+  if (!type) return;
+  logShipFor = id;
+  if (v && (vesselTypesById[v.id] !== v.ship || vesselTypes[v.name] !== v.ship)) {
+    vesselTypesById[v.id] = v.ship; save("ivt_vessel_ids", vesselTypesById);
+    vesselTypes[v.name] = v.ship; save("ivt_vessels", vesselTypes);
+  }
+  if (type !== damage.ourShip) { damage.ourShip = type; damageChanged(false); }
 }
 
 /** Counts a battle's result once, when the log settles it, and posts the greedy count if wanted. */
@@ -2369,15 +2625,22 @@ function renderFollowing() {
 }
 
 let docking = false;
+/** Docked: not always on top, but just above the game, minimising and coming back with it (the native side does it). */
+let followingGame = false;
 /** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
  *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
 let dockedAt = 0;
 let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
   const side = mainDockSide();
-  if (side === "off") { if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); } return; }
+  if (side === "off") {
+    if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
+    if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
+    return;
+  }
   if (docking) return;
   docking = true;
+  followingGame = true;
   let placed = false;
   try {
     const status = await invoke<string>("dock_to_client", { side, pirate: client?.pirate ?? null });
@@ -2415,7 +2678,7 @@ window.addEventListener("beforeunload", () => rememberOffset(true));
  * (that replayed old lines as new ones in 0.9.4).
  */
 let logGeneration = 0;
-const restartLog = () => { logGeneration++; logOffset = null; needsResume = true; };
+const restartLog = () => { logGeneration++; divider = null; logOffset = null; needsResume = true; };
 
 let reading = false;
 async function readLog() {
@@ -2463,9 +2726,11 @@ async function readLog() {
     let pillageFinished = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
+      if (awaitedPosts.length && !catchingUp) checkPosted(line);
       const before = tracker.pillage;
       const last = before.battles.at(-1);
       const lastResult = last?.result;
+      const endedBefore = before.ended;
       if (tracker.line(event)) pillageChanged = true;
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
@@ -2495,6 +2760,7 @@ async function readLog() {
           break;
         case "left":
           alertMaker.forget(event.pirate);
+          handPlanks.delete(event.pirate.toLowerCase());
           dropSeenGunner(event.pirate);
           break;
         case "battleStart":
@@ -2552,9 +2818,17 @@ async function readLog() {
           noteAway("tell", `${event.pirate}: ${event.text}`);
           break;
 
+        case "bootyDividing":
+          divider = event.pirate;
+          break;
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
+          if (!catchingUp && settings.mode === "pillage" && settings.thanks) {
+            const say = thanksAfterDivision(before, endedBefore, divider, client?.pirate ?? null);
+            if (say === "post") thankCrew(); else if (say) $("thanks-status").textContent = say;
+          }
+          divider = null;
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":
@@ -2687,6 +2961,8 @@ const linkedPirate = () => client?.pirate ?? null;
 let clientLogWaiting = ""; // why it isn't linked yet, for the status line
 let clientLogPlace = ""; // where the linked log was found: standard, older install, Steam, chosen folder
 /** A folder the officer chose by hand (picking a log file): searched too, and preferred. */
+/** "yohoho-o.log" is the session before this one: the game renames the old log when it starts, and never writes to it again. */
+const isPreviousLog = (path: string) => fileName(path).toLowerCase() === "yohoho-o.log";
 const chosenLogFolder = () => localStorage.getItem("ivt_client_log_dir");
 
 /**
@@ -2702,8 +2978,8 @@ async function findClientLog(force = false) {
   lastClientLogSearch = Date.now();
   const gen = clientLogGen;
   try {
-    const all = await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
-      "find_client_logs", { extra: chosenLogFolder() });
+    const all = (await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
+      "find_client_logs", { extra: chosenLogFolder() })).filter((f) => !isPreviousLog(f.path));
     // A folder chosen by hand wins, if it has logs (so a restart there is still followed)
     const chosen = all.filter((f) => f.place === "chosen folder");
     const files = chosen.length ? chosen : all;
@@ -2726,6 +3002,8 @@ async function findClientLog(force = false) {
     clientLogPath = pick;
     clientState = clientStateFromLines(splitLines(chunk.text));
     clientLogOffset = chunk.offset;
+    logShipFor = null;
+    shipFromGameLog();
     renderStatus();
     renderDamage();
   } catch (e) {
@@ -2741,6 +3019,7 @@ function resetClientLog() {
   clientLogPath = null;
   clientLogOffset = null;
   clientState = emptyClientState();
+  logShipFor = null;
   lastClientLogSearch = 0;
   releaseHeld("pirate changed");
 }
@@ -2801,7 +3080,12 @@ function onClientEvent(e: ClientEvent, before: ClientState) {
       if (before.puzzle) releaseHeld("puzzle finished");
       renderStatus();
       break;
+    case "vesselObject":
+      shipFromGameLog();
+      break;
     case "vesselChange":
+      if (e.to < 0) logShipFor = null; // boarding the same ship again fills it in again
+      else shipFromGameLog();
       if (e.to < 0) {
         // You left the ship (the chat log never says so). The hunt waits rather than ending: stepping off to
         // restock, or a crash, used to wipe it. The division, a voyage change or 30 minutes away end it.
@@ -2959,6 +3243,8 @@ function renderBlockades() {
     if (!isLive(g) && now < g.start) {
       if (activeTab !== "warnings") { blockadeUnseen = true; renderBadge(); } // the Warnings tab shows "1"
       if (settings.sound) playWarning();
+      // Docked, the app can be minimised with the game or behind another program: flash in the taskbar too
+      void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
       for (const line of list) noteAway("blockade", `${line}, jobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}`);
       if (fw.what === "alerts") queueForward(`⚔️ **${headline(g, now)}** (${ocean})\n${list.map((l) => `• ${l}`).join("\n")}\nJobbing opens at ${localClock(g.start - JOBBING_LEAD_MS)}, first round at ${localClock(g.start)} (your time).`);
     }
@@ -2979,6 +3265,38 @@ $("blockade-warn").addEventListener("change", (e) => {
 });
 setInterval(() => { void refreshBlockades(); renderBlockades(); }, 20_000);
 setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and so the ocean) is known
+
+// ---------- Barnacle on your Discord profile (1.7) ----------
+// What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
+
+let presenceSent = "";
+function updatePresence() {
+  const now = Date.now();
+  const ocean = currentOcean();
+  const p = tracker.pillage;
+  const smh = settings.mode === "smh";
+  const { wins, losses } = score();
+  // Only blockades being played (not ones about to start), and not on a card you closed
+  const live = settings.blockadeWarnings && ocean && blockadeOcean === ocean ? dueGroups(blockadeList, ocean, now, blockadeClosed).filter(isLive) : [];
+  const playing = live.flatMap((g) => g.blockades).filter((b) => b.phase === "round" || b.phase === "break");
+  const activity = presenceFor(settings.presence, {
+    ocean,
+    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
+    pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
+      ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
+    blockade: playing.length ? { start: Math.min(...playing.map((b) => b.start)), count: playing.length } : null,
+  }, now);
+  const text = JSON.stringify(activity);
+  if (text === presenceSent) return;
+  presenceSent = text;
+  invoke("set_discord_activity", { activity }).catch((e) => noteError("discord profile", String(e).slice(0, 80)));
+}
+for (const r of document.querySelectorAll<HTMLInputElement>("input[name=presence]")) {
+  r.checked = r.value === settings.presence;
+  r.addEventListener("change", () => { settings.presence = presenceLevel(r.value); updatePresence(); });
+}
+setInterval(updatePresence, 5_000);
+setTimeout(updatePresence, 3_000); // once the game window and the logs have been looked at
 
 // ---------- Sending chat to Discord DMs (opt-in) ----------
 // Nothing is stored: lines wait here for a few seconds, then go to the Worker, which DMs them to
@@ -3015,6 +3333,7 @@ async function sendLines(lines: string[]): Promise<boolean> {
     if (res.status === 200 && data.ok) { fwStatus = `Last sent at ${t} (${lines.length} ${lines.length === 1 ? "line" : "lines"}).`; renderForward(); return true; }
     fwStatus = data.reason === "dm_closed"
       ? "Discord didn't deliver it. Sign out and in again with \"Join the Barnacle Discord server\" ticked, so you share a server with the bot, and allow direct messages from that server's members (the server › Privacy Settings)."
+      : data.reason === "too_fast" ? "That was a lot of messages at once, so the last ones weren't sent. It carries on in a minute."
       : data.reason === "signin" ? "Your sign-in expired. Sign in again on the Warnings tab." : `Couldn't send (the server answered ${res.status}).`;
     noteError("discord dms", `status ${res.status} ${data.reason ?? ""}`); // never the lines themselves
   } catch (e) {
@@ -3200,13 +3519,13 @@ function renderManage() {
       el("b", { textContent: "People in this list" }),
       members,
       removedHead, removedRows,
-      el("p", { className: "hint", textContent: "Someone you remove can't rejoin with the link until you let them back in. People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
+      el("p", { className: "hint", textContent: "Pirate names are what each person's app says: Barnacle can't check them. Someone you remove can't rejoin with the link until you let them back in. People who can edit add and remove pirates too. A new link stops the old one working for anyone who hasn't joined yet." }),
       el("div", { className: "row" }, btn("Stop sharing", () => void stopSharing())));
     box.hidden = false;
   } else {
     $("lm-about").textContent = list.role === "owner"
       ? (list.members ? `A shared list you own. Shared with ${list.members} ${list.members === 1 ? "person" : "people"} (not counting you).` : "A shared list you own. Nobody has joined it yet: send them the invitation link.")
-      : `${list.owner ? `Shared by ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
+      : `${list.owner ? `Shared by someone who says they're ${list.owner}.` : "Shared with you."}${list.role === "editor" ? " You can add and remove pirates." : ""}${!list.showReasons && list.role === "member" ? " The owner shows names only, without reasons." : ""}`;
     const on = checkbox(list.enabled);
     on.addEventListener("change", () => { list.enabled = on.checked; saveLists(); rebuildBlocklist(); });
     box.replaceChildren(
@@ -3324,6 +3643,8 @@ async function joinByLink() {
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
   btn.addEventListener("click", () => showTab(btn.dataset.tab!));
 }
+const tabRow = setupTabOrder(document.querySelector<HTMLElement>(".tabs")!, () => { $("tab-order-msg").textContent = ""; });
+$("tab-order-reset").addEventListener("click", () => { tabRow.reset(); $("tab-order-msg").textContent = "Tabs are back in their usual order."; });
 
 $("signin-btn").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("signin-btn");
@@ -3356,7 +3677,7 @@ $("signin-btn").addEventListener("click", async () => {
   }
 });
 
-$("signout-btn").addEventListener("click", () => {
+function signOut() {
   clearToken();
   // Lists joined with this account are forgotten on this PC; your own list stays
   joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
@@ -3365,6 +3686,18 @@ $("signout-btn").addEventListener("click", () => {
   $("signin-text").textContent = "Sign in with Discord to share your list or join other people's. Your own list works without signing in.";
   renderStatus();
   showTab("warnings");
+}
+$("signout-btn").addEventListener("click", signOut);
+// Every PC, this one included (security audit L3). If the server can't be told, nothing changes and it says so.
+$("signout-all-btn").addEventListener("click", async () => {
+  if (!(await confirm("Sign out on every PC, this one included? Use it if someone else may have got into your PC or your sign-in. You can sign in again right away.", { title: "Sign out everywhere", kind: "warning" }))) return;
+  const btn = $<HTMLButtonElement>("signout-all-btn");
+  btn.disabled = true;
+  const r = await listsApi("POST", "/api/signout-everywhere").catch(() => null);
+  btn.disabled = false;
+  if (r?.status === 200 || r?.status === 401) return signOut(); // 401: this sign-in had already ended
+  $("signout-msg").textContent = `You're still signed in everywhere. ${r ? errorOf(r) : "Couldn't reach the server. Try again."}`;
+  $("signout-msg").hidden = false;
 });
 
 $("log-btn").addEventListener("click", () => void chooseLog());
@@ -3446,22 +3779,58 @@ postStyleSelect.addEventListener("change", () => { settings.postStyle = postStyl
 const greedyPostBox = $<HTMLInputElement>("greedy-post");
 greedyPostBox.checked = settings.greedyPost;
 greedyPostBox.addEventListener("change", () => { settings.greedyPost = greedyPostBox.checked; });
-$("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
+const thanksBox = $<HTMLInputElement>("thanks-on");
+thanksBox.checked = settings.thanks;
+thanksBox.addEventListener("change", () => { settings.thanks = thanksBox.checked; $("thanks-status").textContent = ""; });
+$("thanks-copy").title = THANKS_LINE;
+$("thanks-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
+  catch { $("thanks-status").textContent = "Couldn't copy."; }
+});
+onPostClick("greedy-post-btn", postGreedyTotal);
 /** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
 const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
-$("greedy-battle-btn").addEventListener("click", () => {
+onPostClick("greedy-battle-btn", async () => {
   const b = lastGreedyBattle();
   if (!b) { $("greedy-post-status").textContent = "No battle with greedies yet."; return; }
-  void postGreedyCount(b, true);
+  await postGreedyCount(b, true);
 });
+/** The game's chat takes one short line at a time, so a long list is copied line by line: Copy takes the first
+ *  line and shows them all, each with its own Copy button. The lines stay as they were when Copy was clicked. */
+async function copyLines(box: "greedy-lines" | "hunt-lines", status: HTMLElement, lines: string[], what: string) {
+  $(box).hidden = true;
+  if (lines.length === 1) {
+    try { await navigator.clipboard.writeText(lines[0]); status.textContent = `${what} copied.`; }
+    catch { status.textContent = "Couldn't copy."; }
+    return;
+  }
+  const copied = new Set<number>();
+  const buttons = lines.map((_, i) => el("button", { className: "secondary small-btn", type: "button", textContent: "Copy", ariaLabel: `Copy line ${i + 1}` }));
+  const copyLine = async (i: number) => {
+    try { await navigator.clipboard.writeText(lines[i]); } catch { status.textContent = "Couldn't copy."; return; }
+    copied.add(i);
+    buttons[i].textContent = "Copied";
+    buttons[i].ariaLabel = `Line ${i + 1} copied, copy it again`;
+    const next = lines.findIndex((_, n) => !copied.has(n));
+    status.textContent = `Line ${i + 1} of ${lines.length} copied. ${next < 0 ? "That's all of them." : `Paste it in the game's chat, then copy line ${next + 1}.`}`;
+  };
+  buttons.forEach((b, i) => b.addEventListener("click", () => void copyLine(i)));
+  $(`${box}-title`).textContent = `${what}: ${lines.length} chat lines`;
+  $(`${box}-list`).replaceChildren(...lines.map((line, i) => el("li", {}, el("span", { textContent: line }), buttons[i])));
+  $(box).hidden = false;
+  await copyLine(0);
+}
 const copyGreedies = async (lines: string[], what: string) => {
-  if (!lines.length) { $("greedy-post-status").textContent = "No greedies to copy yet."; return; }
-  try { await navigator.clipboard.writeText(lines.join("\n")); $("greedy-post-status").textContent = `${what} copied.`; }
-  catch { $("greedy-post-status").textContent = "Couldn't copy."; }
+  if (lines.length) { await copyLines("greedy-lines", $("greedy-post-status"), lines, what); return; }
+  $("greedy-lines").hidden = true;
+  $("greedy-post-status").textContent = "No greedies to copy yet.";
 };
+$("greedy-lines-hide").addEventListener("click", () => { $("greedy-lines").hidden = true; $("greedy-post-status").textContent = ""; });
 $("greedy-battle-copy").addEventListener("click", () => { const b = lastGreedyBattle(); void copyGreedies(b ? greedyBattleLines(b) : [], "This battle's greedies"); });
 $("greedy-total-copy").addEventListener("click", () => void copyGreedies(greedyTotalLines(tracker.pillage, rules.battles), "Greedy total"));
-$("pay-btn").addEventListener("click", () => { $("pay-confirm").hidden = false; });
+/** Shows a panel and scrolls just enough to see all of it: on a short window it could open off screen. */
+const openPanel = (id: string) => { $(id).hidden = false; $(id).scrollIntoView({ block: "nearest" }); };
+$("pay-btn").addEventListener("click", () => openPanel("pay-confirm")); // above the button, so nobody misses it
 $("pay-cancel").addEventListener("click", () => { $("pay-confirm").hidden = true; });
 $("pay-go").addEventListener("click", () => { $("pay-confirm").hidden = true; void payAll(); });
 $("stop-btn").addEventListener("click", () => { stopPaying = true; awaitingPay?.resolve(false, "Stopped"); });
@@ -3504,42 +3873,80 @@ $("new-pillage-btn").addEventListener("click", async () => {
   damageChanged(false); // saves and redraws the Damage tab and the enemy window
 });
 
-// Officer hand-off: give this pillage to another officer as a code, or take one over
-$("handoff-give").addEventListener("click", async () => {
+// Hand-off: give this pillage to another pirate as a code, or take one over.
+// The code given is always the short one (BRN-XXXX-XXXX), kept by the Worker for 24 hours. Making one needs a
+// Discord sign-in; when it can't be made, the panel says why and what to do. (Long IVT1- codes from older apps
+// can still be pasted under "Take over a pillage".)
+let handoffShort: string | null = null;
+let handoffBusy = false;
+function showHandoffGive(state: { code?: string; busy?: string; problem?: string; action?: "signin" | "retry" }) {
+  handoffShort = state.code ?? null;
+  $("handoff-short").textContent = state.code ?? state.busy ?? "";
+  $("handoff-short").hidden = !(state.code || state.busy);
+  $("handoff-give-problem").textContent = state.problem ?? "";
+  $("handoff-give-problem").hidden = !state.problem;
+  $("handoff-copy").hidden = !state.code;
+  $("handoff-signin").hidden = state.action !== "signin";
+  $("handoff-retry").hidden = state.action !== "retry";
+  openPanel("handoff-give-panel");
+}
+async function giveHandoff() {
+  if (handoffBusy) return; // one click, one code
   $("handoff-take-panel").hidden = true;
-  const code = await makeHandoffCode({ from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) });
-  $<HTMLTextAreaElement>("handoff-code").value = code;
-  // 1.6.0: a short code (BRN-XXXX-XXXX) that fits game chat, kept by the Worker for 24 hours. Signed in only;
-  // otherwise, or if the Worker can't be reached, the long code as before.
-  handoffShort = null;
-  showHandoffCode(false);
   // 9.18: with no battles there's nothing to hand over, so only that message shows (no code, no Copy)
   const empty = !tracker.pillage.battles.length;
-  for (const id of ["handoff-give-intro", "handoff-code", "handoff-copy", "handoff-give-note"]) $(id).hidden = empty;
-  $("handoff-give-status").textContent = tracker.pillage.battles.length ? describeHandoff({ v: 1, from: client?.pirate ?? "Your", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) }) : "There are no battles yet, so there's nothing to hand over.";
-  $("handoff-give-panel").hidden = false;
-  if (tracker.pillage.battles.length && getToken()) {
-    $("handoff-short").textContent = "Getting a short code…";
-    $("handoff-short").hidden = false;
-    try {
-      const r = await listsApi("POST", "/api/handoff", { code });
-      if (r.status === 200 && typeof r.data?.id === "string") handoffShort = r.data.id;
-    } catch { /* long code below */ }
-    showHandoffCode(Boolean(handoffShort));
-    if (!handoffShort) $("handoff-give-status").textContent += " Couldn't get a short code just now, so here's the long one.";
+  for (const id of ["handoff-give-intro", "handoff-give-note"]) $(id).hidden = empty;
+  if (empty) {
+    $("handoff-give-status").textContent = "There are no battles yet, so there's nothing to hand over.";
+    return showHandoffGive({});
+  }
+  const handoff = { from: client?.pirate ?? "an unnamed pirate", at: Date.now(), pillage: tracker.pillage, paid, rules, crew: crewSnapshot(crew) };
+  $("handoff-give-status").textContent = describeHandoff({ v: 1, ...handoff, from: client?.pirate ?? "Your" });
+  if (!getToken()) return showHandoffGive({ problem: "Sign in with Discord to get your code. Your browser opens; the code shows here once you're done.", action: "signin" });
+  handoffBusy = true;
+  showHandoffGive({ busy: "Getting your code…" });
+  try {
+    const r = await listsApi("POST", "/api/handoff", { code: await makeHandoffCode(handoff) });
+    if (r.status === 200 && typeof r.data?.id === "string") showHandoffGive({ code: r.data.id });
+    else if (r.status === 401 && localStorage.getItem("ivt_banned")) showHandoffGive({ problem: errorOf(r) });
+    else if (r.status === 401) { // the sign-in ran out (it lasts 30 days)
+      clearToken();
+      renderStatus();
+      showHandoffGive({ problem: "Your Discord sign-in has run out. Sign in again to get your code.", action: "signin" });
+    } else showHandoffGive({ problem: `${errorOf(r)} Your pillage is still here.`, action: "retry" });
+  } catch {
+    showHandoffGive({ problem: "Couldn't reach Barnacle's server. Check your internet and try again. Your pillage is still here.", action: "retry" });
+  } finally { handoffBusy = false; }
+}
+$("handoff-give").addEventListener("click", () => void giveHandoff());
+$("handoff-retry").addEventListener("click", () => void giveHandoff());
+$("handoff-signin").addEventListener("click", async () => {
+  const btn = $<HTMLButtonElement>("handoff-signin");
+  btn.disabled = true;
+  btn.textContent = "Waiting for Discord…";
+  try {
+    const result = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+    if (result.ok) {
+      localStorage.removeItem("ivt_banned");
+      listsError = null;
+      renderStatus();
+      void syncLists().catch(() => { /* the lists try again by themselves */ });
+      if (!$("handoff-give-panel").hidden) await giveHandoff();
+    } else {
+      $("handoff-give-problem").textContent = result.error === "banned" ? BANNED_TEXT
+        : result.error === "timeout" ? "Sign-in took too long. Try again." : "Sign-in didn't finish. Try again.";
+    }
+  } catch {
+    $("handoff-give-problem").textContent = "Couldn't open the browser for sign-in. Try again.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign in with Discord";
   }
 });
-let handoffShort: string | null = null;
-function showHandoffCode(short: boolean) {
-  $("handoff-short").hidden = !short;
-  if (short) $("handoff-short").textContent = handoffShort!;
-  $("handoff-code").hidden = short;
-  $("handoff-long").hidden = !short;
-}
-$("handoff-long").addEventListener("click", () => { handoffShort = null; showHandoffCode(false); });
 $("handoff-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(handoffShort ?? $<HTMLTextAreaElement>("handoff-code").value); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
-  catch { $<HTMLTextAreaElement>("handoff-code").select(); $("handoff-give-status").textContent = "Select the code and copy it (Ctrl+C)."; }
+  if (!handoffShort) return;
+  try { await navigator.clipboard.writeText(handoffShort); $("handoff-give-status").textContent = "Copied. Paste it to whoever is taking over."; }
+  catch { $("handoff-give-status").textContent = "Couldn't copy. Select the code and press Ctrl+C, or type it out."; }
 });
 $("handoff-give-close").addEventListener("click", () => { $("handoff-give-panel").hidden = true; });
 
@@ -3570,7 +3977,7 @@ function showHandoffDetails(h: Handoff) {
 }
 $("handoff-take").addEventListener("click", () => {
   $("handoff-give-panel").hidden = true;
-  $("handoff-take-panel").hidden = false;
+  openPanel("handoff-take-panel");
   $<HTMLTextAreaElement>("handoff-paste").focus();
 });
 $("handoff-paste").addEventListener("input", async () => {
@@ -3706,14 +4113,16 @@ $("reset-score-btn").addEventListener("click", async () => {
 });
 $("copy-btn").addEventListener("click", async () => {
   const sc = score();
-  const text = `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
+  // Follows the Message choice, like Post to vessel.
+  const text = settings.postStyle === "score" ? damageMessage(damage, "score")
+    : `${damageMessage(damage)}. Wins ${sc.wins}, losses ${sc.losses}.`;
   try { await navigator.clipboard.writeText(text); $("post-status").textContent = "Score copied."; }
   catch { $("post-status").textContent = text; }
 });
 const postSelect = $<HTMLSelectElement>("post-mode");
 postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
-$("post-btn").addEventListener("click", () => void postDamage(true));
+onPostClick("post-btn", () => postDamage(true));
 
 // Blocklist form
 $("add-block-btn").addEventListener("click", () => openBlockForm({ mode: "add" }));
@@ -3729,6 +4138,8 @@ $("join-go").addEventListener("click", () => void joinByLink());
 $("join-link").addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void joinByLink(); });
 $("bf-cancel").addEventListener("click", closeBlockForm);
 $("bf-save").addEventListener("click", () => void saveBlockForm());
+$("bf-plank").addEventListener("click", () => void saveBlockForm(true));
+$("block-form").addEventListener("input", stopAsking); // a different name or reason: ask again
 for (const id of ["bf-pirate", "bf-reason"]) {
   $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") void saveBlockForm(); });
 }
@@ -3841,7 +4252,9 @@ $("game-log-choose").addEventListener("click", async () => {
   localStorage.setItem("ivt_client_log_dir", picked.slice(0, picked.length - name.length).replace(/[\\/]$/, ""));
   resetClientLog();
   await findClientLog(true);
-  $("game-log-msg").textContent = clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
+  $("game-log-msg").textContent = isPreviousLog(name)
+    ? `yohoho-o.log is from the last time you played. ${clientLogPath ? "The app uses this session's log in that folder instead." : "The app will use the new log in that folder when the game is open."}`
+    : clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
   renderStatus();
 });
 $("game-log-auto").addEventListener("click", async () => {
@@ -4033,7 +4446,8 @@ $("summary-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(text); $("summary-status").textContent = "Copied."; }
   catch { $("summary-status").textContent = text; }
 });
-$("summary-post").addEventListener("click", async () => {
+onPostClick("summary-post", async () => {
+  $("summary-status").textContent = "Posting…";
   $("summary-status").textContent = await postLines(summaryLines(summarize(tracker.pillage, paid, rules.battles)), true);
 });
 $("checklist-hide").addEventListener("click", () => { localStorage.setItem("ivt_checklist_hidden", "1"); renderStatus(); });
@@ -4054,7 +4468,7 @@ $("diag-btn").addEventListener("click", async () => {
     `Aboard: ${currentVessel ? "named vessel" : currentCrew ? "jobbing, name not known yet" : "no"}; catching up: ${catchingUp ? "yes" : "no"}`,
     `Chat log: ${settings.logPath ? "chosen" : "not chosen"}, last new line ${ago(lastLineReadAt)}${logError ? `, error: ${logError}` : ""}`,
     `Signed in: ${getToken() ? "yes" : "no"}; blocklists: my list ${myList.entries.length} (${myList.sharedId ? "shared" : "on this PC"}), ${joined.length} joined (${joined.filter((j) => j.enabled).length} on), ${blocklist.size} pirates in all${listsSyncedAt ? `, synced ${ago(listsSyncedAt)}` : ""}${listsError ? `, ${listsError}` : ""}`,
-    `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
+    `Auto-plank ${settings.autoPlank ? "on" : "off"}, damage posts ${settings.postMode}, greedy posts ${settings.greedyPost ? "on" : "off"}, thank-you ${settings.thanks ? "on" : "off"}, shortcuts ${settings.shortcutsOn ? "on" : "off"}, sound ${settings.sound ? "on" : "off"}`,
     `Pillage: ${tracker.pillage.battles.length} battles${tracker.pillage.ended ? ", ended" : ""}`,
     `Discord DMs: ${forwardingOn(fw) ? `${fw.what}${fw.channels.length ? ` + ${fw.channels.join("/")}` : ""}${fw.words.length ? ` + ${fw.words.length} words` : ""}${fw.logoffWarning ? " + logoff warning" : ""}; when ${[fw.whenIdle ? "idle" : "", fw.whenPuzzle ? "puzzling" : ""].filter(Boolean).join("/") || "never"}${fw.consent ? "" : "; not agreed"}` : "off"}`,
     `Game client log: ${clientLogPath ? `linked; ${clientState.inBattle ? `battle turn ${clientState.turn}` : "no battle"}; ${clientState.puzzle ? `in ${clientState.puzzle} puzzle` : "no puzzle"}; ${held.length} held` : "not linked"}`,

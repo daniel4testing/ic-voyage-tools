@@ -14,6 +14,7 @@ Barnacle 1.6 covers pillages and SMH. Version 2.0 adds new ways to sail. Here's 
 
 | What | Where in the app | Status |
 |---|---|---|
+| **Custom themes** | Settings: change how Barnacle looks, including ship icons in Barnacle's own style | Planned |
 | **Barnacle for Mac** | The same app on macOS, starting with warnings, crew, greedies and damage; typing commands like `/pay` would come after | Exploring |
 | **Barnacle on Steam** | Listed on Steam as a player tool, next to Puzzle Pirates, only if Grey Havens are happy with it | Exploring |
 

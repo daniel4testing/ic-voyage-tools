@@ -15,6 +15,7 @@ export type LogEvent =
   | { kind: "reclaimed"; time: string }
   | { kind: "disengaged"; time: string }
   | { kind: "sunk"; time: string }
+  | { kind: "bootyDividing"; pirate: string; time: string }
   | { kind: "bootyDivided"; time: string }
   | { kind: "voyageChange"; voyage: string; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
@@ -102,6 +103,7 @@ const rules: Rule[] = [
   [/^The victors reclaim .+ that had been stolen during the fight\.$/, (_m, time) => ({ kind: "reclaimed", time })],
   [/^.+ disengaged from the battle\.$/, (_m, time) => ({ kind: "disengaged", time })],
   [/^The ship has been sunk!$/, (_m, time) => ({ kind: "sunk", time })],
+  [new RegExp(`^${NAME} is dividing the booty\\b`), (m, time) => ({ kind: "bootyDividing", pirate: m[1], time })],
   [/^The booty has been divided!$/, (_m, time) => ({ kind: "bootyDivided", time })],
 
   [new RegExp(`^Success: ([\\d,]+) pieces of eight sent to ${NAME}\\.$`), (m, time) => ({ kind: "paid", amount: Number(m[1].replace(/,/g, "")), pirate: m[2], time })],

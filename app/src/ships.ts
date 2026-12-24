@@ -43,13 +43,41 @@ export const SHIPS: ShipType[] = [
 const byId = new Map(SHIPS.map((s) => [s.id, s]));
 export const shipById = (id: string | null | undefined) => (id ? byId.get(id) ?? null : null);
 
+// The game's own dock pictures (© Grey Havens), stored in the app so they show at once and offline.
+const PICTURES = import.meta.glob<string>("./ship-pics/*.png", { eager: true, query: "?url", import: "default" });
+
+/** The ship's picture: ship-pics/<id>.png, as the game draws it at the docks. */
+export const shipImageUrl = (ship: ShipType): string => PICTURES[`./ship-pics/${ship.id}.png`];
+
 /**
- * The ship's picture on YPPedia ("Sloop_dock.png" etc.), loaded from YPPedia when shown rather
- * than stored in this app. Special:FilePath finds the file by name and can scale it.
+ * The game's own code for each ship type, as the game log names it when you board
+ * ("Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]").
+ * The codes are the game's ship art folders (rsrc/bundles/components/vessel/components/navsail).
+ * Anything after "_" is only the paint ("_rogue", "_dark"). Codes not listed here (rowboat,
+ * harpoonboat and powderboat from kraken trips, cursed and ghost ships, sea monsters) aren't a ship
+ * the Damage counter knows, so they're ignored.
  */
-export function shipImageUrl(ship: ShipType, width: number): string {
-  const file = `${ship.name.replace(/ /g, "_")}_dock.png`;
-  return `https://yppedia.puzzlepirates.com/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
+const GAME_CODES: Record<string, string> = {
+  smsloop: "sloop",
+  lgsloop: "cutter", // the game's "large sloop": not yet seen in a log
+  dhow: "dhow",
+  fanchuan: "fanchuan",
+  longship: "longship",
+  baghlah: "baghlah",
+  merchbrig: "merchant-brig",
+  junk: "junk",
+  warbrig: "war-brig",
+  merchgal: "merchant-galleon",
+  xebec: "xebec",
+  wargal: "war-galleon",
+  warfrig: "war-frigate",
+  grandfrig: "grand-frigate",
+};
+
+/** "smsloop_rogue" → the sloop; "harpoonboat" (a kraken boat) → null. */
+export function shipFromGameCode(code: string): ShipType | null {
+  const base = code.trim().toLowerCase().split("_")[0];
+  return shipById(GAME_CODES[base] ?? null);
 }
 
 /** Matches the type in "You intercepted the Grand Frigate 'Relaxed Roach'!" */
@@ -61,20 +89,11 @@ export function shipFromLogType(type: string): ShipType | null {
 /** How many shots of a size reach a damage amount (e.g. "max" for a sloop is 6 small, 4 medium, 3 large). */
 export const inShots = (damage: number, gun: Gun) => damage / GUN_DAMAGE[gun];
 
-/**
- * A simple side-view drawing for each size of ship: hull plus one mast for small ships,
- * two for medium, three for large, three taller ones for the grand frigate.
- */
-export function shipIconSvg(ship: ShipType | null, size = 28): string {
-  const masts = !ship ? 1 : { small: 1, medium: 2, large: 3, grand: 3 }[ship.sizeClass];
-  const tall = ship?.sizeClass === "grand" ? 3 : 0;
-  const xs = masts === 1 ? [16] : masts === 2 ? [12, 21] : [9, 16, 23];
-  const sails = xs.map((x, i) => {
-    const h = (i === Math.floor(masts / 2) ? 12 : 10) + tall;
-    return `<line x1="${x}" y1="${19 - h}" x2="${x}" y2="20" stroke="currentColor" stroke-width="1.2"/>` +
-      `<path d="M${x + 0.8} ${20 - h} q${4.2} ${h / 2.2} 0 ${h - 2.5} z" fill="currentColor" opacity="0.85"/>`;
-  }).join("");
-  const unknown = ship ? "" : `<text x="16" y="13" font-size="9" text-anchor="middle" fill="currentColor">?</text>`;
-  return `<svg viewBox="0 0 32 28" width="${size}" height="${size * 0.875}" aria-hidden="true">${sails}` +
-    `<path d="M3 20 h26 l-4 5.5 h-18 z" fill="currentColor"/>${unknown}</svg>`;
+/** A simple side-view drawing with a question mark, shown when no ship is picked. */
+export function unknownShipSvg(size: number): string {
+  return `<svg viewBox="0 0 32 28" width="${size}" height="${size * 0.875}" aria-hidden="true">` +
+    `<line x1="16" y1="7" x2="16" y2="20" stroke="currentColor" stroke-width="1.2"/>` +
+    `<path d="M16.8 8 q4.2 ${12 / 2.2} 0 9.5 z" fill="currentColor" opacity="0.85"/>` +
+    `<path d="M3 20 h26 l-4 5.5 h-18 z" fill="currentColor"/>` +
+    `<text x="16" y="13" font-size="9" text-anchor="middle" fill="currentColor">?</text></svg>`;
 }

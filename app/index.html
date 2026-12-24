@@ -103,6 +103,7 @@
       <p id="bf-error" class="hint warn"></p>
       <div class="row">
         <button id="bf-save" class="primary">Add</button>
+        <button id="bf-plank" class="secondary">Add and plank</button>
         <button id="bf-cancel" class="link">Cancel</button>
       </div>
       <p id="bf-hint" class="hint">My list is kept on this PC. Changes to a shared list reach everyone in it.</p>
@@ -191,6 +192,7 @@
           <span id="summary-status" class="quiet small"></span>
         </div>
       </section>
+      <button id="battles-more" type="button" class="secondary small-btn" aria-controls="battles" aria-expanded="false" hidden></button>
       <ol id="battles" class="battles"></ol>
 
       <div class="greedy-head">
@@ -217,7 +219,11 @@
         <button id="greedy-post-btn" class="secondary" title="Post the greedy total for the whole pillage to vessel chat">Post pillage total</button>
         <button id="greedy-total-copy" class="secondary" aria-label="Copy the greedy total">Copy</button>
       </div>
-      <p id="greedy-post-status" class="quiet small"></p>
+      <p id="greedy-post-status" class="quiet small" role="status"></p>
+      <div id="greedy-lines" class="greedy-lines" hidden>
+        <p class="greedy-lines-head"><span id="greedy-lines-title"></span> <button id="greedy-lines-hide" class="link" type="button">Hide</button></p>
+        <ol id="greedy-lines-list"></ol>
+      </div>
 
       <details id="rules" class="rules">
         <summary>Pay rules <button class="qhelp" data-help="pillage#pay-rules" aria-label="Help: pay rules" title="How does this work?"></button></summary>
@@ -246,38 +252,43 @@
         </div>
       </details>
 
+      <p id="pay-confirm" class="panel small" hidden>
+        This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
+        a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
+        <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
+      </p>
       <div class="actions">
         <button id="pay-btn" class="primary">Pay greedies</button>
         <button id="stop-btn" class="secondary" hidden>Stop paying</button>
       </div>
       <p class="small handoff-links"><button id="handoff-give" class="secondary small-btn">Hand off this pillage</button> <button id="handoff-take" class="secondary small-btn">Take over a pillage</button></p>
       <div id="handoff-give-panel" class="panel small" hidden>
-        <p id="handoff-give-intro"><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send this code to whoever is taking over (a Discord DM is fine). It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat.</p>
+        <p id="handoff-give-intro"><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: handing over" title="How does this work?"></button> Send a short code to whoever is taking over: it fits in game chat and works for 24 hours. It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat.</p>
         <p id="handoff-short" class="handoff-short" hidden></p>
-        <textarea id="handoff-code" readonly rows="3" spellcheck="false"></textarea>
-        <span class="row"><button id="handoff-copy" class="primary">Copy the code</button> <button id="handoff-long" class="link" hidden>Long code instead</button> <button id="handoff-give-close" class="link">Close</button></span>
+        <p id="handoff-give-problem" role="status" hidden></p>
+        <span class="row"><button id="handoff-copy" class="primary" hidden>Copy the code</button> <button id="handoff-signin" class="primary" hidden>Sign in with Discord</button> <button id="handoff-retry" class="primary" hidden>Try again</button> <button id="handoff-give-close" class="link">Close</button></span>
         <p id="handoff-give-status" class="hint"></p>
         <p id="handoff-give-note" class="hint">Your app keeps counting. Once they take over, leave the paying to them: payments made after the hand-off aren't shared between your apps.</p>
       </div>
       <div id="handoff-take-panel" class="panel small" hidden>
-        <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: taking over" title="How does this work?"></button> Type or paste the code you were sent (a short BRN- code, or a long IVT1- one). Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
+        <p><button class="qhelp" data-help="pillage#handing-over-the-pillage" aria-label="Help: taking over" title="How does this work?"></button> Type or paste the code you were sent, like BRN-K7Q2-M9XD. Their battles, greedies and payments replace yours, and the app carries on counting from your own chat log.</p>
         <textarea id="handoff-paste" rows="3" spellcheck="false" placeholder="BRN-…"></textarea>
         <p id="handoff-preview" class="hint"></p>
         <p id="handoff-details" class="hint keep" hidden></p>
         <label class="check"><input id="handoff-rules" type="checkbox" checked> Use their pay rules too</label>
         <span class="row"><button id="handoff-go" class="primary" disabled>Take over</button> <button id="handoff-take-close" class="link">Cancel</button></span>
       </div>
-      <p id="pay-confirm" class="panel small" hidden>
-        This types <code>/pay</code> into the game for each pirate above, one at a time. If the game asks you to confirm
-        a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
-        <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
-      </p>
       <p id="pay-status" class="summary"></p>
       <div class="new-pillage-row">
         <button id="end-pillage-btn" class="secondary small-btn" type="button">End pillage</button>
         <button id="new-pillage-btn" class="secondary small-btn danger">Start a new pillage</button>
         <span class="hint keep">End pillage saves it to History and keeps the counts for paying. Start a new pillage clears them (saving to History first).</span>
       </div>
+      <div class="thanks-row">
+        <label class="check"><input id="thanks-on" type="checkbox"> Thank the crew at the end (mentions Barnacle)</label>
+        <button id="thanks-copy" class="link" type="button" aria-label="Copy the thank-you message">Copy</button>
+      </div>
+      <p id="thanks-status" class="quiet small" role="status"></p>
       </div>
     </section>
 
@@ -340,7 +351,11 @@
       <h2 data-icon="hourglass">This hunt</h2>
       <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
       <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
-      <p id="hunt-report-status" class="quiet small"></p>
+      <p id="hunt-report-status" class="quiet small" role="status"></p>
+      <div id="hunt-lines" class="greedy-lines" hidden>
+        <p class="greedy-lines-head"><span id="hunt-lines-title"></span> <button id="hunt-lines-hide" class="link" type="button">Hide</button></p>
+        <ol id="hunt-lines-list"></ol>
+      </div>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
@@ -387,7 +402,7 @@
         </label><span class="qhelp-gap" aria-hidden="true"></span></div>
         <p id="post-status" class="quiet small"></p>
       </section>
-      <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures and pictures from YPPedia.</p>
+      <p class="hint wide-only">Pillage max is counted in the other ship's cannonballs. Wins and losses count up from the log; use − and + to correct them. Ship figures from YPPedia. Ship pictures from the game, © Grey Havens.</p>
     </section>
 
     <!-- Crew -->
@@ -474,6 +489,14 @@
             <p class="hint">Hide what you don't use. Warnings and Settings are always shown. In SMH mode, Damage is hidden anyway.</p>
           </dd>
         </div>
+        <div>
+          <dt>Tab order</dt>
+          <dd>
+            <p class="hint keep">Drag a tab left or right to move it.</p>
+            <button id="tab-order-reset" type="button" class="secondary small-btn">Reset tab order</button>
+            <p id="tab-order-msg" class="hint" role="status"></p>
+          </dd>
+        </div>
       </dl>
       <h2 class="group-title" data-icon="ball">Damage counter <button class="qhelp" data-help="damage" aria-label="Help: the damage counter" title="How does this work?"></button></h2>
       <dl class="status">
@@ -555,6 +578,18 @@
           </dd>
         </div>
       </dl>
+      <h2 class="group-title" data-icon="flag">Discord profile <button class="qhelp" data-help="discord-profile" aria-label="Help: Barnacle on your Discord profile" title="How does this work?"></button></h2>
+      <dl class="status">
+        <div>
+          <dt id="presence-label">Show on my profile</dt>
+          <dd role="radiogroup" aria-labelledby="presence-label">
+            <label class="check"><input type="radio" name="presence" value="name"> Only "Playing Barnacle"</label>
+            <label class="check"><input type="radio" name="presence" value="doing"> What I'm doing (pillage, SMH, blockade)</label>
+            <label class="check"><input type="radio" name="presence" value="all"> Everything: also ocean, battles and time</label>
+            <p class="hint keep">Friends see Barnacle on your Discord profile, the way games show up, while the Discord app is open on this PC. It never shows your pirate, ship or crew, or anyone else's name. To hide it, turn off activity sharing in Discord's own settings.</p>
+          </dd>
+        </div>
+      </dl>
       <h2 class="group-title" data-icon="bottle">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
@@ -625,7 +660,7 @@
       </dl>
       <h2 class="group-title" data-icon="pirate">Account <button class="qhelp" data-help="sign-in" aria-label="Help: your account" title="How does this work?"></button></h2>
       <dl class="status">
-        <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="secondary small-btn" hidden>Sign out</button></dd></div>
+        <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="secondary small-btn" hidden>Sign out</button> <button id="signout-all-btn" class="secondary small-btn" title="Ends your sign-in on every PC, this one included" hidden>Sign out everywhere</button><p id="signout-msg" class="hint warn" role="status" hidden></p></dd></div>
       </dl>
     </section>
   </main>

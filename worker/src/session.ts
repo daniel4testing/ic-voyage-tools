@@ -4,7 +4,7 @@ export interface Session {
   uid: string; // Discord user id
   name: string;
   exp: number; // Unix seconds
-  checked: number; // when channel access was last confirmed
+  checked: number; // when they signed in ("Sign out everywhere" refuses the ones from before it)
   kind?: "web" | "app" | "contact" | "admin"; // browser cookie, desktop app token, contact form (help site), admin page
 }
 

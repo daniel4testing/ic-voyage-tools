@@ -1,6 +1,6 @@
 # Pillages and greedy pay
 
-The **Pillage** tab follows your pillage from the chat log: every battle, its result, and every greedy hit.
+The **Pillage** tab follows your pillage from the chat log: every battle, its result, and every greedy hit. The list shows the last 5 battles; **Show earlier battles** above it brings back the rest. The totals always count every battle.
 
 ## Greedies: this battle or the whole pillage
 
@@ -48,11 +48,13 @@ You can pay after every battle: the app remembers how much each pirate has been 
 
 Tick **Post each battle's greedies automatically when it ends** to post the greedies from the battle just fought. Under **Post to vessel chat now**, **Post this battle** and **Post pillage total** post either one whenever you want (with the tickbox off too), and **Copy** next to each puts it on the clipboard instead. A long list carries on over the next lines, without repeating the label.
 
+The game's chat only takes a short line at a time, so when you **Copy** a long list, Barnacle copies the first line and shows the rest underneath. Paste the first one in the game, then press **Copy** next to line 2, and so on.
+
 ## Handing over the pillage
 
 When someone else takes over the pillage, they can pick up where you left off, so nobody is paid twice or missed.
 
-1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. Signed in, it's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Otherwise it's a long code: send that one in a Discord DM. It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat. The Crew tab only lists pirates who came aboard after you, so the code fills in the ones the other pirate saw first.
+1. You: **Hand off this pillage** (under the greedy list), then **Copy the code** and send it to them. It's a short code like **BRN-K7Q2-M9XD** that you can type in game chat; it works for 24 hours. Making a code needs a Discord sign-in: if you're not signed in, the button is right there. (Taking over doesn't need one.) It holds the battles, greedies, who was planked or left, who's been paid, your pay rules and the Crew tab's list. No chat. The Crew tab only lists pirates who came aboard after you, so the code fills in the ones the other pirate saw first.
 2. Them: **Take over a pillage**, type or paste the code, check the preview, and click **Take over**.
 
 The code is a snapshot. Both apps keep counting from their own chat logs, but payments made after the hand-off aren't shared, so from then on only the pirate who took over should pay. (Live shared pillages are [planned](roadmap.md).)
@@ -69,4 +71,12 @@ From then on their app carries on counting from their own chat log. Pirates you 
 
 The game ends a pillage when the booty is divided. If yours stops without that (the voyage was abandoned, you're leaving, or you just want to stop counting), click **End pillage** at the bottom of the tab: the pillage goes into History, its counts stay on screen so you can still pay, and the next pillage starts fresh. **Start a new pillage** clears the tab; a pillage that hasn't ended is saved to History first, so nothing is lost.
 
-When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either. **History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.
+When the booty is divided, a **Pillage summary** appears (battles, plunder, greedies, time, pay sent), with **Copy** and **Post to vessel**. Its greedies and top greedier follow your pay rules: with "won battles only", greedies from lost battles aren't counted there either.
+
+**Thank the crew at the end**, at the bottom of the tab, is on unless you untick it. When **you** divide the booty after a pillage with at least one battle, Barnacle posts one line in vessel chat a few seconds later:
+
+> Thanks for jobbing, mates! This pillage was powered by Barnacle, the definitive Voyage Tools for YPP. Get it here: https://barnacle.here/download
+
+It's posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
+
+**History** (top of the tab) keeps finished pillages and hunts, with weekly totals and **Copy as a table** for spreadsheets.

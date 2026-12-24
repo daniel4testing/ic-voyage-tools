@@ -134,12 +134,13 @@ export async function createList(db: Db, user: ListUser, body: { name?: unknown;
   }
   const id = randomId(12), invite = randomId(18);
   const ownerPirate = body.ownerPirate ? normalizePirateName(String(body.ownerPirate)) : null;
-  await db.prepare("INSERT INTO shared_lists (id, owner, owner_name, owner_pirate, name, invite, show_reasons, version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(id, user.id, user.name, ownerPirate, name, invite, body.showReasons === false ? 0 : 1, now, now).run();
-  for (const e of entries.values()) {
-    await db.prepare("INSERT INTO shared_list_entries (list_id, pirate, pirate_key, ocean, reason, added_by_name, added_at, expires_at, added_by_pirate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, e.pirate, pirateKey(e.pirate), e.ocean, e.reason, user.name, now, e.expiresAt, e.by).run();
-  }
+  // In one go: a big list one pirate at a time could hit Cloudflare's queries-per-request limit and stop halfway
+  const addEntry = db.prepare("INSERT INTO shared_list_entries (list_id, pirate, pirate_key, ocean, reason, added_by_name, added_at, expires_at, added_by_pirate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  await db.batch([
+    db.prepare("INSERT INTO shared_lists (id, owner, owner_name, owner_pirate, name, invite, show_reasons, version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, user.id, user.name, ownerPirate, name, invite, body.showReasons === false ? 0 : 1, now, now),
+    ...[...entries.values()].map((e) => addEntry.bind(id, e.pirate, pirateKey(e.pirate), e.ocean, e.reason, user.name, now, e.expiresAt, e.by)),
+  ]);
   return { id, invite: inviteLink(origin, invite) };
 }
 

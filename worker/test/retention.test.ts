@@ -17,7 +17,7 @@ function fakeD1(): { db: Db; raw: Database.Database } {
     all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
     run: async () => { const r = raw.prepare(sql).run(...params); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
   });
-  return { db: { prepare: (sql) => statement(sql) }, raw };
+  return { db: { prepare: (sql) => statement(sql), batch: async (all: DbStatement[]) => { for (const s of all) await s.run(); } }, raw };
 }
 
 const DAY = 86_400;
