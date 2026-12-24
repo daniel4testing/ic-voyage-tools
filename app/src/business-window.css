@@ -149,3 +149,34 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .shop-shared { margin: 0 0 4px; font-size: .88rem; color: var(--salt); }
 .shop-shared + .shop-note { margin-top: 6px; }
 .hp > .hint + .bz-row, .hp > .bz-row + .bz-row { margin-top: 10px; }
+
+/* Goals */
+.goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin: 16px 0; }
+.goal-when { margin: 0 0 6px; color: var(--salt); font-size: .9rem; } .goal-when.lost { color: var(--alarm); }
+.goal-done { margin: 4px 0 8px; font-weight: 700; }
+.goal-item { padding: 10px 0; border-top: 1px solid var(--rule); } .goal-item small { display: block; margin-top: 5px; } .goal-item button { margin-top: 8px; }
+.goal-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .goal-top > :first-child { min-width: 0; overflow-wrap: anywhere; } .goal-top > :last-child { white-space: nowrap; }
+.goal-bar { display: flex; gap: 2px; height: 14px; margin-top: 7px; border-radius: 7px; overflow: hidden; background: var(--deck-2); }
+.goal-bar i { display: block; height: 100%; } .goal-bar .hold { background: var(--good); } .goal-bar .ready { background: var(--brass); } .goal-bar .making { background: #6a86a5; }
+.goal-rows { display: grid; gap: 8px; margin-bottom: 8px; } .goal-row { display: grid; grid-template-columns: minmax(0, 260px) 90px auto; gap: 10px; align-items: center; justify-content: start; }
+.bz-form h3 { margin: 16px 0 8px; font: 400 1.02rem var(--head); }
+/* Changing things by hand */
+.sheet { overflow-x: auto; margin: 10px 0 8px; } .sheet td { padding: 4px 5px; } .sheet td:first-child { min-width: 190px; } .sheet input[type="text"]:not(.bz-num) { width: 100%; min-width: 110px; }
+.sheet:has(.dd:not([hidden])) { padding-bottom: 220px; }
+.business-window input[type="time"] { background: var(--deck-2); color: var(--parchment); border: 1px solid #4a6878; border-radius: 6px; font: inherit; font-size: .95rem; padding: 7px 9px; color-scheme: dark; }
+.record-edit { padding: 8px 4px 14px; }
+/* Small and beside the game while it watches */
+.is-beside > :not(#beside, #undo, script) { display: none; }
+.is-beside #undo { display: none; }
+.beside { padding: 14px; display: grid; gap: 12px; align-content: start; } .beside[hidden] { display: none; }
+.beside-top { display: flex; align-items: center; gap: 12px; } .beside-top .bz-face { flex: none; width: 74px; height: 58px; } .beside-top > div:last-child { min-width: 0; }
+.beside-now { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
+.beside-light { font: 400 1.15rem var(--head); color: var(--salt); } .beside-light::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; background: var(--salt); }
+.beside.on .beside-light, .beside.reading .beside-light { color: var(--yellow); } .beside.on .beside-light::before { background: var(--good); } .beside.reading .beside-light::before { background: var(--yellow); }
+@media (prefers-reduced-motion: no-preference) { body:not(.barney-still) .beside:not(.off) .beside-light::before { animation: beside-blink 1.6s ease-in-out infinite; } }
+@keyframes beside-blink { 50% { opacity: .35; } }
+.beside-tip { margin: 0; font: 400 1rem var(--head); }
+.beside-shoppe { background: var(--deck); border: var(--frame); border-radius: 10px; padding: 10px 14px; } .beside-shoppe h2 { margin: 0 0 4px; font: 400 1.08rem var(--head); overflow-wrap: anywhere; }
+.beside-shoppe ul { list-style: none; margin: 0; padding: 0; } .beside-shoppe li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); color: var(--salt); }
+.beside-shoppe li small { display: block; font-size: .84rem; } .beside-shoppe li.done .tick { color: var(--good); } .beside-shoppe li.more .tick, .beside-shoppe li.more b + small { color: var(--yellow); } .beside-shoppe li.done b, .beside-shoppe li.more b { color: var(--parchment); }
+.bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }

@@ -585,11 +585,68 @@ struct DockFollow {
     own_minimised: bool,
     /// This window went down with the game, so it comes back with it.
     went_with_game: bool,
+    /// With no room beside the game, put it small in the game's corner once, where it can be dragged away from,
+    /// instead of keeping it over the game's edge.
+    corner: bool,
+    /// It's in that corner, or wherever it was dragged to from there.
+    in_corner: bool,
 }
 
 /// One per docked window, by its label.
 #[derive(Default)]
 struct DockFollows(Mutex<std::collections::HashMap<String, DockFollow>>);
+
+/// Where the business window was before it went beside the game: position, inner size, and whether it was maximised.
+type Place = (tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>, bool);
+#[derive(Default)]
+struct WatchPlace(Mutex<Option<Place>>);
+
+/// While the business window watches the game (2.0): makes it narrow and keeps it beside the game, like the Split window,
+/// so you can see what it's reading. Which game: the one you used last. Same answers as dock_to_client, or "corner".
+#[tauri::command]
+fn watch_beside(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, place: tauri::State<WatchPlace>, side: String) -> Result<String, String> {
+    if window.label() != "business" || win::client_windows().is_empty() {
+        return Ok("none".into());
+    }
+    let mut place = place.0.lock().unwrap_or_else(|e| e.into_inner());
+    if place.is_none() {
+        let maximised = window.is_maximized().unwrap_or(false);
+        if maximised {
+            let _ = window.unmaximize();
+        }
+        let at = window.outer_position().map_err(|e| e.to_string())?;
+        let size = window.inner_size().map_err(|e| e.to_string())?;
+        *place = Some((at, size, maximised));
+        let _ = window.set_min_size(Some(tauri::LogicalSize::new(260.0, 150.0)));
+        let _ = window.set_size(tauri::LogicalSize::new(340.0, 640.0));
+    }
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
+    let follow = follows.entry("business".into()).or_insert_with(|| DockFollow { game_minimised: true, corner: true, ..Default::default() });
+    win::dock(own.0 as isize, side == "left", None, follow)
+}
+
+/// Back to a normal window, where it was before.
+#[tauri::command]
+fn watch_full(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, place: tauri::State<WatchPlace>) -> Result<(), String> {
+    if window.label() != "business" {
+        return Ok(());
+    }
+    follows.0.lock().unwrap_or_else(|e| e.into_inner()).remove("business");
+    let Some((at, size, maximised)) = place.0.lock().unwrap_or_else(|e| e.into_inner()).take() else { return Ok(()) };
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    win::set_topmost(own.0 as isize, false);
+    // Twice: moving to a screen with another scale makes Windows resize the window
+    for _ in 0..2 {
+        let _ = window.set_position(at);
+        let _ = window.set_size(size);
+    }
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(480.0, 400.0)));
+    if maximised {
+        let _ = window.maximize();
+    }
+    Ok(())
+}
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
@@ -756,6 +813,9 @@ async fn open_business_window(app: AppHandle) -> Result<(), String> {
     if BUSINESS_OPENING.swap(true, Ordering::SeqCst) {
         return Ok(()); // already being created
     }
+    // A new window starts afresh
+    app.state::<DockFollows>().0.lock().unwrap_or_else(|e| e.into_inner()).remove("business");
+    *app.state::<WatchPlace>().0.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let result = build_page_window(&app, "business", "business.html", "Barnacle for Business");
     BUSINESS_OPENING.store(false, Ordering::SeqCst);
     result
@@ -1086,6 +1146,17 @@ mod win {
                 (false, None, None) => (c.right - width, width, "overlap"),
             };
 
+            if follow.corner && status == "overlap" {
+                if !follow.in_corner {
+                    follow.in_corner = true;
+                    let scale = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
+                    let (cw, ch, gap) = ((320.0 * scale) as i32, (230.0 * scale) as i32, (10.0 * scale) as i32);
+                    SetWindowPos(own, HWND::default(), c.left + gap, c.bottom - ch - gap, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
+                }
+                return Ok("corner".into());
+            }
+            follow.in_corner = false;
+
             let (nx, ny, nw, nh) = (x - bl, c.top - bt, w + bl + br, (c.bottom - c.top) + bt + bb);
             if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
                 SetWindowPos(own, HWND::default(), nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
@@ -1318,6 +1389,7 @@ pub fn run() {
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
         .manage(DockFollows::default())
+        .manage(WatchPlace::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -1343,6 +1415,8 @@ pub fn run() {
             game_command,
             dock_to_client,
             undock,
+            watch_beside,
+            watch_full,
             open_enemy_window,
             close_enemy_window,
             open_history_window,

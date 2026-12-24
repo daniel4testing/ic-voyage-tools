@@ -85,7 +85,7 @@ export function mineCard(): HTMLElement {
         const all = ticks.filter((t) => t.box.input.checked).map((t) => toShoppe(t.m, pirate));
         if (!all.length) return;
         state.form = null; found = null;
-        void store({ shoppes: all }).then(() => say(`${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} added${all.some(isStall) ? ", stalls too" : ""}.`, () => { void (async () => { for (const s of all) await removeShoppe(s.id, []); await reload(); render(); })(); }));
+        void store({ shoppes: all }).then(() => say(`${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} added${all.some(isStall) ? ", stalls too" : ""}.`, () => { void (async () => { for (const s of all) await removeShoppe(s.id, [], []); await reload(); render(); })(); }));
       }), link("Cancel", () => { found = null; open(null); })));
     }
   }

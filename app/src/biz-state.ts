@@ -1,23 +1,23 @@
 // What the Barnacle for Business window is showing, and how its pages save.
 import { forgetUsual, loadAll, loadLedgers, loadLinks, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
-import type { Choices, Ledger } from "./biz-ledger";
-import type { Helper, Shoppe } from "./biz-types";
+import { boughtLately, type Choices, type Ledger, type Tickets } from "./biz-ledger";
+import type { Goal, Helper, Shoppe } from "./biz-types";
 import type { Link } from "./biz-share";
 import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
 import { load, save } from "./util";
 import { freshTaxes, taxesOf } from "./biz-tax";
-import { makersOf, shoppeCosts, type Context } from "./biz-tree";
+import { makersOf, shoppeCosts, type Context, type Way } from "./biz-tree";
 import { keepPay, paidAt } from "./biz-labor";
 
-export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "ledger" | "sharing";
+export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "goals" | "ledger" | "sharing";
 export const state = {
   me: "", ocean: "emerald",
-  page: "shoppes" as "shoppes" | "recipes" | "staff" | "ledger" | "phone",
+  page: "shoppes" as "shoppes" | "recipes" | "staff" | "goals" | "ledger" | "phone",
   shoppe: null as string | null, tab: "overview" as Tab,
   /** A form that's open. The page isn't drawn again under it when something else changes. */
   form: null as string | null,
-  all: { shoppes: [], staff: [], usual: [] } as Everything,
+  all: { shoppes: [], staff: [], usual: [], goals: [] } as Everything,
   /** The shoppes that are shared, by their id. */
   links: new Map<string, Link>(),
   /** Every shoppe's records, once a page of the ledger asked for them. */
@@ -26,6 +26,7 @@ export const state = {
 /** Only this ocean's: they have nothing to do with each other. */
 export const shoppes = () => state.all.shoppes.filter((s) => s.ocean === state.ocean);
 export const staff = () => state.all.staff.filter((h) => h.ocean === state.ocean);
+export const goals = () => state.all.goals.filter((g) => g.ocean === state.ocean);
 export const shoppeById = (id: string | null) => state.all.shoppes.find((s) => s.id === id) ?? null;
 
 let draw: () => void = () => {}, tell: (text: string, undo?: () => void) => void = () => {};
@@ -33,9 +34,15 @@ export const wire = (d: typeof draw, t: typeof tell) => { draw = d; tell = t; };
 export const render = () => draw();
 export const say: typeof tell = (t, u) => tell(t, u);
 export const open = (form: string | null) => { state.form = form; draw(); };
-export async function reload() { [state.all, state.links] = await Promise.all([loadAll(), loadLinks()]); }
-export async function store(v: { shoppes?: Shoppe[]; staff?: Helper[]; usual?: Usual[] }) {
-  try { await saveAll(v); await reload(); } catch (e) { say(`That couldn't be saved (${String(e)}).`); }
+let edits = 0, saving = 0;
+/** What's saved. While something else is being saved it's left alone: that one reads it again when it's done. */
+export async function reload() { const at = edits, [all, links] = await Promise.all([loadAll(), loadLinks()]); if (!saving && at === edits) { state.all = all; state.links = links; } }
+const over = <T extends object>(list: T[], put: T[] | undefined, key: keyof T) => (put ? [...list.map((x) => put.find((p) => p[key] === x[key]) ?? x), ...put.filter((p) => !list.some((x) => x[key] === p[key]))] : list);
+export async function store(v: { shoppes?: Shoppe[]; staff?: Helper[]; usual?: Usual[]; goals?: Goal[] }) {
+  // On screen right away, so the next change is made on top of this one and not on what was there before
+  edits++; saving++;
+  state.all = { shoppes: over(state.all.shoppes, v.shoppes, "id"), staff: over(state.all.staff, v.staff, "id"), usual: over(state.all.usual, v.usual, "item"), goals: over(state.all.goals, v.goals, "id") };
+  try { await saveAll(v).finally(() => { saving--; }); await reload(); } catch (e) { say(`That couldn't be saved (${String(e)}).`); await reload().catch(() => undefined); }
   if (!state.form) draw(); // never under a form that's being filled in
 }
 /** Reads the records again, if they were wanted before. */
@@ -76,8 +83,27 @@ export async function setPrice(item: string, price: number | null) {
   if (price === null && (way === "dock" || way === "make")) { await forgetUsual(item); await reload(); if (!state.form) draw(); return; }
   await store({ usual: [{ ...(own ?? { way, qty: null }), item, price }] });
 }
-export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
-export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean), paidAt(s, state.all.staff));
+/** How you get a material, for every shoppe. Null: Barnacle works it out. */
+export async function setWay(item: string, way: Way | null) {
+  const own = usual(item);
+  if (way === null && own?.price == null) { await forgetUsual(item); await reload(); if (!state.form) draw(); return; }
+  await store({ usual: [{ item, qty: null, price: way === "plunder" ? null : own?.price ?? null, way: way ?? "dock" }] });
+}
+/** The bid tickets for a material in the last eight weeks of records: this shoppe's, or else those of the others. */
+export function tickets(item: string, s?: Shoppe): Tickets | null {
+  if (!state.ledgers) return null;
+  const at = (x: Shoppe) => boughtLately(ledgerOf(x.id)).get(item.toLowerCase()), own = s && at(s);
+  if (own?.bid) return own;
+  const all = shoppes().map(at).filter((x): x is Tickets => !!x?.bid);
+  if (!all.length) return null;
+  const add = (k: "bid" | "dock") => all.reduce<Tickets["bid"]>((t, x) => (x[k] ? { qty: (t?.qty ?? 0) + x[k].qty, paid: (t?.paid ?? 0) + x[k].paid, last: Math.max(t?.last ?? 0, x[k].last) } : t), null);
+  return { bid: add("bid"), dock: own?.dock ?? add("dock") };
+}
+let asked = false;
+/** The records say what the tickets cost, so the pages with costs need them too. */
+export function needRecords() { if (state.ledgers || asked) return; asked = true; void reloadLedgers(true).catch(() => { state.ledgers = new Map(); }).then(() => { if (!state.form) draw(); }); }
+export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, tickets: (item) => tickets(item), taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
+export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean), paidAt(s, state.all.staff), (item) => tickets(item, s));
 
 /** Under the costs: from when the tax values are, and a way to read them again. */
 export function taxNote(): HTMLElement {

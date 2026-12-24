@@ -10,6 +10,7 @@ import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from 
 import { openPhone, phonePage } from "./biz-phone-page";
 import { ledgerPage, takeRecords } from "./biz-ledger-page";
 import { parseRecords } from "./biz-ledger";
+import { goalsPage } from "./biz-goals-page";
 import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
@@ -20,6 +21,7 @@ import { freshTaxes } from "./biz-tax";
 import { ITEMS } from "./biz-tree";
 import { face, light } from "./biz-art";
 import type { Mood } from "./biz-sayings";
+import { beside } from "./biz-beside";
 import { barneyMayMove } from "./barney-react";
 import type { Shoppe } from "./biz-types";
 import { watcher } from "./biz-watch";
@@ -42,12 +44,14 @@ function keepTaxes() {
 }
 setInterval(keepTaxes, 5 * 60_000);
 
+const askFound = () => foundCard(found!.panel!, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); });
 function draw() {
   const at = (document.activeElement as HTMLElement | null)?.dataset?.k;
   const shoppe = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
   if (state.shoppe && !shoppe) state.shoppe = null;
-  const cards = found?.panel ? [foundCard(found.panel, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); })] : [];
-  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "ledger" ? ledgerPage() : state.page === "phone" ? phonePage() : listPage()));
+  const cards = found?.panel ? [askFound()] : [];
+  side.draw();
+  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "goals" ? goalsPage() : state.page === "ledger" ? ledgerPage() : state.page === "phone" ? phonePage() : listPage()));
   for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) { b.classList.toggle("on", b.dataset.page === state.page); if (b.dataset.page === state.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   const oceans = [...new Set([state.ocean, ...state.all.shoppes.map((s) => s.ocean)])];
   const pickOcean = $<HTMLSelectElement>("ocean");
@@ -155,11 +159,14 @@ clip.paste = () => { void (async () => {
 
 const watch = watcher({
   reader, known,
-  page: async (read, whole) => { await take(read, null, whole); $("watch-text").textContent = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; },
-  status: (t) => { $("watch-text").textContent = t; showWatch(); },
+  page: async (read, whole) => { side.read(read, whole); await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
+  status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
+const startWatch = () => { watch.start(); side.start(); showWatch(); }, stopWatch = () => { watch.stop(); side.stop(); showWatch(); };
+/** Small, beside the game. It opens up again when you stop, or when you ask for the full window. */
+const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null) });
 const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; document.body.classList.toggle("watching", watch.on()); };
-$("watch").addEventListener("click", () => { if (watch.on()) watch.stop(); else watch.start(); showWatch(); });
+$("watch").addEventListener("click", () => { if (watch.on()) stopWatch(); else startWatch(); });
 
 // ---------- Start ----------
 

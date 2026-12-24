@@ -35,6 +35,8 @@ const toInput = (t: number) => { const d = new Date(t); return `${d.getFullYear(
 export const dateOf = (i: HTMLInputElement) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(i.value); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : null; };
 /** A whole number of 0 or more. Null when it's empty, undefined when it isn't a number. */
 export const numberOf = (i: HTMLInputElement): number | null | undefined => { const t = i.value.trim().replace(/[,.\s]/g, ""); return t === "" ? null : /^\d{1,9}$/.test(t) ? Number(t) : undefined; };
+/** A price: "4", "4.5" or "1,200". Null when it's empty, undefined when it isn't one. */
+export const priceOf = (i: HTMLInputElement): number | null | undefined => { const t = i.value.replace(/\s/g, ""); return t === "" ? null : /^\d{1,3}([.,]\d{3})+$/.test(t) ? Number(t.replace(/[.,]/g, "")) : /^\d{1,9}([.,]\d{1,2})?$/.test(t) ? Number(t.replace(",", ".")) : undefined; };
 export const check = (label: string, on: boolean) => { const i = el("input", { type: "checkbox", className: "ck", checked: on }); return { input: i, box: el("label", { className: "bz-check" }, i, label) }; };
 /** A form that saves with Enter or its button. `save` says what's wrong, or null when it's saved. */
 export function form(body: Node[], save: () => string | null, cancel: () => void, word = "Save", ...more: Node[]): HTMLFormElement {

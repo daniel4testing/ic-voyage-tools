@@ -41,7 +41,7 @@ import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./sk
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
 import { setupBusinessTab } from "./biztab";
-import { PUZZLE_NOW } from "./biz-db";
+import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
 import { setupPhone } from "./phonetab";
 import { setupSharing } from "./biz-share-sync";
@@ -2760,7 +2760,8 @@ let followingGame = false;
 let dockedAt = 0;
 let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
-  const side = mainDockSide();
+  const side = mainDockSide(), free = side === "right" ? "left" : "right";
+  if (localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
   if (side === "off") {
     if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
     if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }

@@ -1,9 +1,9 @@
 // Barnacle for Business: the production tree of one thing, how each part is got, and sending the work to your shoppes.
 import { RECIPES, WAYS, eachCost, makersOf, onlyIn, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
 import type { Need, Reminder } from "./biz-types";
-import { card, head, hint, kpi, line, link, main, number, numberOf, poe, price, row, small, text, two, pick } from "./biz-look";
+import { card, cardWith, head, hint, kpi, line, link, main, number, numberOf, poe, price, priceOf, row, small, text, two, pick } from "./biz-look";
 import { headRow, num, quiet, table, td } from "./history-look";
-import { context, render, say, sellPrice, shoppeById, store, taxNote, usual } from "./biz-state";
+import { context, needRecords, render, say, sellPrice, shoppeById, store, taxNote, usual } from "./biz-state";
 import { forgetUsual } from "./biz-db";
 import { reload } from "./biz-state";
 import { load, save, el } from "./util";
@@ -21,16 +21,29 @@ const chosen = () => plans.chosen[plans.item] ?? {};
 export const showRecipe = (item: string, qty: number) => { plans = { ...plans, item, qty }; editing = null; keep(); };
 const find = (typed: string) => { const t = typed.trim().toLowerCase(), all = [...RECIPES.keys()]; return t ? [...all.filter((x) => x.toLowerCase().startsWith(t)), ...all.filter((x) => !x.toLowerCase().startsWith(t) && x.toLowerCase().includes(t))].slice(0, 8) : []; };
 
+/** Back to picking something, with nothing kept of this one. */
+function startOver() {
+  const was = plans, { [plans.item]: _, ...others } = plans.chosen;
+  plans = { item: "", qty: 0, chosen: others }; editing = null; keep(); render();
+  say(`${was.item} is cleared.`, () => { plans = was; keep(); render(); });
+}
+/** Every part of this one back to how you usually get it. */
+function resetChoices() {
+  const was = plans, { [plans.item]: _, ...others } = plans.chosen;
+  plans = { ...plans, chosen: others }; editing = null; keep(); render();
+  say("Your changes to this recipe are cleared.", () => { plans = was; keep(); render(); });
+}
 function chooser(): HTMLElement {
   const input = text(plans.item, "What to make"), qty = number(plans.qty || null, "How many");
   const go = (item: string) => { const r = RECIPES.get(item); if (!r) return; showRecipe(item, numberOf(qty) || plans.qty || r.makes); render(); };
   qty.addEventListener("change", () => { const n = numberOf(qty); if (n) { plans.qty = n; keep(); } render(); });
-  input.addEventListener("change", () => { const known = [...RECIPES.keys()].find((x) => x.toLowerCase() === input.value.trim().toLowerCase()); if (known) go(known); });
+  input.addEventListener("change", () => { if (!input.value.trim() && plans.item) return startOver(); const known = [...RECIPES.keys()].find((x) => x.toLowerCase() === input.value.trim().toLowerCase()); if (known) go(known); });
   input.placeholder = "Black cloth, Fine rum…";
-  return row(el("span", { textContent: "Make" }), qty, suggest(input, find, go));
+  return row(el("span", { textContent: "Make" }), qty, suggest(input, find, go), ...(plans.item ? [small("Start over", startOver, "recipe-over")] : []));
 }
 
 export function recipePage(): Node[] {
+  needRecords();
   const recipe = RECIPES.get(plans.item);
   if (!recipe) {
     // As many of each of your trades, so the first one doesn't fill the page
@@ -46,7 +59,7 @@ export function recipePage(): Node[] {
     ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each${c.taxes ? "" : " before tax"}, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
   const month = onlyIn(plans.item);
   if (month) out.push(hint(month.now ? `${plans.item} can only be ordered in ${month.month}, so now's the time. It can be sold all year.` : `${plans.item} can only be ordered in ${month.month}. It can be sold all year.`, month.now ? "" : "warn"));
-  out.push(card("Production tree", el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
+  out.push(cardWith("Production tree", Object.keys(chosen()).length ? small("Clear my changes", resetChoices, "recipe-reset") : el("span"), el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
   out.push(taxNote());
   const at = editing ? search(t, editing) : null;
   out.push(el("div", { className: "two" }, at ? ways(at) : howTo(t), send(t)));
@@ -77,7 +90,7 @@ function ways(n: TreeNode): HTMLElement {
   const now = new Map(n.parts.map((p) => [p.source.way, p]));
   const list = (Object.keys(WAYS) as Way[]).filter((w) => w !== "make" || can);
   const inputs = list.map((w) => {
-    const p = now.get(w), known = p && p.source.price === null && w === "dock" ? c.price(n.item) : null;
+    const p = now.get(w), known = p && p.source.price === null && (w === "dock" || w === "bid") ? (p.qty && !p.missing ? Math.round((p.cost / p.qty) * 10) / 10 : null) : null;
     return { w, qty: number(p && p.qty ? p.qty : null, `How many, ${WAYS[w]}`, "0"), price: number(p?.source.price ?? (w === "plunder" && p ? 0 : null), `Paid for each, ${WAYS[w]}`, known !== null ? String(known) : w === "plunder" ? "0" : "") };
   });
   const at = makers.length > 1 ? pick("Where it's made", makers.map((s): [string, string] => [s.id, s.name]), now.get("make")?.shoppe?.id ?? makers[0].id) : null;
@@ -86,8 +99,8 @@ function ways(n: TreeNode): HTMLElement {
   const read = (): Source[] | null => {
     const got: Source[] = [];
     for (const i of inputs) {
-      const qty = numberOf(i.qty), paid = numberOf(i.price);
-      if (qty === undefined || paid === undefined) { wrong.textContent = "Use whole numbers here."; wrong.hidden = false; return null; }
+      const qty = numberOf(i.qty), paid = priceOf(i.price);
+      if (qty === undefined || paid === undefined) { wrong.textContent = "Use numbers here, whole ones for how many."; wrong.hidden = false; return null; }
       if (qty) got.push({ way: i.w, qty, price: i.w === "make" ? null : paid, ...(i.w === "make" && at ? { shoppe: at.value } : {}) });
     }
     if (!got.length) { wrong.textContent = "Say how many you get at least one way."; wrong.hidden = false; return null; }

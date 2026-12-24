@@ -32,6 +32,7 @@ Short guides for pillages, sea monster hunts and shoppes with Barnacle. No techn
 - [Orders, and watching the game](shoppe-orders.md)
 - [Stock, prices and rent](shoppe-stock.md)
 - [What things cost you to make](shoppe-costs.md)
+- [Goals](shoppe-goals.md)
 - [The ledger: what your shoppes earn](shoppe-ledger.md)
 - [Recipes and the production tree](shoppe-recipes.md)
 - [Staff, badges and labor](shoppe-staff.md)

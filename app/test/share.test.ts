@@ -78,7 +78,7 @@ describe("two people's changes", () => {
   });
   it("doesn't believe what isn't a shoppe", () => {
     expect(checkDoc(wire(base))).toEqual(wire(base));
-    expect(checkDoc({ ...wire(base), v: 2 })).toBe("newer");
+    expect(checkDoc({ ...wire(base), v: 3 })).toBe("newer");
     for (const bad of [null, 5, {}, { ...base, about: { ...base.about, trade: "Bank" } }, { ...base, stock: { stock: [{ item: 5 }], stockAt: null } }, { ...base, staff: { ann: { pirate: "Bob", crafts: {} } } }, { ...base, usual: { Iron: { item: "Iron", way: "dock", price: "x", qty: null } } }]) expect(checkDoc(bad as unknown)).toBeNull();
   });
 });

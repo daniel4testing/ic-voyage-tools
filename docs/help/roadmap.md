@@ -12,7 +12,7 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**. 2.0 looks af
 
 | What | Where in the app | Status |
 |---|---|---|
-| **Barnacle for Business** | Its own window, for [shoppes and stalls](shoppes.md): rent, orders, staff, restocking, what everything costs you to make, a ledger of what you earn, a production tree for each recipe, [sharing with your managers](shoppe-sharing.md), and notifications on your phone | In testing |
+| **Barnacle for Business** | Its own window, for [shoppes and stalls](shoppes.md): rent, orders, staff, restocking, what everything costs you to make, a ledger of what you earn, [goals](shoppe-goals.md), a production tree for each recipe, [sharing with your managers](shoppe-sharing.md), and notifications on your phone | In testing |
 | **Pirate pages** | A page about your pirate that you can share, only if you switch it on, with only what you choose to show | In testing |
 | **Full history** | A second window with every pillage, Atlantis run and kraken run: your own PoE, routes, Kraken's blood, booty and who sailed with you | In testing |
 
@@ -30,7 +30,7 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**. 2.0 looks af
 | What | Where in the app | Status |
 |---|---|---|
 | **Shoppes on the web** | Barnacle for Business: see your shoppes from a web page too | Planned |
-| **Goals and market prices** | Barnacle for Business: goals like stocking up for a blockade, and prices on your ocean | Planned |
+| **Market prices** | Barnacle for Business: prices on your ocean | Planned |
 | **Custom themes** | Settings: change how Barnacle looks, including ship icons in Barnacle's own style | Planned |
 | **Barnacle for Mac** | The same app on macOS, starting with warnings, crew, greedies and damage; typing commands like `/pay` would come after | Exploring |
 | **Barnacle on Steam** | Listed on Steam as a player tool, next to Puzzle Pirates, only if Grey Havens are happy with it | Exploring |

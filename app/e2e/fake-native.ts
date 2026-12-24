@@ -265,6 +265,8 @@ export async function fakeNative(page: Page, world: World) {
               return g.__dialog === "cancel" ? (custom?.[1] ?? "Cancel") : (custom?.[0] ?? "Ok"); }
           case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
           case "start_login_listener": return 5123; // sign-in: the app's temporary local port
+          case "watch_beside": return g.__beside ?? "none"; // 2.0: no game window to sit beside, unless a test says so
+          case "watch_full": return null;
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }

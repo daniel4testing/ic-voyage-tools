@@ -3,15 +3,17 @@ import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./bi
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
-import { RECIPES, onlyIn, paidFor, type Recipe } from "./biz-tree";
+import { RECIPES, WAYS, onlyIn, paidFor, type Recipe, type Way } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
-import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
+import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
-import { costs, open, patch, paySaid, reload, reloadLedgers, render, say, setPrice, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, usual, type Tab } from "./biz-state";
+import { costs, goals, open, patch, paySaid, reload, needRecords, reloadLedgers, render, say, setPrice, setWay, tickets, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, usual, type Tab } from "./biz-state";
 import { loadLedgers, removeShoppe } from "./biz-db";
 import { ledgerLinks, ledgerTab } from "./biz-ledger-page";
 import { keepPay, ownPay, paidAt } from "./biz-labor";
 import { shoppeStaff, wagesCard } from "./biz-staff-page";
+import { goalsTab } from "./biz-goals-page";
+import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
@@ -24,8 +26,8 @@ import { goods, room, saying, talk, thing } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
 
-const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
-let trade = "";
+const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["goals", "Goals", "star"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
+let trade = "", island = "";
 export const go = (id: string | null, tab: Tab = "overview") => { state.page = "shoppes"; state.shoppe = id; state.tab = tab; state.form = null; render(); scrollTo(0, 0); };
 /** Asks the window to read what's on the clipboard (business-window.ts). */
 export const clip = { paste: () => {} };
@@ -47,13 +49,20 @@ export function listPage(): Node[] {
   if (trade && !kinds.includes(trade as Trade)) trade = "";
   const type = pick("Type", [["", "Every type"], ...kinds.map((t): [string, string] => [t, t])], trade);
   type.addEventListener("change", () => { trade = type.value; render(); });
-  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), small("Join a shoppe", openJoin, "join"), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
+  const isles = [...new Set(all.map((s) => s.island).filter(Boolean))].sort();
+  if (island && !isles.includes(island)) island = "";
+  const where = pick("Island", [["", "Every island"], ...isles.map((i): [string, string] => [i, shortIsland(i)])], island);
+  where.addEventListener("change", () => { island = where.value; render(); });
+  const showing = all.filter((s) => (!trade || s.trade === trade) && (!island || s.island === island));
+  type.dataset.k = "filter:type"; where.dataset.k = "filter:island";
+  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(isles.length > 1 ? [where] : []), ...(kinds.length > 1 ? [type] : []), small("Join a shoppe", openJoin, "join"), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
   if (state.form === "shoppe:new") out.push(details(null));
   else if (state.form === "shoppe:mine") out.push(mineCard());
   else if (state.form === "shoppe:join") out.push(joinCard());
   else { const said = saying(due, null, state.ocean), many = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size; out.push(talk(said.mood, said.words, quiet(many ? `${many} of ${all.length} ${all.length === 1 ? "needs" : "need"} you.` : "Nothing urgent anywhere."))); }
   if (!state.form) out.push(...startCard());
-  out.push(el("div", { className: "shops" }, ...all.filter((s) => !trade || s.trade === trade).map((s) => {
+  if (!showing.length) out.push(row(hint(`You have no ${trade.toLowerCase()} on ${shortIsland(island)}.`), link("Show all of them", () => { trade = island = ""; render(); })));
+  out.push(el("div", { className: "shops" }, ...showing.map((s) => {
     const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : "");
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same
     return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
@@ -65,10 +74,10 @@ export function listPage(): Node[] {
 }
 /** Deletes a shoppe, its records and the jobs there, and offers to take it back. */
 function erase(s: Shoppe) {
-  const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
+  const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id)), aims = goals().filter((g) => g.shoppes.includes(s.id));
   state.form = null;
   const back = followShoppe(s, null);
-  void loadLedgers().then((all) => all.get(s.id)).then((had) => removeShoppe(s.id, people).then(reload).then(() => reloadLedgers()).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }).then(() => (had ? storeLedger(had, s) : undefined)); }); }));
+  void loadLedgers().then((all) => all.get(s.id)).then((had) => removeShoppe(s.id, people, aims).then(reload).then(() => reloadLedgers()).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people, goals: aims }).then(() => (had ? storeLedger(had, s) : undefined)); }); }));
 }
 const kindOf = (s: Shoppe) => (isStall(s) ? "stall" : "shoppe");
 /** The same, where a slip is easy: it asks for a second click. */
@@ -91,7 +100,7 @@ export function shoppePage(s: Shoppe): Node[] {
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
     head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : [])), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
-  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, ledger: ledgerTab, sharing: sharingTab }[state.tab];
+  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
 }
 
@@ -121,7 +130,7 @@ function notesForm(s: Shoppe): HTMLElement {
 function details(s: Shoppe | null): HTMLElement {
   const name = text(s?.name ?? "", "Name"), kind = pick("Type", TRADES.map((t): [string, string] => [t, t]), s?.trade ?? "Apothecary"), size = pick("Size", Object.entries(SIZES).map(([k, v]): [string, string] => [k, v.name]), s?.size ?? "shoppe");
   const island = text(s?.island ?? "", "Island"), role = pick("You are the", [["owner", "Owner"], ["manager", "Manager"]], s?.role ?? "owner"), owner = text(s?.owner ?? "", "Owner", 30), managers = text(s?.managers.join(", ") ?? "", "Managers", 200);
-  const rent = number(s?.rent ?? null, "Weekly rent"), due = date(s?.rentDue ?? null, "Rent due on"), through = number(s?.throughput ?? null, "Most labor an hour");
+  const coffers = number(s?.coffers ?? null, "PoE in the coffers"), rent = number(s?.rent ?? null, "Weekly rent"), due = date(s?.rentDue ?? null, "Rent due on"), through = number(s?.throughput ?? null, "Most labor an hour");
   const usually = () => { through.placeholder = String(limitOf(kind.value as Trade, size.value as Size).basic || ""); };
   for (const x of [kind, size]) x.addEventListener("change", usually);
   usually();
@@ -133,11 +142,11 @@ function details(s: Shoppe | null): HTMLElement {
     if (!n) return "Give it a name.";
     if (shoppes().some((x) => x.id !== s?.id && x.name.toLowerCase() === n.toLowerCase() && x.trade === kind.value)) return `You already have ${n}.`;
     if (kind.value === "Estate agent" && isStall({ size: size.value as Size })) return "An estate agent can't be a stall.";
-    const nums = [rent, through, ...wages.map((w) => w.input)].map(numberOf);
-    if (nums.some((x) => x === undefined)) return "Use whole numbers for the rent and the labor.";
+    const nums = [rent, through, ...wages.map((w) => w.input), coffers].map(numberOf);
+    if (nums.some((x) => x === undefined)) return "Use whole numbers for the PoE and the labor.";
     const people = managers.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean), most = SIZES[size.value as Size].managers;
     if (people.length > most) return most ? `A ${SIZES[size.value as Size].name.toLowerCase()} can have ${most} ${most === 1 ? "manager" : "managers"}.` : "A small stall can't have managers.";
-    const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { name: n, trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! } };
+    const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { name: n, trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! }, ...(nums[5]! !== (s?.coffers ?? null) ? { coffers: nums[5]!, coffersAt: nums[5]! === null ? null : Date.now() } : {}) };
     const next = s ? { ...(shoppeById(s.id) ?? s), ...v } : newShoppe({ ocean: state.ocean, ...v });
     state.form = null;
     if (s) followShoppe(s, next);
@@ -147,7 +156,7 @@ function details(s: Shoppe | null): HTMLElement {
   };
   const gone = s ? [small("Delete this shoppe", () => erase(s))] : [];
   return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
-    field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...gone));
+    field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("PoE in the coffers", coffers), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...gone));
 }
 
 /** A shoppe Barnacle saw in the game and doesn't have yet. */
@@ -160,14 +169,16 @@ export function foundCard(p: PanelRead, add: (s: Shoppe) => void, no: () => void
 
 function orders(s: Shoppe): Node[] {
   const now = Date.now();
-  const out: Node[] = [head("Orders", s.ordersAt ? `Read ${when(s.ordersAt)}${s.orders.length < s.ordersTotal ? `, ${s.orders.length} of ${s.ordersTotal}. Scroll the table in the game and read it again` : ""}` : "", small("Paste a screenshot", () => clip.paste()))];
+  const out: Node[] = [head("Orders", s.ordersAt ? `Read ${when(s.ordersAt)}${s.orders.length < s.ordersTotal ? `, ${s.orders.length} of ${s.ordersTotal}. Scroll the table in the game and read it again` : ""}` : "", small("Remind me to order", () => open("reminder:new"), "reminder:new"), small("Edit", () => open("orders:edit"), "orders:edit"), small("Paste a screenshot", () => clip.paste()))];
+  if (state.form === "orders:edit") return [...out, ordersForm(s)];
+  if (state.form === "reminder:new") out.push(reminderForm(s));
   if (s.reminders.length) out.push(cardWith("To order", quiet(`${s.reminders.length} ${s.reminders.length === 1 ? "reminder" : "reminders"}`), ...s.reminders.map((r) => {
     const recipe = RECIPES.get(r.item), short = s.needs.filter((n) => n.id === r.id);
     const drop = (said: string) => void patch(s, { reminders: s.reminders.filter((x) => x !== r), needs: s.needs.filter((n) => n.id !== r.id) }).then(() => say(said, () => void patch(s, { reminders: s.reminders, needs: s.needs })));
     return line(el("span", { className: "thing" }, goods(r.item), two(`Order ${num(r.qty)} ${r.item}`, [r.why, day(r.at), ...(recipe ? [`${num(Math.ceil(r.qty / recipe.makes))} orders`] : []), short.length ? `get ${short.map((n) => `${num(n.qty)} ${n.item}`).join(", ")} first` : "you have everything"].join(" · "))),
       row(small("Ordered", () => drop("Marked as ordered."), `ordered:${r.id}`), link("Remove", () => drop("Reminder removed."))));
   }), hint("A reminder also goes away by itself when its order shows up in the orders Barnacle reads.")));
-  if (!s.orders.length) { out.push(el("section", { className: "hp empty" }, talk("sleepy", SAYINGS.noOrders), el("p", { textContent: s.ordersAt ? "No orders at this shoppe." : "Watch the game and open Manage orders there, or take a screenshot of it (Windows key, Shift and S) and paste it here." }))); return out; }
+  if (!s.orders.length) { out.push(el("section", { className: "hp empty" }, talk("sleepy", SAYINGS.noOrders), el("p", { textContent: s.ordersAt ? "No orders at this shoppe." : "Watch the game and open Manage orders there, or take a screenshot of it (Windows key, Shift and S) and paste it here. You can also click Edit and write them down yourself." }))); return out; }
   // The same thing for the same buyer goes on one line
   const kinds: [string, (o: Order) => boolean][] = [["Ready", isReady], ["Being made", (o) => !isReady(o) && !isAbandoned(o) && !/^not started/i.test(o.last)], ["Not started", (o) => !isReady(o) && !isAbandoned(o) && /^not started/i.test(o.last)], ["Abandoned", isAbandoned]];
   const escrow = s.orders.reduce((t, o) => t + (o.escrow ?? 0), 0);
@@ -200,8 +211,9 @@ function readyBy(o: Order, at: number, now: number): string {
 let every = false;
 function restock(s: Shoppe): Node[] {
   const short = shortOf(s);
-  const out: Node[] = [head("Restock", s.stockAt ? `From what you copied ${when(s.stockAt)}` : "", small("Paste stock and prices", () => clip.paste()))];
-  if (!s.stock.length) out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "Paste your stock and prices" }), el("p", { textContent: "In the game, open the shoppe's prices page and double-click its tab: the game copies the whole table. Then press Ctrl+V here. Double-click the inventory tab the same way for the hold and the coffers." })));
+  const out: Node[] = [head("Restock", s.stockAt ? `Up to date ${when(s.stockAt)}` : "", small("Edit", () => open("stock:edit"), "stock:edit"), small("Paste stock and prices", () => clip.paste()))];
+  if (state.form === "stock:edit") return [...out, stockForm(s)];
+  if (!s.stock.length) out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "Paste your stock and prices" }), el("p", { textContent: "In the game, open the shoppe's prices page and double-click its tab: the game copies the whole table. Then press Ctrl+V here. Double-click the inventory tab the same way for the hold and the coffers. Or click Edit and type them in." })));
   if (short.length) out.push(card("To get", table(headRow("What", "#In the hold", "#Get", "Why", ""), short.map((x) => {
     const needs = s.needs.filter((n) => n.item === x.item);
     return el("tr", {}, el("td", {}, thing(x.item)), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ""));
@@ -220,7 +232,9 @@ function restock(s: Shoppe): Node[] {
 // ---------- Costs ----------
 
 function costPage(s: Shoppe): Node[] {
-  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here")];
+  needRecords();
+  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", small("Write down a bid ticket", () => open("record:new"), "ticket"))];
+  if (state.form === "record:new") out.push(recordForm(s, "bid"));
   if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()} yet: what goes in changes with the colours picked.` }))];
   const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
   if (LABORS.some((l) => paid[l] === null)) out.push(wagesCard(s));
@@ -231,7 +245,7 @@ function costPage(s: Shoppe): Node[] {
   const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
   if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
     td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
-    taxNote(), hint(`Materials count at what you pay for them, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
+    taxNote(), hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
   if (rest.length) out.push(card("Waiting for a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
   if (!waiting) out.push(pricesCard(s, list.map((c) => c.recipe)));
   if (here.length) out.push(hint(`Labor counts at what the staff here are paid, on average: ${LABORS.filter((l) => paid[l] !== null).map((l) => `${price(paid[l]!)} ${l}`).join(", ")}. Some have their own pay.`));
@@ -241,14 +255,18 @@ function costPage(s: Shoppe): Node[] {
 /** What each material counts at, with a place to type your own price. The ones without a price come first. */
 let allPrices = false;
 function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
-  const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
-  const all = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))].sort().map((item) => ({ item, own: usual(item), ...paidFor(stock.get(item), usual(item)) }));
+  const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", bid: "", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
+  const all = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))].sort().map((item) => ({ item, own: usual(item), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item), tickets(item, s)) }));
   const none = all.filter((m) => m.price === null), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => m.price !== null) : [])];
   const b = small(allPrices ? "Only what's missing" : `Show all ${all.length}`, () => { allPrices = !allPrices; render(); }, "all-prices");
-  return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
+  return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "How you get it", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
     const theirs = stock.get(m.item)?.buy ?? stock.get(m.item)?.use ?? null, i = number(m.own?.price ?? null, `Your own price for ${m.item}`, theirs === null ? "" : String(theirs));
     i.dataset.k = `price:${m.item}`;
-    i.addEventListener("change", () => { const v = numberOf(i); if (v === undefined) { say("Use a whole number for the price."); i.value = String(m.own?.price ?? ""); return; } void setPrice(m.item, v); });
-    return el("tr", {}, td(thing(m.item)), td(m.price === null ? quiet("–") : poe(m.price), "num"), td(m.from ? from[m.from] : quiet("Not known yet"), "quiet wrap"), td(i, "num"));
-  })), hint("Your own price counts first, at all your shoppes. Empty it to go back to the shoppe's prices."));
+    i.addEventListener("change", () => { const v = priceOf(i); if (v === undefined) { say("Use a number for the price, like 12 or 4.5."); i.value = String(m.own?.price ?? ""); return; } void setPrice(m.item, v); });
+    const ways: [string, string][] = [["", "Barnacle works it out"], ...(["bid", "dock", "plunder", "trade", ...(m.own?.way === "make" ? ["make"] : [])] as Way[]).map((w): [string, string] => [w, WAYS[w]])], how = pick(`How you get ${m.item}`, ways, m.own?.way ?? "");
+    how.dataset.k = `way:${m.item}`;
+    how.addEventListener("change", () => void setWay(m.item, (how.value || null) as Way | null));
+    const b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in the records yet. " : ""}${from[m.from]}` : "";
+    return el("tr", {}, td(thing(m.item)), td(how), td(m.price === null ? quiet("–") : price(m.price), "num"), td(why || quiet("Not known yet"), "quiet wrap"), td(i, "num"));
+  })), hint("How you get it and your own price count at all your shoppes. A price you type counts first. Without one, a bid ticket counts at what your tickets cost in the last eight weeks of the ledger, and dockside at what the shoppe offers."));
 }

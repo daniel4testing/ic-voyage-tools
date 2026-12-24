@@ -4,6 +4,7 @@ import { talk, thing } from "./biz-art";
 import { card, cardWith, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
 import { SAYINGS } from "./biz-sayings";
 import { choices, choose, costs, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger, usual } from "./biz-state";
+import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
 import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
 import { WAYS, makersOf } from "./biz-tree";
@@ -84,22 +85,23 @@ export function ledgerPage(): Node[] {
   const kinds = [...new Set(shoppes().map((s) => s.trade))].sort();
   if (show.trade && !kinds.some((k) => k === show.trade)) show.trade = "";
   const picker = (label: string, list: [string, string][], key: "shoppe" | "trade" | "period") => { const p = pick(label, list, show[key]); p.dataset.k = `ledger:${key}`; p.addEventListener("change", () => { show[key] = p.value; if (key === "shoppe") show.trade = ""; if (key === "trade") show.shoppe = ""; render(); }); return p; };
-  const books = shoppes().filter((s) => (!show.shoppe || s.id === show.shoppe) && (!show.trade || s.trade === show.trade)).map(bookOf), kept = books.filter((b) => b.ledger.lines.length);
+  const books = shoppes().filter((s) => (!show.shoppe || s.id === show.shoppe) && (!show.trade || s.trade === show.trade)).map(bookOf), kept = books.filter((b) => b.all.length);
   const top = head("Ledger", "What came in, what went out, and what you earned", ...(shoppes().length > 1 ? [picker("Shoppe", [["", "Every shoppe"], ...shoppes().map((s): [string, string] => [s.id, s.name])], "shoppe")] : []), ...(kinds.length > 1 ? [picker("Type", [["", "Every type"], ...kinds.map((k): [string, string] => [k, k])], "trade")] : []), picker("Time", PERIODS, "period"), paste);
   if (!kept.length) return [top, howTo(show.shoppe || show.trade ? "Nothing here yet" : "Paste your Building Records")];
   const none = books.length - kept.length;
-  return [top, ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.ledger.lines.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
+  return [top, ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.all.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
 }
 /** The Ledger tab inside a shoppe. */
 export function ledgerTab(s: Shoppe): Node[] {
   const wait = loading();
   if (wait) return [head("Ledger", ""), wait];
-  const b = bookOf(s), last = b.ledger.lines[b.ledger.lines.length - 1], time = pick("Time", PERIODS, show.period);
+  const b = bookOf(s), last = b.all[b.all.length - 1], time = pick("Time", PERIODS, show.period);
   time.dataset.k = "ledger:period";
   time.addEventListener("change", () => { show.period = time.value; render(); });
   const top = head("Ledger", last ? `Up to ${day(last.at)}, ${clock(last.at)}` : "", ...(last ? [time] : []), main("Paste records", () => ledgerLinks.paste(), "paste-records"));
-  if (!last) return [top, howTo("Paste your Building Records")];
-  return [top, ...summary([b], false), linesCard(b)];
+  const add = small("Add one by hand", () => open("record:new"), "record:new"), adding = state.form === "record:new" ? [recordForm(s)] : [];
+  if (!last) return [top, ...adding, ...(b.ledger.lines.length ? [linesCard(b, add)] : [howTo("Paste your Building Records"), row(add)])];
+  return [top, ...adding, ...summary([b], false), linesCard(b, add)];
 }
 function loading(): HTMLElement | null {
   if (state.ledgers) return null;
@@ -112,7 +114,7 @@ const howTo = (title: string) => el("section", { className: "hp empty" }, talk("
 
 /** From when to when the picked time goes. */
 function range(books: Book[], now: number): { from: number; to: number } {
-  const first = Math.min(...books.map((b) => b.ledger.lines[0].at));
+  const first = Math.min(...books.map((b) => b.all[0]?.at ?? now));
   return { from: show.period === "all" ? first : Math.max(first, weeksOf(now, Number(show.period))[0]), to: now + 2 * DAY }; // the game's clock can be ahead of this PC's
 }
 const sign = (v: number) => (Math.round(v) < 0 ? "−" : "") + poe(Math.abs(v));
@@ -123,7 +125,7 @@ function summary(books: Book[], list: boolean): Node[] {
   const one = books.length === 1 ? books[0] : null, coffers = one ? coffersNow(one.ledger, one.s.coffers, one.s.coffersAt) : null;
   const some = all.unknown.length > 0;
   const out: Node[] = [
-    talk(said.mood, said.words, quiet(`${day(from)} to ${day(Math.max(...books.map((b) => b.ledger.lines[b.ledger.lines.length - 1].at)))}`)),
+    talk(said.mood, said.words, quiet(`${day(from)} to ${day(Math.max(...books.map((b) => b.all[b.all.length - 1]?.at ?? now)))}`)),
     el("div", { className: "hk ledger" },
       kpi(sign(all.profit), some ? "profit, so far as Barnacle knows" : "profit", all.profit < 0 ? "bad" : "", "coin"),
       kpi(poe(all.totalIn), "came in", "", "bell"), kpi(poe(all.totalOut), "went out", "", "hourglass"),
@@ -159,7 +161,7 @@ function earned(all: Sum, one: Book | null): HTMLElement {
 
 /** Two bars a week, in and out, with the profit under them. */
 function chart(books: Book[], now: number, from: number): Element {
-  const n = show.period === "all" ? 12 : Math.max(4, Number(show.period)), weeks = weeksOf(now, n), starts = weeks.slice(0, n).map((w, i) => ({ from: w, to: i === n - 1 ? now + 2 * DAY : weeks[i + 1] })).filter((w) => w.to > Math.min(from, ...books.map((b) => b.ledger.lines[0].at)));
+  const n = show.period === "all" ? 12 : Math.max(4, Number(show.period)), weeks = weeksOf(now, n), starts = weeks.slice(0, n).map((w, i) => ({ from: w, to: i === n - 1 ? now + 2 * DAY : weeks[i + 1] })).filter((w) => w.to > Math.min(from, ...books.map((b) => b.all[0]?.at ?? now)));
   if (!starts.length) return hint(`Nothing in the last ${n} weeks.`);
   const list = starts.map((w) => ({ w, s: together(books.map((b) => sum(b.all, w.from, w.to, b.known))) }));
   const NS = "http://www.w3.org/2000/svg", s = (tag: string, a: Record<string, string | number>, text = "") => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.textContent = text; return e; };
@@ -198,10 +200,10 @@ function strangerCard(books: Book[]): HTMLElement | null {
 }
 
 /** The records themselves, the newest first. */
-function linesCard(b: Book): HTMLElement {
+function linesCard(b: Book, add: HTMLElement): HTMLElement {
   const { from, to } = range([b], Date.now()), here = b.all.filter((e) => e.at >= from && e.at < to).reverse(), list = here.slice(0, show.every ? 1000 : 15);
   const wipe = link("Delete these records", () => { const old = b.ledger; void storeLedger({ id: b.s.id, lines: [], spans: [] }, { ...b.s, recordsAt: null }).then(() => say(`${b.s.name}'s records are deleted.`, () => void storeLedger(old, { ...(shoppeById(b.s.id) ?? b.s), recordsAt: b.s.recordsAt }))); }, "ledger-wipe");
   return cardWith("Every record", here.length > 15 ? small(show.every ? "Show fewer" : `Show all ${num(here.length)}`, () => { show.every = !show.every; render(); }, "ledger-every") : el("span"),
-    table(headRow("When", "#PoE", "What"), list.map((e) => el("tr", {}, td(quiet(`${shortDay.format(e.at)}, ${clock(e.at)}`)), e.poe ? td(`${e.poe < 0 ? "−" : "+"}${poe(Math.abs(e.poe))}`, `num ${e.poe < 0 ? "lost" : "won"}`) : td(quiet("–"), "num"), td(e.text, "wrap")))),
-    ...(show.every && here.length > 1000 ? [hint("These are the newest 1,000.")] : []), row(wipe));
+    table(headRow("When", "#PoE", "What", ""), list.flatMap((e, i) => { const src = e.src ?? e, k = `record:${src.at}|${src.poe}|${i}`; return [el("tr", {}, td(quiet(`${shortDay.format(e.at)}, ${clock(e.at)}`)), e.poe ? td(`${e.poe < 0 ? "−" : "+"}${poe(Math.abs(e.poe))}`, `num ${e.poe < 0 ? "lost" : "won"}`) : td(quiet("–"), "num"), td(`${e.text}${src.hand ? " (by hand)" : src.by ? " (changed)" : ""}`, "wrap"), td(link("Edit", () => open(k), k))), ...(state.form === k ? [el("tr", {}, el("td", { colSpan: 4 }, recordEdit(b.s, src)))] : [])]; })),
+    ...(show.every && here.length > 1000 ? [hint("These are the newest 1,000.")] : []), row(add, wipe));
 }

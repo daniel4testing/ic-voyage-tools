@@ -2,7 +2,7 @@
 export async function seedShoppes() {
   const noon = new Date(); noon.setHours(0, 0, 0, 0);
   const at = (d: number) => { const x = new Date(noon); x.setDate(x.getDate() + d); return x.getTime(); };
-  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 3); r.onupgradeneeded = () => { r.result.createObjectStore("shared", { keyPath: "id" }); r.result.createObjectStore("ledger", { keyPath: "id" }); r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onupgradeneeded = () => { r.result.createObjectStore("shared", { keyPath: "id" }); r.result.createObjectStore("goals", { keyPath: "id" }); r.result.createObjectStore("ledger", { keyPath: "id" }); r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
   const line = (item: string, have: number, min: number, max: number, buy: number | null, sell: number | null, use: number | null = null) => ({ item, have, min, max, buy, sell, use });
   const shoppe = (id: string, name: string, trade: string, more: object) => ({ id, ocean: "emerald", name, trade, size: "shoppe", island: "Admiral Island", role: "owner", owner: "Pengybr", managers: [], notes: "", wages: { basic: 10, skilled: 18, expert: 28 }, throughput: null, rent: 5000, rentDue: at(4),
     stock: [], stockAt: Date.now() - 3_600_000, coffers: 64_200, orders: [], ordersAt: Date.now() - 1_800_000, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, ...more });
@@ -38,11 +38,21 @@ export async function seedShoppes() {
 }
 /** The first shoppe, shared with two made-up managers. */
 export const seedSharing = async () => {
-  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 3); r.onsuccess = () => ok(r.result); });
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
   const now = Date.now(), ago = (h: number) => now - h * 3_600_000, person = (name: string, days: number, more = {}) => ({ id: name, name, owner: false, you: false, joinedAt: (now - days * 86_400_000) / 1000, ...more });
   const told = [["Quillfin", "read the orders", 0.4], ["Pengybr", "changed the wages", 3], ["Oakenrum", "added Building Records", 9], ["Quillfin", "added Kettledrum to the staff", 27], ["Pengybr", "shared the shoppe", 50]].map(([who, what, h]) => ({ who, what, at: ago(h as number) }));
   const t = db.transaction("shared", "readwrite");
   t.objectStore("shared").put({ id: "1", shared: "s1", key: "", account: "x", owner: true, versions: {}, base: { told, choices: {} }, records: null, checkedAt: now - 20_000, trouble: "", people: [person("Pengybr", 12, { owner: true, you: true }), person("Quillfin", 11), person("Oakenrum", 4)] });
+  await new Promise((ok) => { t.oncomplete = ok; });
+  db.close();
+};
+/** Two goals: one that two shoppes work on, and PoE to save. */
+export const seedGoals = async () => {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 20);
+  const t = db.transaction("goals", "readwrite"), put = (g: object) => t.objectStore("goals").put({ ocean: "emerald", changedAt: 1, ...g });
+  put({ id: "g1", name: "Blockading", by: d.getTime(), items: [{ item: "Large cannon balls", qty: 1000 }, { item: "Red dye", qty: 400 }], poe: null, shoppes: ["1", "2"] });
+  put({ id: "g2", name: "Save for an upgrade", by: null, items: [], poe: 150_000, shoppes: ["1"] });
   await new Promise((ok) => { t.oncomplete = ok; });
   db.close();
 };

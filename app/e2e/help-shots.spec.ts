@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
-import { seedSharing, seedShoppes } from "./shoppe-world";
+import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
@@ -249,6 +249,13 @@ test("shoppe-ledger", async ({ page }) => {
   await shoppes(page);
   await page.click(".bz-nav [data-page=ledger]");
   await until(page, "shoppe-ledger", ".weeks", 900);
+});
+test("shoppe-goals", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.click(".bz-nav [data-page=goals]");
+  await until(page, "shoppe-goals", ".goals", 655);
 });
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);

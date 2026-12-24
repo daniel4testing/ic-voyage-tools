@@ -3,7 +3,7 @@
 import { addLines, joinSpans, type Choices, type Ledger, type Line } from "./biz-ledger";
 import type { Everything, Usual } from "./biz-db";
 import { RECIPES } from "./biz-tree";
-import { SIZES, TRADES, newShoppe, type Helper, type Job, type Shoppe } from "./biz-types";
+import { SIZES, TRADES, newShoppe, type Goal, type Helper, type Job, type Shoppe } from "./biz-types";
 
 // ---------- Locking ----------
 
@@ -55,7 +55,10 @@ type Rec<T = unknown> = Record<string, T>;
 export type Mate = Pick<Helper, "pirate" | "badge" | "deluxe" | "notes" | "crafts" | "levelsAt"> & { pay?: Job["pay"] };
 /** "Latest changes": who, what and when. */
 export interface Told { at: number; who: string; what: string }
-export interface Doc { v: 1; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
+/** A goal for this shoppe alone: which ocean and shoppe it is goes without saying. */
+export type Aim = Omit<Goal, "ocean" | "shoppes" | "changedAt">;
+/** 2 added the goals (2.0.0-beta.3); there are none in 1. */
+export interface Doc { v: 1 | 2; goals?: Rec<Aim>; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
   reminders: Rec; needs: Rec; staff: Rec<Mate>; usual: Rec<Usual>; choices: Choices; told: Told[] }
 export interface Records { lines: Line[]; spans: [number, number][] }
 export interface Person { id: string; name: string; owner: boolean; you: boolean; joinedAt: number }
@@ -84,14 +87,17 @@ function materials(trade: string): Set<string> {
   return out;
 }
 
+type Around = Pick<Everything, "staff" | "usual"> & { goals?: Goal[] };
+/** Goals with other shoppes in them stay on this PC: the others couldn't see all of it. */
+const only = (all: Around, id: string) => (all.goals ?? []).filter((g) => g.shoppes.length === 1 && g.shoppes[0] === id);
 const strip = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-export function docOf(s: Shoppe, all: Pick<Everything, "staff" | "usual">, choices: Choices, told: Told[]): Doc {
+export function docOf(s: Shoppe, all: Around, choices: Choices, told: Told[]): Doc {
   const mine = materials(s.trade), staff: Rec<Mate> = {};
   for (const h of all.staff) {
     const job = h.jobs.find((j) => j.shoppe === s.id);
     if (job && h.ocean === s.ocean) staff[low(h.pirate)] = strip({ pirate: h.pirate, badge: h.badge, deluxe: h.deluxe, notes: h.notes, crafts: h.crafts ?? {}, levelsAt: h.levelsAt, pay: job.pay });
   }
-  return { v: 1, at: s.changedAt, about: Object.fromEntries(ABOUT.map((k) => [k, s[k]])),
+  return { v: 2, goals: Object.fromEntries(only(all, s.id).map((g) => [g.id, { id: g.id, name: g.name, by: g.by, items: g.items, poe: g.poe }])), at: s.changedAt, about: Object.fromEntries(ABOUT.map((k) => [k, s[k]])),
     stock: { stock: s.stock, stockAt: s.stockAt }, coffers: { coffers: s.coffers, coffersAt: s.coffersAt }, orders: { orders: s.orders, ordersAt: s.ordersAt, ordersTotal: s.ordersTotal },
     reminders: Object.fromEntries(s.reminders.map((r) => [r.id, r])), needs: Object.fromEntries(s.needs.map((n) => [n.id, n])), staff,
     // Which of your shoppes makes it is only known here
@@ -126,14 +132,14 @@ export function mergeDocs(base: Doc | null, mine: Doc, theirs: Doc): Doc {
   const newer = base && mine.at > theirs.at ? "mine" : "theirs", b = base ?? undefined, about = each(b?.about, mine.about, theirs.about, newer);
   about.recordsAt = Math.max(Number(mine.about.recordsAt ?? 0), Number(theirs.about.recordsAt ?? 0)) || null;
   const told = [...theirs.told, ...mine.told.filter((m) => !theirs.told.some((t) => eq(m, t)))].sort((x, y) => y.at - x.at).slice(0, TOLD);
-  return { v: 1, at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
+  return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
     reminders: each(b?.reminders, mine.reminders, theirs.reminders, newer), needs: each(b?.needs, mine.needs, theirs.needs, newer), staff: each(b?.staff, mine.staff, theirs.staff, newer, true),
     usual: each(b?.usual, mine.usual, theirs.usual, newer), choices: { ...theirs.choices, ...each(b?.choices, mine.choices, theirs.choices, newer) } as Choices, told };
 }
 /** Whether two are the same to everybody else: when it was saved and the list of changes don't count. */
 export const sameDoc = (a: Doc, b: Doc) => eq({ ...a, at: 0, told: 0 }, { ...b, at: 0, told: 0 });
 
-const lineKey = (l: Line) => `${l.at}|${l.poe}|${l.text}`;
+const written = (l: Line) => `${l.at}|${l.poe}|${l.text}`, lineKey = (l: Line) => written(l) + (l.by === undefined ? "" : words(l.by));
 /** `from` without what's in `these`, each as often as it's there. */
 function without(from: Line[], these: Line[]): Line[] {
   const n = new Map<string, number>();
@@ -145,14 +151,17 @@ export function mergeRecords(base: Records | null, mine: Records, theirs: Record
   if (eq(mine, theirs) || eq(mine, b)) return theirs;
   if (eq(theirs, b)) return mine;
   const kept = without(theirs.lines, without(b.lines, mine.lines)), added = without(mine.lines, without(b.lines, theirs.lines));
-  return { lines: addLines({ id: "", lines: kept, spans: [] }, added).ledger.lines, spans: kept.length || added.length ? joinSpans([...mine.spans, ...theirs.spans]) : [] };
+  // A line both of you corrected: theirs is there already
+  const fixed = added.filter((l) => l.by !== undefined && !kept.some((k) => k.by !== undefined && written(k) === written(l)));
+  const lines = [...addLines({ id: "", lines: kept, spans: [] }, added.filter((l) => l.by === undefined)).ledger.lines, ...fixed].map((l, i) => ({ l, i })).sort((x, y) => x.l.at - y.l.at || x.i - y.i).map((x) => x.l);
+  return { lines, spans: kept.length || added.length ? joinSpans([...mine.spans, ...theirs.spans]) : [] };
 }
 
 // ---------- Back into the app ----------
 
-export interface Put { shoppe: Shoppe; staff: Helper[]; usual: Usual[]; forget: string[] }
+export interface Put { shoppe: Shoppe; staff: Helper[]; usual: Usual[]; forget: string[]; goals: Goal[]; noGoals: string[] }
 /** What changes on this PC for a shoppe to say what `d` says. `old` is what it said before, so what's gone from it goes here too. */
-export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Pick<Everything, "staff" | "usual">): Put {
+export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
   const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
   shoppe.reminders.sort((a, b) => a.at - b.at); shoppe.needs.sort((a, b) => a.at - b.at);
   const staff: Helper[] = [];
@@ -164,14 +173,15 @@ export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Pick<Everything, "staff
   }
   for (const h of all.staff) if (h.jobs.some((j) => j.shoppe === s.id) && old.staff[low(h.pirate)] && !d.staff[low(h.pirate)]) staff.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
   const usual = Object.values(d.usual).filter((u) => !eq(u, old.usual[u.item])).map((u) => { const own = all.usual.find((x) => x.item === u.item); return own?.shoppe && own.way === u.way ? { ...u, shoppe: own.shoppe } : u; });
-  return { shoppe, staff, usual, forget: Object.keys(old.usual).filter((k) => !d.usual[k]) };
+  const aims = d.goals ?? {}, goals = Object.values(aims).filter((g) => !eq(g, old.goals?.[g.id])).map((g): Goal => ({ ...g, ocean: shoppe.ocean, shoppes: [s.id], changedAt: d.at }));
+  return { shoppe, staff, usual, goals, noGoals: Object.keys(old.goals ?? {}).filter((k) => !aims[k]), forget: Object.keys(old.usual).filter((k) => !d.usual[k]) };
 }
 
 /** Whoever has the code runs their own app, so what comes in is looked at before it's believed. Null: it isn't a shoppe. */
 export function checkDoc(v: unknown): Doc | "newer" | null {
   const d = v as Doc, rec = (x: unknown): x is Rec => !!x && typeof x === "object" && !Array.isArray(x), num = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
   if (!rec(d)) return null;
-  if (Number(d.v) > 1) return "newer";
+  if (Number(d.v) > 2) return "newer";
   const a = d.about as Rec & Partial<Shoppe>, str = (...k: string[]) => k.every((x) => typeof (a as Rec)[x] === "string" && String((a as Rec)[x]).length <= 2000);
   if (!rec(a) || !str("ocean", "name", "trade", "size", "island", "owner", "notes") || !a.name || !(TRADES as readonly string[]).includes(a.trade!) || !(a.size! in SIZES)) return null;
   if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return null;
@@ -182,12 +192,13 @@ export function checkDoc(v: unknown): Doc | "newer" | null {
   if (!rec(d.staff) || !Object.entries(d.staff).every(([k, m]) => rec(m) && typeof m.pirate === "string" && low(m.pirate) === k && /^[a-z]{2,30}$/.test(k) && rec(m.crafts) && Object.values(m.crafts).every((c) => rec(c) && num(c.renewBy ?? null))
     && (m.badge === null || m.badge === "yes" || (rec(m.badge) && typeof (m.badge as { dusts: unknown }).dusts === "number")) && (m.notes === undefined || typeof m.notes === "string") && (m.pay === undefined || (rec(m.pay) && Object.values(m.pay).every(num))))) return null;
   if (!rec(d.usual) || !Object.entries(d.usual).every(([k, u]) => rec(u) && u.item === k && typeof u.way === "string" && num(u.price) && num(u.qty)) || !rec(d.choices) || !Object.values(d.choices).every((c) => ["earned", "spent", "moved"].includes(c))) return null;
+  if (d.goals !== undefined && (!rec(d.goals) || !Object.entries(d.goals).every(([k, g]) => rec(g) && g.id === k && typeof g.name === "string" && g.name.length <= 200 && num(g.by) && num(g.poe) && Array.isArray(g.items) && g.items.every((i) => rec(i) && typeof i.item === "string" && typeof i.qty === "number")))) return null;
   if (typeof d.at !== "number" || !Array.isArray(d.told) || !d.told.every((t) => rec(t) && typeof t.at === "number" && typeof t.who === "string" && typeof t.what === "string")) return null;
   return d;
 }
 export function checkRecords(v: unknown): Records | null {
   const r = v as Records;
-  return r && Array.isArray(r.lines) && r.lines.every((l) => l && typeof l.at === "number" && typeof l.poe === "number" && typeof l.text === "string") && Array.isArray(r.spans) && r.spans.every((s) => Array.isArray(s) && s.length === 2 && s.every((n) => typeof n === "number")) ? r : null;
+  return r && Array.isArray(r.lines) && r.lines.every((l) => l && typeof l.at === "number" && typeof l.poe === "number" && typeof l.text === "string" && (l.by === undefined || l.by === null || (typeof l.by.at === "number" && typeof l.by.poe === "number" && typeof l.by.text === "string"))) && Array.isArray(r.spans) && r.spans.every((s) => Array.isArray(s) && s.length === 2 && s.every((n) => typeof n === "number")) ? r : null;
 }
 export const recordsOf = (l: Ledger | undefined): Records => ({ lines: l?.lines ?? [], spans: l?.spans ?? [] });
 
@@ -210,6 +221,7 @@ export function news(before: Doc, after: Doc): string[] {
   if (is("rent") || is("rentDue")) out.push("updated the rent");
   if (is("notes")) out.push("changed the notes");
   if (["name", "trade", "size", "island", "owner", "managers", "throughput"].some(is)) out.push("changed what the shoppe is");
+  if (!eq(before.goals ?? {}, after.goals ?? {})) out.push("changed the goals");
   if (!eq(before.usual, after.usual)) out.push("changed what materials cost");
   if (!eq(before.reminders, after.reminders) || !eq(before.needs, after.needs)) out.push("changed what's left to do");
   return out;

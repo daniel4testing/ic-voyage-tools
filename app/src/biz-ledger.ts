@@ -2,7 +2,9 @@
 // copy them there and paste them here. This file reads those lines and adds them up. Nothing is saved or drawn here.
 
 /** One line of the Building Records, as the game wrote it. `poe` is 0 when no PoE changed hands. */
-export interface Line { at: number; poe: number; text: string }
+export interface Line { at: number; poe: number; text: string;
+  /** What you changed it to by hand; null: you deleted it. What the game wrote stays, so pasting it again doesn't bring it back. */ by?: { at: number; poe: number; text: string } | null;
+  /** You wrote this one yourself. */ hand?: true }
 /** A shoppe's records, oldest first, and the times they cover: from the first to the last line of what was pasted. */
 export interface Ledger { id: string; lines: Line[]; spans: [number, number][] }
 
@@ -40,6 +42,12 @@ export function withoutScraps(l: Ledger): Ledger {
   return lines.length === l.lines.length ? l : { ...l, lines, spans: lines.length ? [[lines[0].at, lines[lines.length - 1].at]] : [] };
 }
 
+/** The lines as they count: with your corrections, oldest first. `src` is the line itself. */
+export function seen(lines: Line[]): (Line & { src?: Line })[] {
+  if (!lines.some((l) => l.by !== undefined)) return lines;
+  return lines.flatMap((l, i) => (l.by === null ? [] : [{ i, x: l.by ? { ...l.by, src: l, ...(l.hand ? { hand: l.hand } : {}) } : l }])).sort((a, b) => a.x.at - b.x.at || a.i - b.i).map((y) => y.x);
+}
+
 /** The same line, or one that was cut off where the copying stopped. */
 const same = (a: Line, b: Line) => a.at === b.at && a.poe === b.poe && (a.text === b.text || a.text.startsWith(b.text) || b.text.startsWith(a.text));
 /** Adds what was pasted. A line that's already there isn't counted again, however often it's pasted; two that really happened
@@ -54,7 +62,7 @@ export function addLines(old: Ledger, pasted: Line[]): { ledger: Ledger; added: 
     if (i < 0) i = left.findIndex((l) => same(l, p));
     if (i < 0) { fresh.add(p); return p; }
     const [had] = left.splice(i, 1);
-    return had.text.length > p.text.length ? had : p;
+    return had.text.length > p.text.length || had.by !== undefined || had.hand ? had : p;
   });
   // What this paste didn't have (the game's filter was on, or only a part was selected) stays
   const middle: Line[] = [], minutes = [...new Set([...now, ...left].map((l) => l.at))].sort((a, b) => a - b);
@@ -87,6 +95,7 @@ export const guessOf = (l: Line): Choice => (/\bcoffers?\b|\bdeposit|\bwithdr[ae
 
 export type Kind = "sold" | "bought" | "own" | "ownback" | "order" | "reserve" | "wages" | "rent" | "away" | "note" | Choice;
 export interface Entry extends Line {
+  /** The line it comes from. */ src?: Line;
   kind: Kind;
   item?: string; qty?: number;
   /** For an order of your own: when the PoE came back, and how much. */ back?: { at: number; poe: number };
@@ -111,7 +120,8 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
   const orderKey = (who: string, qty: string | undefined, item: string) => `${name(who)}|${count(qty)}|${name(item)}`;
   const list = (k: string) => { const l = waiting.get(k) ?? []; waiting.set(k, l); return l; };
   const out: Entry[] = [];
-  for (const l of lines) {
+  for (const x of seen(lines)) {
+    const l = { ...x, src: x.src ?? x };
     let m: RegExpExecArray | null;
     if ((m = SOLD.exec(l.text))) out.push({ ...l, kind: "sold", item: m[2], qty: count(m[1]) });
     else if ((m = BOUGHT.exec(l.text))) out.push({ ...l, kind: "bought", item: m[2], qty: count(m[1]) });
@@ -139,6 +149,7 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
     else if (l.poe && /^\S+ accessed the coffers/i.test(l.text)) out.push({ ...l, kind: "moved" });
     else if ((m = AWAY.exec(l.text))) out.push({ ...l, kind: "away", item: m[3], qty: count(m[2]) });
     else if (!l.poe) out.push({ ...l, kind: "note" });
+    else if (l.hand && !Object.hasOwn(choices, kindOf(l.text))) out.push({ ...l, kind: l.poe > 0 ? "earned" : "spent" }); // you wrote it, so there's nothing to ask
     else { const strange = kindOf(l.text); out.push({ ...l, kind: Object.hasOwn(choices, strange) ? choices[strange] : guessOf(l), strange }); }
   }
   return out;
@@ -157,6 +168,26 @@ export function shoppeIn(lines: Line[]): string | null {
 export function shared(ledger: Ledger, pasted: Line[]): number {
   const had = new Set(ledger.lines.filter((l) => l.poe).map((l) => `${l.at}|${l.poe}|${l.text}`));
   return new Set(pasted.filter((l) => l.poe).map((l) => `${l.at}|${l.poe}|${l.text}`).filter((k) => had.has(k))).size;
+}
+
+/** What was paid for a material, on bid tickets and on the dock. */
+export interface Tickets { bid: { qty: number; paid: number; /** The newest one. */ last: number } | null; dock: { qty: number; paid: number; last: number } | null }
+const lately = new WeakMap<Ledger, { day: number; got: Map<string, Tickets> }>();
+/** For each material, by its name in small letters: what the last eight weeks of records say was paid for it. */
+export function boughtLately(l: Ledger, now = Date.now()): Map<string, Tickets> {
+  const day = Math.floor(now / 86_400_000), was = lately.get(l);
+  if (was?.day === day) return was.got;
+  const got = new Map<string, Tickets>();
+  for (const x of seen(l.lines)) {
+    if (x.at < now - 56 * 86_400_000 || x.poe >= 0) continue;
+    const bid = BID.exec(x.text), dock = bid ? null : BOUGHT.exec(x.text), item = name(bid?.[3] ?? dock?.[2] ?? ""), n = count(bid?.[2] ?? dock?.[1]);
+    if (!item || !n) continue;
+    const t = got.get(item) ?? { bid: null, dock: null }, k = bid ? "bid" : "dock", had = t[k];
+    t[k] = { qty: (had?.qty ?? 0) + n, paid: (had?.paid ?? 0) - x.poe, last: Math.max(had?.last ?? 0, x.at) };
+    got.set(item, t);
+  }
+  lately.set(l, { day, got });
+  return got;
 }
 
 // ---------- Adding up ----------
@@ -258,10 +289,11 @@ export const weeksOf = (now: number, n: number) => Array.from({ length: n + 1 },
 export function coffersNow(l: Ledger, coffers: number | null, readAt: number | null): number | null {
   const last = l.spans[l.spans.length - 1];
   if (coffers === null || readAt === null || !last || last[0] > readAt || last[1] <= readAt) return null;
-  return coffers + l.lines.reduce((s, x) => s + (x.at >= readAt ? x.poe : 0), 0);
+  return coffers + seen(l.lines).reduce((s, x) => s + (x.at >= readAt ? x.poe : 0), 0);
 }
 /** The last time the rent was taken, and how much it was. */
-export function lastRent(lines: Line[]): { at: number; poe: number } | null {
+export function lastRent(all: Line[]): { at: number; poe: number } | null {
+  const lines = seen(all);
   for (let i = lines.length - 1; i >= 0; i--) if (lines[i].poe < 0 && /^Weekly (tax|rent)/i.test(lines[i].text)) return { at: lines[i].at, poe: -lines[i].poe };
   return null;
 }
