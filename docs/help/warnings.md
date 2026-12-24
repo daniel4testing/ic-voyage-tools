@@ -51,6 +51,29 @@ Shared lists are for keeping your crew safe, not for calling people out. The [te
 
 **Report this list** (in Manage lists, on a list you've joined) sends it to the maintainer for review, with an optional note. The owner isn't told who reported it. A list that breaks the terms can be removed, and the account behind it blocked from Barnacle's online features. Not in the list but think you're on it unfairly? Use the [contact form](contact.md).
 
+## Move or mute a list
+
+From 1.8. Click **Move a list to another PC, or mute it in the game** on the Warnings tab, and choose a list: yours, or a shared one you can change. Untick anyone you don't want.
+
+### To another PC
+
+1. On the old PC, click **Save as a file**. Copy the file to the new PC (a USB stick, email or cloud folder all work).
+2. On the new PC, click **Open a file**, choose the list to add them to, and click **Add**.
+
+- The file has the pirates' names and oceans, your reasons, and the end dates of temporary entries. Anyone you give it to can read them.
+- Pirates already on the list stay as they are.
+- With **Auto-plank** on, anyone you add is planked when they come aboard, so check the names first.
+- A shared list takes about a minute for every 90 pirates, and everyone in it is warned about them too.
+
+### Mute them in the game
+
+The game keeps its mute list on one PC only. With your pirates on a Barnacle list, you can mute them again on any PC: log in on their ocean and click **Mute**. Barnacle types `/mute Name` for each one, about 20 a minute.
+
+- Keep the game in front, and don't type in it meanwhile. It waits if you open another program, start a puzzle or use the keyboard or mouse, and pauses if nobody has touched the PC for 5 minutes.
+- **Stop** ends it. **Mute** again carries on with the rest, as long as you haven't closed Barnacle.
+- Check the result in the game, in the options under **Mute list**. The game itself warns you when a mute list goes over 750 names.
+- Barnacle can't bring in pirates you've already muted in the game: add them to a list first.
+
 ## Blockade warnings
 
 Five minutes before blockade jobbing opens on your ocean (35 minutes before a blockade starts), a card with Barney at his cannon appears at the top of the Warnings tab. It names each island and the flags, attacker first (the Brigand King in purple) and says when jobbing opens and when the first round starts, in your computer's own time. Blockades that start at the same time share one card. If blockades are still being played when a new warning comes, they stay on the card under **Under way**.

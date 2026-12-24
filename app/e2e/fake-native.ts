@@ -180,6 +180,8 @@ export async function fakeNative(page: Page, world: World) {
             if (what === "leave") { l.joined = false; return reply(200, { ok: true }); }
             return reply(404, { error: "Not found." });
           }
+          case "open_list_file": return g.__listFile ?? null; // 1.8: the blocklist file the person opens
+          case "save_list_file": return g.__saveAs ?? null; // the name they save it under
           case "fetch_blocklist":
             return { status: 200, etag: `"${g.__blocklist.length}-${JSON.stringify(g.__blocklist).length}"`, refreshed_token: null,
               body: JSON.stringify({ viewer: "Tester", entries: g.__blocklist }) };

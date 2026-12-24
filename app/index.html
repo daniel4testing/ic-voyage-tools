@@ -131,6 +131,7 @@
           <button id="lists-manage-btn" class="secondary small-btn">Manage lists</button>
           <button id="lists-join-btn" class="secondary small-btn">Join a list</button>
         </div>
+        <button id="mute-panel-btn" class="link small mute-open">Move a list to another PC, or mute it in the game</button>
         <div id="join-row" class="join-row" hidden>
           <input id="join-link" type="text" placeholder="Paste the invitation link" autocomplete="off" spellcheck="false">
           <button id="join-go" class="primary">Join</button>
@@ -150,6 +151,38 @@
         <div id="lm-share" class="lm-share"></div>
         <table class="grid lm-entries"><thead><tr><th>Pirate</th><th>Reason</th><th></th></tr></thead><tbody id="lm-rows"></tbody></table>
         <p id="lm-empty" class="quiet small" hidden>No pirates on this list yet.</p>
+      </section>
+      <!-- 1.8: a blocklist to a file and back, and /mute for everyone on it (listpanel.ts) -->
+      <section id="mute-panel" class="panel mute-panel" hidden>
+        <div class="lists-head"><div class="head-q"><h1 data-icon="flag">Move or mute a list</h1><button class="qhelp" data-help="warnings#move-or-mute-a-list" aria-label="Help: moving a list to another PC, and muting it" title="How does this work?"></button></div><button id="mu-close" class="link small">Close</button></div>
+        <div class="row mu-start">
+          <select id="mu-from" aria-label="Which list"></select>
+          <button id="mu-open" class="secondary small-btn">Open a file</button>
+        </div>
+        <p id="mu-empty" class="quiet small" hidden>Nobody on this list yet.</p>
+        <div id="mu-found" hidden>
+          <label class="mu-field">Ocean <select id="mu-ocean"></select></label>
+          <ul id="mu-names" class="mu-names" aria-label="Pirates on the list"></ul>
+          <div class="mu-ticks"><span id="mu-count" class="quiet small"></span><button id="mu-all" class="link small">Untick all</button></div>
+          <div id="mu-add-box" class="mu-step">
+            <b>Add to a blocklist on this PC</b>
+            <label id="mu-target-row" class="mu-field">List <select id="mu-target"></select></label>
+            <button id="mu-add" class="primary"></button>
+            <p id="mu-add-note" class="hint keep"></p>
+          </div>
+          <div id="mu-save-box" class="mu-step">
+            <b>Take it to another PC</b>
+            <button id="mu-save" class="secondary">Save as a file</button>
+            <p class="hint keep">Everyone ticked, on every ocean, with your reasons. Open the file in Barnacle on the other PC.</p>
+          </div>
+          <div class="mu-step">
+            <b>Mute them in the game</b>
+            <button id="mu-mute" class="secondary"></button>
+            <button id="mu-stop" class="secondary" hidden>Stop</button>
+            <p id="mu-mute-note" class="hint keep"></p>
+          </div>
+        </div>
+        <p id="mu-msg" class="hint keep" role="status"></p>
       </section>
       <p id="setup-hint" class="summary warn" hidden></p>
       <div id="blockade-card" class="coffee-card blockade-card" role="status" hidden>
