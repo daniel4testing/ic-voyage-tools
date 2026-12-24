@@ -60,7 +60,7 @@ describe("help site build", () => {
 });
 
 describe("search engines", () => {
-  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/")) // barnacle.here/phone asks not to be listed
+  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("join/")) // barnacle.here/phone and /join ask not to be listed
     .map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
   const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
 
