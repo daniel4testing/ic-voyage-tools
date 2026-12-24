@@ -7,11 +7,13 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 | What | Where in the app | Status |
 |---|---|---|
 | **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis: the entry clock, who brought what, and the bombing timer | In testing |
+| **Move or mute a list** | Warnings tab: save a blocklist as a file for another PC, and mute everyone on it in the game | In testing |
 
 ## Then: 2.0
 
 | What | Where in the app | Status |
 |---|---|---|
+| **Your game mute list** | Warnings tab: read the pirates you've already muted off the game's own Mute list, and add them to a blocklist | Planned |
 | **Evade mode** | A new mode in the mode switch | Planned |
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
@@ -34,7 +36,7 @@ Ideas players have suggested that Barnacle can't do well, and why. If something 
 | Idea | Why not |
 |---|---|
 | **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log does say when a brigand is eliminated, but a greedy line only names the enemy ship, not which brigand was hit, so the two can't be matched up. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
-| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank` and `/vessel`, as the game's rules for helper tools allow. |
+| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank`, `/mute` and `/vessel`, as the game's rules for helper tools allow. |
 | **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
 
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).

@@ -21,6 +21,7 @@ import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } fro
 import { startSantaHat } from "./santa-hat";
 import { setupTabOrder } from "./taborder";
 import { setupKraken } from "./krakentab";
+import { FILE_REASON, setupListPanel, type SavedEntry } from "./listpanel";
 import { lairName } from "./kraken";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
@@ -148,6 +149,7 @@ let listsError: string | null = null;
 // Kept across restarts, so a banned officer still sees why they were signed out.
 const BANNED_TEXT = "This Discord account is blocked from Barnacle's online features (shared lists and Discord DMs) for breaking the terms of use. The app keeps working on this PC. Think it's a mistake? Use the contact form on the help site.";
 if (localStorage.getItem("ivt_banned") === "1") listsError = BANNED_TEXT;
+let listPanel: ReturnType<typeof setupListPanel> | null = null; // set further down; the lists can be drawn before that
 let myListInvite: string | null = null; // your shared list's invitation link (owner only)
 let logOffset: number | null = null; // null = start at the end of the file
 let logError: string | null = null;
@@ -211,7 +213,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -291,6 +293,7 @@ function renderStatusLine() {
 }
 
 function renderStatus() {
+  listPanel?.refresh();
   renderChecklist();
   renderStatusLine();
   const signedIn = !!getToken();
@@ -784,6 +787,38 @@ async function setOnList(target: string, e: { pirate: string; ocean: string; rea
     noteError("blocklist change", String(err));
     return "Couldn't reach the server. Try again.";
   }
+}
+
+/** A shared list takes one pirate at a time, and the server allows about 120 requests a minute. */
+const SHARED_ADD_EVERY_MS = 650;
+
+/** Adds many pirates at once, from a blocklist file (1.8). None of them are on the list yet. */
+async function addManyToList(target: string, entries: SavedEntry[], progress: (done: number) => void): Promise<{ added: number; error: string | null }> {
+  const online = target === "my" ? myList.sharedId : target;
+  const by = client?.pirate, now = Date.now();
+  if (!online) {
+    let list = myList.entries;
+    for (const e of entries) list = upsert(list, { pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? FILE_REASON, ...(by ? { by } : {}), addedAt: now, expiresAt: e.expiresAt ?? null });
+    myList = { ...myList, entries: list };
+    saveLists();
+    rebuildBlocklist();
+    return { added: entries.length, error: null };
+  }
+  let added = 0, error: string | null = null;
+  try {
+    for (const e of entries) {
+      if (added) await sleepMs(SHARED_ADD_EVERY_MS);
+      const days = e.expiresAt == null ? null : Math.min(MAX_DAYS, Math.max(1, Math.ceil((e.expiresAt - now) / DAY_MS)));
+      const r = await listsApi("POST", `/api/lists/${online}/change`, { action: "add", pirate: e.pirate, ocean: e.ocean, reason: e.reason ?? FILE_REASON, ...(by ? { by } : {}), days });
+      if (r.status !== 200) { error = errorOf(r); break; }
+      progress(++added);
+    }
+    if (added) await refreshList(online);
+  } catch (err) {
+    noteError("blocklist file", String(err));
+    error = "Couldn't reach the server. Try again.";
+  }
+  return { added, error };
 }
 
 async function removeFromList(target: string, pirate: string, ocean: string): Promise<string | null> {
@@ -2079,6 +2114,7 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   if (e.kind === "unknownCommand") {
     // Our /pay got mixed with something typed by hand ("Unknown command '/shout/pay'"): nothing was paid
     if (awaitingPay && /\/pay\b/i.test(e.text)) awaitingPay.resolve(false, LOST);
+    listPanel?.unknownCommand(e.text);
     return;
   }
   if (e.kind === "paid") {
@@ -3512,6 +3548,7 @@ function renderLists() {
   }
   $("lists-rows").replaceChildren(...rows);
   if (!$("lists-manage").hidden) renderManage();
+  listPanel?.refresh();
 }
 
 function textInput(value: string, maxLength: number, readOnly = false): HTMLInputElement {
@@ -4654,6 +4691,23 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+
+// ---------- Blocklist files, and /mute for a list (1.8): listpanel.ts ----------
+
+listPanel = setupListPanel({
+  followed: () => client,
+  gameOpen: () => clientOpen,
+  inPuzzle,
+  autoPlank: () => settings.autoPlank,
+  lists: () => editableLists(joined).map((l) => ({
+    ...l,
+    shared: l.id !== "my" || !!myList.sharedId,
+    entries: l.id === "my" ? myList.entries : joined.find((j) => j.id === l.id)?.entries ?? [],
+  })),
+  add: addManyToList,
+  typeMute: (pirate) => gameCommand({ kind: "mute", pirate }, false),
+  noteError,
+});
 
 // ---------- Kraken (1.8): krakentab.ts ----------
 

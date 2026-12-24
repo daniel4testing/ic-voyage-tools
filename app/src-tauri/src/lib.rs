@@ -1,4 +1,5 @@
 mod discord;
+mod listfile;
 mod logpath;
 
 use serde::Serialize;
@@ -488,6 +489,8 @@ const THANKS_LINE: &str = "/vessel /shout Thanks for jobbing, mates! This pillag
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum GameCommand {
     Plank { pirate: String },
+    /// From 1.8: pirates on a blocklist, only when the player asks for it.
+    Mute { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
@@ -498,6 +501,7 @@ impl GameCommand {
     fn to_chat(&self) -> Result<String, String> {
         match self {
             GameCommand::Plank { pirate } if is_pirate_name(pirate) => Ok(format!("/plank {pirate}")),
+            GameCommand::Mute { pirate } if is_pirate_name(pirate) => Ok(format!("/mute {pirate}")),
             GameCommand::Pay { pirate, amount } if is_pirate_name(pirate) && (1..=50_000_000).contains(amount) => {
                 Ok(format!("/pay {pirate} {amount}"))
             }
@@ -1171,7 +1175,9 @@ pub fn run() {
             fetch_blockades,
             discord_notify,
             lists_api,
-            set_discord_activity
+            set_discord_activity,
+            listfile::save_list_file,
+            listfile::open_list_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Barnacle");

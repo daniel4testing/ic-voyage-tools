@@ -77,7 +77,7 @@ A whole new look, with Barney the barnacle as your guide.
 
 # Notes for certification (Submission options › Notes for certification)
 
-Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and the game client's own log on the user's PC, and types a small set of chat commands (/pay, /plank, /vessel) into the game window when the player asks, or when an automatic option is on. One is on from the start (1.7): after the player divides a pillage's booty, a single fixed thank-you line that names Barnacle goes to their ship's chat; a tickbox on the Pillage tab turns it off. Grey Havens' third-party software rules for Puzzle Pirates allow tools to read these logs and to type these commands.
+Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and the game client's own log on the user's PC, and types a small set of chat commands (/pay, /plank, /mute, /vessel) into the game window when the player asks, or when an automatic option is on. One is on from the start (1.7): after the player divides a pillage's booty, a single fixed thank-you line that names Barnacle goes to their ship's chat; a tickbox on the Pillage tab turns it off. Grey Havens' third-party software rules for Puzzle Pirates allow tools to read these logs and to type these commands.
 
 Testing without the game: the app opens and all tabs and settings can be explored. Without Puzzle Pirates running, it shows "Getting started" steps. Sign-in (Discord) is optional: it's only needed to share a blocklist or join one shared by invitation, and for Discord DMs. Everything else, including a personal blocklist, works without signing in.
 
