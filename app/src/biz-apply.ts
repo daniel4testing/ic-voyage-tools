@@ -1,7 +1,7 @@
 // Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import type { PageRead } from "./biz-read";
-import { newShoppe, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
+import { LABORS, PUZZLES, craftOf, newShoppe, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
@@ -53,11 +53,11 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     const r = read.staff, here = staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id));
     for (const pirate of r.names) {
       const h = staff.find((x) => x.ocean === s.ocean && x.pirate === pirate), labor = r.open?.pirate === pirate ? r.open.labor : null;
-      const job = h?.jobs.find((j) => j.shoppe === s.id);
-      const can = labor ? { basic: !!labor.basic?.can, skilled: !!labor.skilled?.can, expert: !!labor.expert?.can } : job?.labor ?? { basic: false, skilled: false, expert: false };
-      if (job && (!labor || JSON.stringify(can) === JSON.stringify(job.labor))) continue;
-      const mine = { shoppe: s.id, labor: can, renewBy: job?.renewBy ?? null };
-      changed.push(h ? { ...h, jobs: [...h.jobs.filter((j) => j.shoppe !== s.id), mine] } : { id: crypto.randomUUID(), ocean: s.ocean, pirate, badge: null, jobs: [mine], changedAt: now });
+      const works = !!h?.jobs.some((j) => j.shoppe === s.id), was = h ? craftOf(h, s.trade) : { level: null, renewBy: null };
+      const best = [...LABORS].reverse().find((l) => labor?.[l]?.can) ?? null, level = PUZZLES[s.trade] && best ? best : was.level;
+      if (works && level === was.level) continue;
+      const crafts = { ...h?.crafts, ...(level ? { [s.trade]: { ...was, level } } : {}) };
+      changed.push({ ...(h ?? { id: crypto.randomUUID(), ocean: s.ocean, pirate, badge: null, jobs: [], changedAt: now }), jobs: works ? h!.jobs : [...(h?.jobs ?? []), { shoppe: s.id }], crafts });
     }
     // Gone from the list, when the whole list was read
     if (r.count !== null && r.names.length === r.count) for (const h of here) if (!r.names.includes(h.pirate)) changed.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });

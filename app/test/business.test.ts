@@ -1,5 +1,6 @@
 // Barnacle for Business (2.0): what's pasted and read, recipes and costs, and what needs you. Everything here is made up.
 import { describe, expect, it } from "vitest";
+import { levelOf, levelsFrom, withLevels } from "../src/biz-levels";
 import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
 import { dueNow, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
@@ -118,8 +119,8 @@ describe("costs", () => {
 });
 
 describe("what needs you", () => {
-  const job = (s: Shoppe, renewBy: number | null = null) => ({ shoppe: s.id, labor: { basic: true, skilled: false, expert: false }, renewBy });
-  const mate = (more: Partial<Helper>): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: null, jobs: [], changedAt: 0, ...more });
+  const job = (s: Shoppe) => ({ shoppe: s.id });
+  const mate = (more: Partial<Helper>): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: null, jobs: [], crafts: {}, changedAt: 0, ...more });
   const said = (s: Shoppe, staff: Helper[] = []) => dueNow([s], staff, NOW).map((d) => d.text);
   it("rent, close by or late", () => {
     const at = (n: number | null) => said(shoppe("Forge", "Iron monger", { rentDue: n === null ? null : dayStart(NOW, n) }));
@@ -128,7 +129,8 @@ describe("what needs you", () => {
   it("badges and labor of who works there, and nobody else's", () => {
     const s = shoppe("Forge", "Iron monger");
     expect(said(s, [mate({ badge: { dusts: dayStart(NOW, 1) }, jobs: [job(s)] })])[0]).toContain("Testmate");
-    expect(said(s, [mate({ jobs: [job(s, dayStart(NOW, 1))] })])[0]).toContain("Testmate");
+    expect(said(s, [mate({ jobs: [job(s)], crafts: { "Iron monger": { level: null, renewBy: dayStart(NOW, 1) } } })])[0]).toContain("renew labor by tomorrow");
+    expect(said(s, [mate({ jobs: [job(s)], crafts: { Weavery: { level: null, renewBy: dayStart(NOW, 1) } } })])).toEqual([]); // another puzzle
     expect(said(s, [mate({ badge: "yes", jobs: [job(s)] })])).toEqual([]);
     expect(said(s, [mate({ badge: { dusts: dayStart(NOW, -1) } })])).toEqual([]);
   });
@@ -140,11 +142,23 @@ describe("what needs you", () => {
 
 it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {
   const s = shoppe("Forge", "Iron monger");
-  const old: Helper = { id: "h", ocean: "emerald", pirate: "Oldmate", badge: "yes", jobs: [{ shoppe: s.id, labor: { basic: true, skilled: false, expert: false }, renewBy: null }], changedAt: 0 };
-  const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: false }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2 } };
+  const old: Helper = { id: "h", ocean: "emerald", pirate: "Oldmate", badge: "yes", jobs: [{ shoppe: s.id }], crafts: {}, changedAt: 0 };
+  const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: true }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2 } };
   const c = applyPage(read as any, s, [old], NOW);
   expect(c.shoppes[0].wages).toEqual({ basic: 30, skilled: 40, expert: 60 });
-  expect(c.staff.find((h) => h.pirate === "Marrowind")!.jobs[0].labor).toEqual({ basic: true, skilled: false, expert: false });
-  expect(c.staff.find((h) => h.pirate === "Testmate")!.jobs[0].labor.basic).toBe(false);
+  expect(c.staff.find((h) => h.pirate === "Marrowind")!.crafts).toEqual({ "Iron monger": { level: "skilled", renewBy: null } });
+  expect(c.staff.find((h) => h.pirate === "Testmate")).toMatchObject({ jobs: [{ shoppe: s.id }], crafts: {} });
   expect(c.staff.find((h) => h.id === "h")).toMatchObject({ badge: "yes", jobs: [] });
+});
+
+describe("labor levels from a pirate's page", () => {
+  const line = (name: string, says: string) => `<tr><td><img src="x.png" alt="${name}"></td><td><font>${says}</font></td></tr>`;
+  it("Distinguished is skilled and Renowned is expert, by the ocean-wide standing", () => {
+    expect(["Able", "Proficient", "Distinguished", "Master", "Renowned", "Ultimate"].map(levelOf)).toEqual(["basic", "basic", "skilled", "skilled", "expert", "expert"]);
+    expect(levelsFrom(`<table>${line("Distilling", "Broad/<b>Distinguished</b> (archipelago: Renowned)")}${line("Weaving", "Solid/<b>Renowned</b>")}${line("Sailing", "Solid/<b>Ultimate</b>")}</table>`)).toEqual({ Distillery: "skilled", Weavery: "expert" });
+  });
+  it("a new level keeps the renew day, and a puzzle that isn't on the page keeps its level", () => {
+    const next = withLevels({ Distillery: { level: "basic", renewBy: 5 }, Shipyard: { level: "expert", renewBy: null } }, { Distillery: "skilled" });
+    expect(next).toMatchObject({ Distillery: { level: "skilled", renewBy: 5 }, Shipyard: { level: "expert" } });
+  });
 });

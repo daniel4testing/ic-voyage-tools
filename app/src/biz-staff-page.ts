@@ -1,10 +1,11 @@
 // Barnacle for Business: who works at your shoppes, their badges, and when they have to renew their labor.
-import { BADGE_DAYS, LABORS, LABOR_DAYS, MOST_JOBS, dayStart, daysTo, type Helper, type Job, type Shoppe } from "./biz-types";
+import { BADGE_DAYS, LABORS, LABOR_DAYS, MOST_JOBS, PUZZLES, PUZZLE_TRADES, craftOf, dayStart, daysTo, type Helper, type Job, type Labor, type Shoppe, type Trade } from "./biz-types";
 import { check, date, dateOf, dueDay, field, form, head, hint, card, link, main, pick, row, small, text } from "./biz-look";
 import { headRow, quiet, table, td } from "./history-look";
 import { open, reload, render, say, shoppeById, shoppes, staff, state, store } from "./biz-state";
 import { removeHelper } from "./biz-db";
-import { person, talk } from "./biz-art";
+import { LEVEL_NAMES, readLevels, withLevels } from "./biz-levels";
+import { person, room, talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
 
@@ -18,41 +19,88 @@ const badgeText = (h: Helper, now: number) => {
   return el("span", { className: d < 0 ? "lost" : d <= 3 ? "kb" : "", textContent: d < 0 ? `Dusted ${dueDay(h.badge.dusts, now).replace(", passed", "")}` : dueDay(h.badge.dusts, now) });
 };
 const renewText = (t: number | null, now: number) => { if (t === null) return quiet("Not set"); const d = daysTo(t, now); return el("span", { className: d < 0 ? "lost" : d <= 3 ? "kb" : "", textContent: dueDay(t, now) }); };
-const soonest = (h: Helper) => Math.min(h.badge && h.badge !== "yes" ? h.badge.dusts : Infinity, ...h.jobs.map((j) => j.renewBy ?? Infinity));
-export const laborText = (j: Job) => { const can = LABORS.filter((l) => j.labor[l]); return can.length ? cap(can.join(", ")) : "Labor not set"; };
+/** The renew days that matter: only for the trades they work in. */
+const renewals = (h: Helper) => PUZZLE_TRADES.filter((t) => worksIn(h.jobs, t)).map((t) => craftOf(h, t).renewBy).filter((x): x is number => x !== null);
+const worksIn = (jobs: Job[], t: Trade) => jobs.some((j) => shoppeById(j.shoppe)?.trade === t);
+const soonest = (h: Helper) => Math.min(h.badge && h.badge !== "yes" ? h.badge.dusts : Infinity, ...renewals(h));
+const laborText = (h: Helper, t: Trade) => (!PUZZLES[t] ? "Any labor" : cap(craftOf(h, t).level ?? "labor not set"));
+
+/** A pirate's name as the game writes it, or null when it can't be one. */
+const proper = (typed: string) => (/^[A-Za-z]{2,24}(?:-(?:East|West))?$/i.test(typed.trim()) ? typed.trim().split("-").map((p) => cap(p.toLowerCase())).join("-") : null);
+
+/** Reads the page of everyone whose levels weren't read today, one by one. */
+let readingAll = false;
+async function readAll() {
+  const ids = staff().filter((h) => !readToday(h)).map((h) => h.id);
+  let done = 0, failed = 0;
+  readingAll = true;
+  render();
+  for (const [i, id] of ids.entries()) {
+    const h = state.all.staff.find((x) => x.id === id);
+    if (!h) continue;
+    say(`Reading pirate pages: ${h.pirate}, ${i + 1} of ${ids.length}…`);
+    try {
+      const v = await readLevels(h.ocean, h.pirate), now = state.all.staff.find((x) => x.id === id);
+      if (!now || state.form === `staff:${id}`) continue; // gone, or being changed by hand
+      await store({ staff: [{ ...now, crafts: withLevels(now.crafts, v), levelsAt: Date.now() }] });
+      done++;
+    } catch { failed++; }
+  }
+  readingAll = false;
+  if (!state.form) render();
+  say(`Read the levels of ${done} staff.${failed ? ` Couldn't read ${failed}.` : ""}`);
+}
+const readToday = (h: Helper) => !!h.levelsAt && Date.now() - h.levelsAt < 86_400_000;
 
 /** The form for one pirate. With `at`, a new one starts with a job there. */
 export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
   const now = Date.now(), pirate = text(h?.pirate ?? "", "Pirate", 30);
-  const jobs: Job[] = (h?.jobs ?? []).map((j) => ({ ...j, labor: { ...j.labor } }));
-  if (at && !jobs.some((j) => j.shoppe === at.id) && jobs.length < MOST_JOBS) jobs.push({ shoppe: at.id, labor: { basic: true, skilled: false, expert: false }, renewBy: null });
+  const jobs: Job[] = (h?.jobs ?? []).map((j) => ({ ...j }));
+  let crafts: Helper["crafts"] = { ...h?.crafts }, levelsAt = h?.levelsAt;
+  if (at && !jobs.some((j) => j.shoppe === at.id) && jobs.length < MOST_JOBS) jobs.push({ shoppe: at.id });
   const has = check("Has a labor badge", !!h?.badge), dusts = date(h?.badge && h.badge !== "yes" ? h.badge.dusts : null, "Badge dusts on");
   const list = el("div");
   const drawJobs = () => {
-    list.replaceChildren(...jobs.map((j) => {
-      const s = shoppeById(j.shoppe), by = date(j.renewBy, `Renew labor by, ${s?.name ?? "shoppe"}`);
-      by.addEventListener("change", () => { j.renewBy = dateOf(by); });
-      const boxes = LABORS.map((l) => { const c = check(cap(l), j.labor[l]); c.input.addEventListener("change", () => { j.labor[l] = c.input.checked; }); return c.box; });
-      return el("div", { className: "bz-line" }, el("div", {}, el("b", { textContent: s?.name ?? "A shoppe that was deleted" }), el("div", {}, ...boxes)),
-        el("div", { className: "bz-right" }, field("Renew labor by", by), row(link(`${LABOR_DAYS} days from today`, () => { j.renewBy = dayStart(now, LABOR_DAYS); drawJobs(); }), link("Remove job", () => { jobs.splice(jobs.indexOf(j), 1); drawJobs(); }))));
+    list.replaceChildren(el("h3", { textContent: "Works at" }), ...jobs.map((j) => {
+      const s = shoppeById(j.shoppe);
+      return el("div", { className: "bz-line" }, el("span", { className: "thing" }, ...(s ? [room(s.trade, "mini")] : []), el("b", { textContent: s?.name ?? "A shoppe that was deleted" })),
+        el("div", { className: "bz-right" }, link("Remove job", () => { jobs.splice(jobs.indexOf(j), 1); drawJobs(); })));
     }));
     const free = shoppes().filter((s) => !jobs.some((j) => j.shoppe === s.id));
     if (jobs.length >= MOST_JOBS) list.append(hint(`A pirate can have ${MOST_JOBS} jobs. Remove one to add another.`));
     else if (free.length) {
       const add = pick("Add a job", [["", "Add a job at…"], ...free.map((s): [string, string] => [s.id, s.name])], "");
-      add.addEventListener("change", () => { jobs.push({ shoppe: add.value, labor: { basic: true, skilled: false, expert: false }, renewBy: null }); drawJobs(); });
+      add.addEventListener("change", () => { jobs.push({ shoppe: add.value }); drawJobs(); });
       list.append(row(add));
     }
+    drawCrafts();
   };
+  const levels = el("div"), told = el("span", { className: "quiet" });
+  const drawCrafts = () => levels.replaceChildren(el("h3", { textContent: "Crafting puzzles" }), ...PUZZLE_TRADES.map((t) => {
+    const puzzle = PUZZLES[t]!, c = craftOf({ crafts } as Helper, t), set = (v: Partial<typeof c>) => { crafts = { ...crafts, [t]: { ...craftOf({ crafts } as Helper, t), ...v } }; };
+    const level = pick(`${puzzle} labor`, [["", "Not set"], ...LABORS.map((l): [string, string] => [l, LEVEL_NAMES[l]])], c.level ?? "");
+    level.addEventListener("change", () => set({ level: (level.value || null) as Labor | null }));
+    const by = date(c.renewBy, `Renew labor by, ${puzzle}`);
+    by.addEventListener("change", () => set({ renewBy: dateOf(by) }));
+    return el("div", { className: "bz-line craft" }, el("b", { textContent: puzzle }), level,
+      worksIn(jobs, t) ? el("div", { className: "craft-by" }, field("Renew labor by", by), link(`${LABOR_DAYS} days from today`, () => { set({ renewBy: dayStart(now, LABOR_DAYS) }); drawCrafts(); })) : el("div", { className: "craft-by" }));
+  }), row(look, told));
+  const look = small("Read from their pirate page", () => {
+    const name = proper(pirate.value);
+    if (!name) { told.textContent = "Type the pirate's name first."; return; }
+    look.disabled = true;
+    told.textContent = "Reading…";
+    void readLevels(h?.ocean ?? state.ocean, name).then((v) => { crafts = withLevels(crafts, v); levelsAt = Date.now(); drawCrafts(); told.textContent = "Done. Save to keep them."; },
+      () => { told.textContent = `Couldn't read ${name}'s page. Check the name, or set the levels by hand.`; }).finally(() => { look.disabled = false; });
+  });
   drawJobs();
   const save = () => {
-    const name = pirate.value.trim();
-    if (!/^[A-Za-z]{2,24}(?:-(?:East|West))?$/i.test(name)) return "Type the pirate's name, letters only.";
-    const proper = name.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join("-");
-    if (staff().some((x) => x.pirate === proper && x.id !== h?.id)) return `${proper} is already on your staff.`;
+    const name = proper(pirate.value);
+    if (!name) return "Type the pirate's name, letters only.";
+    if (staff().some((x) => x.pirate === name && x.id !== h?.id)) return `${name} is already on your staff.`;
     state.form = null;
     const day = dateOf(dusts);
-    void store({ staff: [{ id: h?.id ?? crypto.randomUUID(), ocean: state.ocean, pirate: proper, badge: has.input.checked ? (day !== null ? { dusts: day } : "yes") : null, jobs, changedAt: now }] });
+    void store({ staff: [{ id: h?.id ?? crypto.randomUUID(), ocean: state.ocean, pirate: name, badge: has.input.checked ? (day !== null ? { dusts: day } : "yes") : null, jobs, crafts, ...(levelsAt ? { levelsAt } : {}), changedAt: now }] });
     return null;
   };
   dusts.addEventListener("change", () => { if (dusts.value) has.input.checked = true; });
@@ -61,14 +109,16 @@ export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
     state.form = null;
     void removeHelper(h.id).then(reload).then(() => { render(); say(`${h.pirate} removed.`, () => void store({ staff: [h] })); });
   })] : [];
-  return card(h ? h.pirate : "Add staff", form([el("div", { className: "bz-fields" }, field("Pirate", pirate), field("Badge dusts on (optional)", dusts), has.box, month), list], save, () => open(null), "Save", ...gone));
+  return card(h ? h.pirate : "Add staff", form([el("div", { className: "bz-fields" }, field("Pirate", pirate), field("Badge dusts on (optional)", dusts), has.box, month), list, levels], save, () => open(null), "Save", ...gone));
 }
+
+const readAllButton = () => { const b = small("Read everyone's levels", () => void readAll(), "levels"); b.disabled = readingAll; b.title = "From their public pirate pages, one every few seconds"; return b; };
 
 export function staffPage(): Node[] {
   const now = Date.now(), everyone = staff();
   const top = head("Staff", everyone.length ? `${everyone.length} ${everyone.length === 1 ? "pirate" : "pirates"} across your shoppes` : "", ...(everyone.length ? [
     changed(pick("Shoppe", [["", "Every shoppe"], ...shoppes().map((s): [string, string] => [s.id, s.name])], only), (v) => { only = v; }),
-    changed(pick("Order", [["soon", "Soonest first"], ["name", "By name"]], sort), (v) => { sort = v as typeof sort; }), main("Add staff", () => open("staff:new"))] : []));
+    changed(pick("Order", [["soon", "Soonest first"], ["name", "By name"]], sort), (v) => { sort = v as typeof sort; }), ...(everyone.some((h) => !readToday(h)) || readingAll ? [readAllButton()] : []), main("Add staff", () => open("staff:new"))] : []));
   const out: Node[] = [top];
   if (everyone.length && !state.form) out.push(talk("cheer", SAYINGS.staffPage));
   if (state.form === "staff:new") out.push(helperForm(null, null));
@@ -77,28 +127,30 @@ export function staffPage(): Node[] {
   }
   if (!everyone.length) return out;
   const list = everyone.filter((h) => !only || h.jobs.some((j) => j.shoppe === only)).sort((a, b) => (sort === "name" ? a.pirate.localeCompare(b.pirate) : soonest(a) - soonest(b) || a.pirate.localeCompare(b.pirate)));
-  out.push(card("Everyone", table(headRow("Pirate", "Works at", "#Jobs", "Badge dusts", "Renew labor by", ""), list.flatMap((h) => {
-    const next = h.jobs.map((j) => j.renewBy).filter((x): x is number => x !== null).sort((a, b) => a - b)[0] ?? null;
-    const line = el("tr", {}, el("td", {}, person(h.pirate)), el("td", { className: "wrap" }, ...h.jobs.map((j) => el("span", { className: "chip", textContent: shoppeById(j.shoppe)?.name ?? "?", title: laborText(j) })), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
+  out.push(card("Everyone", table(headRow("Pirate", "Works at", "Also good at", "#Jobs", "Badge dusts", "Renew labor by", ""), list.flatMap((h) => {
+    const next = renewals(h).sort((a, b) => a - b)[0] ?? null;
+    const line = el("tr", {}, el("td", {}, person(h.pirate)), el("td", { className: "wrap" }, ...h.jobs.map((j) => { const s = shoppeById(j.shoppe); return el("span", { className: "chip" }, s?.name ?? "?", ...(s && craftOf(h, s.trade).level ? [levelMark(craftOf(h, s.trade).level!)] : [])); }), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
+      el("td", { className: "wrap" }, ...PUZZLE_TRADES.filter((t) => !worksIn(h.jobs, t) && [`skilled`, `expert`].includes(craftOf(h, t).level ?? "")).map((t) => el("span", { className: "chip" }, PUZZLES[t]!, levelMark(craftOf(h, t).level!)))),
       td(`${h.jobs.length} of ${MOST_JOBS}`, h.jobs.length >= MOST_JOBS ? "num kb" : "num"), td(badgeText(h, now)), td(renewText(next, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
-    return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 6 }, helperForm(h, null)))] : [line];
-  })), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that shoppe's puzzle for ${LABOR_DAYS} days, and each trade has its own.`)));
+    return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, null)))] : [line];
+  }), "everyone"), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that puzzle for ${LABOR_DAYS} days, and each puzzle has its own.`)));
   return out;
 }
+const levelMark = (l: Labor) => el("span", { className: `lvl ${l}`, textContent: cap(l) });
 const changed = (s: HTMLSelectElement, go: (v: string) => void) => { s.addEventListener("change", () => { go(s.value); render(); }); return s; };
 
 /** The Staff tab of one shoppe. */
 export function shoppeStaff(s: Shoppe): Node[] {
   const now = Date.now(), here = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
-  const others = staff().filter((h) => !here.includes(h) && h.jobs.length < MOST_JOBS);
-  const out: Node[] = [head("Staff", [`${here.length} here`, ...(s.throughput ? [`up to ${s.throughput} labor an hour`] : [])].join(", "), ...(others.length ? [changed(pick("Someone you know", [["", "Someone you know…"], ...others.map((h): [string, string] => [h.id, h.pirate])], ""), (v) => { state.form = `staff:${v}`; })] : []), main("Add staff", () => open("staff:new")))];
+  const rank = (h: Helper) => LABORS.indexOf(craftOf(h, s.trade).level as Labor);
+  const others = staff().filter((h) => !here.includes(h) && h.jobs.length < MOST_JOBS).sort((a, b) => rank(b) - rank(a) || a.pirate.localeCompare(b.pirate));
+  const out: Node[] = [head("Staff", [`${here.length} here`, ...(s.throughput ? [`up to ${s.throughput} labor an hour`] : [])].join(", "), ...(others.length ? [changed(pick("Someone you know", [["", "Someone you know…"], ...others.map((h): [string, string] => [h.id, craftOf(h, s.trade).level ? `${h.pirate} (${craftOf(h, s.trade).level})` : h.pirate])], ""), (v) => { state.form = `staff:${v}`; })] : []), main("Add staff", () => open("staff:new")))];
   if (state.form === "staff:new") out.push(helperForm(null, s));
   const known = others.find((h) => state.form === `staff:${h.id}`);
   if (known) out.push(helperForm(known, s));
   if (!here.length) out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
   else out.push(card("", table(headRow("Pirate", "Labor", "Badge dusts", "Renew labor by", ""), here.flatMap((h) => {
-    const job = h.jobs.find((j) => j.shoppe === s.id)!;
-    const line = el("tr", {}, el("td", {}, person(h.pirate)), td(laborText(job)), td(badgeText(h, now)), td(renewText(job.renewBy, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
+    const line = el("tr", {}, el("td", {}, person(h.pirate)), td(laborText(h, s.trade)), td(badgeText(h, now)), td(renewText(PUZZLES[s.trade] ? craftOf(h, s.trade).renewBy : null, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 5 }, helperForm(h, s)))] : [line];
   }))));
   return out;

@@ -42,6 +42,9 @@ body.watching #keeper .bn-pupil { animation: bn-search 2.4s ease-in-out infinite
 .bz-num { width: 90px; text-align: right; }
 .bz-check { display: inline-flex; align-items: center; gap: 8px; margin-right: 14px; cursor: pointer; }
 .chip { display: inline-block; background: var(--deck-2); border: 1px solid #4a6878; border-radius: 12px; padding: 2px 9px; font-size: .8rem; margin: 2px 4px 2px 0; }
+.lvl { margin-left: 6px; padding: 0 7px; border-radius: 8px; font-size: .72rem; font-weight: 700; color: var(--deck-2); background: #8aa4bd; } .lvl.skilled { background: var(--good); } .lvl.expert { background: var(--brass); }
+.bz-form h3 { margin: 6px 0 2px; font: 400 1rem var(--head); }
+.bz-line.craft { display: grid; grid-template-columns: 130px minmax(0, 270px) minmax(0, 1fr); } .craft-by { display: flex; align-items: end; gap: 12px; justify-content: end; flex-wrap: wrap; }
 button.chip { width: auto; min-height: 0; color: var(--parchment); cursor: pointer; font-family: inherit; }
 button.chip:hover { background: #22465a; }
 .note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -107,6 +110,9 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
   .tn { display: block; } .tn-box { width: auto; }
   .kids { margin: 10px 0 0 18px; }
   .kids::before, .kids > .tn::before, .kids > .tn::after { display: none; }
+  .everyone tr > :nth-child(3) { display: none; }
+  .everyone .det > td { padding: 10px 0; } .det > td > .hp { position: sticky; left: 0; width: calc(100vw - 60px); box-sizing: border-box; }
+  .bz-line.craft { grid-template-columns: 110px minmax(0, 1fr); } .craft-by { grid-column: 1 / -1; justify-content: start; } .craft-by:empty { display: none; }
   .bz-line { flex-wrap: wrap; } .bz-right { max-width: none; }
 }
 @media (max-width: 1000px) { .hero, .hero.small { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

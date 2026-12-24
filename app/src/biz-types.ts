@@ -58,10 +58,16 @@ export interface Shoppe {
   changedAt: number;
 }
 
-export interface Job { shoppe: string; labor: PerLabor<boolean>; /** When their labor stops unless they puzzle again. */ renewBy: number | null }
+/** The puzzle behind each trade's labor. The others have no puzzle yet, so anyone can do any of their labor (YPPedia). */
+export const PUZZLES: Partial<Record<Trade, string>> = { Apothecary: "Alchemistry", Distillery: "Distilling", "Iron monger": "Blacksmithing", Shipyard: "Shipwrightery", Weavery: "Weaving" };
+export const PUZZLE_TRADES = Object.keys(PUZZLES) as Trade[];
+/** A pirate at one crafting puzzle, the same for every shoppe of that trade. `level` is the best labor they can do: it covers the ones below. */
+export interface Craft { level: Labor | null; /** When their labor stops unless they puzzle again. */ renewBy: number | null }
+export interface Job { shoppe: string }
 /** A labor badge: the day it turns to dust, or just that they have one. */
 export type Badge = { dusts: number } | "yes" | null;
-export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; jobs: Job[]; changedAt: number }
+export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; jobs: Job[]; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
+export const craftOf = (h: Helper, t: Trade): Craft => h.crafts?.[t] ?? { level: null, renewBy: null };
 
 export const MOST_JOBS = 3; // 6 on Dark Seas, which Barnacle doesn't cover
 export const BADGE_DAYS = 30;

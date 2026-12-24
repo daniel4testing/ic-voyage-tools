@@ -4,10 +4,10 @@ import { PENGYBR, fakeNative } from "./fake-native";
 import { INVENTORY, PRICES, drawGame, type Drawn, type Row } from "./business-seed";
 
 const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
-async function business(page: Page) {
+async function business(page: Page, pages: Record<string, string> = {}) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await fakeNative(page, { pages, settings: { ivt_business_window: "pengybr@emerald" } });
   await page.setViewportSize({ width: 1180, height: 860 });
   await page.goto("/business.html");
   await expect(page.locator("body[data-ready]")).toBeAttached();
@@ -91,17 +91,25 @@ test("the production tree: made, plundered and bought, sent to the shoppes as re
 });
 
 test("staff: badges, labor and never more than three jobs", async ({ page }) => {
-  await business(page);
-  for (const n of ["First Shoppe", "Second Shoppe", "Third Shoppe", "Fourth Shoppe"]) { await page.locator(".bz-nav [data-page=shoppes]").click(); await addShoppe(page, n, "Tailor"); }
+  await business(page, { "emerald:Testmate": '<table><tr><td><img alt="Distilling"></td><td>Broad/<b>Distinguished</b></td></tr></table>' });
+  for (const n of ["First Shoppe", "Second Shoppe", "Third Shoppe", "Fourth Shoppe"]) { await page.locator(".bz-nav [data-page=shoppes]").click(); await addShoppe(page, n, n.startsWith("Third") ? "Tailor" : "Distillery"); }
   await page.locator(".bz-nav [data-page=staff]").click();
   await button(page, "Add staff").first().click();
   await page.getByLabel("Pirate", { exact: true }).fill("testmate");
   await page.getByLabel("Badge dusts on").fill(day(-1));
   for (const n of ["First Shoppe", "Second Shoppe", "Third Shoppe"]) await page.getByLabel("Add a job").selectOption({ label: n });
   await expect(page.getByLabel("Add a job")).toHaveCount(0);
-  await page.getByLabel("Renew labor by, First Shoppe").fill(day(2));
+  // One level and one renew day for each puzzle, whatever the shoppe
+  await page.getByLabel("Weaving labor").selectOption("expert");
+  await expect(page.getByLabel("Renew labor by, Weaving")).toHaveCount(0); // no job at a weavery
+  await button(page, "Read from their pirate page").click();
+  await expect(page.locator(".bz-form")).toContainText("Done. Save to keep them");
+  await expect(page.getByLabel("Distilling labor")).toHaveValue("skilled");
+  await expect(page.getByLabel("Weaving labor")).toHaveValue("expert"); // not on the page: stays
+  await page.getByLabel("Renew labor by, Distilling").fill(day(2));
   await button(page, "Save").click();
   await expect(cell(page, "Testmate")).toContainText("3 of 3");
+  await expect(cell(page, "Testmate").locator(".chip")).toHaveText(["First ShoppeSkilled", "Second ShoppeSkilled", "Third Shoppe", "WeavingExpert"]);
   await expect(cell(page, "Testmate")).toContainText("Dusted");
   await page.locator(".bz-nav [data-page=shoppes]").click();
   await expect(cell(page, "First Shoppe")).toContainText("Testmate's badge has dusted");
@@ -159,7 +167,7 @@ test("a pasted picture of the Staff page adds everyone, their labor and what it 
   await page.evaluate(async (u) => { const d = new DataTransfer(); d.items.add(new File([await (await fetch(u)).blob()], "x.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, url);
   await expect(page.locator("#undo")).toContainText("3 staff, and what Marrowind can do", { timeout: 40_000 });
   await button(page, "Staff").click();
-  await expect(cell(page, "Marrowind")).toContainText("Basic, skilled");
+  await expect(cell(page, "Marrowind")).toContainText("Skilled");
   await expect(cell(page, "Testmate")).toContainText("Labor not set");
   await expect(page.locator(".bz-title").last()).toContainText("up to 15 labor an hour");
 });

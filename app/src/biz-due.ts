@@ -1,5 +1,5 @@
 // What needs you: rent, badges, labor and orders. Used by both windows, so it only looks at what's saved.
-import { daysTo, type Helper, type Order, type Shoppe } from "./biz-types";
+import { craftOf, daysTo, type Helper, type Order, type Shoppe } from "./biz-types";
 
 export type Level = "bad" | "soon" | "good" | "info";
 export interface Due { shoppe: string; /** Which page of the shoppe it's about. */ page: "overview" | "orders" | "staff" | "restock"; level: Level; text: string; /** The most urgent first. */ rank: number }
@@ -36,15 +36,15 @@ export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number): Due[] {
     const short = shortOf(s).length;
     if (short) add("restock", "soon", `${short} ${short === 1 ? "thing" : "things"} to restock`, 14);
     for (const h of staff) {
-      const job = h.jobs.find((j) => j.shoppe === s.id);
-      if (!job) continue;
+      if (!h.jobs.some((j) => j.shoppe === s.id)) continue;
+      const { renewBy } = craftOf(h, s.trade);
       if (h.badge && h.badge !== "yes") {
         const d = daysTo(h.badge.dusts, now);
         if (d < 0) add("staff", "bad", `${h.pirate}'s badge has dusted`, 6);
         else if (d <= 3) add("staff", "soon", `${h.pirate}'s badge dusts ${days(d)}`, 7 + d);
       }
-      if (job.renewBy !== null) {
-        const d = daysTo(job.renewBy, now);
+      if (renewBy !== null) {
+        const d = daysTo(renewBy, now);
         if (d < 0) add("staff", "bad", `${h.pirate}'s labor has stopped`, 6);
         else if (d <= 3) add("staff", "soon", `${h.pirate} has to renew labor ${d === 0 ? "today" : d === 1 ? "by tomorrow" : `within ${d} days`}`, 7 + d);
       }

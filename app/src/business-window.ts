@@ -1,6 +1,6 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
-// Everything is kept on this PC (biz-db.ts). Nothing here contacts anyone.
+// Everything is kept on this PC (biz-db.ts). The only thing it asks the internet for is a pirate's public page, when you click for it (biz-levels.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
