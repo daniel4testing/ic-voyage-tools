@@ -1,0 +1,100 @@
+// 2.0: shoppes several people run together: the locking, and two people's changes becoming one. All made up.
+import { describe, expect, it } from "vitest";
+import { addLines, type Ledger, type Line } from "../src/biz-ledger";
+import { checkDoc, codeIn, codeKey, codePrint, docOf, inviteLink, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, sameDoc, tell, unlock, type Doc } from "../src/biz-share";
+import { newShoppe, type Helper, type Shoppe } from "../src/biz-types";
+
+const shoppe = (more: Partial<Shoppe> = {}) => newShoppe({ id: "a", ocean: "emerald", name: "Test Forge", trade: "Iron monger", island: "Admiral Island", owner: "Testmate", changedAt: 1, ...more });
+const helper = (pirate: string, more: Partial<Helper> = {}): Helper => ({ id: pirate, ocean: "emerald", pirate, badge: null, jobs: [{ shoppe: "a" }], crafts: {}, changedAt: 1, ...more });
+const doc = (s: Shoppe, staff: Helper[] = [], usual: never[] | { item: string; way: "dock"; qty: null; price: number }[] = []) => docOf(s, { staff, usual }, {}, []);
+const wire = (d: Doc) => JSON.parse(JSON.stringify(d)) as Doc;
+
+describe("the invite and the lock", () => {
+  it("a code is found alone, in the link or in a message", async () => {
+    const code = newCode();
+    expect(code).toMatch(/^([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/);
+    for (const t of [code, code.toLowerCase(), code.replaceAll("-", ""), code.replaceAll("-", " "), inviteLink(code), `Join my shoppe! ${inviteLink(code)} see you there`, `code: ${code}.`]) expect(codeIn(t), t).toBe(code);
+    for (const t of ["", "hello", "ABCD-EFGH", "https://barnacle.here/join"]) expect(codeIn(t), t).toBeNull();
+    expect(new URL(inviteLink(code)).pathname + new URL(inviteLink(code)).search).toBe("/join"); // the code is never sent
+    expect(await codePrint(code)).toMatch(/^[0-9a-f]{32}$/);
+    expect(await codeKey(code)).not.toContain(await codePrint(code));
+  });
+  it("only the right key opens it, and only as what it is", async () => {
+    const key = newKey(), text = await lock(key, "x/shoppe", { coffers: 120500, notes: "my secret" });
+    expect(text).toMatch(/^[A-Za-z0-9+/=]+$/);
+    expect(atob(text)).not.toContain("secret");
+    expect(await unlock(key, "x/shoppe", text)).toEqual({ coffers: 120500, notes: "my secret" });
+    await expect(unlock(newKey(), "x/shoppe", text)).rejects.toThrow();
+    await expect(unlock(key, "x/ledger", text)).rejects.toThrow();
+  });
+});
+
+describe("two people's changes", () => {
+  const had = shoppe({ notes: "old", wages: { basic: 10, skilled: 20, expert: 30 } }), people = [helper("Ann"), helper("Bob")], base = doc(had, people);
+  it("both stay when they changed different things", () => {
+    const mine = doc({ ...had, notes: "mine", changedAt: 5 }, people), theirs = doc({ ...had, coffers: 900, coffersAt: 9, rent: 5000, changedAt: 9 }, [...people, helper("Cat", { notes: "Ann's alt" })]);
+    const both = mergeDocs(base, mine, theirs);
+    expect(both.about).toMatchObject({ notes: "mine", rent: 5000 });
+    expect(both.coffers.coffers).toBe(900);
+    expect(Object.keys(both.staff)).toEqual(["ann", "bob", "cat"]);
+    expect(sameDoc(both, mergeDocs(base, theirs, mine))).toBe(true); // it doesn't matter who's first
+  });
+  it("the same thing changed twice: the later one stays, and a reading is as new as it was read", () => {
+    const early = doc({ ...had, notes: "early", stock: [{ item: "Iron", have: 5, buy: 1, sell: null, use: null, min: 0, max: 0 }], stockAt: 50, changedAt: 5 }), late = doc({ ...had, notes: "late", stock: [], stockAt: 20, changedAt: 9 });
+    for (const m of [mergeDocs(base, early, late), mergeDocs(base, late, early)]) { expect(m.about.notes).toBe("late"); expect(m.stock.stockAt).toBe(50); }
+  });
+  it("one pirate's note and their pay can come from two people; somebody taken off stays off", () => {
+    const mine = doc(had, [helper("Ann", { notes: "an alt" }), helper("Bob")]), theirs = doc(had, [helper("Ann", { jobs: [{ shoppe: "a", pay: { basic: 12, skilled: null, expert: null } }] })]);
+    const both = mergeDocs(base, mine, theirs);
+    expect(both.staff.ann).toMatchObject({ notes: "an alt", pay: { basic: 12 } });
+    expect(both.staff.bob).toBeUndefined();
+  });
+  it("the first time two copies meet: what was shared goes first, and nothing filled in is lost to an empty field", () => {
+    const mine = doc(shoppe({ id: "a", notes: "from mine", rent: 1, wages: { basic: 9, skilled: null, expert: null }, coffers: 7, coffersAt: 99 }), [helper("Dan")]), theirs = doc(shoppe({ rent: 2, coffers: 8, coffersAt: 50 }), [helper("Ann")]);
+    const both = mergeDocs(null, mine, theirs);
+    expect(both.about).toMatchObject({ notes: "from mine", rent: 2, wages: { basic: 9 } });
+    expect(both.coffers.coffers).toBe(7);
+    expect(Object.keys(both.staff)).toEqual(["ann", "dan"]);
+  });
+  it("comes back into the app without touching other shoppes", () => {
+    const s = shoppe({ id: "local" }), ann = helper("Ann", { id: "h1", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), bob = helper("Bob", { id: "h2", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), all = { staff: [ann, bob], usual: [] };
+    const old = docOf(s, all, {}, []), next = { ...old, staff: { ann: { ...old.staff.ann, notes: "hers" }, cat: { pirate: "Cat", badge: null, crafts: {} } }, usual: { Iron: { item: "Iron", way: "dock" as const, qty: null, price: 4 } } };
+    const put = putDoc(wire(next), old, s, all);
+    expect(put.staff.map((h) => [h.pirate, h.notes, h.jobs.map((j) => j.shoppe)])).toEqual([["Ann", "hers", ["local", "other"]], ["Cat", undefined, ["local"]], ["Bob", undefined, ["other"]]]);
+    expect(put.shoppe).toMatchObject({ id: "local", role: "owner" });
+    const after = { staff: put.staff, usual: put.usual };
+    expect(sameDoc(docOf(put.shoppe, after, {}, []), next)).toBe(true); // nothing to send back
+    expect(old.usual).toEqual({});
+  });
+  it("only what this trade uses goes along with the prices", () => {
+    expect(Object.keys(docOf(shoppe(), { staff: [], usual: [{ item: "Iron", way: "dock", qty: null, price: 3 }, { item: "Rum spice", way: "dock", qty: null, price: 3 }] }, {}, []).usual)).toEqual(["Iron"]);
+  });
+  it("says what changed, once an hour for the same thing", () => {
+    const after = doc({ ...had, wages: { basic: 11, skilled: 20, expert: 30 }, orders: [{ buyer: "X", item: "Y", qty: 1, last: "", ready: "Ready", escrow: null }], ordersAt: 5 }, [helper("Ann", { levelsAt: 9 }), helper("Cat")]);
+    expect(news(base, after)).toEqual(["read the orders", "added Cat to the staff", "took Bob off the staff", "changed the wages"]);
+    const once = tell([], "Ann", ["changed the wages"], 1000);
+    expect(tell(once, "Ann", ["changed the wages"], 2000)).toEqual([{ at: 2000, who: "Ann", what: "changed the wages" }]);
+    expect(tell(once, "Bob", ["changed the wages"], 2000)).toHaveLength(2);
+  });
+  it("doesn't believe what isn't a shoppe", () => {
+    expect(checkDoc(wire(base))).toEqual(wire(base));
+    expect(checkDoc({ ...wire(base), v: 2 })).toBe("newer");
+    for (const bad of [null, 5, {}, { ...base, about: { ...base.about, trade: "Bank" } }, { ...base, stock: { stock: [{ item: 5 }], stockAt: null } }, { ...base, staff: { ann: { pirate: "Bob", crafts: {} } } }, { ...base, usual: { Iron: { item: "Iron", way: "dock", price: "x", qty: null } } }]) expect(checkDoc(bad as unknown)).toBeNull();
+  });
+});
+
+describe("two people's records", () => {
+  const l = (at: number, poe = 5, text = "Sold 1 units of Iron to X at Y."): Line => ({ at: at * 60_000, poe, text }), book = (...lines: Line[]) => { const b = addLines({ id: "", lines: [], spans: [] } as Ledger, lines).ledger; return { lines: b.lines, spans: b.spans }; };
+  it("are added together, the same line once and a real double twice", () => {
+    const mine = book(l(1), l(2), l(2)), theirs = book(l(2), l(2), l(3)), both = mergeRecords(null, mine, theirs);
+    expect(both.lines.map((x) => x.at / 60_000)).toEqual([1, 2, 2, 3]);
+    expect(both.spans).toEqual([[60_000, 180_000]]);
+    expect(mergeRecords(null, theirs, mine)).toEqual(both);
+  });
+  it("what somebody deleted or took back stays gone, and what the other added stays", () => {
+    const base = book(l(1), l(2));
+    expect(mergeRecords(base, { lines: [], spans: [] }, base).lines).toEqual([]);
+    expect(mergeRecords(base, book(l(1)), book(l(1), l(2), l(3))).lines.map((x) => x.at / 60_000)).toEqual([1, 3]);
+    expect(mergeRecords(base, base, book(l(1)))).toEqual(book(l(1)));
+  });
+});

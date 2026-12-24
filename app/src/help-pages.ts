@@ -15,6 +15,7 @@ export const BUSINESS_HELP: Pages = {
   "Ledger": "shoppe-ledger", "Paste your Building Records": "shoppe-ledger#getting-the-records-in", "Nothing here yet": "shoppe-ledger#getting-the-records-in", "Which shoppe are these from?": "shoppe-ledger#getting-the-records-in",
   "Some records may be missing": "shoppe-ledger#when-something-is-missing", "What are these?": "shoppe-ledger#lines-barnacle-doesnt-know", "Week by week": "shoppe-ledger#the-numbers-at-the-top", "By shoppe": "shoppe-ledger#the-numbers-at-the-top",
   "What earned the most": "shoppe-ledger#how-profit-is-worked-out", "Where it came from": "shoppe-ledger#where-it-came-from-and-where-it-went", "Where it went": "shoppe-ledger#where-it-came-from-and-where-it-went", "Taken out for yourselves": "shoppe-ledger#how-profit-is-worked-out", "Every record": "shoppe-ledger#every-record",
+  "Share this shoppe": "shoppe-sharing", "Join a shoppe": "shoppe-sharing#joining-a-shoppe", "Who runs it": "shoppe-sharing#inviting-a-manager", "Latest changes": "shoppe-sharing#latest-changes", "Stop sharing": "shoppe-sharing#leaving-or-stopping", "Leave this shoppe": "shoppe-sharing#leaving-or-stopping",
   "On your phone": "shoppe-phone", "Link your phone": "shoppe-phone#linking-a-phone", "Your phones": "shoppe-phone#linking-a-phone", "Turn it off": "shoppe-phone#what-goes-online",
   "Even with your PC off": "shoppe-phone#what-you-get", "While Barnacle is open on your PC": "shoppe-phone#what-you-get", "At the market": "shoppe-phone#what-you-get",
 };

@@ -65,6 +65,6 @@ The Ledger tab of a shoppe ends with the lines themselves, the newest first. **D
 
 The rent in the records also sets the day the next rent is due, so your reminders are right.
 
-Everything in the ledger stays on your computer. It isn't sent anywhere, also not with [phone notifications](shoppe-phone.md) or [your pirate page](pirate-page.md).
+Everything in the ledger stays on your computer. It isn't sent anywhere, also not with [phone notifications](shoppe-phone.md) or [your pirate page](pirate-page.md). Only the ledger of a shoppe you [share with its managers](shoppe-sharing.md) goes to them, encrypted.
 
 Back to [shoppes and stalls](shoppes.md).

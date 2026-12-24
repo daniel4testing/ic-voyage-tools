@@ -22,7 +22,7 @@ While Barnacle watches the game, open a pirate on the shoppe's **Staff** page th
 
 ## Notes
 
-Each pirate has a **Notes** field, for whose account it is or anything else. Notes stay on your computer.
+Each pirate has a **Notes** field, for whose account it is or anything else. Notes stay on your computer, unless you [share the shoppe](shoppe-sharing.md) with its managers: then they read them too.
 
 ## Badges
 

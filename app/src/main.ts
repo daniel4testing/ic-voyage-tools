@@ -44,6 +44,7 @@ import { setupBusinessTab } from "./biztab";
 import { PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
 import { setupPhone } from "./phonetab";
+import { setupSharing } from "./biz-share-sync";
 import { setupNew } from "./newtab";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
@@ -1458,6 +1459,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
 setupPhone({ error: noteError });
+setupSharing({ error: noteError });
 const newIn20 = setupNew({ shoppes: () => showShoppes(), closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 

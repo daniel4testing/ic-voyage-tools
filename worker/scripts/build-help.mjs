@@ -51,6 +51,7 @@ export const DESCRIPTIONS = {
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
   "shoppe-recipes": "Production trees for Puzzle Pirates recipes: rum, dyes, paints, cloth, cannon balls and more, down to the raw materials.",
   "shoppe-staff": "Labor in Puzzle Pirates shoppes: staff, badges, basic, skilled and expert, hours a day, and when each pirate has to renew.",
+  "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
@@ -260,6 +261,8 @@ export function buildSite() {
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
   // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
+  // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
+  for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)

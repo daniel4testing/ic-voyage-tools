@@ -145,3 +145,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .bz-pay { display: flex; align-items: end; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 10px; font-size: .88rem; } .bz-pay > span { padding-bottom: 6px; } .bz-pay .bz-field input { width: 74px; }
 .bz-job + .bz-job { border-top: 1px solid var(--rule); } .chip .pay { margin-left: 6px; color: var(--yellow); } .staff-note { max-width: 22ch; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .business-window .hp td:not(.num) { white-space: normal; } .business-window .hp td .small-btn { padding-inline: 8px; } }
+.sh-link { background: #dcdcc3; color: var(--navy); font: 700 1rem/1.5 ui-monospace, Consolas, monospace; border: 2px solid var(--edge, #3a2f0c); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; overflow-wrap: anywhere; user-select: all; }
+.shop-shared { margin: 0 0 4px; font-size: .88rem; color: var(--salt); }
+.shop-shared + .shop-note { margin-top: 6px; }
+.hp > .hint + .bz-row, .hp > .bz-row + .bz-row { margin-top: 10px; }

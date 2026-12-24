@@ -2,18 +2,19 @@
 // Both windows read it; a message tells the other one when something changed.
 import { TRADES, SIZES, newShoppe, type Helper, type Shoppe } from "./biz-types";
 import type { Ledger } from "./biz-ledger";
+import type { Link, Put } from "./biz-share";
 import type { Source } from "./biz-tree";
 
 const NAME = "barnacle-business";
 export interface Usual extends Source { item: string }
-interface Kept { shoppes: Shoppe; staff: Helper; usual: Usual; ledger: Ledger }
+interface Kept { shoppes: Shoppe; staff: Helper; usual: Usual; ledger: Ledger; shared: Link }
 type Store = keyof Kept;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(NAME, 2);
-    // 2 added the ledger
-    r.onupgradeneeded = () => { for (const s of ["shoppes", "staff", "usual", "ledger"]) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: s === "usual" ? "item" : "id" }); };
+    const r = indexedDB.open(NAME, 3);
+    // 2 added the ledger, 3 the shoppes that are shared
+    r.onupgradeneeded = () => { for (const s of ["shoppes", "staff", "usual", "ledger", "shared"]) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: s === "usual" ? "item" : "id" }); };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
@@ -22,7 +23,7 @@ function open(): Promise<IDBDatabase> {
 export const BUSINESS_CHANNEL = "barnacle-business";
 let queue: Promise<void> = Promise.resolve();
 /** All of it is saved, or none of it. One change after the other. */
-function change(stores: Store[], work: (get: (s: Store) => IDBObjectStore) => void): Promise<void> {
+function change(stores: Store[], work: (get: (s: Store) => IDBObjectStore) => void, tell = () => true): Promise<void> {
   const done = queue.then(async () => {
     const db = await open();
     try {
@@ -33,6 +34,7 @@ function change(stores: Store[], work: (get: (s: Store) => IDBObjectStore) => vo
         work((s) => t.objectStore(s));
       });
     } finally { db.close(); }
+    if (!tell()) return;
     const c = new BroadcastChannel(BUSINESS_CHANNEL); c.postMessage(stores.includes("ledger") ? "ledger" : "all"); c.close();
   });
   queue = done.catch(() => undefined);
@@ -49,11 +51,40 @@ export const removeHelper = (id: string) => change(["staff"], (get) => { get("st
 /** A shoppe's records, with what they changed about the shoppe itself. No lines: its records are deleted. */
 export const saveLedger = (l: Ledger, s: Shoppe) => change(["ledger", "shoppes"], (get) => { if (l.lines.length) get("ledger").put(l); else get("ledger").delete(l.id); get("shoppes").put({ ...s, changedAt: Date.now() }); });
 /** Deletes a shoppe, its records, and the jobs there. Staff who work nowhere else stay on the list. */
-export const removeShoppe = (id: string, staff: Helper[]) => change(["shoppes", "staff", "ledger"], (get) => {
+export const removeShoppe = (id: string, staff: Helper[]) => change(["shoppes", "staff", "ledger", "shared"], (get) => {
   get("shoppes").delete(id);
+  get("shared").delete(id);
   get("ledger").delete(id);
   for (const h of staff) if (h.jobs.some((j) => j.shoppe === id)) get("staff").put({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== id) });
 });
+
+/** What this PC knows about each shoppe it shares, by the shoppe's id. */
+export async function loadLinks(): Promise<Map<string, Link>> {
+  const db = await open();
+  try { return new Map(await new Promise<[string, Link][]>((resolve, reject) => { const r = db.transaction("shared").objectStore("shared").getAll(); r.onsuccess = () => resolve((r.result as Link[]).map((l) => [l.id, l])); r.onerror = () => reject(r.error); })); }
+  finally { db.close(); }
+}
+export const saveLink = (l: Link) => change(["shared"], (get) => { get("shared").put(l); });
+export const removeLink = (id: string) => change(["shared"], (get) => { get("shared").delete(id); });
+/** Reads a shoppe with everything around it and saves what `work` makes of it, with nothing in between: a change made
+ *  meanwhile in a window can't get lost. */
+export async function within(id: string, work: (now: { shoppe: Shoppe | null; staff: Helper[]; usual: Usual[]; ledger: Ledger | undefined; link: Link | undefined }) => { put?: Put; ledger?: Ledger; link?: Link }): Promise<void> {
+  let failed: unknown = null, touched = false;
+  const all: Store[] = ["shoppes", "staff", "usual", "ledger", "shared"];
+  await change(all, (get) => {
+    const got: IDBRequest[] = [get("shoppes").get(id), get("staff").getAll(), get("usual").getAll(), get("ledger").get(id), get("shared").get(id)];
+    let left = got.length;
+    for (const r of got) r.onsuccess = () => {
+      if (--left) return;
+      try {
+        const [shoppe, staff, usual, ledger, link] = got.map((x) => x.result), out = work({ shoppe: shoppe ? newShoppe(shoppe) : null, staff, usual, ledger, link });
+        if (out.put) { get("shoppes").put(out.put.shoppe); for (const h of out.put.staff) get("staff").put({ ...h, changedAt: Date.now() }); for (const u of out.put.usual) get("usual").put(u); for (const k of out.put.forget) get("usual").delete(k); touched = true; }
+        if (out.ledger) { if (out.ledger.lines.length) get("ledger").put(out.ledger); else get("ledger").delete(id); touched = true; }
+        if (out.link) { get("shared").put(out.link); touched = true; }
+      } catch (e) { failed = e; got[0].transaction!.abort(); }
+    };
+  }, () => touched).catch((e) => { throw failed ?? e; });
+}
 
 export interface Everything { shoppes: Shoppe[]; staff: Helper[]; usual: Usual[] }
 export async function loadAll(): Promise<Everything> {

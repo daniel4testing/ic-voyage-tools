@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
-import { seedShoppes } from "./shoppe-world";
+import { seedSharing, seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
@@ -256,6 +256,14 @@ test("shoppe-recipes", async ({ page }) => {
   await page.reload();
   await page.click(".bz-nav [data-page=recipes]");
   await until(page, "shoppe-recipes", ".tree", 900);
+});
+test("shoppe-sharing", async ({ page }) => {
+  await shoppes(page, { signedIn: true });
+  await page.evaluate(seedSharing);
+  await page.reload();
+  await page.locator(".shop", { hasText: "Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.locator(".bz-tabs").getByRole("button", { name: "Sharing" }).click();
+  await until(page, "shoppe-sharing", ".hw .two", 900);
 });
 test("shoppe-phone", async ({ page }) => {
   await shoppes(page, { signedIn: true });

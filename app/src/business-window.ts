@@ -14,6 +14,7 @@ import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
 import { reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
+import { askSync } from "./biz-share-sync";
 import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
 import { ITEMS } from "./biz-tree";
@@ -186,7 +187,11 @@ function who() {
   if (next !== state.ocean) { state.ocean = next; state.shoppe = null; state.form = null; }
 }
 window.addEventListener("storage", (e) => { if (e.key === BUSINESS_WHO) { who(); render(); } });
+// While it's in front, a shared shoppe is looked at every minute: the main window does it
+const lookShared = () => { if (!document.hidden && [...state.links.values()].some((l) => !l.ended)) askSync(); };
+setInterval(lookShared, 60_000);
+window.addEventListener("focus", lookShared);
 // Days pass while the window is open
 setInterval(() => { if (!state.form) render(); }, 10 * 60_000);
 who();
-void reload().catch((e) => say(`Couldn't open your shoppes (${String(e)}).`)).then(render);
+void reload().catch((e) => say(`Couldn't open your shoppes (${String(e)}).`)).then(render).then(lookShared);

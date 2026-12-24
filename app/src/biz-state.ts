@@ -1,7 +1,8 @@
 // What the Barnacle for Business window is showing, and how its pages save.
-import { forgetUsual, loadAll, loadLedgers, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
+import { forgetUsual, loadAll, loadLedgers, loadLinks, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
 import type { Choices, Ledger } from "./biz-ledger";
 import type { Helper, Shoppe } from "./biz-types";
+import type { Link } from "./biz-share";
 import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
 import { load, save } from "./util";
@@ -9,7 +10,7 @@ import { freshTaxes, taxesOf } from "./biz-tax";
 import { makersOf, shoppeCosts, type Context } from "./biz-tree";
 import { keepPay, paidAt } from "./biz-labor";
 
-export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "ledger";
+export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "ledger" | "sharing";
 export const state = {
   me: "", ocean: "emerald",
   page: "shoppes" as "shoppes" | "recipes" | "staff" | "ledger" | "phone",
@@ -17,6 +18,8 @@ export const state = {
   /** A form that's open. The page isn't drawn again under it when something else changes. */
   form: null as string | null,
   all: { shoppes: [], staff: [], usual: [] } as Everything,
+  /** The shoppes that are shared, by their id. */
+  links: new Map<string, Link>(),
   /** Every shoppe's records, once a page of the ledger asked for them. */
   ledgers: null as Map<string, Ledger> | null,
 };
@@ -30,7 +33,7 @@ export const wire = (d: typeof draw, t: typeof tell) => { draw = d; tell = t; };
 export const render = () => draw();
 export const say: typeof tell = (t, u) => tell(t, u);
 export const open = (form: string | null) => { state.form = form; draw(); };
-export async function reload() { state.all = await loadAll(); }
+export async function reload() { [state.all, state.links] = await Promise.all([loadAll(), loadLinks()]); }
 export async function store(v: { shoppes?: Shoppe[]; staff?: Helper[]; usual?: Usual[] }) {
   try { await saveAll(v); await reload(); } catch (e) { say(`That couldn't be saved (${String(e)}).`); }
   if (!state.form) draw(); // never under a form that's being filled in

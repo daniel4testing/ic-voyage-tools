@@ -84,7 +84,7 @@ test("a shoppe shows what it sells, a change made in the shoppe comes in, and th
   await open(page);
   await page.goto("/business.html");
   await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 2); r.onsuccess = () => ok(r.result); }), line = (item: string, have: number, sell: number | null) => ({ item, have, sell, buy: null, use: null, min: 0, max: 0 });
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 3); r.onsuccess = () => ok(r.result); }), line = (item: string, have: number, sell: number | null) => ({ item, have, sell, buy: null, use: null, min: 0, max: 0 });
     db.transaction("shoppes", "readwrite").objectStore("shoppes").put({ id: "1", ocean: "emerald", name: "Test Still", trade: "Distillery", size: "shoppe", island: "Admiral Island", role: "owner", owner: "", managers: [], notes: "", wages: {}, throughput: null, rent: null, rentDue: null, coffers: 777_777, orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, stockAt: Date.now(), stock: [line("Swill", 500, 3), line("Grog", 0, 9), line("Sugar cane", 90, null)] });
     await new Promise((ok) => setTimeout(ok, 300));
   });

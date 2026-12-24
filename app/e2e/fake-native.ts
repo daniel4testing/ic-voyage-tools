@@ -121,6 +121,7 @@ export async function fakeNative(page: Page, world: World) {
                 case "/delete": P.splice(P.indexOf(mine), 1); keep(); return reply(200, { ok: true });
               }
             }
+            if (a.path.startsWith("/api/shoppes")) return (window as any).__shoppesApi ? (window as any).__shoppesApi({ ...a, body }) : reply(200, { account: "x", shoppes: [] }); // 2.0: shared shoppes (shoppe-sharing.spec.ts)
             if (a.path.startsWith("/api/phone")) { // 2.0: shoppe notifications on a phone
               if (!a.token) return reply(401, { error: "Sign in" });
               const F = JSON.parse(sessionStorage.getItem("__phone") ?? '{"on":false,"phones":[],"saved":null,"told":[]}'), done = (status: number, data: unknown) => { sessionStorage.setItem("__phone", JSON.stringify(F)); return reply(status, data); };

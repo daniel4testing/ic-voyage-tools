@@ -15,6 +15,7 @@ import { shoppeStaff, wagesCard } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
+import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
 import { startCard } from "./biz-start";
 import { suggest } from "./suggest";
@@ -23,7 +24,7 @@ import { goods, room, saying, talk, thing } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
 
-const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["ledger", "Ledger", "book"]];
+const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
 let trade = "";
 export const go = (id: string | null, tab: Tab = "overview") => { state.page = "shoppes"; state.shoppe = id; state.tab = tab; state.form = null; render(); scrollTo(0, 0); };
 /** Asks the window to read what's on the clipboard (business-window.ts). */
@@ -39,16 +40,17 @@ export function listPage(): Node[] {
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
-      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")))), ...startCard()]),
-      ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : [])];
+      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", openJoin, "join"))), ...startCard()]),
+      ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : state.form === "shoppe:join" ? [joinCard()] : [])];
   }
   const kinds = [...new Set(all.map((s) => s.trade))].sort();
   if (trade && !kinds.includes(trade as Trade)) trade = "";
   const type = pick("Type", [["", "Every type"], ...kinds.map((t): [string, string] => [t, t])], trade);
   type.addEventListener("change", () => { trade = type.value; render(); });
-  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
+  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(kinds.length > 1 ? [type] : []), small("Join a shoppe", openJoin, "join"), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
   if (state.form === "shoppe:new") out.push(details(null));
   else if (state.form === "shoppe:mine") out.push(mineCard());
+  else if (state.form === "shoppe:join") out.push(joinCard());
   else { const said = saying(due, null, state.ocean), many = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size; out.push(talk(said.mood, said.words, quiet(many ? `${many} of ${all.length} ${all.length === 1 ? "needs" : "need"} you.` : "Nothing urgent anywhere."))); }
   if (!state.form) out.push(...startCard());
   out.push(el("div", { className: "shops" }, ...all.filter((s) => !trade || s.trade === trade).map((s) => {
@@ -57,7 +59,7 @@ export function listPage(): Node[] {
     return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
       el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet("All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : [])),
-      ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
+      ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;
 }
@@ -72,7 +74,7 @@ const kindOf = (s: Shoppe) => (isStall(s) ? "stall" : "shoppe");
 /** The same, where a slip is easy: it asks for a second click. */
 function deleteLink(s: Shoppe, words = "Delete"): HTMLButtonElement {
   let sure = false;
-  const b = link(words, () => { if (sure) { erase(s); return; } sure = true; b.textContent = "Click again to delete it"; }, `delete:${s.id}`);
+  const b = link(words, () => { if (state.links.has(s.id) && !state.links.get(s.id)!.ended) { go(s.id, "sharing"); say(`${s.name} is shared, so it isn't deleted yet. ${state.links.get(s.id)!.owner ? "Stop sharing it" : "Leave it"} here first.`); return; } if (sure) { erase(s); return; } sure = true; b.textContent = "Click again to delete it"; }, `delete:${s.id}`);
   b.setAttribute("aria-label", `${words === "Delete" ? "Delete" : words}${words === "Delete" ? ` ${s.name}` : ""}`);
   b.addEventListener("click", () => { if (sure) b.setAttribute("aria-label", `Click again to delete ${s.name}`); });
   b.addEventListener("blur", () => { sure = false; b.textContent = words; });
@@ -89,7 +91,7 @@ export function shoppePage(s: Shoppe): Node[] {
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
     head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : [])), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
-  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, ledger: ledgerTab }[state.tab];
+  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, ledger: ledgerTab, sharing: sharingTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
 }
 

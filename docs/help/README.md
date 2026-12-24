@@ -35,6 +35,7 @@ Short guides for pillages, sea monster hunts and shoppes with Barnacle. No techn
 - [The ledger: what your shoppes earn](shoppe-ledger.md)
 - [Recipes and the production tree](shoppe-recipes.md)
 - [Staff, badges and labor](shoppe-staff.md)
+- [Sharing a shoppe with its managers](shoppe-sharing.md)
 - [Notifications on your phone](shoppe-phone.md)
 
 **Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).

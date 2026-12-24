@@ -309,7 +309,7 @@ struct ListsResponse {
 }
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
-/// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0) and
+/// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0) and
 /// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
@@ -323,6 +323,8 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || path == "/api/handoff"
         || path == "/api/phone" // shoppe notifications on a phone (2.0)
         || (path.starts_with("/api/phone/") && safe(&path))
+        || path == "/api/shoppes" // shoppes run together with other people (2.0)
+        || (path.starts_with("/api/shoppes/") && safe(&path))
         || path == "/api/pages" // pirate pages (2.0)
         || (path.starts_with("/api/pages/") && safe(&path))
         || (path.starts_with("/api/handoff/") && safe(&path));
