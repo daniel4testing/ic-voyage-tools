@@ -14,6 +14,7 @@ import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
 import { mineCard, openMine } from "./biz-mine";
+import { startCard } from "./biz-start";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
 import { goods, room, saying, talk, thing } from "./biz-art";
@@ -34,7 +35,7 @@ export function listPage(): Node[] {
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
-      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new"))))]),
+      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")))), ...startCard()]),
       ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : [])];
   }
   const kinds = [...new Set(all.map((s) => s.trade))].sort();
@@ -45,6 +46,7 @@ export function listPage(): Node[] {
   if (state.form === "shoppe:new") out.push(details(null));
   else if (state.form === "shoppe:mine") out.push(mineCard());
   else { const said = saying(due, null, state.ocean), many = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size; out.push(talk(said.mood, said.words, quiet(many ? `${many} of ${all.length} ${all.length === 1 ? "needs" : "need"} you.` : "Nothing urgent anywhere."))); }
+  if (!state.form) out.push(...startCard());
   out.push(el("div", { className: "shops" }, ...all.filter((s) => !trade || s.trade === trade).map((s) => {
     const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : "");
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same

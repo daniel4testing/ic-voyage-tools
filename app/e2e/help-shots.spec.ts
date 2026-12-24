@@ -3,6 +3,9 @@
 // Each picture is the app's window at 380 px wide (or one card of it), the size the help pages show.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { seedRuns } from "./history-seed";
+import { TAXES } from "./business-seed";
+import { seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
@@ -210,4 +213,66 @@ test("discord-dms-settings", async ({ page }) => {
   await page.evaluate(() => document.querySelector("h2.group-title[data-icon=bottle]")?.scrollIntoView({ block: "start" }));
   await page.waitForTimeout(400);
   await shot(page, "discord-dms-settings");
+});
+
+// ---- the windows of 2.0: 900 px wide, as wide as the help page can show with the words still readable ----
+async function wide(page: Page, path: string, settings: Record<string, string>, more: World = {}) {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await fakeNative(page, { ...more, settings });
+  await page.goto(path);
+}
+async function shoppes(page: Page, more: World = {}) {
+  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, ...more });
+  await page.evaluate(seedShoppes);
+  await page.reload();
+  await expect(page.locator(".shop")).toHaveCount(3);
+}
+/** From the top of the window down to `last`. */
+async function until(page: Page, name: string, last: string, most = 760) {
+  await page.waitForTimeout(500);
+  const box = await page.locator(last).first().boundingBox();
+  await page.setViewportSize({ width: 900, height: Math.round(Math.min(most, box!.y + box!.height + 16)) });
+  await page.waitForTimeout(200);
+  await shot(page, name);
+}
+test("shoppes", async ({ page }) => { await shoppes(page); await until(page, "shoppes", ".shops", 655); });
+for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
+  await shoppes(page);
+  await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.click(`[data-k="tab:${tab}"]`);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector(".bz-tabs")!.scrollIntoView());
+  await page.waitForTimeout(300);
+  await shot(page, name);
+});
+test("shoppe-recipes", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(() => localStorage.setItem("ivt_business_recipes", JSON.stringify({ item: "Purple paint", qty: 60, chosen: {} })));
+  await page.reload();
+  await page.click(".bz-nav [data-page=recipes]");
+  await until(page, "shoppe-recipes", ".tree", 900);
+});
+test("shoppe-phone", async ({ page }) => {
+  await shoppes(page, { signedIn: true });
+  await page.click(".bz-nav [data-page=phone]");
+  await page.getByRole("button", { name: "Switch it on" }).click();
+  await page.getByRole("button", { name: "Link a phone" }).click();
+  await until(page, "shoppe-phone", ".hw .two", 800);
+});
+test("full-history", async ({ page }) => {
+  await wide(page, "/history.html", { ivt_history_window: "pengybr@emerald" });
+  await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
+  await page.reload();
+  await expect(page.locator("#list tr").nth(3)).toBeVisible();
+  await until(page, "full-history", "#stats", 900);
+});
+test("my-page", async ({ page }) => {
+  await wide(page, "/mypage.html", { ivt_page_window: "pengybr@emerald" }, { signedIn: true });
+  await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
+  await page.reload();
+  await page.getByRole("button", { name: "Make my page" }).click();
+  await page.evaluate((said) => new BroadcastChannel("barnacle-page").postMessage({ said, who: "pengybr@emerald", at: "21:14:09" }), await page.locator(".phrase").textContent());
+  await page.getByRole("button", { name: "Set up my page" }).click();
+  await expect(page.locator(".preview")).toContainText("Last 30 days");
+  await until(page, "my-page", ".pw", 900);
 });

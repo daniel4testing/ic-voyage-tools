@@ -24,3 +24,5 @@
 .pw-one ol { margin: 0 0 12px; padding-left: 1.3rem; } .pw-one ol li { margin: 4px 0; }
 .shops .shown { margin: 4px 0 14px 26px; }
 @media (max-width: 900px) { .pw { grid-template-columns: minmax(0, 1fr); } }
+
+.page-window .shops { display: block; } /* .shops is also the grid of shoppes in Barnacle for Business */

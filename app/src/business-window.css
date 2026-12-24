@@ -10,7 +10,8 @@ body.watching #keeper .bn-pupil { animation: bn-search 2.4s ease-in-out infinite
 @keyframes bn-search { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(1.6px); } }
 .bz-head h1 { margin: 0; font-size: 1.35rem; color: var(--parchment); }
 .bz-head h1 small { color: var(--yellow); font: inherit; }
-.bz-head select, .bz-head button { width: auto; }
+.bz-head select, .bz-head button:not(.qhelp) { width: auto; }
+.bz-head .qhelp { margin: 0; background: var(--deck-2); }
 #watch { margin-left: auto; }
 .bz-head button.secondary { background: var(--deck-2); }
 #watch-text { background: var(--deck-2); color: var(--parchment); border-radius: 12px; padding: 4px 12px; }

@@ -12,6 +12,7 @@ import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
 import { reload, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
+import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
 import { ITEMS } from "./biz-tree";
 import { face, light } from "./biz-art";
@@ -19,7 +20,9 @@ import type { Mood } from "./biz-sayings";
 import { barneyMayMove } from "./barney-react";
 import type { Shoppe } from "./biz-types";
 import { watcher } from "./biz-watch";
+import { BUSINESS_HELP } from "./help-pages";
 import { button } from "./history-look";
+import { helpBeside, qhelp, windowFoot } from "./window-help";
 import { ISLANDS } from "./islands";
 import { $, el } from "./util";
 
@@ -154,6 +157,10 @@ $("watch").addEventListener("click", () => { if (watch.on()) watch.stop(); else 
 
 // ---------- Start ----------
 
+// A shoppe's own page and a recipe have a name for a heading
+helpBeside($("page"), BUSINESS_HELP, (h) => (!h.closest(".hero") ? null : state.page === "recipes" ? "shoppe-recipes" : "shoppes#inside-a-shoppe"));
+$("watch").after(qhelp("shoppe-orders#watching-the-game", "watching the game"));
+windowFoot($("foot"), { page: "shoppes", shoppes: true, again: { words: "Getting started", go: startAgain } });
 $("keeper").replaceChildren(face("calm"));
 /** "Animate Barney" is set in the main window. */
 const still = () => document.body.classList.toggle("barney-still", !barneyMayMove());

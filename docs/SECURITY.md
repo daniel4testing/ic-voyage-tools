@@ -236,6 +236,8 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/biz-labor.ts` | How a pirate's hours of labor are shared between their jobs, and shoppes with more labor than they can use (2.0) |
 | `src/biz-show.ts` | What a pirate page says about a shoppe (2.0): the fields in My page, and the switch in the shoppe |
 | `src/biz-phone-page.ts`, `src/phone-data.ts`, `src/phonetab.ts` | Notifications on your phone (2.0): the Phone page, exactly what leaves the PC for it, and sending it from the main window |
+| `src/biz-start.ts` | The **Getting started** list in Barnacle for Business (2.0) |
+| `src/window-help.ts`, `src/help-pages.ts`, `src/newtab.ts` | The **?** beside each heading in the 2.0 windows, their first-time cards, and Barney's coffee there. Those windows can't open your browser: they ask the main window, which only opens a help page by its name or the coffee page |
 | `src/biz-mine.ts` | **Add my shoppes** (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page |
 | `src/biz-tax.ts` | The game's sales tax (2.0): reads the values from the ocean's public Tax Rates page and works out the tax on an order |
 | `src/biz-levels.ts` | Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page |

@@ -119,6 +119,17 @@
         <ul id="away-list" class="away-list"></ul>
         <div class="row"><button id="away-ok" class="secondary">Got it</button><span class="quiet small">Tells stay in your chat log too.</span></div>
       </section>
+      <!-- 2.0: what's new, once, for people who update (newtab.ts). Never a pop-up. -->
+      <section id="new20" class="coffee-card new20" hidden>
+        <div class="head-q"><h1>New in 2.0</h1><button class="qhelp" data-help="roadmap" aria-label="Help: what's new in 2.0" title="How does this work?"></button></div>
+        <div id="new20-barney"></div>
+        <ul>
+          <li><div><b>Barnacle for Business</b> <button class="qhelp" data-help="shoppes" aria-label="Help: Barnacle for Business" title="How does this work?"></button><span>Rent, orders, staff and costs of your shoppes and stalls.</span></div><button id="new20-shoppes" class="secondary small-btn" type="button">Open</button></li>
+          <li><div><b>Full history</b> <button class="qhelp" data-help="history" aria-label="Help: the full history" title="How does this work?"></button><span>Every run, your PoE, routes and Kraken's blood.</span></div><button class="secondary small-btn" type="button" data-full-history="pillage">Open</button></li>
+          <li><div><b>Your page on the web</b> <button class="qhelp" data-help="pirate-page" aria-label="Help: your pirate page" title="How does this work?"></button><span>Your best pillages, if you want to show them.</span></div><button class="secondary small-btn" type="button" data-my-page>Open</button></li>
+        </ul>
+        <p class="btn-row"><button id="new20-close" class="primary small-btn" type="button">Got it</button></p>
+      </section>
       <section id="checklist" class="panel checklist" hidden>
         <div class="head-q"><h1 data-icon="scroll">Getting started</h1><button class="qhelp" data-help="setup#getting-started-list" aria-label="Help: getting started" title="How does this work?"></button></div>
         <ol id="checklist-items"></ol>
@@ -175,7 +186,7 @@
         <button id="view-now" class="on">This pillage</button><button id="view-history">History</button>
       </div>
       <section id="history" hidden>
-        <div class="head-q history-head"><h2 data-icon="scroll">This week</h2><button class="qhelp" data-help="pillage#after-the-pillage" aria-label="Help: history" title="How does this work?"></button></div>
+        <div class="head-q history-head"><h2 data-icon="scroll">This week</h2><button class="qhelp" data-help="history" aria-label="Help: history" title="How does this work?"></button></div>
         <div id="history-stats" class="stats"></div>
         <p id="history-best" class="summary"></p>
         <button id="history-full" class="primary" data-full-history="pillage">Open full history</button>

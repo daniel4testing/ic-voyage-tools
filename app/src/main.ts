@@ -25,7 +25,7 @@ import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
-import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
+import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { help } from "./links";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
@@ -43,6 +43,7 @@ import { setupBusinessTab } from "./biztab";
 import { PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
 import { setupPhone } from "./phonetab";
+import { setupNew } from "./newtab";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -169,8 +170,8 @@ const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
 // Barney's coffee notes (coffee.ts): declared early, because the warnings list can be drawn during start-up
-let coffee = coffeeState(load<unknown>("ivt_coffee", null), Date.now());
-save("ivt_coffee", coffee);
+let coffee = coffeeState(load<unknown>(COFFEE_KEY, null), Date.now());
+save(COFFEE_KEY, coffee);
 let coffeeShownKey = "";
 let coffeeReady = false; // set at the end of start-up: renderAlerts can run before everything it reads exists
 let paid: Record<string, number> = {};
@@ -1456,6 +1457,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
 setupPhone({ error: noteError });
+const newIn20 = setupNew({ shoppes: () => showShoppes(), closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -1744,7 +1746,8 @@ function renderCoffee() {
   const card = document.getElementById("coffee-card");
   if (!card || !coffeeReady) return;
   const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
-  const show = coffeeDue(coffee, Date.now()) && !busy;
+  newIn20.busy(busy);
+  const show = coffeeDue(coffee, Date.now()) && !busy && $("new20").hidden;
   if (show) {
     const note = coffeeNote(coffee);
     const key = `${coffee.shown}:${note.key}`;
@@ -1758,12 +1761,13 @@ function renderCoffee() {
   card.hidden = !show;
   $<HTMLInputElement>("coffee-notes").checked = !coffee.off;
 }
-function setCoffee(next: typeof coffee) { coffee = next; save("ivt_coffee", coffee); coffeeShownKey = ""; renderCoffee(); }
+function setCoffee(next: typeof coffee) { coffee = next; save(COFFEE_KEY, coffee); coffeeShownKey = ""; renderCoffee(); }
 $("coffee-later").addEventListener("click", () => setCoffee(coffeeLater(coffee, Date.now())));
 $("coffee-buy").addEventListener("click", () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); });
 $("support-btn").addEventListener("click", () => void openUrl(COFFEE_URL));
 $("coffee-notes").addEventListener("change", (e) => setCoffee({ ...coffee, off: !(e.target as HTMLInputElement).checked }));
 setInterval(renderCoffee, 60_000);
+window.addEventListener("storage", (e) => { if (e.key === COFFEE_KEY) { coffee = coffeeState(load<unknown>(COFFEE_KEY, null), Date.now()); coffeeShownKey = ""; renderCoffee(); } }); // answered in another window
 
 /** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
 function closeAlerts(which: (a: Alert) => boolean) {
@@ -4483,7 +4487,8 @@ function renderGuide() {
           el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
           el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
-        el("p", { textContent: "The tabs fill in as you play. The help pages explain each one." }),
+        el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
+        el("p", { textContent: "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." }),
         el("div", { className: "choices" }, helpLink("README", "Open the help pages")));
       break;
   }

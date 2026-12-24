@@ -9,6 +9,10 @@ import { NOTHING, shownFields } from "./biz-show";
 import type { Shoppe } from "./biz-types";
 import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
+import { talk } from "./biz-art";
+import { SAYINGS } from "./biz-sayings";
+import { PAGE_HELP } from "./help-pages";
+import { helpBeside, newHere, windowFoot } from "./window-help";
 import { $, el } from "./util";
 
 const PICS = import.meta.glob<string>("../../worker/help-site/img/pirate/*", { eager: true, query: "?url", import: "default" });
@@ -180,7 +184,12 @@ function drawEditor() {
     if (!sure) { sure = true; remove.textContent = "Press again to delete the page and give up its address"; return; }
     void pagesApi("POST", "/delete", { ocean: ocean(), pirate: pirate() }).then((r) => { if (r.status !== 200) return say(r.data.error ?? "That didn't work."); clearTimeout(timer); keep(who!, null); void start(); });
   });
-  show(el("div", { className: "pw" }, el("div", { className: "stack" },
+  const first = newHere("ivt_seen_page", talk("cheer", SAYINGS.myPage), [
+    ["Tick what shows,", "and drag it into the order you like. Everything else stays on your PC."],
+    ["Pick a picture, a color and a motto.", "The preview shows the page as other people see it."],
+    ["Switch it on when you like it.", "Then share its address. Switched off, what it showed is deleted from the server."],
+  ], () => {});
+  show(el("div", { className: "pw" }, el("div", { className: "stack" }, ...(first ? [first] : []),
     card("", el("div", { className: "pw-on" }, title, on), el("div", { className: "address" }, el("code", { textContent: address() }), copy),
       hint(page!.takenDown ? "This page was taken down for breaking the terms of use. If you think that's wrong, use the contact form on barnacle.here." : "Turn it off and on whenever you like. Off, everything it shows is deleted from the server, and the address stays yours. Anyone who knows the address can see it while it's on; search engines are asked not to list it."), remove),
     card("What shows, in this order", order(), hint("Drag to change the order, or press the up and down keys. Pirates who sailed with you shows other players' names.")),
@@ -288,4 +297,6 @@ window.addEventListener("storage", (e) => {
 });
 // Opened again from the main window, maybe for another pirate
 window.addEventListener("storage", (e) => { if (e.key === PAGE_WHO && e.newValue !== who) void start(); });
+helpBeside(document.querySelector<HTMLElement>("main")!, PAGE_HELP);
+windowFoot($("foot"), { page: "pirate-page" });
 void start().then(() => { document.body.dataset.ready = "1"; });

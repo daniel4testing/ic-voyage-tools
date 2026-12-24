@@ -12,6 +12,7 @@
   <main class="hw">
     <header class="hh"><h1>History<small id="whose"></small></h1><span id="copied" class="quiet small" role="status"></span><button id="copy" class="secondary small-btn">Copy as a table</button></header>
     <div class="top"><div class="seg" id="kinds" role="group" aria-label="Kind of run"><button data-kind="pillage" class="on">Pillages</button><button data-kind="atlantis">Atlantis</button><button data-kind="kraken">Kraken</button></div></div>
+    <div id="new-here"></div>
     <div class="hf">
       <div class="seg" role="group" aria-label="Whose runs"><button data-whose="mine" class="on">My runs</button><button data-whose="jobbing">Jobbing</button><button data-whose="both">Both</button></div>
       <div class="seg" role="group" aria-label="When"><button data-days="7">7 days</button><button data-days="30" class="on">30 days</button><button data-days="">All</button></div>
@@ -27,6 +28,7 @@
       <div class="row"><button id="file-save" class="secondary small-btn">Save to a file</button><button id="file-load" class="secondary small-btn">Load a file</button><input id="file-pick" type="file" accept=".json,application/json" hidden></div>
       <p id="file-status" class="quiet small" role="status"></p>
     </section>
+    <div id="foot"></div>
   </main>
   <div id="undo" class="undo" role="status" hidden></div>
   <script type="module" src="/src/history-window.ts"></script>

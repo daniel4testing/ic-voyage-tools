@@ -7,6 +7,7 @@ export interface World {
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
   showGuide?: boolean;
+  showNew?: boolean; // 2.0: the cards somebody sees the first time
   showTerms?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
@@ -29,6 +30,7 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
+      if (!w.showNew) for (const k of ["ivt_new_20", "ivt_seen_history", "ivt_seen_page", "ivt_seen_business"]) localStorage.setItem(k, "1"); // 2.0's first-time cards
       if (!w.showTerms) localStorage.setItem("ivt_terms_version", "2"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,

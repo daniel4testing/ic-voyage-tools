@@ -87,20 +87,4 @@ Under the battles, **Kraken's blood?** asks about the last battle you won: the c
 
 ## Full history
 
-**Open full history** (in History) opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
-
-- **PoE per pirate** is your own cut after each battle, as the game wrote it. The division is added to your PoE for the pillage.
-- Choose **7 days**, **30 days** or **All**, one route or one ship. The totals, the best battles and the groups by route and ship follow your choice.
-- Click a date to open a pillage: each battle, Kraken's blood, who navigated, notes, the route and who was aboard.
-
-**Your own runs and jobbing.** Whoever divides the booty ran the pillage. Yours are under **My runs**. When someone else divided it, it's under **Jobbing** with their name, and never counts in your totals. If Barnacle didn't see the division, it asks **Who ran this one?** and leaves the run out of the totals until you answer.
-
-**Edit** changes anything that's wrong. The game's own number is kept, and **Put back** brings it back. A run with a changed number is marked **Some numbers edited**, or **Manually edited** when every number was changed. Names, routes, Kraken's blood and notes never add a mark.
-
-**Delete** takes out one run, or several with **Select**. **Undo** shows right after, and **Recently deleted** keeps them for 30 days.
-
-**Another PC.** At the bottom of the window, **Save to a file** puts this pirate's history in your Downloads folder. Copy the file to the other PC and click **Load a file** there. It only adds what's missing. The file has the names of pirates who sailed with you, so keep it to yourself.
-
-**Your pirate page.** **My page on the web** (in History) makes [a page about your pirate](pirate-page.md), with what you choose to show.
-
-**Past runs.** **Add past runs from my chat log** (in History) reads your whole chat log once and adds the pillages and Atlantis runs it finds. Only runs whose booty division is in the log are added, and none is added twice.
+**Open full history** (in History) opens a window with every run Barnacle has saved: your own PoE, routes, best battles and who sailed with you. See [the full history](history.md).

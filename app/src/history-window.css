@@ -92,3 +92,16 @@ button.link { background: none; border: 0; box-shadow: none; padding: 0; min-hei
 .was { display: block; font-size: .75rem; color: var(--salt); margin-top: 2px; white-space: normal; }
 .was button.link { margin-left: 6px; font-size: .75rem; }
 @media (max-width: 960px) { .two, .two.wide, .three { grid-template-columns: 1fr; } .fr { grid-template-columns: 1fr 1fr; } }
+
+/* The first time, and the bottom of the windows (window-help.ts) */
+.hp h1 .qhelp, .hp h2 .qhelp, .hh h1 .qhelp, .bz-title h1 .qhelp { margin-left: 8px; vertical-align: middle; align-self: center; font-size: .8rem; }
+.hp h2 .qhelp { margin-left: 0; }
+.bz-start { list-style: none; margin: 0 0 8px; padding: 0; }
+.bz-start li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule); } .bz-start li:first-child { border-top: 0; }
+.bz-start li > div { flex: 1; min-width: 0; } .bz-start li > button { width: auto; flex: none; }
+.bz-start .qhelp { margin-left: 8px; vertical-align: middle; } .bz-start .tick { width: 1.2em; text-align: center; color: var(--salt); }
+.bz-start .done .tick { color: var(--good); } .bz-start .done b { font-weight: 400; color: var(--salt); }
+.wfoot { display: flex; gap: 8px 22px; flex-wrap: wrap; margin-top: 14px; padding: 14px 2px 0; border-top: 1px solid var(--rule); font-size: .85rem; }
+.wfoot .quiet { margin-left: auto; } #foot.hw { padding-top: 0; }
+#foot .coffee-card { max-width: 620px; margin: 0 auto; } #foot .coffee-card button { width: auto; }
+.new-here ul { margin: 6px 0 12px; padding-left: 1.2rem; } .new-here li { margin: 5px 0; } .new-here button:not(.qhelp) { width: auto; }

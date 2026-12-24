@@ -68,7 +68,7 @@ The picture is read on your PC and isn't kept. A number Barnacle isn't sure of s
 
 ## Hunts in the full history
 
-**Your past Atlantis runs** and **Your past kraken runs**, at the bottom of their tabs, open the full history, with the segments, chests, booty and your PoE for each run. It works like it does [for pillages](pillage.md#full-history). Haunted Seas and Cursed Isles aren't included yet.
+**Your past Atlantis runs** and **Your past kraken runs**, at the bottom of their tabs, open the full history, with the segments, chests, booty and your PoE for each run. See [the full history](history.md). Haunted Seas and Cursed Isles aren't included yet.
 
 ## Kraken hunt
 

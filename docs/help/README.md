@@ -2,7 +2,7 @@
 
 Barnacle was called IC's Voyage Tools before 1.6.0. Same app: your settings and blocklists carry over.
 
-Short guides for running pillages and sea monster hunts with Barnacle. No technical knowledge needed.
+Short guides for pillages, sea monster hunts and shoppes with Barnacle. No technical knowledge needed.
 
 **Getting started**
 
@@ -18,10 +18,23 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [The damage counter](damage.md)
 - [Sea monster hunts (SMH mode)](smh.md): the segment timer and gunner pay
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
-- [Your pirate page](pirate-page.md): a page on the web about your pirate, with what you choose to show
-- [Shoppes and stalls](shoppes.md): rent, orders, staff, costs and recipes, in Barnacle for Business
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
+
+**Your history and your page** (from 2.0)
+
+- [The full history](history.md): every run you've led, your own PoE, routes, ships and Kraken's blood
+- [Your pirate page](pirate-page.md): a page on the web about your pirate, with what you choose to show
+
+**Barnacle for Business** (from 2.0)
+
+- [Shoppes and stalls](shoppes.md): start here
+- [Orders, and watching the game](shoppe-orders.md)
+- [Stock, prices and rent](shoppe-stock.md)
+- [What things cost you to make](shoppe-costs.md)
+- [Recipes and the production tree](shoppe-recipes.md)
+- [Staff, badges and labor](shoppe-staff.md)
+- [Notifications on your phone](shoppe-phone.md)
 
 **Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).
 

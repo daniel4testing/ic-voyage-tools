@@ -1,0 +1,32 @@
+// Which help page the "?" beside each heading opens, in the windows of 2.0 (window-help.ts puts them there). The Worker's
+// tests check that every page and section here is real, and the click-through tests that no heading was left without one.
+export type Pages = Record<string, string>;
+export const BUSINESS_HELP: Pages = {
+  "Your shoppes and stalls, in one place": "shoppes", "All shoppes": "shoppes", "Getting started": "shoppes#your-first-time",
+  "Add a shoppe": "shoppes#adding-a-shoppe", "Add my shoppes": "shoppes#adding-a-shoppe",
+  "Needs you": "shoppes#inside-a-shoppe", "Notes": "shoppes#inside-a-shoppe", "About": "shoppes#inside-a-shoppe", "About this shoppe": "shoppes#inside-a-shoppe",
+  "On your pirate page": "pirate-page#your-shoppes-on-it",
+  "Orders": "shoppe-orders", "To order": "shoppe-orders#reminders-to-order",
+  "Ready": "shoppe-orders#what-the-orders-tab-shows", "Being made": "shoppe-orders#what-the-orders-tab-shows", "Not started": "shoppe-orders#what-the-orders-tab-shows", "Abandoned": "shoppe-orders#what-the-orders-tab-shows",
+  "Restock": "shoppe-stock", "Paste your stock and prices": "shoppe-stock#pasting-prices-and-stock", "To get": "shoppe-stock#what-to-get", "In the hold": "shoppe-stock#in-the-hold",
+  "Costs": "shoppe-costs", "To fill this in": "shoppe-costs#when-something-is-missing", "Missing a price": "shoppe-costs#when-something-is-missing",
+  "Recipes": "shoppe-recipes", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
+  "Staff": "shoppe-staff", "No staff yet": "shoppe-staff", "Add staff": "shoppe-staff#basic-skilled-or-expert", "Everyone": "shoppe-staff#basic-skilled-or-expert", "More labor than it can use": "shoppe-staff#too-much-labor",
+  "On your phone": "shoppe-phone", "Link your phone": "shoppe-phone#linking-a-phone", "Your phones": "shoppe-phone#linking-a-phone", "Turn it off": "shoppe-phone#what-goes-online",
+  "Even with your PC off": "shoppe-phone#what-you-get", "While Barnacle is open on your PC": "shoppe-phone#what-you-get", "At the market": "shoppe-phone#what-you-get",
+};
+export const HISTORY_HELP: Pages = {
+  "History": "history", "New here?": "history#your-first-time", "How the booty grows": "history#the-numbers-at-the-top", "By route": "history#the-numbers-at-the-top", "By ship": "history#the-numbers-at-the-top",
+  "Best battles": "history#the-numbers-at-the-top", "Pirates who sailed with you": "history#the-numbers-at-the-top",
+  "Your Atlantis runs": "history#atlantis-and-kraken-runs", "Ink brought aboard": "history#atlantis-and-kraken-runs", "Who brought what": "history#atlantis-and-kraken-runs", "The booty": "history#atlantis-and-kraken-runs",
+  "Pillages": "history#opening-a-run", "Atlantis runs": "history#opening-a-run", "Kraken runs": "history#opening-a-run", "Recently deleted": "history#changing-and-deleting", "Moving to another PC": "history#moving-to-another-pc",
+};
+export const PAGE_HELP: Pages = {
+  "My page": "pirate-page", "Open the game first": "pirate-page#making-it", "Sign in first": "pirate-page#making-it", "That didn't work": "pirate-page#making-it", "That's you!": "pirate-page#making-it",
+  "New here?": "pirate-page#making-it", "What shows, in this order": "pirate-page#what-it-can-show", "Shoppes on your page": "pirate-page#your-shoppes-on-it", "Picture": "pirate-page#what-it-can-show", "Look": "pirate-page#what-it-can-show",
+};
+/** Headings with a name in them: "Is Test Forge yours?" */
+export const NAMED: [RegExp, string][] = [
+  [/^Is .+ yours\?$/, "shoppe-orders#is-this-shoppe-yours"], [/^How (do you get|did you get the) /, "shoppe-recipes#the-production-tree"],
+  [/^Is .+ your pirate\?$/, "pirate-page#making-it"], [/^A page for /, "pirate-page#making-it"], [/^Two people say /, "pirate-page#if-somebody-else-says-the-pirate-is-theirs"],
+];

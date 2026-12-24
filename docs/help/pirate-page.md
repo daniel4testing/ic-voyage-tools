@@ -12,6 +12,8 @@ From 2.0 you can have a page on the web about your pirate, at an address like **
 
 The phrase works once. If nothing happens after you say it, check that Barnacle has found your [chat log](chat-log.md).
 
+![Setting up a page, with a preview](img/my-page.png)
+
 ## What it can show
 
 Tick what you want, and drag to change the order:

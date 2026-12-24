@@ -11,6 +11,10 @@ import { rememberRoute, routeFields, savedRoutes } from "./suggest";
 import { shortIsland } from "./islands";
 import { $, el } from "./util";
 import { kept } from "./page-api";
+import { talk } from "./biz-art";
+import { SAYINGS } from "./biz-sayings";
+import { HISTORY_HELP } from "./help-pages";
+import { helpBeside, newHere, windowFoot } from "./window-help";
 import { fileName, historyFile, readHistoryFile } from "./history-file";
 
 const PAGE = 50;
@@ -391,6 +395,21 @@ $<HTMLInputElement>("file-pick").addEventListener("change", async (e) => {
     await reload();
   } catch (err) { say(`Couldn't load it (${String(err)}).`); }
 });
+
+// ---------- Help, and the first time ----------
+
+const NEW = "ivt_seen_history";
+function welcome() {
+  const card = newHere(NEW, talk("calm", SAYINGS.history), [
+    ["Every run is saved by itself.", "Pillages, Atlantis runs and kraken runs, from Barnacle 1.8 on, all kept on this PC."],
+    ["Older pillages can come too.", "In the main window, open Pillage, then History, and click Add past runs from my chat log."],
+    ["Click a date to open a run.", "See each battle, add Kraken's blood, the route and notes, or correct a number."],
+  ], () => {});
+  $("new-here").replaceChildren(...(card ? [card] : []));
+}
+welcome();
+helpBeside(document.querySelector<HTMLElement>("main")!, HISTORY_HELP);
+windowFoot($("foot"), { page: "history", again: { words: "What's this window?", go: () => { localStorage.removeItem(NEW); welcome(); $("new-here").scrollIntoView({ block: "center" }); } } });
 
 channel.onmessage = () => void reload();
 void reload();
