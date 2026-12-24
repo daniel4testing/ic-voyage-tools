@@ -1,11 +1,11 @@
 // Barnacle for Business: the list of shoppes, and each shoppe's own pages.
-import { dueNow, isAbandoned, isReady, shortOf, type Due } from "./biz-due";
+import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./biz-due";
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
-import { RECIPES } from "./biz-tree";
-import { LABORS, SIZES, TRADES, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
-import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
+import { RECIPES, onlyIn } from "./biz-tree";
+import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
+import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two, TAX } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
 import { costs, open, patch, reload, render, say, shoppeById, shoppes, staff, state, store, type Tab } from "./biz-state";
 import { removeShoppe } from "./biz-db";
@@ -68,18 +68,18 @@ export function shoppePage(s: Shoppe): Node[] {
 
 function overview(s: Shoppe): Node[] {
   const now = Date.now(), due = dueNow([s], staff(), now), ready = s.orders.filter(isReady).length, todo = s.orders.filter((o) => !isReady(o) && !isAbandoned(o)).length;
-  const late = s.rentDue !== null && s.rentDue < now - 86_400_000;
+  const late = s.rentDue !== null && s.rentDue < now - 86_400_000, near = s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000, most = limitOf(s.trade, s.size), total = s.throughput ?? most.basic;
   const out: Node[] = [el("div", { className: "hk" },
-    kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? `Rent was due. ${s.size === "shoppe" || s.size === "upgraded" ? "A shoppe closes after 4 weeks" : "A stall closes after 2 weeks"}` : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : "", "hourglass"),
+    kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? "Rent was due" : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : "", "hourglass"),
     kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.stockAt ? `, ${when(s.stockAt)}` : ""}`, "", "chest"),
     kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : "", "bell"), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting", "", "gear"))];
   if (state.form === "shoppe:edit") return [...out, details(s)];
   const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
   out.push(el("div", { className: "two" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
-    ...(s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000 ? [row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])),
+    ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])),
     el("div", { className: "stack" }, notes, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
       line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
-      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", s.throughput ? `${s.throughput} hours, every hour` : quiet("Not set"))))));
+      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set"))))));
   return out;
 }
 
@@ -93,11 +93,17 @@ function details(s: Shoppe | null): HTMLElement {
   const name = text(s?.name ?? "", "Name"), kind = pick("Type", TRADES.map((t): [string, string] => [t, t]), s?.trade ?? "Apothecary"), size = pick("Size", Object.entries(SIZES).map(([k, v]): [string, string] => [k, v.name]), s?.size ?? "shoppe");
   const island = text(s?.island ?? "", "Island"), role = pick("You are the", [["owner", "Owner"], ["manager", "Manager"]], s?.role ?? "owner"), owner = text(s?.owner ?? "", "Owner", 30), managers = text(s?.managers.join(", ") ?? "", "Managers", 200);
   const rent = number(s?.rent ?? null, "Weekly rent"), due = date(s?.rentDue ?? null, "Rent due on"), through = number(s?.throughput ?? null, "Most labor an hour");
+  const usually = () => { through.placeholder = String(limitOf(kind.value as Trade, size.value as Size).basic || ""); };
+  for (const x of [kind, size]) x.addEventListener("change", usually);
+  usually();
   const wages = LABORS.map((l) => ({ l, input: number(s?.wages[l] ?? null, `${l} labor, an hour`) }));
+  // Changed the size: the old size's labor isn't its own any more
+  size.addEventListener("change", () => { if (s?.throughput && s.throughput === limitOf(s.trade, s.size).basic) through.value = ""; });
   const save = () => {
     const n = name.value.trim();
     if (!n) return "Give it a name.";
     if (shoppes().some((x) => x.id !== s?.id && x.name.toLowerCase() === n.toLowerCase() && x.trade === kind.value)) return `You already have ${n}.`;
+    if (kind.value === "Estate agent" && isStall({ size: size.value as Size })) return "An estate agent can't be a stall.";
     const nums = [rent, through, ...wages.map((w) => w.input)].map(numberOf);
     if (nums.some((x) => x === undefined)) return "Use whole numbers for the rent and the labor.";
     const people = managers.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean), most = SIZES[size.value as Size].managers;
@@ -173,12 +179,13 @@ function restock(s: Shoppe): Node[] {
     const needs = s.needs.filter((n) => n.item === x.item);
     return el("tr", {}, el("td", {}, thing(x.item)), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ""));
   }))));
-  else if (s.stock.length) out.push(card("To get", hint("Nothing is under its minimum. Minimums come from the prices page in the game, so set them there and paste it again.")));
+  else if (s.stock.length) out.push(card("To get", hint("Nothing is down to its minimum. Minimums come from the prices page in the game, so set them there and paste it again.")));
   if (s.stock.length) {
     const list = every ? s.stock : s.stock.filter((l) => l.have || l.min);
     const b = small(every ? "Only what's in the hold" : `Show all ${s.stock.length}`, () => { every = !every; render(); }, "every");
     const p = (v: number | null) => (v === null ? quiet("–") : poe(v));
-    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost"), list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.have < l.min ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"))))));
+    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost"), list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.min && l.have <= l.min ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"))))),
+      hint("At the minimum, the game stops selling a thing on the dock, but orders can still use it up. At the maximum it stops buying, but you can still deliver more. Use/cost is what an order is charged for it."));
   }
   return out;
 }
@@ -192,9 +199,9 @@ function costPage(s: Shoppe): Node[] {
   if (!wages || !s.stock.length) out.push(card("To fill this in", ...(wages ? [] : [line("What you pay for an hour of labor", small("Set wages", () => { state.tab = "overview"; open("shoppe:edit"); }))]), ...(s.stock.length ? [] : [line("Your material prices, from the prices page in the game", small("Paste prices", () => clip.paste()))])));
   const done = list.filter((c) => !c.missing.length), rest = list.filter((c) => c.missing.length);
   const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
-  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", "#Cost each", "#You sell at", "#Profit each", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item)), td(price(c.materials), "num"), td(price(c.labor), "num"), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
+  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", "#Cost each", "#You sell at", "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
     td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
-    hint("Materials count at your Use/cost price, or at what you pay for them when that's off. Tax isn't counted.")));
+    hint(TAX), hint(`Materials count at what you pay for them, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
   if (rest.length) out.push(card("Missing a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
   return out;
 }

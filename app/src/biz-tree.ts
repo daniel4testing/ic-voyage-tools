@@ -5,6 +5,10 @@ import { LABORS, type PerLabor, type Shoppe, type Trade } from "./biz-types";
 export interface Recipe { item: string; trade: Trade; /** How many one order gives. */ makes: number; materials: [string, number][]; hours: PerLabor<number> }
 export const RECIPES = new Map<string, Recipe>(Object.entries(RECIPE_ROWS).flatMap(([trade, rows]) => rows.map(([item, makes, m, basic, skilled, expert]) =>
   [item, { item, trade: trade as Trade, makes, materials: Object.entries(m), hours: { basic, skilled, expert } }] as [string, Recipe])));
+/** Paints that can only be ordered in one month of the year (1 is January). They can be sold all year. */
+const MONTHLY: Record<string, number> = { "Banana paint": 5, "Periwinkle paint": 6, "Plum paint": 7, "Sea green paint": 8, "Chocolate paint": 9 };
+/** The name of the only month it can be ordered in, and whether that's now. */
+export const onlyIn = (item: string, now = new Date()) => (MONTHLY[item] ? { month: new Date(2026, MONTHLY[item] - 1, 1).toLocaleString("en-US", { month: "long" }), now: now.getMonth() + 1 === MONTHLY[item] } : null);
 /** Every material and product Barnacle knows. */
 export const ITEMS = [...new Set([...RECIPES.values()].flatMap((r) => [r.item, ...r.materials.map(([m]) => m)]))].sort();
 
@@ -96,13 +100,14 @@ export function toSend(n: TreeNode): { shoppe: Shoppe; orders: { item: string; q
 }
 
 export interface MadeCost { recipe: Recipe; materials: number; labor: number; each: number; sell: number | null; /** A price or a wage that isn't known yet. */ missing: string[] }
-/** What each thing this shoppe can make costs it, at its own prices and wages. */
+/** What each thing this shoppe can make costs it, before tax: materials at what it pays for them, and its wages. Use/Cost is what
+ *  it charges others for a material in an order, so that only stands in when it doesn't buy the material. */
 export function shoppeCosts(s: Shoppe, usual: Context["usual"] = () => null): MadeCost[] {
   const line = new Map(s.stock.map((l) => [l.item, l]));
   return [...RECIPES.values()].filter((r) => r.trade === s.trade).map((recipe) => {
     const missing: string[] = [];
     const materials = recipe.materials.reduce((sum, [m, n]) => {
-      const own = usual(m), l = line.get(m), price = own?.price ?? (own?.way === "plunder" ? 0 : null) ?? l?.use ?? l?.buy ?? null;
+      const own = usual(m), l = line.get(m), price = own?.price ?? (own?.way === "plunder" ? 0 : null) ?? l?.buy ?? l?.use ?? null;
       if (price === null) missing.push(m);
       return sum + n * (price ?? 0);
     }, 0);

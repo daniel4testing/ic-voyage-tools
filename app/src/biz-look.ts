@@ -13,7 +13,9 @@ export const line = (left: Node | string, right: Node | string = "") => el("div"
 export const two = (a: string, b: string) => el("span", {}, el("b", { textContent: a }), el("small", { className: "isl quiet", textContent: b }));
 export const row = (...c: (Node | string)[]) => el("div", { className: "bz-row" }, ...c);
 export const head = (title: string, small: string, ...right: Node[]) => el("div", { className: "bz-title" }, el("h1", {}, title, ...(small ? [el("small", { textContent: small })] : [])), row(...right));
-export const hint = (t: string) => el("p", { className: "hint", textContent: t });
+export const hint = (t: string, more = "") => el("p", { className: `hint ${more}`.trim(), textContent: t });
+/** Orders for your own shoppe are taxed too, by what goes in, and Barnacle doesn't know the ocean's tax values yet. */
+export const TAX = "The game's sales tax isn't counted: you pay it on every order, also your own, so what's left is less than this. The game's own Manage Prices has a Tax Rates tab with the values.";
 export const levelClass: Record<Level, string> = { bad: "lost", soon: "kb", good: "won", info: "quiet" };
 export const small = (text: string, go: () => void, key = "") => button(text, "secondary small-btn", go, key);
 export const main = (text: string, go: () => void, key = "") => button(text, "primary small-btn", go, key);

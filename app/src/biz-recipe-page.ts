@@ -1,7 +1,7 @@
 // Barnacle for Business: the production tree of one thing, how each part is got, and sending the work to your shoppes.
-import { RECIPES, WAYS, eachCost, makersOf, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
+import { RECIPES, WAYS, eachCost, makersOf, onlyIn, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
 import type { Need, Reminder } from "./biz-types";
-import { card, head, hint, kpi, line, link, main, number, numberOf, poe, price, row, small, text, two, pick } from "./biz-look";
+import { card, head, hint, kpi, line, link, main, number, numberOf, poe, price, row, small, text, two, pick, TAX } from "./biz-look";
 import { headRow, num, quiet, table, td } from "./history-look";
 import { context, render, say, sellPrice, shoppeById, store, usual } from "./biz-state";
 import { forgetUsual } from "./biz-db";
@@ -43,11 +43,14 @@ export function recipePage(): Node[] {
   const needs = recipe.materials.map(([m, n]) => `${num(n)} ${m}`).join(", ");
   const out: Node[] = [el("section", { className: "hero small" }, room(recipe.trade, "card"), el("div", { className: "hero-side" }, head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${needs}`, chooser())))];
   out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : poe(t.cost), t.missing ? "PoE so far. Some prices or wages aren't set" : "PoE in all, before tax", "", "coin"), kpi(t.missing ? `${price(each)}+` : price(each), made > plans.qty ? `each. The orders make ${num(made)}` : "each", "", "scroll"),
-    ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
+    ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each before tax, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
+  const month = onlyIn(plans.item);
+  if (month) out.push(hint(month.now ? `${plans.item} can only be ordered in ${month.month}, so now's the time. It can be sold all year.` : `${plans.item} can only be ordered in ${month.month}. It can be sold all year.`, month.now ? "" : "warn"));
   out.push(card("Production tree", el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
+  out.push(hint(TAX));
   const at = editing ? search(t, editing) : null;
   out.push(el("div", { className: "two" }, at ? ways(at) : howTo(t), send(t)));
-  out.push(hint("Recipes from YPPedia, the game's wiki, under CC BY 2.5. Tax on the orders isn't counted."));
+  out.push(hint("Recipes from YPPedia, the game's wiki, under CC BY 2.5."));
   return out;
 }
 const search = (n: TreeNode, path: string): TreeNode | null => (n.path === path ? n : n.parts.flatMap((p) => p.materials).map((m) => search(m, path)).find(Boolean) ?? null);

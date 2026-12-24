@@ -34,9 +34,9 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   await paste(page, PRICES);
   await expect(page.locator("#undo")).toContainText("Prices and stock for 3 things");
   await button(page, "Costs").click();
-  // 12 iron at 12, 4 wood at 6, 2 h basic and 5 h skilled make 10: (144 + 24 + 120) / 10
-  await expect(cell(page, "Large cannon balls")).toContainText("28.8");
-  await expect(cell(page, "Large cannon balls")).toContainText("+31.2");
+  // 12 iron at 10, 4 wood at 5, 2 h basic and 5 h skilled make 10: (120 + 20 + 120) / 10. What an order is charged (Use/cost) doesn't matter
+  await expect(cell(page, "Large cannon balls")).toContainText("26");
+  await expect(cell(page, "Large cannon balls")).toContainText("+34");
   await button(page, "Restock").click();
   await expect(cell(page, "Under your minimum")).toContainText("600"); // up to the maximum of 1,000
   await paste(page, INVENTORY);
@@ -119,6 +119,42 @@ test("staff: badges, labor and never more than three jobs", async ({ page }) => 
   await button(page, "Delete this shoppe").click();
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
   await expect(cell(page, "First Shoppe")).toContainText("badge has dusted"); // the job came back with it
+});
+
+for (const [ocean, jobs, badge] of [["obsidian", "0 of 6", 1], ["cerulean", "0 of 3", 0]] as const) {
+  test(`staff on ${ocean}: ${jobs} jobs, ${badge ? "with" : "without"} badges`, async ({ page }) => {
+    await fakeNative(page, { settings: { ivt_business_window: `pengybr@${ocean}` } });
+    await page.goto("/business.html");
+    await expect(page.locator("body[data-ready]")).toBeAttached();
+    await page.locator(".bz-nav [data-page=staff]").click();
+    await button(page, "Add staff").first().click();
+    await expect(page.getByLabel("Has a labor badge")).toHaveCount(badge);
+    await page.getByLabel("Pirate", { exact: true }).fill("Testmate");
+    await button(page, "Save").click();
+    await expect(cell(page, "Testmate")).toContainText(jobs);
+    await expect(page.locator("th", { hasText: "Badge dusts" })).toHaveCount(badge);
+  });
+}
+
+test("a paint of the month says when it can be ordered, and an estate agent is never a stall", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 2, 10, 12));
+  await business(page);
+  await addShoppe(page, "Test Potions", "Apothecary", WAGES);
+  await expect(page.locator(".hp", { hasText: "About" })).toContainText("10 hours, every hour");
+  await button(page, "Costs").click();
+  await expect(page.locator("#page")).toContainText("Banana paint");
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await page.getByLabel("What to make").fill("Banana paint");
+  await page.getByLabel("What to make").press("Enter");
+  await expect(page.locator("#page")).toContainText("Banana paint can only be ordered in May");
+  await expect(page.locator("#page")).toContainText("sales tax isn't counted");
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await button(page, "Add shoppe").click();
+  await page.getByLabel("Name", { exact: true }).fill("Land Ahoy");
+  await page.getByLabel("Type", { exact: true }).last().selectOption("Estate agent");
+  await page.getByLabel("Size").selectOption("small");
+  await button(page, "Save").click();
+  await expect(page.locator(".bz-form")).toContainText("An estate agent can't be a stall");
 });
 
 test("opening a shoppe updates its staff's levels, once a day", async ({ page }) => {

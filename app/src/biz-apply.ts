@@ -1,7 +1,7 @@
 // Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import type { PageRead } from "./biz-read";
-import { LABORS, PUZZLES, craftOf, newShoppe, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
+import { LABORS, PUZZLES, craftOf, newShoppe, sizeWith, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
@@ -63,7 +63,7 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     if (r.count !== null && r.names.length === r.count) for (const h of here) if (!r.names.includes(h.pirate)) changed.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
     const pays = r.open?.labor;
     if (pays) s.wages = { basic: pays.basic?.wage ?? s.wages.basic, skilled: pays.skilled?.wage ?? s.wages.skilled, expert: pays.expert?.wage ?? s.wages.expert };
-    if (r.throughput !== null) s.throughput = r.throughput;
+    if (r.throughput !== null) { s.throughput = r.throughput; s.size = sizeWith(s.trade, r.throughput) ?? s.size; }
     said.push(`${r.names.length} staff${pays ? `, and what ${r.open!.pirate} can do` : ""}`);
   }
   return { shoppes: [s], staff: changed, said: said.join(". ") };

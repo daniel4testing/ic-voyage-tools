@@ -13,6 +13,9 @@ export const SIZES = {
 } as const;
 export type Size = keyof typeof SIZES;
 
+/** Whether it's a stall in a bazaar: a stall is lost after two weeks without rent, a shoppe after four. */
+export const isStall = (s: Pick<Shoppe, "size">) => s.size !== "shoppe" && s.size !== "upgraded";
+
 export const LABORS = ["basic", "skilled", "expert"] as const;
 export type Labor = (typeof LABORS)[number];
 export type PerLabor<T> = Record<Labor, T>;
@@ -41,7 +44,7 @@ export interface Shoppe {
   notes: string;
   /** What an hour of each labor costs. */
   wages: PerLabor<number | null>;
-  /** The most labor an hour, from the Staff page in the game. */
+  /** The most labor an hour, from the Staff page in the game. Null: what its type and size give (`limitOf`). */
   throughput: number | null;
   rent: number | null;
   /** The day the rent is due next (the start of that day). */
@@ -69,7 +72,27 @@ export type Badge = { dusts: number } | "yes" | null;
 export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; jobs: Job[]; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
 export const craftOf = (h: Helper, t: Trade): Craft => h.crafts?.[t] ?? { level: null, renewBy: null };
 
-export const MOST_JOBS = 3; // 6 on Dark Seas, which Barnacle doesn't cover
+/** The most labor an hour of each kind, by size: small, medium and deluxe stall, shoppe, upgraded. Basic is also the most of all kinds together (YPPedia). */
+const LIMITS: Record<Trade, [string, string, string]> = {
+  "Apothecary": ["3 4 5 10 15", "2 2 2 10 15", "1 1 2 10 15"], "Distillery": ["5 8 10 20 30", "2 4 4 20 30", "1 2 3 20 30"],
+  "Furnisher": ["15 22 30 60 90", "6 9 12 60 90", "2 4 9 60 90"], "Iron monger": ["4 6 8 15 23", "2 3 4 15 23", "1 2 3 15 23"],
+  "Shipyard": ["11 17 23 45 68", "5 7 10 45 68", "2 4 7 45 68"], "Tailor": ["4 6 8 15 23", "2 3 4 15 23", "1 2 3 15 23"],
+  "Weavery": ["4 6 8 15 23", "2 3 4 15 23", "1 2 3 15 23"], "Estate agent": ["0 0 0 45 90", "0 0 0 45 90", "0 0 0 45 90"],
+};
+const BY_SIZE: Size[] = ["small", "medium", "deluxe", "shoppe", "upgraded"];
+export function limitOf(trade: Trade, size: Size): PerLabor<number> {
+  const [basic, skilled, expert] = LIMITS[trade].map((l) => Number(l.split(" ")[BY_SIZE.indexOf(size)]));
+  return { basic, skilled, expert };
+}
+/** The size with this much labor an hour: no two sizes of a trade have the same. */
+export const sizeWith = (trade: Trade, throughput: number) => BY_SIZE.find((z) => limitOf(trade, z).basic === throughput) ?? null;
+
+/** A pirate can have three jobs, and six on the Dark Seas (Obsidian). */
+export const mostJobs = (ocean: string) => (ocean === "obsidian" ? 6 : 3);
+/** Cerulean is played with a subscription: labor needs no badge there. */
+export const hasBadges = (ocean: string) => ocean !== "cerulean";
+/** A pirate who doesn't log in for this long loses all their jobs. */
+export const AWAY_DAYS = 10;
 export const BADGE_DAYS = 30;
 export const LABOR_DAYS = 31;
 

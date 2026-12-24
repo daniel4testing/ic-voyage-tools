@@ -35,11 +35,23 @@ The game copies these for you:
 
 Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
 
-**Restock** then lists what's under the minimum you set in the game, and how much to get to reach your maximum.
+**Restock** then lists what's down to the minimum you set in the game, and how much to get to reach your maximum. At its minimum, a thing isn't sold on the dock any more, but orders can still use it up. At its maximum the shoppe stops buying, but you can still deliver more.
+
+## Rent
+
+The rent is due every week. If you haven't paid it by hand by then, the game takes it from the coffers. If they can't cover it, the shoppe goes dark until it's paid, and orders nobody started are cancelled. After four weeks a shoppe is lost, and after two weeks a stall, with everything in it.
+
+So Barnacle warns you when the coffers it last read don't cover a rent that's due within 3 days. Orders in escrow don't count: that PoE isn't in the coffers yet.
 
 ## Costs
 
-Costs shows what each thing costs you to make there: materials at your own prices, plus the labor at your shoppe's wages. Beside it is your selling price and what's left. Tax on the orders isn't counted yet.
+Costs shows what each thing costs you to make there: materials at what your shoppe pays for them, plus the labor at its wages. Beside it is your selling price and what's left.
+
+- **Materials:** Barnacle uses your **buying** price. **Use/Cost** in the game is something else: what you charge others for a material in an order. It only stands in for things you don't buy.
+- **Wages:** the game keeps paying staff what you offered on the day they took the job. If you change your wages, the ones who were already there cost what they did before.
+- **Sales tax isn't counted yet.** You pay it on every order, also your own ones to sell on the dock, so what's left is less than Barnacle says. **Manage Prices** in the game has a **Tax Rates** tab.
+- **Doubloons aren't counted either.** On the doubloon oceans, some orders cost doubloons to deliver, like most paints: 1 for each order of 12, 2 for black, gold and purple, none for tan. Whoever delivers them pays.
+- **Paints of the month:** banana can only be ordered in May, periwinkle in June, plum in July, sea green in August and chocolate in September. You can sell them all year.
 
 If something is missing, like a wage or the price of a material, it says what to fill in.
 
@@ -49,16 +61,17 @@ Pick something to make, and **Recipes** draws everything that goes into it, down
 
 **Send reminders** puts each order on the list of the shoppe that makes it, with what to restock first. Barnacle only reminds you: you place the orders in the game. When it reads the orders again and finds the new ones, the reminder goes away by itself.
 
-It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
 
 ## Staff
 
-Add the pirates who work for you, with up to three jobs each.
+Add the pirates who work for you, with up to three jobs each (six on Obsidian).
 
 - **Crafting puzzles:** each pirate has a level for each puzzle, because the labor they can do depends on their standing in it. Able and Proficient give basic labor, Distinguished to Master skilled, and Renowned to Ultimate expert. The level counts at every shoppe of that type.
 - **Levels stay up to date:** when you open a shoppe, Barnacle reads the levels of everyone who works there from their public page on the game's website, once a day, one every few seconds. It tells you when somebody's level changed. **Read everyone's levels** does it for all your staff at once.
-- **Badge:** put in the day it dusts, or just tick that they have one.
+- **Badge:** put in the day it dusts, or just tick that they have one. Cerulean has subscriptions instead of badges, so there's none to fill in there.
 - **Renew labor by:** a pirate's labor stops when they haven't done that puzzle for 31 days. Each puzzle has its own day. Tailors, furnishers and estate agents have no puzzle, so there's nothing to renew there.
+- **Logging in:** a pirate who doesn't log in for 10 days loses all their jobs. Barnacle can't see that until it reads the Staff page again.
 
 Barnacle reminds you a few days before either one.
 

@@ -116,3 +116,4 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
   .bz-line { flex-wrap: wrap; } .bz-right { max-width: none; }
 }
 @media (max-width: 1000px) { .hero, .hero.small { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+.hint.warn { color: #f4a492; }

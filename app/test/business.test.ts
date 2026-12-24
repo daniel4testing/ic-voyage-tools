@@ -5,8 +5,8 @@ import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-appl
 import { dueNow, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
 import { addsUp, joinOrders } from "../src/biz-read";
-import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
-import { dayStart, newShoppe, type Helper, type Order, type Shoppe } from "../src/biz-types";
+import { RECIPES, eachCost, onlyIn, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
+import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
 import { INVENTORY, PRICES } from "../e2e/business-seed";
 
 const NOW = new Date(2026, 11, 23, 15).getTime();
@@ -94,10 +94,12 @@ describe("costs", () => {
       expect(tree(r.item, 1, {}, context([])).item).toBe(r.item);
     }
   });
-  it("made here: materials at the shoppe's own prices, and its wages", () => {
+  it("made here: materials at what the shoppe pays, not at what it charges for them, and its wages", () => {
     const s = applyPaste(parsePaste(PRICES)!, shoppe("Forge", "Iron monger"), NOW).shoppes[0];
     const large = shoppeCosts(s).find((c) => c.recipe.item === "Large cannon balls")!;
-    expect(large.each).toBeCloseTo(28.8);
+    expect(large.each).toBeCloseTo(26);
+    const own = { ...s, stock: s.stock.map((l) => (l.item === "Iron" ? { ...l, buy: null } : l)) }; // not bought: only then the Use/cost price
+    expect(shoppeCosts(own).find((c) => c.recipe.item === "Large cannon balls")!.each).toBeCloseTo(28.4);
     expect(large.missing).toEqual([]);
     expect(shoppeCosts(shoppe("Forge", "Iron monger", { wages: { basic: null, skilled: null, expert: null } }))[0].missing.length).toBeGreaterThan(0);
   });
@@ -124,7 +126,15 @@ describe("what needs you", () => {
   const said = (s: Shoppe, staff: Helper[] = []) => dueNow([s], staff, NOW).map((d) => d.text);
   it("rent, close by or late", () => {
     const at = (n: number | null) => said(shoppe("Forge", "Iron monger", { rentDue: n === null ? null : dayStart(NOW, n) }));
-    expect([at(0), at(1), at(3), at(4), at(-1), at(null)]).toEqual([["Rent due today"], ["Rent due tomorrow"], ["Rent due in 3 days"], [], ["Rent was due yesterday"], []]);
+    expect([at(0), at(1), at(3), at(4), at(-1), at(null)]).toEqual([["Rent due today"], ["Rent due tomorrow"], ["Rent due in 3 days"], [], ["Rent was due yesterday: check it was paid"], []]);
+  });
+  it("the game takes the rent from the coffers, so it says when they're short", () => {
+    const at = (coffers: number, n: number) => said(shoppe("Forge", "Iron monger", { rent: 5000, coffers, rentDue: dayStart(NOW, n) }));
+    expect([at(3800, 3), at(5000, 3), at(3800, -2)]).toEqual([["Rent due in 3 days, coffers 1,200 short"], ["Rent due in 3 days"], ["Rent was due 2 days ago, coffers 1,200 short"]]);
+  });
+  it("no badges on Cerulean, which has subscriptions", () => {
+    const s = shoppe("Forge", "Iron monger", { ocean: "cerulean" });
+    expect(said(s, [mate({ ocean: "cerulean", badge: { dusts: dayStart(NOW, -1) }, jobs: [job(s)] })])).toEqual([]);
   });
   it("badges and labor of who works there, and nobody else's", () => {
     const s = shoppe("Forge", "Iron monger");
@@ -134,10 +144,27 @@ describe("what needs you", () => {
     expect(said(s, [mate({ badge: "yes", jobs: [job(s)] })])).toEqual([]);
     expect(said(s, [mate({ badge: { dusts: dayStart(NOW, -1) } })])).toEqual([]);
   });
+  it("what's down to its minimum isn't sold on the dock any more, so it's short too", () => {
+    const l = { item: "Fine rum", have: 100, buy: null, sell: 90, use: null, min: 100, max: 400 };
+    expect(shortOf(shoppe("Still", "Distillery", { stock: [l] }))).toEqual([{ item: "Fine rum", have: 100, get: 300, why: "Down to your minimum of 100, so the game stopped selling it" }]);
+    expect(shortOf(shoppe("Still", "Distillery", { stock: [{ ...l, have: 101 }, { ...l, have: 0, min: 0 }, { ...l, max: 100 }] }))).toEqual([]);
+  });
   it("what to restock, up to the maximum", () => {
     const s = applyPaste(parsePaste(PRICES)!, shoppe("Forge", "Iron monger"), NOW).shoppes[0];
     expect(shortOf(s)).toEqual([expect.objectContaining({ item: "Iron", have: 400, get: 600 })]);
   });
+});
+
+it("labor an hour by type and size, and the size from the labor", () => {
+  expect(limitOf("Iron monger", "deluxe")).toEqual({ basic: 8, skilled: 4, expert: 3 });
+  for (const t of TRADES) for (const z of Object.keys(SIZES) as Size[]) if (limitOf(t, z).basic) expect(sizeWith(t, limitOf(t, z).basic), `${t} ${z}`).toBe(z);
+  expect(sizeWith("Iron monger", 7)).toBeNull();
+});
+
+it("some paints can only be ordered in their month", () => {
+  expect(onlyIn("Plum paint", new Date(2027, 6, 1))).toEqual({ month: "July", now: true });
+  expect([onlyIn("Plum paint", new Date(2027, 7, 1))!.now, onlyIn("Red paint")]).toEqual([false, null]);
+  for (const [name, r] of RECIPES) if (onlyIn(name)) expect(r.trade).toBe("Apothecary");
 });
 
 it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {
