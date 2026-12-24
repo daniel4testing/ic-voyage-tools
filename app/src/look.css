@@ -66,6 +66,9 @@ header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
   border: 2px solid var(--edge); border-bottom: 0; border-radius: 9px 9px 0 0; margin-bottom: 0; padding: 0.3rem 0.1rem; }
 .tabs button[aria-selected="true"] { background: var(--brass); color: var(--navy); border-bottom-color: var(--edge); }
 .tabs .badge { font-family: Tahoma, sans-serif; }
+/* A tab being dragged to a new place (taborder.ts) */
+.tabs button { touch-action: none; }
+.tabs button.dragging { position: relative; z-index: 1; cursor: grabbing; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 
 /* Cards and panels: gold frame with a dark edge */
 .panel, .score-panel, .ship-card, .cmp-col, .cards li, .hunt-clock, dl.status, .modal-box, .rules, .skillpick {
@@ -439,9 +442,15 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* beta.8: the pillage tab's bottom. Hand-off buttons share one even row; "Start a new pillage" wipes data,
    so it sits apart below a divider, in red, and always asks first. */
 #tab-pillage .handoff-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+#battles-more { width: 100%; margin: 0 0 0.3rem; }
 #tab-pillage .handoff-links .small-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 0.3rem; }
 .new-pillage-row { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f4b5a; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .new-pillage-row .hint { margin: 0; font-size: 0.8rem; }
+/* 1.7: the end-of-pillage thank-you, one quiet line */
+.thanks-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.85rem; }
+.thanks-row .check { color: var(--salt); }
+#thanks-status { margin: 0.2rem 0 0; }
+#thanks-status:empty { display: none; }
 .secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
 .secondary.small-btn.danger:hover { background: #4a2a26 !important; color: #ffd0c4 !important; }
 
@@ -707,6 +716,13 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 .greedy-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; margin-top: 0.4rem; }
 .greedy-actions button { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #greedy-post-status { margin: 0.35rem 0 0; min-height: 1em; }
+/* A list too long for one chat line: every line with its own Copy button. */
+.greedy-lines { margin-top: 0.4rem; font-size: 0.85rem; }
+.greedy-lines-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin: 0; font-weight: 700; }
+.greedy-lines ol { list-style: none; margin: 0.2rem 0 0; padding: 0; }
+.greedy-lines li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--line, #2b4a5a); }
+.greedy-lines li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.greedy-lines li button { flex: none; margin: 0; min-width: 4.8rem; }
 
 /* 1.6.0: shared lists' fair-use line and the report box */
 .fair-use .link { padding: 0; font-size: inherit; }
@@ -714,7 +730,9 @@ body.barney-still .bn-doze .zz { animation: none; opacity: 0.6; }
 .report-box textarea { width: 100%; box-sizing: border-box; color: var(--parchment); background: var(--harbor); border: 1px solid var(--rule); border-radius: 4px; padding: 0.3rem 0.45rem; font: inherit; resize: vertical; }
 
 /* 1.6.0: short hand-off code */
-.handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; color: var(--gold); user-select: all; }
+.handoff-short { margin: 0.4rem 0; font: 700 1.35rem/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: 0.08em; user-select: all; }
+.panel .handoff-short { color: var(--gold); }
+.panel #handoff-give-problem { color: var(--parchment); }
 
 /* 1.6.0: Barney's coffee notes (coffee.ts), at the bottom of the Warnings tab. A card like the others, never a
    pop-up. Each face plays one short move when its note appears (2 s at most); "Animate Barney" off keeps it still. */
@@ -813,3 +831,11 @@ body.barney-still .coffee-card .coffee-face * { animation: none !important; }
 @keyframes bn-war-shot { 0%, 58% { opacity: 0; transform: translate(0, 0); } 60% { opacity: 1; transform: translate(0, 0); } 80% { opacity: 1; transform: translate(40px, -12px); } 81%, 100% { opacity: 0; } }
 @keyframes bn-war-flinch { 0%, 58%, 72%, 100% { transform: scaleY(1); } 62% { transform: scaleY(.55); } }
 body.barney-still .blockade-card .bk-art * { animation: none !important; }
+
+/* Crew: Block with Plank right under it, same width so they line up */
+.crew-actions { display: inline-flex; flex-direction: column; align-items: stretch; gap: 0.25rem; min-width: 4.6rem; }
+.crew .plank-note { display: block; font-size: 0.75rem; font-weight: 400; color: #f4a492; }
+@media (max-width: 330px) {
+  .crew-actions { min-width: 0; }
+  .crew-actions .secondary.small-btn { padding-inline: 0.35rem; }
+}

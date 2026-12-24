@@ -7,4 +7,6 @@ export interface DbStatement {
 }
 export interface Db {
   prepare(sql: string): DbStatement;
+  /** Runs them all in one request, and all or nothing: if one fails, none are kept. */
+  batch(statements: DbStatement[]): Promise<unknown>;
 }

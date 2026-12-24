@@ -20,6 +20,8 @@ When a pirate on one of your blocklists **applies for a job** or **comes aboard*
 **My list** is your own, kept only on your PC. It works without signing in.
 
 - **Add a pirate** (Warnings tab), **Block** next to someone on the [Crew tab](crew.md), or **Edit reason** / **Remove** on a warning. **Undo** brings back a removed pirate.
+- **Block** on the Crew tab adds them in one click, with a standard reason. **Add a pirate** lets you write your own.
+- **Add and plank**, beside Add, puts them on the list and types `/plank Name` into the game. It asks for a second click first, and only works on the ocean you're playing on.
 - **Manage lists** shows every pirate on a list, with Edit and Remove.
 - **Days** (optional) makes an entry temporary: give a number from 1 to 365. The warning says "Temporary, until …", and the pirate drops off the list by themselves when it ends. Leave Days empty to keep them until you remove them. Editing a reason keeps the end date.
 
@@ -37,7 +39,7 @@ In **Manage lists**, choose **Share this list** (you need to be [signed in](sign
 
 Lists and their members always show **pirate names**, never Discord names. A list made before 1.5.1 says "shared with you" until its owner opens 1.5.1 with the game running.
 
-**Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form.
+**Join a list**, paste the invitation link, and **Join**. You're warned about its pirates too, and warnings say which list they're on. Untick a list to stop using it for a while, or **Leave** it in Manage lists. If the owner lets you edit, you can add pirates to it: pick the list in the Add form. The pirate name on an invitation is what the sender's app says, and Barnacle can't check it, so only join if you trust whoever sent you the link.
 
 ### Using lists fairly
 

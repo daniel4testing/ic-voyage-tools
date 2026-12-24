@@ -3,7 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barnacle: security and file guide · Barnacle help</title>
+<title>Barnacle: security and file guide · Puzzle Pirates</title>
+<meta name="description" content="What Barnacle can and can't do on your PC and in Puzzle Pirates, what data goes where, and how to check it.">
+<link rel="canonical" href="https://barnacle.here/security">
+<link rel="icon" type="image/png" href="/img/barnacle-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Barnacle">
+<meta property="og:title" content="Barnacle: security and file guide · Puzzle Pirates">
+<meta property="og:description" content="What Barnacle can and can't do on your PC and in Puzzle Pirates, what data goes where, and how to check it.">
+<meta property="og:url" content="https://barnacle.here/security">
+<meta property="og:image" content="https://barnacle.here/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Barnacle: voyage tools for Puzzle Pirates">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/help.css">
 </head>
 <body>
@@ -16,12 +29,12 @@
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel &lt;damage score&gt;</code>. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
-<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
+<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
 <li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
-<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in and the Discord DMs you turn on, plus this repository&#39;s GitHub releases to check for updates. It also shows ship pictures loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki. The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
+<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in and the Discord DMs you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
@@ -80,7 +93,7 @@
 </tr>
 <tr>
 <td>Your Discord sign-in</td>
-<td>A signed token in the app&#39;s local storage on your PC (lasts 30 days), or a browser cookie for the contact form or admin page (12 hours)</td>
+<td>A signed token in the app&#39;s local storage on your PC (lasts 30 days, or until you use <strong>Sign out everywhere</strong>), or a browser cookie for the contact form or admin page (12 hours)</td>
 <td>Only you. It can&#39;t be used to read your Discord account; it only proves to the Worker who you are.</td>
 </tr>
 <tr>
@@ -106,15 +119,18 @@
 </tbody></table>
 </div>
 <p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data, or anything about your PC.</p>
-<p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.ts`). This is re-checked every 15 minutes, so removing someone from the channel locks them out of the app and web page soon after.</p>
+<p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.</p>
 <p><strong>Who can sign in:</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). From 1.6.0 there&#39;s no flag channel check any more; shared lists check membership on every request (<code>getAppUser</code>, tested in <code>worker/test/lists.test.ts</code>).</p>
+<p><strong>Sign out everywhere</strong> (from 1.7, Settings › Account): the Worker notes when you pressed it (<code>sign_outs</code>, <code>0012_sign_outs.sql</code>: your Discord ID and the time, deleted after 30 days) and refuses every sign-in made before that, on any PC and on the web pages. A PC signed out this way keeps the copies of joined lists it already had. Plain <strong>Sign out</strong> only forgets the sign-in on that PC.</p>
+<p><strong>Speed limits</strong> (from 1.7, <code>worker/src/gate.ts</code>): each account can send about 20 batches of Discord DMs and 120 other requests a minute; past that the Worker answers &quot;wait a minute&quot;. Cloudflare counts them in memory, and nothing is stored.</p>
+<p><strong>Pirate names on shared lists aren&#39;t checked.</strong> Each person&#39;s app says which pirate they play, and the Worker has no way to confirm it. So the invitation page and the app say &quot;someone who says they&#39;re …&quot;. Trust the person who sent you the link, not the name.</p>
 <h2 id="moderation-160">Moderation (1.6.0)</h2>
 <ul>
 <li><strong>Terms of use.</strong> The app asks for them on first run and again when they change (<code>TERMS_VERSION</code> in <code>app/src/main.ts</code>); it types nothing into the game before they&#39;re accepted.</li>
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
-<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, and post the rules button in the Barnacle server&#39;s #rules. Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
 <h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
@@ -130,12 +146,12 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only. It reads the path the app passes, and the app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
 <td>Reads the last part of the same chat log when the app starts or you switch pirates</td>
-<td>Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
+<td>The same files only as <code>read_log</code>. Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
 </tr>
 <tr>
 <td><code>find_client_logs</code></td>
@@ -165,12 +181,12 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, or <code>/vessel</code> with up to 120 plain characters. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
+<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
 </tr>
 <tr>
-<td><code>dock_to_client</code></td>
-<td>Moves the app&#39;s own window beside the followed pirate&#39;s game window, and says whether there was room</td>
-<td>Moves only its own window</td>
+<td><code>dock_to_client</code>, <code>undock</code></td>
+<td>Moves the app&#39;s own window beside the followed pirate&#39;s game window, and says whether there was room. From 1.7 it also keeps the window just above the game (instead of on top of everything) and minimises and reopens it with the game; <code>undock</code> puts &quot;always on top&quot; back</td>
+<td>Moves, minimises and reopens only its own window. Of the game, it reads only where its window is and whether it&#39;s minimised; of other programs, only whether their windows are in front of the game.</td>
 </tr>
 <tr>
 <td><code>open_enemy_window</code>, <code>close_enemy_window</code></td>
@@ -184,8 +200,8 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit</td>
-<td>Only <code>https://</code> addresses whose path is <code>/api/lists</code> or starts with <code>/api/lists/</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; sends your app sign-in token.</td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes and <strong>Sign out everywhere</strong></td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -195,7 +211,12 @@
 <tr>
 <td><code>discord_notify</code></td>
 <td>Sends a batch of chat lines you chose to forward, to the Worker&#39;s <code>/api/notify</code>, which DMs them to you</td>
-<td>Only an <code>https://…/api/notify</code> address, at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
+<td>Only our own server&#39;s <code>/api/notify</code> (fixed in the native code from 1.7), at most 12,000 characters at a time. Only called if you turned forwarding on and agreed, and only while you&#39;re idle or in a puzzle, as you set. The Worker only ever DMs the signed-in person, and never stores or logs the lines.</td>
+</tr>
+<tr>
+<td><code>set_discord_activity</code></td>
+<td>Shows Barnacle on your Discord profile (from 1.7, <code>src/discord.rs</code>), through the pipe the Discord app opens on your PC (<code>\\.\pipe\discord-ipc-0</code> to <code>9</code>)</td>
+<td>The window can only choose two lines of up to 128 characters, a start time, the date and hour, and whether Barney is the usual one or the blockade one; the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship or crew name. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
 </tr>
 <tr>
 <td><code>find_chat_log</code></td>
@@ -215,7 +236,7 @@
 </tbody></table>
 </div>
 <p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell, process or clipboard-reading access.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all; it may only load images from YPPedia (<code>yppedia.puzzlepirates.com</code>) for the ship pictures. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -265,10 +286,10 @@
 </ul>
 <h2 id="honest-limits-and-risks">Honest limits and risks</h2>
 <ul>
-<li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days.</li>
+<li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days. If you think someone has it, use <strong>Settings › Account › Sign out everywhere</strong> (from 1.7).</li>
 <li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
-<li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed.</li>
-<li><strong>Server secrets</strong> (the Discord bot token, the sign-in signing key and the admin key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
+<li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed. If another program comes to the front while it&#39;s typing, it stops, so nothing is typed there. Posts are looked for in your chat log before the app says &quot;Posted&quot;.</li>
+<li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
 <li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
 </ul>
 <h2 id="file-by-file">File by file</h2>
@@ -294,7 +315,7 @@
 </tr>
 <tr>
 <td><code>.github/workflows/build-app.yml</code></td>
-<td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes</td>
+<td>The GitHub Actions recipe: first runs every test (Worker, app, click-through), and only if they pass builds the Windows installer. It checks the Worker address and signing key are set, points updates at this repository, installs packages, runs the tests, builds, signs the update, and publishes a release with its <code>latest.json</code> and your release notes. The ready-made steps it uses are pinned to exact commits, so changed code can&#39;t slip in</td>
 </tr>
 <tr>
 <td><code>docs/SECURITY.md</code></td>
@@ -355,6 +376,10 @@
 <td>Deletes the old flag blocklist and its history (1.6.0): its pirates were copied into the flag&#39;s shared list first</td>
 </tr>
 <tr>
+<td><code>migrations/0012_sign_outs.sql</code></td>
+<td>When each account last used <strong>Sign out everywhere</strong> (1.7)</td>
+</tr>
+<tr>
 <td><code>src/db.ts</code></td>
 <td>The parts of the database the Worker uses, so the tests run the same code on SQLite</td>
 </tr>
@@ -380,7 +405,11 @@
 </tr>
 <tr>
 <td><code>src/discord.ts</code></td>
-<td>Checks that Discord commands really come from Discord (Ed25519 signatures), and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+<td>Checks that Discord commands really come from Discord (Ed25519 signatures) and were sent in the last 5 minutes, and formats replies so they never ping anyone and can&#39;t inject formatting</td>
+</tr>
+<tr>
+<td><code>src/gate.ts</code></td>
+<td><strong>Sign out everywhere</strong> and the speed limits (from 1.7)</td>
 </tr>
 <tr>
 <td><code>src/rules.ts</code></td>
@@ -392,7 +421,7 @@
 </tr>
 <tr>
 <td><code>src/auth.ts</code></td>
-<td>Discord sign-in for the web page, the app, the contact form and the admin page (<code>identify</code>, plus <code>guilds.join</code> once when the app asks to join the Barnacle server), bans at sign-in, and the 15-minute access re-check</td>
+<td>Discord sign-in for the web page, the app, the contact form and the admin page (<code>identify</code>, plus <code>guilds.join</code> once when the app asks to join the Barnacle server), and bans at sign-in</td>
 </tr>
 <tr>
 <td><code>src/session.ts</code></td>
@@ -474,7 +503,7 @@
 </tr>
 <tr>
 <td><code>src/handoff.ts</code></td>
-<td>Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made, pay rules and the Crew tab&#39;s list (names, crew or jobber, aboard/left/planked, time aboard, ship; 1.6.5), compressed into a code players send each other. Signed in, the app swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Not signed in, no network: the code is only what you copy and paste. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
+<td>Pillage hand-off codes: the pillage (battles, greedies, crew status), payments made, pay rules and the Crew tab&#39;s list (names, crew or jobber, aboard/left/planked, time aboard, ship; 1.6.5), compressed into a code players send each other. The app always swaps it for a short code (BRN-XXXX-XXXX) through the Worker (<code>/api/handoff</code>); the code taken back from the Worker is checked exactly like a pasted one. Making one needs a sign-in; not signed in, nothing is uploaded. Long codes from older versions can still be pasted. Pasted codes are strictly checked (pirate names, numbers, sizes) and refused if anything&#39;s wrong.</td>
 </tr>
 <tr>
 <td><code>src/forward.ts</code></td>
@@ -495,6 +524,10 @@
 <tr>
 <td><code>src/pillage.ts</code></td>
 <td>Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary</td>
+</tr>
+<tr>
+<td><code>src/thanks.ts</code></td>
+<td>The end-of-pillage thank-you line (1.7), and when it&#39;s posted: once, only by the pirate who divided the booty</td>
 </tr>
 <tr>
 <td><code>src/damage.ts</code></td>
@@ -534,7 +567,7 @@
 </tr>
 <tr>
 <td><code>src/ships.ts</code></td>
-<td>Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), the address of each ship&#39;s YPPedia picture, and the fallback ship drawings</td>
+<td>Ship data from YPPedia (cannon size, pillage max, ram and rock damage, crew, mass, volume), each ship&#39;s picture (stored in <code>src/ship-pics/</code>), and the simple drawing shown when no ship is picked</td>
 </tr>
 <tr>
 <td><code>src/sound.ts</code></td>
@@ -566,7 +599,7 @@
 </tr>
 <tr>
 <td><code>src-tauri/tauri.conf.json</code></td>
-<td>App name, version, window settings (always on top, size), content security policy, installer settings (per-user install), and the updater&#39;s public key and update address</td>
+<td>App name, version, window settings (always on top unless docked, size), content security policy, installer settings (per-user install), and the updater&#39;s public key and update address</td>
 </tr>
 <tr>
 <td><code>src-tauri/capabilities/default.json</code></td>
@@ -579,6 +612,14 @@
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
 <td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/logpath.rs</code></td>
+<td>Which files the app may open: only the game&#39;s logs, only on this PC (1.7)</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/discord.rs</code></td>
+<td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>

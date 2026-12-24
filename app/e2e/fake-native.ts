@@ -94,11 +94,14 @@ export async function fakeNative(page: Page, world: World) {
             const reply = (status: number, data?: unknown, etag: string | null = null) => ({ status, body: data === undefined ? "" : JSON.stringify(data), etag });
             if (g.__banned) return reply(403, { error: "banned" }); // 1.6.0: an account banned under the terms
             if (a.path.startsWith("/api/handoff")) { // 1.6.0: short hand-off codes
+              if (g.__handoffDown === "offline") throw "error sending request"; // tests: no internet
+              if (g.__handoffDown === "expired") return reply(401, { error: "Sign in with Discord to get a short code." });
               const H: Record<string, string> = (g.__handoffs ??= {});
               if (a.method === "POST") { if (!a.token) return reply(401, { error: "Sign in" }); H["K7Q2M9XD"] = body.code; return reply(200, { ok: true, id: "BRN-K7Q2-M9XD" }); }
               const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
               return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
             }
+            if (a.path === "/api/signout-everywhere") return g.__signoutDown ? reply(500, { error: "Something went wrong." }) : reply(200, { ok: true });
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
             const [, , id, what] = parts;
             const meta = (l: FakeList) => ({ id: l.id, name: l.name, owner: l.owner, role: l.role, showReasons: l.showReasons, entries: l.entries.length, members: l.members.length, version: l.version, ...(l.role === "owner" ? { invite: l.invite } : {}) });

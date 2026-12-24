@@ -31,12 +31,19 @@ test("block a pirate from the crew panel, then edit and remove from the warning"
   await append(page, P, "[19:02:05] Sicksf has come aboard.\n");
   await page.click("[data-tab=crew]");
   await page.locator("#crew-rows tr", { hasText: "Sicksf" }).getByRole("button", { name: "Block" }).click();
-  await expect(page.locator("#bf-pirate")).toHaveValue("Sicksf");
-  await page.click("#bf-save");
-  await expect(page.locator("#bf-error")).toContainText("reason");
+  // 1.7: straight onto My list with a standard reason, no form
+  await expect(page.locator("#block-form")).toBeHidden();
+  await expect(page.locator("#toast")).toContainText("Sicksf is on My list.");
+  await expect(page.locator("#crew-rows tr.listed")).toContainText("On the blocklist: Blocked from the Crew tab");
+  // Undo takes them off again; Edit reason opens the form for a better one
+  await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#crew-rows tr.listed")).toHaveCount(0);
+  await page.locator("#crew-rows tr", { hasText: "Sicksf" }).getByRole("button", { name: "Block" }).click();
+  await page.locator("#toast").getByRole("button", { name: "Edit reason" }).click();
+  await expect(page.locator("#bf-plank")).toBeHidden();
   await page.fill("#bf-reason", "Left mid-pillage");
   await page.click("#bf-save");
-  await expect(page.locator("#toast")).toContainText("Sicksf is on My list.");
+  await expect(page.locator("#toast")).toContainText("Reason updated for Sicksf");
   // My list is on this PC: the change isn't sent anywhere (only the usual read-only sync of shared lists,
   // and, from 1.5.1, which pirate we play)
   expect((await calls(page, "lists_api")).filter((c: any) => c.method !== "GET" && c.path !== "/api/lists/me")).toHaveLength(0);
@@ -66,7 +73,7 @@ test("Settings is grouped and shows a status line", async ({ page }) => {
   await fakeNative(page, world);
   await page.goto("/");
   await page.click("[data-tab=settings]");
-  await expect(page.locator(".group-title")).toHaveText(["Game & chat log", "Tabs", "Damage counter", "Warnings", "Discord DMs", "Updates & help", "Account"]);
+  await expect(page.locator(".group-title")).toHaveText(["Game & chat log", "Tabs", "Damage counter", "Warnings", "Discord profile", "Discord DMs", "Updates & help", "Account"]);
   await expect(page.locator("#status-line li").first()).toHaveText("Game: Pengybr");
   await expect(page.locator("#status-line li.bad")).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 // The ship card (Plunderly-style), the ship dropdown and the compact scoreboard.
 // Used by the main window and by the enemy window in the Split layout.
 import { sideView, type DamageAction, type DamageState, type HitKind, type Side } from "./damage";
-import { SHIPS, shipById, shipIconSvg, shipImageUrl, type ShipType } from "./ships";
+import { SHIPS, shipById, shipImageUrl, unknownShipSvg, type ShipType } from "./ships";
 import { el } from "./util";
 
 export interface CardContext {
@@ -21,19 +21,15 @@ const num = (n: number) => n.toLocaleString("en-US");
 const cb = (n: number | null) => (n === null ? "–" : `${n} cb's`);
 
 /**
- * The ship's YPPedia picture, falling back to the simple drawing if it can't load.
+ * The ship's picture from the game, or the simple drawing when no ship is picked.
  * Pictures keep their own size (a sloop's is smaller than a grand frigate's) and are only
  * shrunk to fit the space, never stretched; see the .ship-pic rules in styles.css.
  */
-export function shipPicture(ship: ShipType | null, maxWidth: number, fallbackSize: number): HTMLElement {
+export function shipPicture(ship: ShipType | null, drawingSize: number): HTMLElement {
   // The size class sets how big the big card picture may be, so a sloop always looks smaller than a frigate.
   const wrap = el("span", { className: `ship-pic${ship ? ` size-${ship.sizeClass}` : ""}` });
-  const drawing = () => { wrap.innerHTML = `<span class="ship-icon">${shipIconSvg(ship, fallbackSize)}</span>`; };
-  if (!ship) { drawing(); return wrap; }
-  // Ask YPPedia for at most twice the space (for sharp high-DPI screens); it never enlarges a picture.
-  const img = el("img", { src: shipImageUrl(ship, maxWidth * 2), alt: "", loading: "lazy" });
-  img.addEventListener("error", drawing, { once: true });
-  wrap.append(img);
+  if (ship) wrap.append(el("img", { src: shipImageUrl(ship), alt: "" }));
+  else wrap.innerHTML = `<span class="ship-icon">${unknownShipSvg(drawingSize)}</span>`;
   return wrap;
 }
 
@@ -49,7 +45,7 @@ export function shipPicker(host: HTMLElement, getValue: () => string | null, onP
   const items = SHIPS.map((ship, i) => {
     const li = el("li");
     li.setAttribute("role", "option");
-    li.append(shipPicture(ship, 44, 24), el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${ship.gun} guns` }));
+    li.append(shipPicture(ship, 24), el("span", { textContent: ship.name }), el("span", { className: "sub", textContent: `${ship.gun} guns` }));
     li.addEventListener("click", () => { onPick(ship.id); close(); });
     li.addEventListener("mousemove", () => setActive(i));
     return li;
@@ -81,7 +77,7 @@ export function shipPicker(host: HTMLElement, getValue: () => string | null, onP
     if (id === shown) return;
     shown = id;
     const ship = shipById(id);
-    btn.replaceChildren(shipPicture(ship, 36, 26), el("span", { className: "name", textContent: ship?.name ?? "Pick ship" }), el("span", { className: "caret", textContent: "▾" }));
+    btn.replaceChildren(shipPicture(ship, 26), el("span", { className: "name", textContent: ship?.name ?? "Pick ship" }), el("span", { className: "caret", textContent: "▾" }));
     items.forEach((li, i) => li.setAttribute("aria-selected", String(SHIPS[i].id === ship?.id)));
   };
 }
@@ -162,7 +158,7 @@ export function createCard(host: HTMLElement, side: Side, handlers: CardHandlers
       refreshPicker();
       if (icon.dataset.ship !== (v.ship?.id ?? "")) {
         icon.dataset.ship = v.ship?.id ?? "";
-        icon.replaceChildren(shipPicture(v.ship, 120, 64));
+        icon.replaceChildren(shipPicture(v.ship, 64));
       }
       const name = side === "us" ? c.currentVessel : c.damage.enemyName;
       vessel.classList.toggle("placeholder", !name);
@@ -258,7 +254,7 @@ export function createCompact(host: HTMLElement, handlers: CardHandlers) {
         const id = v.ship?.id ?? "";
         if (col.thumb.dataset.ship !== id) {
           col.thumb.dataset.ship = id;
-          col.thumb.replaceChildren(shipPicture(v.ship, 64, 28));
+          col.thumb.replaceChildren(shipPicture(v.ship, 28));
         }
         const nm = col.side === "us" ? c.currentVessel : c.damage.enemyName;
         col.name.textContent = nm ?? (col.side === "us" ? (c.currentCrew ? `Jobbing: ${c.currentCrew}` : "Not aboard") : "No battle");

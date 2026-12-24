@@ -160,8 +160,10 @@ async function joinBarnacleServer(env: AuthEnv, uid: string, accessToken: string
   }
 }
 
-export function logout(): Response {
-  return redirect("/", [cookie(SESSION_COOKIE, "", { maxAge: 0 })]);
+/** The "Sign out" button on the contact and admin pages. Only from our own pages, so no other site can press it. */
+export function logout(request: Request, back: string): Response {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return new Response("Use the Sign out button on the page.", { status: 403 });
+  return new Response(null, { status: 303, headers: { Location: back, "Set-Cookie": cookie(SESSION_COOKIE, "", { maxAge: 0 }) } });
 }
 
 /** Desktop app, from "Authorization: Bearer <token>". */

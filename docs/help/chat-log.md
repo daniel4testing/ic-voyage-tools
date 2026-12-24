@@ -16,7 +16,7 @@ When it finds it, the setup guide shows **✓ Found**, and it's used straight aw
 
 ## Saved somewhere else? Choose it yourself
 
-If your chat log is in another folder, go to **Settings › Chat log › Choose** and pick the file.
+If your chat log is in another folder, go to **Settings › Chat log › Choose** and pick the file. It has to be on a drive of your PC (like `C:` or `D:`): the app doesn't open addresses that start with `\\`.
 
 ![The chat log setting](img/settings-chat-log.png)
 

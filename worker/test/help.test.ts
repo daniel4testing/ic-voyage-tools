@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index";
 // @ts-expect-error plain JavaScript build script
-import { OUT, anchors, buildSite, siteLink, slug } from "../scripts/build-help.mjs";
+import { DESCRIPTIONS, OUT, anchors, buildSite, siteLink, slug } from "../scripts/build-help.mjs";
 
 const files: Record<string, string | Buffer> = buildSite();
 
@@ -37,7 +37,7 @@ describe("help site build", () => {
   });
 
   it("every help page, privacy and security are there; links between them are clean", () => {
-    for (const p of ["index", "install", "chat-log", "sign-in", "setup", "warnings", "pillage", "damage", "smh", "crew", "discord-dms", "troubleshooting", "terms", "contact", "privacy", "security"]) expect(files[`${p}.html`], p).toBeTruthy();
+    for (const p of ["index", "install", "chat-log", "sign-in", "setup", "warnings", "pillage", "damage", "smh", "crew", "discord-dms", "discord-profile", "troubleshooting", "terms", "contact", "privacy", "security"]) expect(files[`${p}.html`], p).toBeTruthy();
     const all = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([, c]) => String(c)).join("\n");
     expect(all).not.toMatch(/href="[^"]*\.md/); // no links to the raw files
     expect(all).not.toContain("github.com/YOUR-NAME");
@@ -56,6 +56,45 @@ describe("help site build", () => {
     expect(siteLink("../../app/src/links.ts", "help")).toContain("github.com/");
     expect(slug("Greedies: this battle or the whole pillage")).toBe("greedies-this-battle-or-the-whole-pillage");
     expect(anchors(files).pillage).toContain("paying");
+  });
+});
+
+describe("search engines", () => {
+  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
+  const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
+
+  it("every page has its own title and description, and names its barnacle.here address as the original", () => {
+    for (const [name, html] of pages) {
+      expect(html, name).toContain(`<link rel="canonical" href="${address(name)}">`);
+      expect(html.match(/<meta name="description" content="([^"]+)">/)?.[1].length ?? 0, name).toBeGreaterThan(40);
+      expect(html.match(/<title>(.*?)<\/title>/)?.[1], name).toContain("Puzzle Pirates");
+    }
+    expect(new Set(pages.map(([, h]) => h.match(/<title>(.*?)<\/title>/)?.[1])).size).toBe(pages.length);
+    for (const name of Object.keys(DESCRIPTIONS)) expect(files[`${name}.html`], name).toBeTruthy(); // none left over from a removed page
+  });
+
+  it("robots.txt points to a sitemap that lists every page once, on barnacle.here only", async () => {
+    for (const host of ["barnacle.here", "helpme.barnacle.here"]) {
+      const robots = await get(`https://${host}/robots.txt`);
+      expect(robots.status).toBe(200);
+      expect(await robots.text()).toContain("Sitemap: https://barnacle.here/sitemap.xml");
+    }
+    const xml = await (await get("https://barnacle.here/sitemap.xml")).text();
+    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => address(n)).sort());
+  });
+
+  it("/download offers the Store and always the newest GitHub version, never one fixed file", async () => {
+    const res = await get("https://barnacle.here/download");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('href="https://apps.microsoft.com/detail/9NTN6SD06B56"');
+    expect(html).toContain('href="https://github.com/daniel4testing/ic-voyage-tools/releases/latest"');
+    expect(html).not.toMatch(/href="[^"]*\.exe"/);
+  });
+
+  it("the share picture and icon the pages name are really there", async () => {
+    expect((await get("https://barnacle.here/img/social-card.png")).status).toBe(200);
+    expect((await get("https://barnacle.here/img/barnacle-icon.png")).status).toBe(200);
   });
 });
 

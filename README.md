@@ -1,5 +1,7 @@
 # Barnacle
 
+A free Windows app for **Puzzle Pirates** (YPP): blocklist warnings, greedy pay, a damage counter and sea monster hunt tools, beside your game window. Website: **[barnacle.here](https://barnacle.here)**. Used QuarterMaster (QM) before? See [what Barnacle does instead](https://barnacle.here/quartermaster).
+
 YPP Voyage Tools. Formerly IC's Voyage Tools: same app, settings and blocklists, new name from 1.6.0.
 
 **Blocklists (1.5):** everyone has their own list, kept on their PC; share it by invitation link, and join lists others share with you. See [the help page](docs/help/warnings.md#your-blocklists).
@@ -67,7 +69,7 @@ After 3 minutes without keyboard or mouse, the app starts noting what happens: t
 
 Pick **Skills shown** (any of Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble) to see those standings, from each pirate's public Yoweb page, beside everyone aboard and everyone who **applied for the job**. Only ticked skills are shown and looked up, at most once a day per pirate.
 
-Who's aboard since you boarded: each pirate marked **crew** or **jobber** (from "has taken a job with …"), the time they came aboard and their greedies this pillage, with blocklisted pirates in red. Pirates who left or were planked are listed below. The game only logs people coming aboard after you did, so it's everyone since you boarded, not necessarily the whole ship.
+Who's aboard since you boarded: each pirate marked **crew** or **jobber** (from "has taken a job with …"), the time they came aboard and their greedies this pillage, with blocklisted pirates in red. Pirates who left or were planked are listed below. **Block** adds a pirate to My list in one click (reason "Blocked from the Crew tab", with Undo and Edit reason), and **Plank** under it types `/plank` after a second click to confirm. The game only logs people coming aboard after you did, so it's everyone since you boarded, not necessarily the whole ship.
 
 ### The game's client log
 
@@ -104,7 +106,7 @@ Greedy hits are counted per pirate per battle. **Pay rules** (saved per computer
 
 When a battle ends (swordfight or rumble), the app can post the greedy count to vessel chat (this battle, then the pillage total), or you can post it with **Post greedy count now**. Long lists are split over several lines.
 
-When the booty is divided, a **Pillage summary** shows battles won and lost, plunder from wins, greedies (and the top greedier), the pillage's length and greedy pay sent, with **Copy** and **Post to vessel**.
+When the booty is divided, a **Pillage summary** shows battles won and lost, plunder from wins, greedies (and the top greedier), the pillage's length and greedy pay sent, with **Copy** and **Post to vessel**. If you divided it, the app also thanks the crew in vessel chat with one line that mentions Barnacle (untick **Thank the crew at the end** to stop it, or **Copy** it).
 
 You never pay yourself. **Pay greedies** shows the total, asks once, then types `/pay Name amount` for each pirate in turn, waiting for the game's "Success" line (up to a minute, in case the game asks you to confirm) before the next. Payments that fail are listed with the game's reason, and anyone already paid is skipped if you run it again. The pillage is saved, so closing the app doesn't lose the counts.
 
@@ -166,6 +168,6 @@ The app signs in through `/auth/app` (Discord sign-in) and gets a 30-day token. 
 
 Barnacle's code is public so anyone can see what the app does, but it isn't open source. It's under the [PolyForm Strict License 1.0.0](LICENSE.md): you can use the app and read the code for noncommercial purposes, but you can't share copies of it, change it or build other works from it.
 
-The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved.
+The Barnacle name, Barney the barnacle and the rest of the app's art (logo, icons and pictures) aren't covered by that license. All rights reserved. The ship pictures (`app/src/ship-pics/`) come from Puzzle Pirates and are © Grey Havens.
 
 Barnacle is made by players. It isn't made or endorsed by Grey Havens.
