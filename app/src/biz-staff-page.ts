@@ -28,29 +28,45 @@ const laborText = (h: Helper, t: Trade) => (!PUZZLES[t] ? "Any labor" : cap(craf
 /** A pirate's name as the game writes it, or null when it can't be one. */
 const proper = (typed: string) => (/^[A-Za-z]{2,24}(?:-(?:East|West))?$/i.test(typed.trim()) ? typed.trim().split("-").map((p) => cap(p.toLowerCase())).join("-") : null);
 
-/** Reads the page of everyone whose levels weren't read today, one by one. */
+const readToday = (h: Helper) => !!h.levelsAt && dayStart(h.levelsAt) === dayStart(Date.now());
+
+/** Reads one pirate's page and saves their levels. Says so when a level they had is a different one now. */
+async function refresh(h: Helper): Promise<boolean> {
+  let v: Partial<Record<Trade, Labor>>;
+  try { v = await readLevels(h.ocean, h.pirate); } catch { return false; }
+  const now = state.all.staff.find((x) => x.id === h.id);
+  if (!now || state.form === `staff:${h.id}`) return false; // gone, or being changed by hand
+  const news = PUZZLE_TRADES.filter((t) => v[t] && craftOf(now, t).level && craftOf(now, t).level !== v[t]).map((t) => `${v[t]} at ${PUZZLES[t]}`);
+  await store({ staff: [{ ...now, crafts: withLevels(now.crafts, v), levelsAt: Date.now() }] });
+  if (news.length) say(`${now.pirate} is now ${news.join(" and ")}.`);
+  return true;
+}
+
+/** Once a day, when a shoppe is opened: the levels of who works there. A page that couldn't be read is tried again an hour later. */
+const tried = new Map<string, number>();
+export function freshen(s: Shoppe) {
+  const now = Date.now();
+  if (!PUZZLES[s.trade]) return;
+  const due = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id) && !readToday(h) && now - (tried.get(h.id) ?? 0) > 3_600_000);
+  for (const h of due) { tried.set(h.id, now); void refresh(h); }
+}
+
+/** Everyone whose levels weren't read today, when you click for it. */
 let readingAll = false;
 async function readAll() {
-  const ids = staff().filter((h) => !readToday(h)).map((h) => h.id);
-  let done = 0, failed = 0;
+  const all = staff().filter((h) => !readToday(h));
+  let done = 0;
   readingAll = true;
   render();
-  for (const [i, id] of ids.entries()) {
-    const h = state.all.staff.find((x) => x.id === id);
-    if (!h) continue;
-    say(`Reading pirate pages: ${h.pirate}, ${i + 1} of ${ids.length}…`);
-    try {
-      const v = await readLevels(h.ocean, h.pirate), now = state.all.staff.find((x) => x.id === id);
-      if (!now || state.form === `staff:${id}`) continue; // gone, or being changed by hand
-      await store({ staff: [{ ...now, crafts: withLevels(now.crafts, v), levelsAt: Date.now() }] });
-      done++;
-    } catch { failed++; }
+  for (const [i, h] of all.entries()) {
+    say(`Reading pirate pages: ${h.pirate}, ${i + 1} of ${all.length}…`);
+    tried.set(h.id, Date.now());
+    if (await refresh(h)) done++;
   }
   readingAll = false;
   if (!state.form) render();
-  say(`Read the levels of ${done} staff.${failed ? ` Couldn't read ${failed}.` : ""}`);
+  say(`Read the levels of ${done} staff.${done < all.length ? ` Couldn't read ${all.length - done}.` : ""}`);
 }
-const readToday = (h: Helper) => !!h.levelsAt && Date.now() - h.levelsAt < 86_400_000;
 
 /** The form for one pirate. With `at`, a new one starts with a job there. */
 export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
@@ -152,6 +168,6 @@ export function shoppeStaff(s: Shoppe): Node[] {
   else out.push(card("", table(headRow("Pirate", "Labor", "Badge dusts", "Renew labor by", ""), here.flatMap((h) => {
     const line = el("tr", {}, el("td", {}, person(h.pirate)), td(laborText(h, s.trade)), td(badgeText(h, now)), td(renewText(PUZZLES[s.trade] ? craftOf(h, s.trade).renewBy : null, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 5 }, helperForm(h, s)))] : [line];
-  }))));
+  })), ...(PUZZLES[s.trade] ? [hint("Levels come from everyone's public pirate page, once a day when you open this shoppe.")] : [])));
   return out;
 }

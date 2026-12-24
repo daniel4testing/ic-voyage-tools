@@ -1,6 +1,6 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
-// Everything is kept on this PC (biz-db.ts). The only thing it asks the internet for is a pirate's public page, when you click for it (biz-levels.ts).
+// Everything is kept on this PC (biz-db.ts). The only thing it asks the internet for is a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
@@ -8,7 +8,7 @@ import { parsePaste } from "./biz-parse";
 import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from "./biz-read";
 import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
-import { staffPage } from "./biz-staff-page";
+import { freshen, staffPage } from "./biz-staff-page";
 import { reload, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
 import { ITEMS } from "./biz-tree";
 import { face, light } from "./biz-art";
@@ -38,6 +38,7 @@ function draw() {
   pickOcean.replaceChildren(...oceans.map((o) => new Option(o.charAt(0).toUpperCase() + o.slice(1), o, false, o === state.ocean)));
   if (at) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
   if (state.form) $("page").querySelector<HTMLElement>(".bz-form input, .bz-form textarea")?.focus({ preventScroll: true });
+  if (shoppe) freshen(shoppe);
   document.body.dataset.ready = "1";
 }
 

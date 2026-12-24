@@ -56,7 +56,7 @@ It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, cloth
 Add the pirates who work for you, with up to three jobs each.
 
 - **Crafting puzzles:** each pirate has a level for each puzzle, because the labor they can do depends on their standing in it. Able and Proficient give basic labor, Distinguished to Master skilled, and Renowned to Ultimate expert. The level counts at every shoppe of that type.
-- **Read from their pirate page** fills in the levels from the pirate's public page on the game's website. **Read everyone's levels** does it for all your staff, one every few seconds.
+- **Levels stay up to date:** when you open a shoppe, Barnacle reads the levels of everyone who works there from their public page on the game's website, once a day, one every few seconds. It tells you when somebody's level changed. **Read everyone's levels** does it for all your staff at once.
 - **Badge:** put in the day it dusts, or just tick that they have one.
 - **Renew labor by:** a pirate's labor stops when they haven't done that puzzle for 31 days. Each puzzle has its own day. Tailors, furnishers and estate agents have no puzzle, so there's nothing to renew there.
 

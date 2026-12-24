@@ -1,6 +1,6 @@
 // Barnacle for Business (2.0): its own window, and the Shoppes side of the main one. Every shoppe here is made up.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, fakeNative } from "./fake-native";
+import { PENGYBR, calls, fakeNative } from "./fake-native";
 import { INVENTORY, PRICES, drawGame, type Drawn, type Row } from "./business-seed";
 
 const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
@@ -119,6 +119,24 @@ test("staff: badges, labor and never more than three jobs", async ({ page }) => 
   await button(page, "Delete this shoppe").click();
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
   await expect(cell(page, "First Shoppe")).toContainText("badge has dusted"); // the job came back with it
+});
+
+test("opening a shoppe updates its staff's levels, once a day", async ({ page }) => {
+  await business(page, { "emerald:Testmate": '<table><tr><td><img alt="Weaving"></td><td>Broad/<b>Renowned</b></td></tr></table>' });
+  await addShoppe(page, "Test Weavery", "Weavery");
+  await button(page, "Staff").click();
+  await button(page, "Add staff").click();
+  await page.getByLabel("Pirate", { exact: true }).fill("Testmate");
+  await page.getByLabel("Weaving labor").selectOption("skilled");
+  await button(page, "Save").click();
+  await expect(page.locator("#undo")).toContainText("Testmate is now expert at Weaving");
+  await expect(cell(page, "Testmate")).toContainText("Expert");
+  await page.reload();
+  await button(page, "Open").click();
+  await button(page, "Staff").click();
+  await expect(cell(page, "Testmate")).toContainText("Expert");
+  await page.waitForTimeout(300);
+  expect(await calls(page, "fetch_pirate_page")).toHaveLength(0); // read today already
 });
 
 const ORDERS: Row[] = Array.from({ length: 50 }, (_, i) => ({ buyer: i % 3 ? "Test Forge" : "Testmate", item: i % 2 ? "Large cannon balls" : "Small cannon balls", qty: i % 5 ? "1,000" : "250", last: i < 20 ? "Dec 23 2:14 AM" : "Not started", ready: i < 10 ? "Ready" : i < 20 ? "8 hours" : "A long time", escrow: i < 10 ? "0" : "40,400" }));

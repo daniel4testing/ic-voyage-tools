@@ -1,5 +1,5 @@
 // Barnacle for Business: which labor a pirate can do at each crafting puzzle, from their public Yoweb page.
-// Only when you ask, one page at a time and never faster than someone clicking through them.
+// Once a day for who works at a shoppe you open, or when you ask. One page at a time and never faster than someone clicking through them.
 import { invoke } from "@tauri-apps/api/core";
 import { STANDINGS, readRatings } from "./skills";
 import { PUZZLE_TRADES, craftOf, type Helper, type Labor, type Trade } from "./biz-types";
