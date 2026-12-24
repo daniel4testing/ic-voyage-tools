@@ -1,6 +1,9 @@
 // What the Barnacle for Business window is showing, and how its pages save.
 import { loadAll, saveAll, type Everything, type Usual } from "./biz-db";
 import type { Helper, Shoppe } from "./biz-types";
+import { hint, row, small } from "./biz-look";
+import { clock, day } from "./history-look";
+import { freshTaxes, taxesOf } from "./biz-tax";
 import { shoppeCosts, type Context } from "./biz-tree";
 
 export type Tab = "overview" | "orders" | "staff" | "restock" | "costs";
@@ -41,5 +44,19 @@ export function sellPrice(item: string): number | null {
   const sells = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item && l.sell !== null).map((l) => l.sell!));
   return sells.length ? Math.max(...sells) : null;
 }
-export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice });
-export const costs = (s: Shoppe) => shoppeCosts(s, usual);
+export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, taxes: taxesOf(state.ocean) });
+export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean));
+
+/** Under the costs: from when the tax values are, and a way to read them again. */
+export function taxNote(): HTMLElement {
+  const at = taxesOf(state.ocean)?.at ?? null;
+  const again = small("Check again", () => {
+    again.disabled = true;
+    void freshTaxes(state.ocean, true).then((news) => {
+      if (!state.form) draw();
+      say(news === "new" ? "The tax values changed, and your costs with them." : news === "failed" || !taxesOf(state.ocean) ? "Couldn't read the game's Tax Rates page. Try again in a while." : "Your tax values are up to date.");
+    });
+  }, "tax");
+  return row(hint(at !== null ? `Sales tax is in the cost: you pay it on every order, also your own. The game can change it without notice. These are its values from ${day(at)}, ${clock(at)}.`
+    : "The game's sales tax isn't counted, because its Tax Rates page couldn't be read yet. You pay it on every order, also your own, so what's left is less than this."), again);
+}

@@ -1,7 +1,7 @@
 // Barnacle for Business (2.0): its own window, and the Shoppes side of the main one. Every shoppe here is made up.
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, calls, fakeNative } from "./fake-native";
-import { INVENTORY, PRICES, drawGame, type Drawn, type Row } from "./business-seed";
+import { INVENTORY, PRICES, TAXES, drawGame, type Drawn, type Row } from "./business-seed";
 
 const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
 async function business(page: Page, pages: Record<string, string> = {}) {
@@ -49,6 +49,33 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   await paste(page, "some words");
   await expect(page.locator("#undo")).toContainText("isn't a prices or inventory table");
   expect(errors).toEqual([]);
+});
+
+test("sales tax is in the costs, read again when it changed, from the game's website", async ({ page }) => {
+  await fakeNative(page, { taxes: { emerald: TAXES }, settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await addShoppe(page, "Test Forge", "Iron monger", WAGES);
+  await paste(page, PRICES);
+  await expect(page.locator("#undo")).toContainText("Prices and stock");
+  expect(await calls(page, "fetch_tax_page")).toHaveLength(0); // not before costs are looked at
+  await button(page, "Costs").click();
+  // Another 12 × 1.5 + 4 × 2 + 2 × 3 + 5 × 4 = 52 for 10
+  await expect(cell(page, "Large cannon balls")).toContainText("31.2");
+  await expect(cell(page, "Large cannon balls")).toContainText("+28.8");
+  await expect(page.locator("#page")).toContainText("Sales tax is in the cost");
+  await cell(page, "Large cannon balls").getByRole("button", { name: "Open recipe" }).click();
+  await expect(page.locator(".tree")).toContainText("tax 520");
+  expect(await calls(page, "fetch_tax_page")).toHaveLength(1);
+  // An hour on, the game has other values: read again by itself
+  await page.evaluate(() => { const t = JSON.parse(localStorage.getItem("ivt_business_tax")!); t.emerald.at -= 7_200_000; t.emerald.labor.basic = 1; localStorage.setItem("ivt_business_tax", JSON.stringify(t)); });
+  await page.reload();
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_business_tax")!).emerald.labor.basic)).toBe(3);
+  await expect(page.locator(".tree")).toContainText("tax 520");
+  await button(page, "Check again").click(); // twice in a minute: not asked again
+  await expect(page.locator("#undo")).toContainText("up to date");
+  expect(await calls(page, "fetch_tax_page")).toHaveLength(1);
 });
 
 test("the production tree: made, plundered and bought, sent to the shoppes as reminders", async ({ page }) => {

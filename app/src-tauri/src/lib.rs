@@ -195,6 +195,17 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}")).await
 }
 
+/// 2.0: downloads an ocean's public Tax Rates page (https://<ocean>.puzzlepirates.com/yoweb/econ/taxrates.wm), for
+/// what things cost to make in Barnacle for Business. At most once an hour while you look at costs, or when you click for it. Nothing about you is sent.
+#[tauri::command]
+async fn fetch_tax_page(ocean: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) {
+        return Err("That isn't a known ocean.".into());
+    }
+    yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
+}
+
 /// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
 /// trophies in the Crew tab. `group` is the number in the page's own "Show" link, for the trophies it folds away.
 #[tauri::command]
@@ -1317,6 +1328,7 @@ pub fn run() {
             enemy_action,
             find_client_logs,
             fetch_pirate_page,
+            fetch_tax_page,
             fetch_trophy_page,
             show_app,
             fetch_blockades,

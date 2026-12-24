@@ -45,11 +45,11 @@ So Barnacle warns you when the coffers it last read don't cover a rent that's du
 
 ## Costs
 
-Costs shows what each thing costs you to make there: materials at what your shoppe pays for them, plus the labor at its wages. Beside it is your selling price and what's left.
+Costs shows what each thing costs you to make there: materials at what your shoppe pays for them, plus the labor at its wages and the sales tax. Beside it is your selling price and what's left.
 
 - **Materials:** Barnacle uses your **buying** price. **Use/Cost** in the game is something else: what you charge others for a material in an order. It only stands in for things you don't buy.
 - **Wages:** the game keeps paying staff what you offered on the day they took the job. If you change your wages, the ones who were already there cost what they did before.
-- **Sales tax isn't counted yet.** You pay it on every order, also your own ones to sell on the dock, so what's left is less than Barnacle says. **Manage Prices** in the game has a **Tax Rates** tab.
+- **Sales tax:** you pay it on every order, also your own ones to sell on the dock: the tax values of all the materials and of the hours of labor. The game can change those values without notice, so Barnacle reads your ocean's public Tax Rates page again every hour while you look at costs, and says from when they are. **Check again** reads them right away. If it couldn't yet, it says so and calls what's left "before tax".
 - **Doubloons aren't counted either.** On the doubloon oceans, some orders cost doubloons to deliver, like most paints: 1 for each order of 12, 2 for black, gold and purple, none for tan. Whoever delivers them pays.
 - **Paints of the month:** banana can only be ordered in May, periwinkle in June, plum in July, sea green in August and chocolate in September. You can sell them all year.
 

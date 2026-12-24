@@ -5,12 +5,13 @@ import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
 import { RECIPES, onlyIn } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
-import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two, TAX } from "./biz-look";
+import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
-import { costs, open, patch, reload, render, say, shoppeById, shoppes, staff, state, store, type Tab } from "./biz-state";
+import { costs, open, patch, reload, render, say, shoppeById, shoppes, staff, state, store, taxNote, type Tab } from "./biz-state";
 import { removeShoppe } from "./biz-db";
 import { shoppeStaff } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
+import { taxesOf } from "./biz-tax";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
 import { goods, room, saying, talk, thing } from "./biz-art";
@@ -193,15 +194,15 @@ function restock(s: Shoppe): Node[] {
 // ---------- Costs ----------
 
 function costPage(s: Shoppe): Node[] {
-  const list = costs(s), out: Node[] = [head("Costs", "What each thing costs you to make here")];
+  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here")];
   if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()} yet: what goes in changes with the colours picked.` }))];
   const wages = LABORS.every((l) => s.wages[l] !== null);
   if (!wages || !s.stock.length) out.push(card("To fill this in", ...(wages ? [] : [line("What you pay for an hour of labor", small("Set wages", () => { state.tab = "overview"; open("shoppe:edit"); }))]), ...(s.stock.length ? [] : [line("Your material prices, from the prices page in the game", small("Paste prices", () => clip.paste()))])));
   const done = list.filter((c) => !c.missing.length), rest = list.filter((c) => c.missing.length);
   const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
-  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", "#Cost each", "#You sell at", "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
+  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
     td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
-    hint(TAX), hint(`Materials count at what you pay for them, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
+    taxNote(), hint(`Materials count at what you pay for them, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
   if (rest.length) out.push(card("Missing a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
   return out;
 }

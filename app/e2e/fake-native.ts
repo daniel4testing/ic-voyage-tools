@@ -14,6 +14,7 @@ export interface World {
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
+  taxes?: Record<string, string>; // the Tax Rates page of each ocean
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
@@ -225,6 +226,11 @@ export async function fakeNative(page: Page, world: World) {
           case "front_client": return g.__frontTitle !== undefined ? g.__frontTitle : (g.__windows[0] ?? null);
           case "fetch_pirate_page": {
             const page = (w.pages ?? {})[`${a.ocean}:${a.pirate}`];
+            if (!page) throw new Error("Yoweb answered 404");
+            return page;
+          }
+          case "fetch_tax_page": {
+            const page = (w.taxes ?? {})[a.ocean];
             if (!page) throw new Error("Yoweb answered 404");
             return page;
           }

@@ -8,6 +8,13 @@ wood,Wood,900,1,5,0,0,1,6,100,1000
 large_cannon_balls,Large cannon balls,2000,0,0,1,60,0,0,0,5000`;
 export const INVENTORY = `{"volumeCapacity":113000,"contents":[{"Iron":650},{"Wood":900},{"Kraken\\u0027s blood":2}],"inventoryOid":1,"massCapacity":226000,"coffers":120500}`;
 
+/** The game's Tax Rates page, laid out like the real one, with made-up values. */
+export const TAXES = (() => {
+  const table = (head: string, rows: [string, string][]) => `<table border="1"><tr><th>${head}</th><th>Tax</th></tr>${rows.map(([n, t]) => `<tr><td>${n}</td>\n<td align="right">${t}</td></tr>`).join("")}</table>`;
+  const more = Array.from({ length: 20 }, (_, i): [string, string] => [`Thing ${i}`, "1.0"]);
+  return `<html><body><table><tr valign="top"><td>${table("Commodity", [["Iron", "1.5"], ["Wood", "2.0"], ["Hemp", "0.5"], ["Kraken's ink", "1,058.1"], ...more])}</td><td>&nbsp;</td><td>${table("Labor type", [["basic", "3.0"], ["skilled", "4.0"], ["expert", "5.0"]])}</td></tr></table></body></html>`;
+})();
+
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
 export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number } }
 

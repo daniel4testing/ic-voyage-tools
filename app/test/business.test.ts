@@ -7,7 +7,8 @@ import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from 
 import { addsUp, joinOrders } from "../src/biz-read";
 import { RECIPES, eachCost, onlyIn, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
-import { INVENTORY, PRICES } from "../e2e/business-seed";
+import { orderTax, parseTaxes } from "../src/biz-tax";
+import { INVENTORY, PRICES, TAXES } from "../e2e/business-seed";
 
 const NOW = new Date(2026, 11, 23, 15).getTime();
 const WAGES = { basic: 10, skilled: 20, expert: 30 };
@@ -102,6 +103,19 @@ describe("costs", () => {
     expect(shoppeCosts(own).find((c) => c.recipe.item === "Large cannon balls")!.each).toBeCloseTo(28.4);
     expect(large.missing).toEqual([]);
     expect(shoppeCosts(shoppe("Forge", "Iron monger", { wages: { basic: null, skilled: null, expert: null } }))[0].missing.length).toBeGreaterThan(0);
+  });
+  it("sales tax: what goes in and the labor, on every order in the tree", () => {
+    const t = parseTaxes(TAXES, NOW)!;
+    expect(t.labor).toEqual({ basic: 3, skilled: 4, expert: 5 });
+    expect([t.goods["kraken's ink"], t.goods.iron, t.goods.commodity]).toEqual([1058.1, 1.5, undefined]);
+    for (const no of ["", "<table><tr><td>Iron</td><td>1.5</td></tr></table>", "<h1>Down for a nap</h1>"]) expect(parseTaxes(no, NOW), no).toBeNull();
+    expect(orderTax(RECIPES.get("Tan cloth")!, t)).toBe(29); // YPPedia's own example: 10 hemp, 4 h basic, 3 h skilled
+    const c = { ...context([shoppe("Weave", "Weavery"), shoppe("Potions", "Apothecary")]), taxes: t };
+    const blood = orderTax(RECIPES.get("Kraken's blood")!, t), cloth = orderTax(RECIPES.get("Black cloth")!, t);
+    const chosen: Record<string, Source[]> = { "Black cloth/Kraken's blood": [{ way: "make", qty: null, price: null }] };
+    const [taxed, plain] = [c, { ...c, taxes: null }].map((x) => tree("Black cloth", 10, chosen, x));
+    const pots = taxed.parts[0].materials.find((m) => m.item === "Kraken's blood")!;
+    expect(taxed.cost - plain.cost).toBeCloseTo(pots.parts[0].orders * blood + taxed.parts[0].orders * cloth);
   });
   it("a part can come from several places, and only what's made is sent to a shoppe", () => {
     const weavery = shoppe("Weave", "Weavery"), apothecary = shoppe("Potions", "Apothecary");
