@@ -915,7 +915,40 @@ mod win {
         }
     }
 
-    pub fn type_into_client(text: &str, bring_to_front: bool, pirate: Option<&str>) -> Result<(), String> {
+    /// Puts the game in front. A second click on this app while it's coming forward takes the front back, so it
+    /// tries a few times (1.7: a double click on Post used to fail here).
+    unsafe fn bring_to_front(hwnd: HWND) -> Result<(), String> {
+        for _ in 0..4 {
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(hwnd);
+            sleep(Duration::from_millis(200));
+            let front = GetForegroundWindow();
+            if front == hwnd {
+                return Ok(());
+            }
+            if !is_ours(front) {
+                break;
+            }
+        }
+        Err("Windows didn't let the app bring Puzzle Pirates to the front.".into())
+    }
+
+    /// Before each key: the game must still be in front. If this app was clicked, the game comes back and the
+    /// typing goes on; if it's another program, the typing stops, so nothing is typed there.
+    unsafe fn keep_in_front(hwnd: HWND) -> Result<(), String> {
+        let front = GetForegroundWindow();
+        if front == hwnd {
+            Ok(())
+        } else if is_ours(front) {
+            bring_to_front(hwnd)
+        } else {
+            Err("another program came to the front while typing. Check the game's chat box for a half-typed line.".into())
+        }
+    }
+
+    pub fn type_into_client(text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
         let hwnd = client_for(pirate).ok_or_else(|| match pirate {
             Some(p) => format!("{p}'s game window isn't open."),
             None => "Puzzle Pirates isn't open.".to_string(),
@@ -924,20 +957,10 @@ mod win {
             let front = GetForegroundWindow();
             if front != hwnd {
                 // One of our own windows in front means the officer is using this app, not typing elsewhere.
-                let mut pid = 0u32;
-                GetWindowThreadProcessId(front, Some(&mut pid));
-                let ours_in_front = pid == std::process::id();
-                if !bring_to_front && !ours_in_front {
+                if !bring_forward && !is_ours(front) {
                     return Err("not_in_front".into());
                 }
-                if IsIconic(hwnd).as_bool() {
-                    let _ = ShowWindow(hwnd, SW_RESTORE);
-                }
-                let _ = SetForegroundWindow(hwnd);
-                sleep(Duration::from_millis(200));
-                if GetForegroundWindow() != hwnd {
-                    return Err("Windows didn't let the app bring Puzzle Pirates to the front.".into());
-                }
+                bring_to_front(hwnd)?;
             }
 
             // Use the game window's keyboard layout, so "/" is found on any layout (e.g. Brazilian ABNT2).
@@ -945,6 +968,7 @@ mod win {
             let layout = GetKeyboardLayout(thread);
 
             for ch in text.encode_utf16() {
+                keep_in_front(hwnd)?;
                 let scan = VkKeyScanExW(ch, layout);
                 if scan == -1 {
                     return Err(format!("Can't type '{}' on this keyboard layout.", char::from_u32(ch as u32).unwrap_or('?')));
@@ -963,6 +987,7 @@ mod win {
                 send(&inputs)?;
                 sleep(Duration::from_millis(12));
             }
+            keep_in_front(hwnd)?;
             send(&[key(VK_RETURN, false), key(VK_RETURN, true)])?;
         }
         Ok(())

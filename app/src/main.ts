@@ -7,6 +7,7 @@ import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
 import { THANKS_LINE, thanksAfterDivision } from "./thanks";
+import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
@@ -39,7 +40,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, putRun, removeRun } from "./run-db";
-import { clientStateFromLines, emptyClientState, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
+import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
@@ -1358,7 +1359,7 @@ function noteHandPaidGunner(pirate: string, amount: number): boolean {
 }
 
 function huntReport() { return huntReportLines(huntPaid(hunt.log, huntBonus), !hunt.clock); }
-$("hunt-report-post").addEventListener("click", async () => {
+onPostClick("hunt-report-post", async () => {
   const lines = huntReport();
   $("hunt-report-status").textContent = "Posting…";
   $("hunt-report-status").textContent = await postLines(lines, true);
@@ -2385,35 +2386,90 @@ async function postDamage(manual: boolean) {
     return;
   }
   if (!manual && (await isIdle())) { status.textContent = "Not posted: you've been away from the keyboard."; return; }
+  const seq = ++damagePostSeq;
+  const say = (text: string) => { if (seq === damagePostSeq) status.textContent = text; }; // a newer post has the last word
   try {
     const turn = clientLogPath && clientState.inBattle && clientState.turn ? `Turn ${clientState.turn} ` : "";
     const text = settings.postStyle === "score" ? damageMessage(damage, "score") : `${turn}${damageMessage(damage)}`;
-    await gameCommand({ kind: "vessel", text }, manual);
+    const version = damageVersion; // a hit added while typing isn't in this post
+    say("Posting…");
+    const check = await typePost({ kind: "vessel", text }, text, manual);
     lastPostAt = Date.now();
-    lastPostedVersion = damageVersion;
-    status.textContent = `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+    lastPostedVersion = version;
+    say(postResult(await check.shown, check.at));
   } catch (e) {
-    status.textContent = String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+    say(notPosted(e));
   }
+}
+
+let damagePostSeq = 0;
+
+// ---------- Checking that a post reached the chat ----------
+
+/** Lines just typed that the chat log hasn't shown yet. */
+const awaitedPosts: { pirate: string; text: string; seen: () => void }[] = [];
+
+type Shown = "yes" | "no" | "no log";
+
+/** Types a line into the game. Resolves once it's typed; `shown` then says whether the chat log showed it. */
+async function typePost(command: GameCommand, text: string, bringToFront: boolean): Promise<{ at: string; shown: Promise<Shown> }> {
+  const pirate = client?.pirate ?? null;
+  let seen = () => {};
+  const inLog = new Promise<"yes">((r) => { seen = () => r("yes"); });
+  const entry = { pirate: pirate ?? "", text, seen };
+  const forget = () => { const i = awaitedPosts.indexOf(entry); if (i >= 0) awaitedPosts.splice(i, 1); };
+  awaitedPosts.push(entry); // before typing: the log can be read before the typing reports back
+  try { await gameCommand(command, bringToFront); }
+  catch (e) { forget(); throw e; }
+  const at = new Date().toTimeString().slice(0, 8);
+  if (!pirate || !settings.logPath || logError) { forget(); return { at, shown: Promise.resolve("no log") }; }
+  const tooLate = new Promise<"no">((r) => setTimeout(() => r("no"), POST_CHECK_MS));
+  return { at, shown: Promise.race([inLog, tooLate]).finally(forget) };
+}
+
+/** A new chat log line: is it one of the posts just typed? */
+function checkPosted(line: string) {
+  const i = awaitedPosts.findIndex((p) => chatShows(line, p.pirate, p.text));
+  if (i >= 0) awaitedPosts.splice(i, 1)[0].seen();
+}
+
+const postResult = (shown: Shown, at: string) =>
+  shown === "yes" ? `Posted at ${at}.`
+    : shown === "no" ? `Typed at ${at}, but it didn't show in the chat log. Check the game's chat.`
+      : `Typed at ${at}. Barnacle can't read the chat log, so check the game's chat.`;
+const notPosted = (e: unknown) =>
+  String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+
+/** A Post button ignores more clicks until its post is done (a double click used to post twice). */
+function onPostClick(id: string, post: () => Promise<void>) {
+  const btn = $<HTMLButtonElement>(id);
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { await post(); } finally { btn.disabled = false; }
+  });
 }
 
 /** Types several vessel chat lines one after another, a moment apart. */
 async function postLines(lines: string[], manual: boolean): Promise<string> {
   if (!manual && (await isIdle())) return "Not posted: you've been away from the keyboard.";
   try {
+    const checks: Awaited<ReturnType<typeof typePost>>[] = [];
     for (const [i, line] of lines.entries()) {
       if (i > 0) await new Promise((r) => setTimeout(r, 1500));
-      await gameCommand({ kind: "vessel", text: line }, manual && i === 0);
+      checks.push(await typePost({ kind: "vessel", text: line }, line, manual && i === 0));
     }
-    return `Posted at ${new Date().toTimeString().slice(0, 8)}.`;
+    const shown = await Promise.all(checks.map((c) => c.shown));
+    return postResult(shown.find((s) => s !== "yes") ?? "yes", checks.at(-1)?.at ?? "");
   } catch (e) {
     if (String(e) !== "not_in_front") noteError("vessel post", String(e));
-    return String(e) === "not_in_front" ? "Not posted: another program was in front of the game." : `Not posted: ${String(e)}`;
+    return notPosted(e);
   }
 }
 
 /** After a battle: that battle's greedies only (the total is on the button, when the officer wants it). */
 async function postGreedyCount(battle: Battle, manual: boolean) {
+  $("greedy-post-status").textContent = "Posting…";
   $("greedy-post-status").textContent = await postLines(greedyBattleLines(battle), manual);
 }
 
@@ -2421,6 +2477,7 @@ async function postGreedyCount(battle: Battle, manual: boolean) {
 async function postGreedyTotal() {
   const lines = greedyTotalLines(tracker.pillage, rules.battles);
   if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
+  $("greedy-post-status").textContent = "Posting…";
   $("greedy-post-status").textContent = await postLines(lines, true);
 }
 
@@ -2443,8 +2500,9 @@ function thankCrew() {
     const no = await why();
     if (no) { status.textContent = `Thank-you not posted: ${no}`; return; }
     try {
-      await gameCommand({ kind: "thanks" }, false);
-      status.textContent = `Thank-you posted at ${new Date().toTimeString().slice(0, 5)}.`;
+      const check = await typePost({ kind: "thanks" }, THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), false);
+      const shown = await check.shown;
+      status.textContent = shown === "yes" ? `Thank-you posted at ${check.at.slice(0, 5)}.` : `Thank-you: ${postResult(shown, check.at).replace(/^T/, "t")}`;
     } catch (e) {
       if (String(e) !== "not_in_front") noteError("thank-you", String(e));
       status.textContent = `Thank-you not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`;
@@ -2730,6 +2788,7 @@ async function readLog() {
     let runChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
+      if (awaitedPosts.length && !catchingUp) checkPosted(line);
       const before = tracker.pillage;
       const last = before.battles.at(-1);
       const lastResult = last?.result;
@@ -2988,8 +3047,8 @@ async function findClientLog(force = false) {
   lastClientLogSearch = Date.now();
   const gen = clientLogGen;
   try {
-    const all = await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
-      "find_client_logs", { extra: chosenLogFolder() });
+    const all = (await invoke<{ path: string; modified_ms: number; size: number; started_ms: number | null; place: string }[]>(
+      "find_client_logs", { extra: chosenLogFolder() })).filter((f) => !isPreviousLog(f.path));
     // A folder chosen by hand wins, if it has logs (so a restart there is still followed)
     const chosen = all.filter((f) => f.place === "chosen folder");
     const files = chosen.length ? chosen : all;
@@ -3797,13 +3856,13 @@ $("thanks-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
   catch { $("thanks-status").textContent = "Couldn't copy."; }
 });
-$("greedy-post-btn").addEventListener("click", () => void postGreedyTotal());
+onPostClick("greedy-post-btn", postGreedyTotal);
 /** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
 const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
-$("greedy-battle-btn").addEventListener("click", () => {
+onPostClick("greedy-battle-btn", async () => {
   const b = lastGreedyBattle();
   if (!b) { $("greedy-post-status").textContent = "No battle with greedies yet."; return; }
-  void postGreedyCount(b, true);
+  await postGreedyCount(b, true);
 });
 /** The game's chat takes one short line at a time, so a long list is copied line by line: Copy takes the first
  *  line and shows them all, each with its own Copy button. The lines stay as they were when Copy was clicked. */
@@ -4134,7 +4193,7 @@ $("copy-btn").addEventListener("click", async () => {
 const postSelect = $<HTMLSelectElement>("post-mode");
 postSelect.value = settings.postMode;
 postSelect.addEventListener("change", () => { settings.postMode = postSelect.value as typeof settings.postMode; renderDamage(); });
-$("post-btn").addEventListener("click", () => void postDamage(true));
+onPostClick("post-btn", () => postDamage(true));
 
 // Blocklist form
 $("add-block-btn").addEventListener("click", () => openBlockForm({ mode: "add" }));
@@ -4266,7 +4325,9 @@ $("game-log-choose").addEventListener("click", async () => {
   localStorage.setItem("ivt_client_log_dir", picked.slice(0, picked.length - name.length).replace(/[\\/]$/, ""));
   resetClientLog();
   await findClientLog(true);
-  $("game-log-msg").textContent = clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
+  $("game-log-msg").textContent = isPreviousLog(name)
+    ? `yohoho-o.log is from the last time you played. ${clientLogPath ? "The app uses this session's log in that folder instead." : "The app will use the new log in that folder when the game is open."}`
+    : clientLogPath ? "Linked. The app keeps watching that folder, so restarting the game is fine." : "That folder is remembered; it links when the game is open.";
   renderStatus();
 });
 $("game-log-auto").addEventListener("click", async () => {
@@ -4458,7 +4519,8 @@ $("summary-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(text); $("summary-status").textContent = "Copied."; }
   catch { $("summary-status").textContent = text; }
 });
-$("summary-post").addEventListener("click", async () => {
+onPostClick("summary-post", async () => {
+  $("summary-status").textContent = "Posting…";
   $("summary-status").textContent = await postLines(summaryLines(summarize(tracker.pillage, paid, rules.battles)), true);
 });
 $("checklist-hide").addEventListener("click", () => { localStorage.setItem("ivt_checklist_hidden", "1"); renderStatus(); });
