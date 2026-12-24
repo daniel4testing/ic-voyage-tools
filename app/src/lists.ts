@@ -88,6 +88,13 @@ export function upsert(entries: ListEntry[], e: ListEntry): ListEntry[] {
   return out;
 }
 
+/** Those that aren't on a list yet. The ones already there keep their own reason and end date. */
+export const notListed = <T extends { pirate: string; ocean: string }>(wanted: T[], entries: ListEntry[]): T[] => {
+  const key = (e: { pirate: string; ocean: string }) => `${e.ocean}:${e.pirate.toLowerCase()}`;
+  const there = new Set(entries.map(key));
+  return wanted.filter((e) => !there.has(key(e)));
+};
+
 /** The list without temporary entries that have ended. */
 export const withoutEnded = (entries: ListEntry[], now = Date.now()) => entries.filter((e) => !ended(e, now));
 

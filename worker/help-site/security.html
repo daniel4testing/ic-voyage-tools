@@ -29,7 +29,7 @@
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only three kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>The app <strong>types into Puzzle Pirates only four kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>) and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
 <li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
@@ -53,7 +53,7 @@
 │  • reads your chat log   │            │ database (D1)            │◀──────▶│ bot DMs  │
 │  • shows warnings        │            │ sign-in, hand-off codes  │        └──────────┘
 │  • types /plank /pay     │            │ help site, contact form  │
-│    /vessel into the game │            └──────────────────────────┘
+│    /mute /vessel in game │            └──────────────────────────┘
 └──────────────────────────┘
    chat log never leaves your PC
 </code></pre>
@@ -217,7 +217,7 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
+<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
 </tr>
 <tr>
 <td><code>dock_to_client</code>, <code>undock</code></td>
@@ -305,6 +305,11 @@
 <td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
 </tr>
 <tr>
+<td><code>save_list_file</code>, <code>open_list_file</code></td>
+<td>Save a blocklist to a file, and open one on another PC (1.8, <code>src/listfile.rs</code>)</td>
+<td>You pick the file in Windows&#39; own box, never the app window. It holds only oceans, pirate names, reasons and end dates. An opened file must be one Barnacle saved, up to 4 MB, and anything in it that isn&#39;t an ocean or a pirate name is left out.</td>
+</tr>
+<tr>
 <td><code>start_login_listener</code></td>
 <td>Opens a temporary address on your PC (<code>127.0.0.1</code> only, not reachable from the internet) for Discord sign-in to return to</td>
 <td>Accepts one sign-in reply, then closes. Gives up after 5 minutes.</td>
@@ -340,7 +345,7 @@
 </tr>
 <tr>
 <td>Entering chat commands from an allowed list, with no unattended use and normal chat rules</td>
-<td>Only <code>/plank</code>, <code>/pay</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. Automatic damage posts happen at most once every 30 seconds.</td>
+<td>Only <code>/plank</code>, <code>/pay</code>, <code>/mute</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
@@ -594,6 +599,10 @@
 <tr>
 <td><code>src/hunt.ts</code></td>
 <td>The SMH segment clock: 10:30 segments, the duty report and 1:00 break (about 1:14 in all), pausing for Purser Pete, and lining up with the game&#39;s segment-end lines</td>
+</tr>
+<tr>
+<td><code>src/listpanel.ts</code>, <code>src/mutes.ts</code></td>
+<td><strong>Move or mute a list</strong> on the Warnings tab (1.8): a blocklist to a file and back, and when each <code>/mute</code> may be typed</td>
 </tr>
 <tr>
 <td><code>src/kraken.ts</code></td>
@@ -861,7 +870,11 @@
 </tr>
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
-<td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+<td>The native part: reading the chat log, finding the game window, idle time, typing the allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/listfile.rs</code></td>
+<td>Saves and opens blocklist files, and checks what&#39;s in them (1.8)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>

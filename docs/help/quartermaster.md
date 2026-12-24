@@ -24,7 +24,7 @@ Barnacle also does a few things of its own: a [segment timer for sea monster hun
 
 ## Is it allowed?
 
-Grey Havens doesn't approve or endorse any third-party tool, Barnacle included. Their [third-party software rules](https://yppedia.puzzlepirates.com/Official:Third_Party_Software) say what a tool may do. Barnacle is built to stay within them: it reads the log files the game saves on your PC, and types only `/pay`, `/plank` and `/vessel`, with the game in front and you at the keyboard. Read [what it can and can't do](../SECURITY.md).
+Grey Havens doesn't approve or endorse any third-party tool, Barnacle included. Their [third-party software rules](https://yppedia.puzzlepirates.com/Official:Third_Party_Software) say what a tool may do. Barnacle is built to stay within them: it reads the log files the game saves on your PC, and types only `/pay`, `/plank`, `/mute` and `/vessel`, with the game in front and you at the keyboard. Read [what it can and can't do](../SECURITY.md).
 
 ## Other Puzzle Pirates tools
 
