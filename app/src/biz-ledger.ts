@@ -8,22 +8,24 @@ export interface Ledger { id: string; lines: Line[]; spans: [number, number][] }
 
 // ---------- Reading ----------
 
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const ROW = /^\s*([A-Za-z]+) (\d{1,2}), (\d{4}),?\s+(\d{1,2}):(\d\d)(?::\d\d)?\s*([AP])\.?M\.?(?:\s+([-+−]?\d[\d,]*)(?=\s))?\s+(\D.*?)\s*$/i;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const ROW = new RegExp(`^(${MONTH})\\.? (\\d{1,2}),? (\\d{4}),?(?: at)?\\s+(\\d{1,2}):(\\d\\d)(?::\\d\\d)?\\s*(?:([AP])\\.?M\\.?)?(?:\\s+([-+−]?\\d[\\d,]*)(?=\\s))?\\s+(\\D.*?)\\s*$`, "i");
+/** Where a line starts. Not only at a line break: what's between the lines depends on how they were copied. */
+const START = new RegExp(`[\\r\\n\\u0085\\u2028\\u2029\\v\\f\\0]+|(?=(?<![A-Za-z])${MONTH}\\.? \\d{1,2},? \\d{4},?(?: at)?\\s+\\d{1,2}:\\d\\d)`, "i");
 const amount = (s: string) => Number(s.replace(/,/g, ""));
 
 function readRow(row: string): Line | null {
-  const m = ROW.exec(row);
+  const m = ROW.exec(row.trim());
   if (!m) return null;
-  const month = MONTHS.indexOf(m[1].toLowerCase()), hour = Number(m[4]);
-  if (month < 0 || hour < 1 || hour > 12) return null;
-  const at = new Date(Number(m[3]), month, Number(m[2]), (hour % 12) + (m[6].toUpperCase() === "P" ? 12 : 0), Number(m[5])).getTime();
+  const month = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), hour = Number(m[4]);
+  if (m[6] ? hour < 1 || hour > 12 : hour > 23) return null;
+  const at = new Date(Number(m[3]), month, Number(m[2]), m[6] ? (hour % 12) + (m[6].toUpperCase() === "P" ? 12 : 0) : hour, Number(m[5])).getTime();
   const poe = m[7] ? amount(m[7].replace("−", "-")) : 0;
   return Number.isSafeInteger(poe) ? { at, poe, text: m[8].replace(/\s+/g, " ").slice(0, 300) } : null;
 }
 /** What was copied from the Building Records, oldest first. Null when it's something else. */
 export function parseRecords(text: string): Line[] | null {
-  const lines = text.split(/\r?\n/).map(readRow).filter((l): l is Line => !!l);
+  const lines = text.split(START).map(readRow).filter((l): l is Line => !!l);
   if (!lines.length) return null;
   // The game puts the newest first, also within a minute
   if (lines[0].at >= lines[lines.length - 1].at) lines.reverse();

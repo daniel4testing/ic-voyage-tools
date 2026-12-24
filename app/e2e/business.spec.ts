@@ -347,7 +347,7 @@ test("prices typed on the Costs tab, and a shoppe deleted from its card with a s
   await business(page);
   await addShoppe(page, "Test Forge", "Iron monger");
   await button(page, "Costs").click();
-  for (const l of ["Basic", "Skilled", "Expert"]) { await page.getByLabel(`${l} labor at Test Forge, an hour`).fill("10"); await page.getByLabel(`${l} labor at Test Forge, an hour`).press("Tab"); await expect(page.locator("#undo")).toContainText("saved"); if (l !== "Expert") await expect(page.getByLabel(`${l} labor at Test Forge, an hour`)).toHaveValue("10"); }
+  for (const l of ["Basic", "Skilled", "Expert"]) { await page.getByLabel(`${l} labor at Test Forge, an hour`).fill("10"); await page.keyboard.press("Tab"); await expect(page.locator("#undo")).toContainText("saved"); if (l !== "Expert") await expect(page.getByLabel(`${l} labor at Test Forge, an hour`)).toHaveValue("10"); }
   await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toBeVisible();
   const prices = page.locator(".hp", { hasText: "What you pay for materials" }), left = prices.locator("input");
   for (let n = await left.count(); n > 0; n--) { await left.first().fill("5"); await left.first().press("Enter"); await expect(prices.locator("tr", { hasText: "Not known yet" })).toHaveCount(n - 1); if (n > 1) await expect(left).toHaveCount(n - 1); }

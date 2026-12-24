@@ -139,7 +139,7 @@ const typing = () => document.activeElement instanceof HTMLElement && document.a
 document.addEventListener("paste", (e) => {
   const picture = pastedPicture(e), t = e.clipboardData?.getData("text/plain") ?? "";
   if (picture) { e.preventDefault(); void readPicture(picture); } else if (pasteText(t)) e.preventDefault();
-  else if (!typing() && t) say("That isn't a prices or inventory table or the Building Records from the game, or a picture.");
+  else if (!typing() && t.trim()) say(`That isn't a prices or inventory table or the Building Records from the game, or a picture. What you copied starts with "${t.trim().replace(/\s+/g, " ").slice(0, 60)}".`);
 });
 clip.paste = () => { void (async () => {
   try {

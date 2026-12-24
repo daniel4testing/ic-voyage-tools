@@ -39,6 +39,11 @@ describe("reading the records", () => {
     expect(parseRecords("December 20, 2026, 12:05\u202fAM\t-1,073,160\tBought 1 units of X from Y at Z.")![0]).toMatchObject({ at: at(20, 0, 5), poe: -1_073_160 });
     expect(parseRecords("December 20, 2026, 12:05 PM\t\tX accepted delivery of 1 units of Y from Z.")![0]).toMatchObject({ at: at(20, 12, 5), poe: 0 });
   });
+  it("whatever is between the lines, and dates written a little differently", () => {
+    const l = parseRecords(copied(WEEK));
+    for (const between of ["\r", "\r\n", "\u2028", "\n\n", "\0", " ", "\t"]) expect(parseRecords(copied(WEEK).replaceAll("\n", between)), JSON.stringify(between)).toEqual(l);
+    for (const date of ["December 20, 2026, 12:05 PM", "Dec 20, 2026, 12:05:33 PM", "December 20, 2026 at 12:05 PM", "Dec 20, 2026 12:05", "December 20, 2026, 12:05 p.m."]) expect(parseRecords(`1. ${date}\t-50\tWeekly tax collected.`), date).toEqual([{ at: at(20, 12, 5), poe: -50, text: "Weekly tax collected." }]);
+  });
   it("anything else isn't the records", () => {
     for (const no of ["", "hello", "key,Commodity,On hand", "[12:00:01] Testmate says, \"hi\"", "Smarch 20, 2026, 1:00 PM\t5\tSold"]) expect(parseRecords(no), no).toBeNull();
   });
