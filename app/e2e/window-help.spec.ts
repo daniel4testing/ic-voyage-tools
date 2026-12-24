@@ -45,13 +45,13 @@ test("every heading in the three windows has a ?", async ({ page }) => {
 test("the first time, a list ticks itself off; it can be hidden and brought back", async ({ page }) => {
   await business(page, { showNew: true }, false);
   const list = page.locator(".hp", { hasText: "Getting started" }).last();
-  await expect(list).toContainText("0 of 5 done");
+  await expect(list).toContainText("0 of 2 done");
   await page.evaluate(seedShoppes);
   await page.reload();
   await expect(page.locator(".shop")).toHaveCount(3);
   await expect(list).toHaveCount(0); // it's all there already
   await page.click("text=Getting started");
-  await expect(list).toContainText("5 of 5 done");
+  await expect(list).toContainText("2 of 2 done");
   await list.getByRole("button", { name: "Look" }).click();
   await expect(page.locator(".bz-nav .on")).toHaveText("Phone");
   await page.click(".bz-nav [data-page=shoppes]");

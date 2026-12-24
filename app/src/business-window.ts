@@ -5,7 +5,7 @@ import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, b
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, removeHelper } from "./biz-db";
-import { parsePaste } from "./biz-parse";
+import { parsePaste, type PanelRead } from "./biz-parse";
 import { ShoppeReader, addsUp, look, pixelsOf, type Known, type PageRead } from "./biz-read";
 import { openPhone, phonePage } from "./biz-phone-page";
 import { ledgerPage, takeRecords } from "./biz-ledger-page";
@@ -16,6 +16,7 @@ import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
 import { reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
 import { askSync } from "./biz-share-sync";
+import { setup } from "./biz-setup";
 import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
 import { ITEMS } from "./biz-tree";
@@ -86,7 +87,7 @@ const known = (): Known => ({ items: ITEMS, names: [...new Set(state.all.shoppes
 async function keep(change: Change, before: Shoppe[], also = "") {
   const had = change.staff.map((h) => state.all.staff.find((x) => x.id === h.id) ?? null), fresh = change.staff.filter((_, i) => !had[i]);
   await store(change);
-  say(`${change.shoppes[0].name}: ${change.said}.${also}`, () => { void (async () => {
+  say(`${change.shoppes[0].name}: ${change.said || "added"}.${also}`, () => { void (async () => {
     for (const h of fresh) await removeHelper(h.id);
     await store({ shoppes: before, staff: had.filter((h) => !!h) });
   })(); });
@@ -102,6 +103,8 @@ async function take(read: PageRead, fresh: Shoppe | null = null, whole: boolean 
     return;
   }
   const change = applyPage(read, s, staff(), Date.now());
+  side.read(change.shoppes[0], read, whole);
+  document.body.classList.remove("said"); // the list says it
   await keep(change, fresh ? [] : [s], whole ? " They add up to the game's own total." : whole === false ? " They don't add up to the game's own total, so check them." : "");
   if (fresh) go(fresh.id, read.orders ? "orders" : read.staff ? "staff" : "overview");
 }
@@ -130,13 +133,19 @@ async function readPicture(file: Blob) {
 }
 
 function pasteText(t: string): boolean {
-  const records = parseRecords(t);
-  if (records) { void takeRecords(records).catch((e) => say(`Those records couldn't be added (${String(e)}).`)); return true; }
+  // Beside the game: it's for the shoppe you're in
+  const small = side.on(), beside = small ? side.here() : null, records = parseRecords(t);
+  if (small) showSaid();
+  if (records) {
+    // It isn't clear whose they are: the question is on the ledger page
+    void takeRecords(records, beside).then((s) => { if (s) side.pasted(s, "records"); else if (small && state.form) side.stop(); }).catch((e) => say(`Those records couldn't be added (${String(e)}).`));
+    return true;
+  }
   const p = parsePaste(t);
   if (!p) return false;
-  const s = shoppeById(state.page === "shoppes" ? state.shoppe : null) ?? (shoppes().length === 1 ? shoppes()[0] : null);
-  if (!s) { say(shoppes().length ? "Open the shoppe these are for, then paste again." : "Add your shoppe first, then paste again."); return true; }
-  void keep(applyPaste(p, s, Date.now()), [s]);
+  const s = beside ?? (small ? null : shoppeById(state.page === "shoppes" ? state.shoppe : null)) ?? (shoppes().length === 1 ? shoppes()[0] : null);
+  if (!s) { say(small && shoppes().length ? "Go into the shoppe in the game first, so I know which one this is for." : shoppes().length ? "Open the shoppe these are for, then paste again." : "Add your shoppe first, then paste again."); return true; }
+  void keep(applyPaste(p, s, Date.now()), [s]).then(() => side.pasted(s, p.kind));
   return true;
 }
 
@@ -144,9 +153,10 @@ const typing = () => document.activeElement instanceof HTMLElement && document.a
 document.addEventListener("paste", (e) => {
   const picture = pastedPicture(e), t = e.clipboardData?.getData("text/plain") ?? "";
   if (picture) { e.preventDefault(); void readPicture(picture); } else if (pasteText(t)) e.preventDefault();
-  else if (!typing() && t.trim()) say(`That isn't a prices or inventory table or the Building Records from the game, or a picture. What you copied starts with "${t.trim().replace(/\s+/g, " ").slice(0, 60)}".`);
+  else if (!typing() && t.trim()) { if (side.on()) showSaid(); say(`That isn't a prices or inventory table or the Building Records from the game, or a picture. What you copied starts with "${t.trim().replace(/\s+/g, " ").slice(0, 60)}".`); }
 });
 clip.paste = () => { void (async () => {
+  if (side.on()) showSaid();
   try {
     const picture = await copiedPicture();
     if (picture) return void readPicture(picture);
@@ -155,16 +165,36 @@ clip.paste = () => { void (async () => {
   } catch { say("Press Ctrl+V to paste it here."); }
 })(); };
 
+setup.paste = () => clip.paste();
+let saidTimer = 0;
+/** The small window shows what was said, with Undo, only for what you pasted: what it reads is in its list. */
+function showSaid() { clearTimeout(saidTimer); document.body.classList.add("said"); saidTimer = window.setTimeout(() => document.body.classList.remove("said"), 12_000); }
+
 // ---------- Watching ----------
 
+/** You're in a shoppe in the game, with none of its pages open. */
+function at(p: PanelRead): string {
+  const s = shoppeCalled(p.name, p.trade, shoppes()), only = { panel: p, orders: null, staff: null };
+  if (found && !found.orders && !found.staff && !found.wages) { found = null; if (!state.form) render(); } // you left without adding it
+  if (s) {
+    const next = applyPage(only, s, staff(), Date.now()).shoppes[0];
+    if (JSON.stringify(next) !== JSON.stringify(s)) void store({ shoppes: [next] });
+  } else if (!found && !notMine.has(p.name) && state.me && [p.owner, ...p.managers].some((n) => n?.toLowerCase() === state.me.toLowerCase())) { found = only; foundWhole = null; if (!state.form) render(); }
+  side.at(s);
+  const said = found ? "New shoppe found. See below." : s ? `You're at ${s.name}.` : `You're at ${p.name}, which isn't on your list.`;
+  side.draw();
+  return said;
+}
+
 const watch = watcher({
-  reader, known,
-  page: async (read, whole) => { side.read(read, whole); await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
+  reader, known, where: at,
+  page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
   status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
 const startWatch = () => { watch.start(); side.start(); showWatch(); }, stopWatch = () => { watch.stop(); side.stop(); showWatch(); };
 /** Small, beside the game. It opens up again when you stop, or when you ask for the full window. */
-const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null) });
+const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null), paste: () => clip.paste() });
+setup.start = (s) => { if (watch.on()) side.start(); else startWatch(); side.at(s); };
 const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; document.body.classList.toggle("watching", watch.on()); };
 $("watch").addEventListener("click", () => { if (watch.on()) stopWatch(); else startWatch(); });
 

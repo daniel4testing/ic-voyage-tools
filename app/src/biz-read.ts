@@ -1,8 +1,8 @@
 // Reading a shoppe page off a picture of the game, on this PC, with the reader the booty screenshots use (Tesseract).
 // The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
 import type { Worker as Reader } from "tesseract.js";
-import { readCount, readOrder, readPanel, readStaff, type PanelRead, type StaffRead } from "./biz-parse";
-import { findPanel, findStaff, findTable, findWages, ink, print, rowAt, type Box, type Pixels, type Table } from "./biz-see";
+import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
+import { findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
 export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
@@ -20,7 +20,7 @@ export function look(p: Pixels): Seen | null {
   return { panel, table, staff, wages, key: parts.map((b) => print(p, b)).join() };
 }
 
-type Line = { text: string; y0: number; y1: number };
+type Line = { text: string; y0: number; y1: number; /** 0 to 100. */ sure: number };
 const BY = 3; // the game's writing is small: the reader does better with it larger
 
 export class ShoppeReader {
@@ -36,7 +36,7 @@ export class ShoppeReader {
   async end() { const r = this.reader; this.reader = null; await (await r?.catch(() => null))?.terminate(); }
 
   /** The lines of writing in one part of the picture, with where they are. */
-  private async lines(p: Pixels, box: Box, only = ""): Promise<Line[]> {
+  private async lines(p: Pixels, box: Box, only = "", single = false): Promise<Line[]> {
     if (box.x1 - box.x0 < 8 || box.y1 - box.y0 < 8) return [];
     const { PSM } = await import("tesseract.js");
     const i = ink(p, box), edge = 8;
@@ -52,15 +52,36 @@ export class ShoppeReader {
     b.imageSmoothingQuality = "high";
     b.drawImage(small, 0, 0, big.width, big.height);
     const reader = await this.start();
-    await reader.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
+    await reader.setParameters({ tessedit_pageseg_mode: single ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
     const { data } = await reader.recognize(big, {}, { blocks: true, text: false });
-    return (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+    return (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+  }
+
+  /** The names on the Staff page, one for each line that's there: what the reader leaves out or isn't sure of is read again by itself. */
+  private async names(p: Pixels, list: Box): Promise<NameLine[]> {
+    const read = await this.lines(p, list), out: NameLine[] = [];
+    for (const w of writing(ink(p, list), list.y0)) {
+      // Cut off at the top or the bottom of the list: it's read when it's in full view
+      if (w.y0 <= list.y0 + 1 || w.y1 >= list.y1 - 1) continue;
+      let best = read.find((l) => (l.y0 + l.y1) / 2 > w.y0 - 2 && (l.y0 + l.y1) / 2 < w.y1 + 2);
+      if (!best || best.sure < 85) {
+        const again = (await this.lines(p, { ...list, x1: list.x1 - 4, y0: Math.max(list.y0, w.y0 - 3), y1: Math.min(list.y1, w.y1 + 3) }, "", true))[0];
+        if (again && again.sure > (best?.sure ?? 0)) best = again;
+      }
+      out.push({ text: best?.text ?? "", sure: best?.sure ?? 0, open: picked(p, list, w) });
+    }
+    return out;
+  }
+  /** Only which shoppe this is, by the panel on the right. */
+  async where(p: Pixels, panel: NonNullable<Seen["panel"]>, known: Known, now = Date.now()): Promise<PanelRead | null> {
+    const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
+    return readPanel(await texts(panel.box), await texts(panel.below), now, known.names);
   }
 
   async read(p: Pixels, seen: Seen, known: Known, now = Date.now()): Promise<PageRead> {
     const out: PageRead = { panel: null, orders: null, staff: null };
     const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
-    if (seen.panel) out.panel = readPanel(await texts(seen.panel.box), await texts(seen.panel.below), now, known.names);
+    if (seen.panel) out.panel = await this.where(p, seen.panel, known, now);
     const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
     if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
     if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
@@ -71,7 +92,7 @@ export class ShoppeReader {
     if (seen.staff) {
       const { list, detail, bottom } = seen.staff;
       const page = await this.lines(p, detail), dark = ink(p, detail).dark;
-      out.staff = readStaff(await texts(list), page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
+      out.staff = readStaff(await this.names(p, list), page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
     }
     return out;
   }

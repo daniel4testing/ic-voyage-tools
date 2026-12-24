@@ -157,6 +157,25 @@ export function print(p: Pixels, b: Box): number {
   return h;
 }
 
+/** Where each line of writing is in a part of the picture, from the top down. */
+export function writing(i: { grey: Uint8ClampedArray; width: number; height: number }, top: number): { y0: number; y1: number }[] {
+  const out: { y0: number; y1: number }[] = [];
+  for (let y = 0; y < i.height; y++) {
+    // Without the edges, where the ground of a picked line can end early
+    if (!i.grey.subarray(y * i.width + 3, (y + 1) * i.width - 4).some((v) => v < 128)) continue;
+    const last = out[out.length - 1];
+    if (last && top + y - last.y1 < 3) last.y1 = top + y + 1; else out.push({ y0: top + y, y1: top + y + 1 });
+  }
+  return out.filter((l) => l.y1 - l.y0 >= 6);
+}
+/** A line of a list that's picked is on the game's dark blue. */
+export function picked(p: Pixels, b: Box, line: { y0: number; y1: number }): boolean {
+  const y = (line.y0 + line.y1) >> 1;
+  let dark = 0, n = 0;
+  for (let x = b.x0 + 2; x < b.x1 - 2; x++, n++) { const i = (y * p.width + x) * 4; if (0.3 * p.data[i] + 0.59 * p.data[i + 1] + 0.11 * p.data[i + 2] < 128) dark++; }
+  return dark > n / 2;
+}
+
 /** Part of the picture as black writing on white. Table lines, underlines and backgrounds go; `dark` says which rows of
  *  pixels hold full black writing, to tell what the game greyed out. */
 export function ink(p: Pixels, b: Box): { grey: Uint8ClampedArray; width: number; height: number; dark: boolean[] } {

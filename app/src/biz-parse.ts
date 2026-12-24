@@ -142,19 +142,45 @@ export function readPanel(box: string[], below: string[], now: number, names: It
   return out;
 }
 
-export interface StaffRead { names: string[]; /** Whose page is open, and what each labor pays; `can` is false for the greyed ones. */ open: { pirate: string; labor: Partial<Record<"basic" | "skilled" | "expert", { wage: number; can: boolean }>> } | null; throughput: number | null; count: number | null }
+/** One line of the Staff page's list: what was read, how sure the reader is of it (0 to 100), and whether it's the pirate whose page is open. */
+export interface NameLine { text: string; sure: number; open: boolean }
+export interface StaffRead {
+  names: string[];
+  /** Whose page is open, and what each labor pays; `can` is false for the greyed ones. */ open: { pirate: string; labor: Partial<Record<"basic" | "skilled" | "expert", { wage: number; can: boolean }>> } | null;
+  throughput: number | null;
+  /** How many work there, as the page says. */ count: number | null;
+  /** Lines that are in view but couldn't be read. */ unread: number;
+}
+/** A pirate's name has one capital, at the start (and after a hyphen), so a capital I further on is an l. */
+const asName = (s: string) => s.trim().replace(/^[|[\]]+(?=\S)|\s+[|[\]]+$/g, "").replace(/[|!1]/g, "l").replace(/0/g, "o").replace(/[^A-Za-z-]/g, "").replace(/^-+|-+$/g, "").split("-").map((p) => p.charAt(0).replace("l", "I").toUpperCase() + p.slice(1).replace(/I/g, "l").toLowerCase()).join("-");
+/** The same for names that look the same to the reader: i, j, l and t, or rn and m. */
+const shape = (s: string) => s.toLowerCase().replace(/rn/g, "m").replace(/vv/g, "w").replace(/cl/g, "d").replace(/[ijlt]/g, "l");
+/** Whose names are on the list. Pirates often have names that are nearly alike, so a name that was read well stays as it
+ *  was read, and no name is used for two lines. Null: a line that couldn't be read. */
+export function readNames(lines: NameLine[], title: string, known: Iterable<string>): (string | null)[] {
+  const all = [...new Set(known)].filter((k) => /^[A-Za-z-]+$/.test(k)), used = new Set<string>(), out = new Array<string | null>(lines.length).fill(null);
+  const take = (i: number, name: string | null | undefined) => { if (out[i] === null && name && name.length > 1 && !used.has(name)) { out[i] = name; used.add(name); } };
+  const alike = (read: string) => { const free = all.filter((k) => !used.has(k) && shape(k) === shape(read)); return free.length === 1 ? free[0] : null; };
+  const read = lines.map((l) => asName(l.text)), big = asName(title);
+  // The open pirate's name is on the page twice, the second time much larger
+  lines.forEach((l, i) => { if (l.open && big.length > 1) take(i, all.find((k) => k === big) ?? alike(big) ?? big); });
+  read.forEach((n, i) => take(i, all.find((k) => k === n)));
+  read.forEach((n, i) => { if (out[i] === null) take(i, alike(n) ?? (lines[i].sure >= SURE || n.startsWith("Ill") ? n : null)); });
+  read.forEach((n, i) => { if (out[i] === null) take(i, closest(n, all.filter((k) => !used.has(k)))); });
+  return out;
+}
+const SURE = 70;
 /** The Staff page: the list, the open pirate's details (each line with how dark it's written) and the line at the bottom. */
-export function readStaff(list: string[], detail: { text: string; dark: boolean }[], bottom: string, known: Iterable<string> = []): StaffRead | null {
+export function readStaff(list: NameLine[], detail: { text: string; dark: boolean }[], bottom: string, known: Iterable<string> = []): StaffRead | null {
   const at = /(?:Employees|mployees)\s*[:;.]?\s*(\d+)/i.exec(bottom), through = /throughput\s*[:;.]?\s*(\d+)/i.exec(bottom);
   if (!at && !through) return null;
-  const pirate = (s: string) => { const n = s.trim().replace(/[^A-Za-z-]/g, ""); return closest(n, known) ?? (PIRATE.test(n) ? n : null); };
-  const names = [...new Set(list.map(pirate).filter((n): n is string => !!n))];
+  const title = detail[0]?.text ?? "", read = readNames(list, title, known), names = read.filter((n): n is string => n !== null);
   const labor: NonNullable<StaffRead["open"]>["labor"] = {};
   for (const l of detail) {
     const m = /(basic|skilled|expert)\s*labou?r\s*[:;.]?\s*(\d+)\s*per/i.exec(l.text);
     if (m) labor[m[1].toLowerCase() as "basic"] = { wage: Number(m[2]), can: l.dark };
   }
-  // The list and the page both name the open pirate, in different sizes: the list's spelling is used when they're close
-  const title = detail[0]?.text ?? "", open = closest(title, names) ?? pirate(title);
-  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null };
+  // Without the line in view (it's scrolled away), only a name that's known for sure
+  const line = list.findIndex((l) => l.open), open = line >= 0 ? read[line] : [...names, ...known].find((n) => n === asName(title)) ?? null;
+  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null, unread: read.length - names.length };
 }

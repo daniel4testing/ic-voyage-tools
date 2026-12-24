@@ -107,6 +107,8 @@ export async function loadLedgers(): Promise<Map<string, Ledger>> {
 }
 /** Who is playing ("<pirate>@<ocean>"); the main window sets it before opening this one. */
 export const BUSINESS_WHO = "ivt_business_window";
+/** Which shoppes the list "Set up this shoppe" was put away for. */
+export const BUSINESS_SETUP = "ivt_business_setup";
 /** The side of the game the shoppe window takes while it watches: the one this window isn't on. The main window sets it. */
 export const BUSINESS_SIDE = "ivt_business_side";
 /** In localStorage while the pirate being followed is in a puzzle: the main window knows it from the game's log. */

@@ -226,7 +226,7 @@ test("while it watches, the window is small and says what it has read", async ({
   await drawGame(page, { shoppe: "The Stubborn Anvil", trade: "Iron Monger", owner: "Pengybr", managers: ["Marrowind"], tax: ["Weekly tax:", "7,250", "Due in 5 days."], rows: [order("Marrowind", "Large cannon balls", "40"), order("Tidewell", "Medium cannon balls", "60")], total: "800" });
   await expect(side.locator(".beside-shoppe")).toContainText("The Stubborn Anvil", { timeout: 40_000 });
   await expect(side.locator("li", { hasText: "Orders" })).toContainText("2 read");
-  await expect(side.locator("li", { hasText: "Staff" })).toContainText("Not opened yet");
+  await expect(side.locator("li", { hasText: "Staff" })).toContainText("4 pirates");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/beside.png` });
   await side.getByRole("button", { name: "Full window" }).click();

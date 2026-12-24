@@ -188,7 +188,7 @@ it("some paints can only be ordered in their month", () => {
 it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {
   const s = shoppe("Forge", "Iron monger");
   const old: Helper = { id: "h", ocean: "emerald", pirate: "Oldmate", badge: "yes", jobs: [{ shoppe: s.id }], crafts: {}, changedAt: 0 };
-  const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: true }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2 } };
+  const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: true }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2, unread: 0 } };
   const c = applyPage(read as any, s, [old], NOW);
   expect(c.shoppes[0].wages).toEqual(WAGES); // the page says what one pirate earns, not what the shoppe pays
   expect(c.staff.find((h) => h.pirate === "Marrowind")!.crafts).toEqual({ "Iron monger": { level: "skilled", renewBy: null } });

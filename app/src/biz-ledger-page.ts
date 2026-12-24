@@ -22,17 +22,18 @@ export const ledgerLinks = { paste: () => {}, go: (_id: string, _tab: "ledger" |
 
 let waiting: Line[] | null = null; // pasted, and it isn't clear which shoppe it's from
 /** Puts pasted records where they belong: the shoppe they name or already have lines in, or else the one that's open. */
-export async function takeRecords(lines: Line[]) {
+export async function takeRecords(lines: Line[], inside: Shoppe | null = null): Promise<Shoppe | null> {
   await reloadLedgers(true);
   const all = shoppes(), had = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n)[0], named = shoppeIn(lines)?.toLowerCase();
-  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (had && had.n >= 3 ? had.s : null), here = shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
+  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (had && had.n >= 3 ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
   const to = home ?? here ?? (all.length === 1 ? all[0] : null);
   if (!to) {
-    if (!all.length) return say("Add your shoppe first, then paste again.");
+    if (!all.length) { say("Add your shoppe first, then paste again."); return null; }
     waiting = lines; state.page = "ledger"; state.shoppe = null; open("ledger:where");
-    return;
+    return null;
   }
   await put(lines, to, home !== null && here !== null && home.id !== here.id);
+  return to;
 }
 async function put(lines: Line[], s: Shoppe, moved = false) {
   const old = ledgerOf(s.id), change = applyRecords(lines, old, s);

@@ -1,9 +1,11 @@
 // Watching the game (2.0). While it's switched on, Barnacle looks at the game's window every two seconds, tells by the
-// colours whether a shoppe's orders, staff or wages are open, and reads only those. Anything else is dropped unread, and while
+// colours whether a shoppe's orders, staff or wages are open, and reads only those. Elsewhere in a
+// shoppe it reads only the panel that says which shoppe it is. Anything else is dropped unread, and while
 // you're in a puzzle it takes no picture at all. It's off every time the window opens, and stops by itself.
 import { invoke } from "@tauri-apps/api/core";
 import { addsUp, joinOrders, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
-import type { Pixels } from "./biz-see";
+import { findPanel, print, type Pixels } from "./biz-see";
+import type { PanelRead } from "./biz-parse";
 import type { Order } from "./biz-types";
 import { PUZZLE_NOW } from "./biz-db";
 
@@ -17,14 +19,14 @@ export function unpack(b: ArrayBuffer): Pixels | null {
 }
 
 export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void }
-export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (read: PageRead, whole: boolean | null) => Promise<void>; status: (text: string, reading?: boolean) => void }): Watcher {
-  let timer = 0, running = false, turn = 0, lastKey = "", lastPage = 0;
+export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You're in a shoppe, with none of its own pages open. */ where: (panel: PanelRead) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; status: (text: string, reading?: boolean) => void }): Watcher {
+  let timer = 0, running = false, turn = 0, lastKey = "", lastPanel = 0, place = "", lastPage = 0;
   let table: { shoppe: string; rows: (Order | null)[] } | null = null;
 
   const stop = (why = "") => {
     running = false; turn++;
     clearTimeout(timer);
-    lastKey = ""; table = null;
+    lastKey = ""; lastPanel = 0; table = null;
     void o.reader.end();
     o.status(why);
   };
@@ -35,9 +37,19 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; page: (re
     const p = unpack(raw), seen = p && look(p);
     if (!p || !seen) {
       if (Date.now() - lastPage > STOP_AFTER_MS) return stop("Stopped watching: no shoppe page for 15 minutes.");
+      // Which shoppe you're in, so what you copy there goes to the right one
+      const panel = p && findPanel(p), at = p && panel ? print(p, panel.box) : 0;
+      if (p && panel && at !== lastPanel) {
+        const here = await o.reader.where(p, panel, o.known());
+        if (mine !== turn) return;
+        lastPanel = at; lastPage = Date.now();
+        place = here ? o.where(here) : "";
+      }
+      if (panel && place) return o.status(place);
       return o.status(p ? "Watching. Open a shoppe's orders, staff or wages in the game." : "Watching. Click on the game to go on.");
     }
     lastPage = Date.now();
+    lastPanel = 0;
     if (seen.key === lastKey) return;
     o.status("Reading…", true);
     const read = await o.reader.read(p, seen, o.known());

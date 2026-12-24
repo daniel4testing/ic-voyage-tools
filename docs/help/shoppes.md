@@ -11,15 +11,13 @@ Click **Shoppes** at the top of the app. What needs you is listed there, and **O
 The window starts with a **Getting started** list. Each step ticks itself off, and the **?** next to it explains it. In about this order:
 
 1. **Add your shoppes**, all at once from your public pirate page.
-2. **Set the rent and the wages** of one, so Barnacle can warn you and work out costs.
-3. **Paste its prices** from the game. That's two double-clicks and a Ctrl+V.
-4. **Let Barnacle read its orders** while you have them open in the game.
-5. **Add your staff**, or let Barnacle read them from the Staff page.
-6. **See what you earn**: paste the Building Records (optional).
-7. **Set a goal** (optional).
-8. **Get it on your phone** (optional).
+2. **[Set one up](shoppe-orders.md#setting-up-a-shoppe)**: go to it in the game, and Barnacle ticks off its orders, wages, staff, prices and inventory. Do the same for the others when you're there.
+3. **See what you earn**: paste the Building Records (optional).
+4. **Set a goal** (optional).
+5. **Run it together** with your managers (optional).
+6. **Get it on your phone** (optional).
 
-You don't have to do them all. The list goes away when the first five are done or when you click **Hide this**, and **Getting started** at the bottom of the window brings it back.
+You don't have to do them all. The list goes away when the first two are done or when you click **Hide this**, and **Getting started** at the bottom of the window brings it back.
 
 ## Every page explained
 

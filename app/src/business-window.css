@@ -167,7 +167,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .record-edit { padding: 8px 4px 14px; }
 /* Small and beside the game while it watches */
 .is-beside > :not(#beside, #undo, script) { display: none; }
-.is-beside #undo { display: none; }
+.is-beside:not(.said) #undo { display: none; }
 .beside { padding: 14px; display: grid; gap: 12px; align-content: start; } .beside[hidden] { display: none; }
 .beside-top { display: flex; align-items: center; gap: 12px; } .beside-top .bz-face { flex: none; width: 74px; height: 58px; } .beside-top > div:last-child { min-width: 0; }
 .beside-now { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
@@ -180,3 +180,6 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .beside-shoppe ul { list-style: none; margin: 0; padding: 0; } .beside-shoppe li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); color: var(--salt); }
 .beside-shoppe li small { display: block; font-size: .84rem; } .beside-shoppe li.done .tick { color: var(--good); } .beside-shoppe li.more .tick, .beside-shoppe li.more b + small { color: var(--yellow); } .beside-shoppe li.done b, .beside-shoppe li.more b { color: var(--parchment); }
 .bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }
+.beside-steps { list-style: none; margin: 0; padding: 0; } .beside-steps > li.old .tick { color: var(--good); } .beside-steps > li.old b { color: var(--parchment); } .beside-steps > li > button { align-self: start; }
+.beside-shoppe .beside-staff { margin-top: 5px; } .beside-shoppe .beside-staff li { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; font-size: .88rem; } .beside-staff li.done { color: var(--parchment); } .beside-staff li span { overflow-wrap: anywhere; } .beside-others { margin: 0; }
+.is-beside #undo { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }

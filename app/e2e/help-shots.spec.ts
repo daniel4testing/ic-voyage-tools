@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
+import { drawGame } from "./business-seed";
 import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
 
@@ -249,6 +250,18 @@ test("shoppe-ledger", async ({ page }) => {
   await shoppes(page);
   await page.click(".bz-nav [data-page=ledger]");
   await until(page, "shoppe-ledger", ".weeks", 900);
+});
+test("shoppe-setup", async ({ page }) => {
+  test.slow();
+  await shoppes(page);
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 690 });
+  const at = { shoppe: "The Loose Thread", trade: "Weavery", owner: "Pengybr", managers: [], tax: ["Weekly tax:", "4,000", "Due in 3 days."] };
+  await drawGame(page, { ...at, staff: { names: ["Gullwing", "Kettledrum", "Seaspray"], open: "Seaspray", wages: ["12", "18", "30"], can: [true, true, false], throughput: 12 } });
+  await page.locator(".beside-staff").waitFor({ timeout: 40_000 });
+  await page.waitForTimeout(500);
+  await shot(page, "shoppe-setup");
 });
 test("shoppe-goals", async ({ page }) => {
   await shoppes(page);

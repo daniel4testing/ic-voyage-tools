@@ -594,6 +594,12 @@ struct DockFollow {
     corner: bool,
     /// It's in that corner, or wherever it was dragged to from there.
     in_corner: bool,
+    /// The game window it's beside, when no pirate is named: the one used last.
+    client: isize,
+    /// Barnacle's main window was minimised at the last check.
+    main_minimised: bool,
+    /// This window went down with the main window, so it comes back with it.
+    went_with_main: bool,
 }
 
 /// One per docked window, by its label.
@@ -612,6 +618,26 @@ fn watch_beside(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>
     if window.label() != "business" || win::client_windows().is_empty() {
         return Ok("none".into());
     }
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let main_minimised = window.app_handle().get_webview_window("main").is_some_and(|w| w.is_minimized().unwrap_or(false));
+    let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
+    let follow = follows.entry("business".into()).or_insert_with(|| DockFollow { game_minimised: true, corner: true, main_minimised, ..Default::default() });
+    // It goes down with Barnacle's main window too, which goes down with the game it follows. Only at that moment: if the
+    // player opens this window from the taskbar meanwhile, it stays open.
+    if main_minimised != follow.main_minimised {
+        follow.main_minimised = main_minimised;
+        if main_minimised {
+            follow.went_with_main = win::minimise(own.0 as isize);
+        } else if std::mem::take(&mut follow.went_with_main) {
+            win::reopen(own.0 as isize);
+        }
+    }
+    if follow.went_with_main {
+        if window.is_minimized().unwrap_or(false) {
+            return Ok("none".into());
+        }
+        follow.went_with_main = false;
+    }
     let mut place = place.0.lock().unwrap_or_else(|e| e.into_inner());
     if place.is_none() {
         let maximised = window.is_maximized().unwrap_or(false);
@@ -624,9 +650,6 @@ fn watch_beside(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>
         let _ = window.set_min_size(Some(tauri::LogicalSize::new(260.0, 150.0)));
         let _ = window.set_size(tauri::LogicalSize::new(340.0, 640.0));
     }
-    let own = window.hwnd().map_err(|e| e.to_string())?;
-    let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
-    let follow = follows.entry("business".into()).or_insert_with(|| DockFollow { game_minimised: true, corner: true, ..Default::default() });
     win::dock(own.0 as isize, side == "left", None, follow)
 }
 
@@ -1042,6 +1065,29 @@ mod win {
         }
     }
 
+    /// Minimises a window without taking the keyboard from anything. Says whether it was open.
+    pub fn minimise(own_raw: isize) -> bool {
+        let own = HWND(own_raw as *mut _);
+        unsafe {
+            let open = !IsIconic(own).as_bool();
+            if open {
+                let _ = ShowWindow(own, SW_SHOWMINNOACTIVE);
+            }
+            open
+        }
+    }
+
+    /// The game window to stay beside when no pirate is named: the one used last. With two games open, minimising one
+    /// must not send the window to the other.
+    fn client_used(follow: &mut super::DockFollow) -> Option<HWND> {
+        let windows = client_windows();
+        let front = unsafe { GetForegroundWindow() };
+        let at = |raw: isize| windows.iter().map(|(h, _)| *h).find(|h| h.0 as isize == raw);
+        let client = at(front.0 as isize).or_else(|| at(follow.client)).or_else(|| windows.first().map(|(h, _)| *h))?;
+        follow.client = client.0 as isize;
+        Some(client)
+    }
+
     /// Opens a minimised window without taking the keyboard from the game.
     pub fn reopen(own_raw: isize) {
         let own = HWND(own_raw as *mut _);
@@ -1095,7 +1141,7 @@ mod win {
 
     pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>, follow: &mut super::DockFollow) -> Result<String, String> {
         let own = HWND(own_raw as *mut _);
-        let Some(client) = client_for(pirate) else {
+        let Some(client) = (if pirate.is_none() && follow.corner { client_used(follow) } else { client_for(pirate) }) else {
             set_topmost(own_raw, false);
             return Ok("none".into());
         };
@@ -1257,6 +1303,9 @@ mod win {
 mod win {
     pub fn set_topmost(_own: isize, _on: bool) {}
     pub fn reopen(_own: isize) {}
+    pub fn minimise(_own: isize) -> bool {
+        false
+    }
     pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>, _follow: &mut super::DockFollow) -> Result<String, String> {
         Ok("none".into())
     }

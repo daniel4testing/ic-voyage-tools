@@ -19,6 +19,7 @@ import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
 import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
+import { needsSetup, setupCard, setupLeft } from "./biz-setup";
 import { startCard } from "./biz-start";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
@@ -67,7 +68,7 @@ export function listPage(): Node[] {
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same
     return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
-      el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet("All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : [])),
+      el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : [])),
       ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;
@@ -112,6 +113,7 @@ function overview(s: Shoppe): Node[] {
     kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.coffersAt ?? s.stockAt ? `, ${when((s.coffersAt ?? s.stockAt)!)}` : ""}`, "", "chest"),
     kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : "", "bell"), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting", "", "gear"))];
   if (state.form === "shoppe:edit") return [...out, details(s)];
+  out.unshift(...setupCard(s));
   const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
   out.push(el("div", { className: "two" }, el("div", { className: "stack" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
     ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])), showCard(s)),

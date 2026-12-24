@@ -11,6 +11,7 @@ export const BUSINESS_HELP: Pages = {
   "Restock": "shoppe-stock", "Paste your stock and prices": "shoppe-stock#pasting-prices-and-stock", "To get": "shoppe-stock#what-to-get", "In the hold": "shoppe-stock#in-the-hold",
   "Costs": "shoppe-costs", "What you pay for materials": "shoppe-costs#your-own-prices", "Your prices": "shoppe-stock#pasting-prices-and-stock", "Waiting for a price": "shoppe-costs#when-something-is-missing", "What this shoppe pays, an hour": "shoppe-staff#pay", "What your shoppes pay, an hour": "shoppe-staff#pay",
   "Goals": "shoppe-goals", "Goals for this shoppe": "shoppe-goals", "No goals yet": "shoppe-goals#making-a-goal", "A new goal": "shoppe-goals#making-a-goal", "Change this goal": "shoppe-goals#making-a-goal",
+  "Set up this shoppe": "shoppe-orders#setting-up-a-shoppe",
   "Edit the orders": "shoppe-orders#changing-them-by-hand", "Remind me to order": "shoppe-orders#reminders-to-order", "Edit stock and prices": "shoppe-stock#changing-them-by-hand", "Add a record": "shoppe-ledger#writing-or-changing-a-record",
   "Recipes": "shoppe-recipes", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
   "Staff": "shoppe-staff", "No staff yet": "shoppe-staff", "Add staff": "shoppe-staff#basic-skilled-or-expert", "Everyone": "shoppe-staff#basic-skilled-or-expert", "More labor than it can use": "shoppe-staff#too-much-labor",

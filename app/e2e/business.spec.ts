@@ -140,7 +140,7 @@ test("staff: badges, labor and never more than three jobs", async ({ page }) => 
   await expect(cell(page, "Testmate")).toContainText("Dusted");
   await page.locator(".bz-nav [data-page=shoppes]").click();
   await expect(cell(page, "First Shoppe")).toContainText("Testmate's badge has dusted");
-  await expect(cell(page, "Fourth Shoppe")).toContainText("All good");
+  await expect(cell(page, "Fourth Shoppe")).toContainText("Not set up yet");
   await cell(page, "First Shoppe").getByRole("button", { name: "Open" }).click();
   await button(page, "Edit").click();
   await button(page, "Delete this shoppe").click();
@@ -246,7 +246,10 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   await page.click("#watch");
   await expect(page.locator("#watch-text")).toContainText("Click on the game to go on");
   await drawGame(page, { ...FORGE });
-  await expect(page.locator("#watch-text")).toContainText("Open a shoppe's orders, staff or wages");
+  await expect(page.locator("#watch-text")).toContainText("New shoppe found", { timeout: 40_000 }); // by its panel alone: it's managed by the pirate being played
+  await drawGame(page, { ...FORGE, shoppe: "Somebody Else's", owner: "Stranger", managers: [] });
+  await expect(page.locator("#watch-text")).toContainText("Somebody Else's, which isn't on your list", { timeout: 40_000 });
+  await expect(page.locator("#page")).not.toContainText("yours?");
   await drawGame(page, { ...FORGE, rows: ORDERS, total: "1,616,000" });
   await expect(page.locator("#page")).toContainText("Is Test Forge yours?", { timeout: 40_000 });
   await button(page, "Add it").click();

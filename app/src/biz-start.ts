@@ -1,7 +1,8 @@
 // The first time in Barnacle for Business (2.0): a short list that ticks itself off, like the one in the main window.
-import { goals, open, render, shoppes, staff, state } from "./biz-state";
+import { goals, open, render, shoppes, state } from "./biz-state";
 import { openMine } from "./biz-mine";
-import { LABORS, type Shoppe } from "./biz-types";
+import type { Shoppe } from "./biz-types";
+import { setup, setupLeft } from "./biz-setup";
 import { cardWith, link, small } from "./biz-look";
 import { quiet } from "./history-look";
 import { phoneSettings } from "./phone-data";
@@ -16,13 +17,10 @@ interface Step { done: boolean; what: string; how: string; help: string; word: s
 /** Done once for one shoppe is enough: after that you know the way. */
 function steps(): Step[] {
   const all = shoppes(), first = (is: (s: Shoppe) => boolean) => all.find((s) => !is(s)) ?? all[0];
-  const set = (s: Shoppe) => s.rentDue !== null && LABORS.every((l) => s.wages[l] !== null), at = (is: (s: Shoppe) => boolean, tab: Parameters<typeof go>[1], then?: () => void) => () => { go(first(is).id, tab); then?.(); };
+  const at = (is: (s: Shoppe) => boolean, tab: Parameters<typeof go>[1]) => () => go(first(is).id, tab), whole = (s: Shoppe) => setupLeft(s).done === setupLeft(s).all;
   return [
     { done: all.length > 0, what: "Add your shoppes", how: "Barnacle finds the ones you own or manage on your public pirate page.", help: "shoppes#adding-a-shoppe", word: "Add my shoppes", go: openMine },
-    { done: all.some(set), what: "Set the rent day and the wages", how: "For rent reminders, and to work out what things cost you.", help: "shoppes#inside-a-shoppe", word: "Set them", go: at(set, "overview", () => open("shoppe:edit")) },
-    { done: all.some((s) => s.stock.length > 0), what: "Paste the prices from the game", how: "Open the shoppe's prices page, double-click its tab, then press Ctrl+V here.", help: "shoppe-stock#pasting-prices-and-stock", word: "Show me", go: at((s) => s.stock.length > 0, "restock") },
-    { done: all.some((s) => s.ordersAt !== null), what: "Let Barnacle read the orders", how: "Switch on Watch the game, above, then open Manage Orders in the game.", help: "shoppe-orders#watching-the-game", word: "Watch the game", go: () => { const w = document.getElementById("watch")!; if (w.getAttribute("aria-pressed") !== "true") w.click(); } },
-    { done: staff().length > 0, what: "Add your staff", how: "By hand, or open the Staff page in the game while Barnacle watches.", help: "shoppe-staff", word: "Add staff", go: () => { state.page = "staff"; state.shoppe = null; open("staff:new"); } },
+    { done: all.some(whole), what: "Set up a shoppe", how: "Go to it in the game. Barnacle sits beside the game and ticks off its orders, wages, staff, prices and inventory.", help: "shoppe-orders#setting-up-a-shoppe", word: "Set it up", go: () => { const s = first(whole); go(s.id); setup.start(s); } },
     { done: all.some((s) => s.recordsAt !== null), optional: true, what: "See what you earn (optional)", how: "Copy the Building Records in the game and paste them here.", help: "shoppe-ledger", word: "Show me", go: at((s) => s.recordsAt !== null, "ledger") },
     { done: goals().length > 0, optional: true, what: "Set a goal (optional)", how: "Stock up for a blockade or save for an upgrade, and see how far you are.", help: "shoppe-goals", word: "Show me", go: () => { state.page = "goals"; state.shoppe = null; open("goal:new"); } },
     { done: state.links.size > 0, optional: true, what: "Run it together (optional)", how: "Invite your managers, and you all see the same numbers.", help: "shoppe-sharing", word: "Show me", go: at((s) => state.links.has(s.id), "sharing") },
