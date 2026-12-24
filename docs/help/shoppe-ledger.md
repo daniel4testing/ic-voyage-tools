@@ -61,7 +61,11 @@ You can send us such a line, so the next version knows it. Leave out the names.
 
 ## Every record
 
-The Ledger tab of a shoppe ends with the lines themselves, the newest first. **Delete these records** erases them, with an **Undo** right after.
+The Ledger tab of a shoppe ends with the lines themselves, the newest first. You can change each of them, see [below](#writing-or-changing-a-record). **Delete these records** erases them, with an **Undo** right after.
+
+## Writing or changing a record
+
+**Add one by hand** writes down something yourself: a sale, something you bought, a bid ticket, rent, or other PoE in or out. **Edit** on a line corrects it or deletes it. If you paste the same lines from the game again, your correction stays, and what you deleted doesn't come back.
 
 The rent in the records also sets the day the next rent is due, so your reminders are right.
 

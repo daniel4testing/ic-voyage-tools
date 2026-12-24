@@ -10,6 +10,8 @@ Click **Change** on any part to say how you got it (made, bought dockside, from 
 
 What you plundered counts as free. If one of your shoppes sells it, Barnacle shows for how much, so you know what you're using up.
 
+**Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
+
 ## Sending it to your shoppes
 
 **Send reminders** puts each order on the list of the shoppe that makes it, with what to restock first. Barnacle only reminds you: you place the orders in the game. When it reads the orders again and finds the new ones, the reminder goes away by itself.
