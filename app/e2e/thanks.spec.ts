@@ -1,5 +1,6 @@
 // 1.7: one thank-you line in vessel chat after you divide the booty (issue #48).
 import { expect, test, type Page } from "@playwright/test";
+import { THANKS_LINE } from "../src/thanks";
 import { PENGYBR, append, calls, fakeNative, type World } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
@@ -7,6 +8,11 @@ const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1796852
 const start = "[20:00:00] Going aboard the Hot Carp...\n[20:00:05] This vessel is now Pillaging, Average Brigands.\n";
 const battle = "[20:05:00] You intercepted the War Frigate 'One'!\n[20:08:00] The victors plundered 50,000 pieces of eight and 10 units of goods from the defeated vessel.\n[20:08:00] Ye received 1000 pieces of eight as your initial cut of the booty!\n";
 const divided = (who: string) => `[21:00:00] ${who} is dividing the booty.\n[21:00:10] The booty has been divided!\n`;
+/** The thank-you shows in the game's chat, as the real game would log it. */
+async function inChat(page: Page) {
+  await expect.poll(async () => (await thanks(page)).length, { timeout: 15000 }).toBe(1);
+  await append(page, CHAT, `[21:00:15] Pengybr shouts, "${THANKS_LINE.replace("/vessel /shout ", "")}"\n`);
+}
 const thanks = async (page: Page) => (await calls(page, "game_command")).filter((c: any) => c.command.kind === "thanks");
 
 async function open(page: Page, world: World = {}, settings: Record<string, string> = {}) {
@@ -21,6 +27,7 @@ test("on by default: posted once, after you divide the booty", async ({ page }) 
   await open(page);
   await expect(page.locator("#thanks-on")).toBeChecked();
   await append(page, CHAT, battle + divided("Pengybr"));
+  await inChat(page);
   await expect(page.locator("#thanks-status")).toHaveText(/^Thank-you posted at \d\d:\d\d\.$/, { timeout: 15000 });
   const sent = await thanks(page);
   expect(sent).toHaveLength(1);
@@ -86,6 +93,7 @@ test("in a puzzle: waits until it's over", async ({ page }) => {
   await expect(page.locator("#thanks-status")).toHaveText("Waiting until you finish your puzzle to thank the crew.", { timeout: 15000 });
   expect(await thanks(page)).toHaveLength(0);
   await append(page, GAME, line("18:05:00", "Popped top of stack into view [fromStack=class com.threerings.yohoho.sea.vessel.client.lq, replaced=class com.threerings.piracy.puzzle.duty.gunnery.GunneryPanel]"));
+  await inChat(page);
   await expect(page.locator("#thanks-status")).toHaveText(/^Thank-you posted/, { timeout: 15000 });
   expect(await thanks(page)).toHaveLength(1);
 });

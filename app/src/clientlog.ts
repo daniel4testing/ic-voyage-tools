@@ -101,3 +101,6 @@ export function ownerFromLines(lines: string[]): string | null {
   }
   return owner;
 }
+
+/** "yohoho-o.log" is the session before this one: the game renames the old log when it starts, and never writes to it again. */
+export const isPreviousLog = (path: string) => /(^|[\\/])yohoho-o\.log$/i.test(path);

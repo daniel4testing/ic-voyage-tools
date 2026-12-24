@@ -1,0 +1,24 @@
+/* /download: the ways to get it on the left, the app with Barney on top of it on the right */
+body.download main, body.download footer { max-width: 64rem; }
+.dl-hero { display: grid; grid-template-columns: minmax(0, 1fr) 16.5rem; gap: 2.4rem; align-items: center; margin: 0.4rem 0 1.6rem; }
+.dl-hero h1 { font-size: 2.5rem; color: var(--sun); margin-top: 0; }
+.dl-hero .lead { font-size: 1.1rem; }
+.dl-art { display: flex; flex-direction: column; align-items: center; }
+.dl-art img { width: 100%; margin: 0; border-color: var(--gold); box-shadow: 0 0 0 1px var(--edge), 0 14px 30px rgba(0, 0, 0, 0.45); }
+.dl-flag { width: 9.4rem; height: auto; margin-bottom: -0.42rem; position: relative; overflow: visible; }
+.dl-sway { transform-origin: 50px 84px; animation: dl-sway 2.4s ease-in-out infinite; }
+.dl-wave { transform-origin: 64px 47px; animation: dl-wave 1.2s ease-in-out infinite; }
+.dl-cloth { transform-origin: 81px 13px; animation: dl-cloth 0.6s ease-in-out infinite; }
+@keyframes dl-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes dl-wave { 0%, 100% { transform: rotate(-15deg); } 50% { transform: rotate(9deg); } }
+@keyframes dl-cloth { 0%, 100% { transform: skewY(-5deg); } 50% { transform: skewY(6deg) scaleX(0.95); } }
+.dl-next { display: grid; grid-template-columns: 1fr auto; gap: 0 2rem; align-items: center; }
+.dl-next ol { margin-top: 0; }
+@media (min-width: 52.01rem) { .dl-hero .button { padding: 0.6rem 0.9rem; white-space: nowrap; } }
+.dl-sign { width: 8.5rem; height: auto; margin-bottom: 0.6rem; }
+@media (max-width: 52rem) { .dl-hero { grid-template-columns: 1fr; gap: 1.6rem; } .dl-hero h1 { font-size: 2rem; } .dl-art { max-width: 16.5rem; margin: 0 auto; } }
+@media (max-width: 30rem) { .dl-sign { width: 5.5rem; } .dl-next { gap: 0 0.8rem; } }
+
+.still { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: 0.6rem; cursor: pointer; }
+.still input { accent-color: var(--brass); margin: 0; }
+html:has(#still:checked) * { animation-play-state: paused !important; }

@@ -1,3 +1,6 @@
+<div class="dl-hero">
+<div>
+
 # Download Barnacle for Puzzle Pirates
 
 Barnacle is a free helper app for pillages and sea monster hunts in Puzzle Pirates (YPP). It sits beside your game window.
@@ -17,6 +20,10 @@ Barnacle is a free helper app for pillages and sea monster hunts in Puzzle Pirat
 </div>
 </div>
 
+</div>
+<!-- barney:flag -->
+</div>
+
 ## What you need
 
 - **Windows 10 or 11**, 64-bit. There's no Mac version yet: it's on the [list of ideas](roadmap.md#also-on-the-list).
@@ -27,17 +34,26 @@ It's free, with no ads.
 
 ## After you install it
 
+<div class="dl-next">
+<div>
+
 1. [Turn on chat logging](chat-log.md) in Puzzle Pirates, so Barnacle can follow your voyage.
 2. [Set up the window](setup.md) beside the game.
 
 Did Windows warn you about the GitHub installer? See [what to do](install.md#if-windows-warns-you-github-download).
 
-## What's new in 1.6.5
+</div>
+<!-- barney:sign -->
+</div>
 
-- **Blockade warnings:** 5 minutes before jobbing opens for a blockade on your ocean, a card shows the island, the flags and the times. Once it starts, the card shows each round and the score.
-- **End pillage:** end a pillage by hand. It goes to History, and you can still pay.
-- **Hand-off codes** now carry the crew list too.
-- **Sea monster hunts:** the gunner list shows only pirates who have gunned this hunt.
-- Barney wears a Santa hat until January 6.
+## What's new in 1.7
+
+- **Quick block and plank:** Block and Plank next to a pirate on the Crew tab.
+- **Damage counter:** Barnacle fills in your ship's type when you board. A post says "Posted" only once it shows in your chat, and a double click posts once.
+- **Discord profile:** friends see "Playing Barnacle", with a moving Barney. [Choose how much it shows](discord-profile.md).
+- **Thank-you message:** when you divide the booty, Barnacle thanks your jobbers in vessel chat and mentions Barnacle. Untick it at the bottom of the Pillage tab if you'd rather not.
+- **Your own tab order:** drag the tabs where you want them.
+- **Docked window:** it stays with the game instead of on top of everything, and minimises and comes back with it.
+- **Sign out everywhere**, plus more security fixes.
 
 Every version and its files are on the [Releases page](https://github.com/daniel4testing/ic-voyage-tools/releases). See also [what's coming next](roadmap.md).
