@@ -88,7 +88,10 @@ export interface Entry extends Line {
 }
 
 const count = (s: string | undefined) => (s ? amount(s) : 1);
-const SOLD = /^Sold ([\d,]+) units? of (.+?) to /i, BOUGHT = /^Bought ([\d,]+) units? of (.+?) from /i, AWAY = /^(\S+) transferred away ([\d,]+) units? of (.+?) to /i;
+// With a pirate in front when they moved it by hand between two shoppes
+const SOLD = /^(?:\S+ )?Sold ([\d,]+) units? of (.+?) to /i, BOUGHT = /^(?:\S+ )?Bought ([\d,]+) units? of (.+?) from /i, AWAY = /^(\S+) transferred away ([\d,]+) units? of (.+?) to /i;
+/** A ticket at the market is paid when it's placed. What comes in later ("delivered a bid") moves no PoE. */
+const BID = /^(\S+) placed a bid for ([\d,]+) units? of (.+?) at [\d,]+ (?:PoE|pieces? of eight)/i;
 const WHAT = "(?:([\\d,]+) units? of )?(.+?)\\.?$";
 const SHOPPE_ORDER = new RegExp(`^(\\S+) placed a shoppe order at (.+?) for ${WHAT}`, "i"), PLACED = new RegExp(`^(\\S+) placed an order for ${WHAT}`, "i");
 const DONE = new RegExp(`^(Work completed on|Reserve labor used for) (\\S+?)['’]s? order for ${WHAT}`, "i");
@@ -104,6 +107,7 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
     let m: RegExpExecArray | null;
     if ((m = SOLD.exec(l.text))) out.push({ ...l, kind: "sold", item: m[2], qty: count(m[1]) });
     else if ((m = BOUGHT.exec(l.text))) out.push({ ...l, kind: "bought", item: m[2], qty: count(m[1]) });
+    else if ((m = BID.exec(l.text))) out.push({ ...l, kind: "bought", item: m[3], qty: count(m[2]) });
     else if ((m = SHOPPE_ORDER.exec(l.text))) {
       if (name(m[2]) !== name(shoppe)) { out.push({ ...l, kind: "bought", item: m[4], qty: count(m[3]) }); continue; } // ordered at another shoppe
       const e: Entry = { ...l, kind: "own", item: m[4], qty: count(m[3]) }, k = orderKey(m[1], m[3], m[4]);
@@ -123,7 +127,8 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
         out.push({ ...l, kind: "ownback", item: m[4], qty: count(m[3]), made: work, ...(w.placed ? { placedAt: w.placed.at } : {}) });
       } else out.push({ ...l, kind: work ? "order" : "reserve", item: m[4], qty: count(m[3]) });
     } else if (/^Paid for labou?r/i.test(l.text)) out.push({ ...l, kind: "wages" });
-    else if (/^Weekly (tax|rent)/i.test(l.text)) out.push({ ...l, kind: "rent" });
+    else if (/^Weekly (tax|rent)|^\S+ pre-?paid the weekly (tax|rent)/i.test(l.text)) out.push({ ...l, kind: "rent" });
+    else if (l.poe && /^\S+ accessed the coffers/i.test(l.text)) out.push({ ...l, kind: "moved" });
     else if ((m = AWAY.exec(l.text))) out.push({ ...l, kind: "away", item: m[3], qty: count(m[2]) });
     else if (!l.poe) out.push({ ...l, kind: "note" });
     else { const strange = kindOf(l.text); out.push({ ...l, kind: Object.hasOwn(choices, strange) ? choices[strange] : guessOf(l), strange }); }

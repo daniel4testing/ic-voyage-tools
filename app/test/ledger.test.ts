@@ -44,6 +44,13 @@ describe("reading the records", () => {
     for (const between of ["\r", "\r\n", "\u2028", "\n\n", "\0", " ", "\t"]) expect(parseRecords(copied(WEEK).replaceAll("\n", between)), JSON.stringify(between)).toEqual(l);
     for (const date of ["December 20, 2026, 12:05 PM", "Dec 20, 2026, 12:05:33 PM", "December 20, 2026 at 12:05 PM", "Dec 20, 2026 12:05", "December 20, 2026, 12:05 p.m."]) expect(parseRecords(`1. ${date}\t-50\tWeekly tax collected.`), date).toEqual([{ at: at(20, 12, 5), poe: -50, text: "Weekly tax collected." }]);
   });
+  it("tickets, rent paid early, somebody at the coffers, and selling by hand", () => {
+    const e = all(book([[at(20, 5), 99_500, "Testmate accessed the coffers."], [at(20, 4), -4684, "Testmate pre-paid the weekly tax."], [at(20, 3), 792, "Testmate Sold 132 units of Hemp to Threads of Test."],
+      [at(20, 2), 0, "Testmate delivered a bid: 500 units of Hemp."], [at(20, 1), -4210, "Testmate placed a bid for 1000 units of Hemp at 4 pieces of eight at Arakoua Island."]]));
+    expect(e.map((x) => [x.kind, x.item, x.qty])).toEqual([["bought", "Hemp", 1000], ["note", undefined, undefined], ["sold", "Hemp", 132], ["rent", undefined, undefined], ["moved", undefined, undefined]]);
+    expect(strangers(e)).toEqual([]);
+    expect(sum(e, ...EVER, known())).toMatchObject({ moved: 99_500, rent: 4684, grew: 99_500 - 4684 + 792 - 4210 });
+  });
   it("anything else isn't the records", () => {
     for (const no of ["", "hello", "key,Commodity,On hand", "[12:00:01] Testmate says, \"hi\"", "Smarch 20, 2026, 1:00 PM\t5\tSold"]) expect(parseRecords(no), no).toBeNull();
   });
