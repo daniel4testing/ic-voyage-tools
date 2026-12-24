@@ -141,3 +141,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .bz-line.total { font-weight: 700; } .bz-line.total .bz-right { color: var(--yellow); }
 .hp.gap { border-color: var(--alarm); } .gap .bz-row { margin-top: 8px; }
 .weeks svg { min-width: 560px; } .earned .total td { font-weight: 700; border-bottom: 0; } .hp .scroll + .bz-row, .hp .scroll + .hint { margin-top: 10px; }
+/* What somebody is paid at a job, and whose account it is */
+.bz-pay { display: flex; align-items: end; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 10px; font-size: .88rem; } .bz-pay > span { padding-bottom: 6px; } .bz-pay .bz-field input { width: 74px; }
+.bz-job + .bz-job { border-top: 1px solid var(--rule); } .chip .pay { margin-left: 6px; color: var(--yellow); } .staff-note { max-width: 22ch; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .business-window .hp td:not(.num) { white-space: normal; } .business-window .hp td .small-btn { padding-inline: 8px; } }

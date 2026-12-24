@@ -310,15 +310,72 @@ test("a pasted picture of the Wages page: what the shoppe pays, not what it char
   await expect(page.locator("#page")).toContainText("21 basic, 34 skilled, 8 expert");
 });
 
+test("wages: changed on the Staff page, who was there keeps theirs, and one pirate can have their own", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger");
+  await button(page, "Staff").click();
+  await page.getByLabel("Basic labor at Test Forge, an hour").fill("10");
+  await page.getByLabel("Basic labor at Test Forge, an hour").press("Tab");
+  await expect(page.locator("#undo")).toContainText("wages are saved");
+  await button(page, "Add staff").click();
+  await page.getByLabel("Pirate", { exact: true }).fill("testmate");
+  await page.getByLabel("Notes", { exact: true }).fill("Pengybr's alt");
+  await button(page, "Save").click();
+  await expect(cell(page, "Testmate")).toContainText("Pengybr's alt");
+  await expect(cell(page, "Testmate")).not.toContainText("their own pay");
+  // The shoppe pays more now: only somebody who takes the job again gets it
+  await page.getByLabel("Basic labor at Test Forge, an hour").fill("15");
+  await page.getByLabel("Basic labor at Test Forge, an hour").press("Tab");
+  await expect(page.locator("#undo")).toContainText("One pirate already there keeps the pay");
+  await expect(cell(page, "Testmate")).toContainText("10their own pay");
+  await button(page, "They took the job again").click();
+  await expect(cell(page, "Testmate")).not.toContainText("their own pay");
+  // By hand, from the page with everyone
+  await page.locator(".bz-nav [data-page=staff]").click();
+  await expect(cell(page, "Testmate").locator(".chip .pay")).toHaveText("15");
+  await cell(page, "Testmate").getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Basic labor at Test Forge, their own pay").fill("a lot");
+  await button(page, "Save").click();
+  await expect(page.locator(".bz-form")).toContainText("Use whole numbers for the pay");
+  await page.getByLabel("Basic labor at Test Forge, their own pay").fill("22");
+  await button(page, "Save").click();
+  await expect(cell(page, "Testmate").locator(".chip .pay")).toHaveText("22");
+  await expect(page.getByLabel("Basic labor at Test Forge, an hour")).toHaveValue("15");
+});
+
+test("prices typed on the Costs tab, and a shoppe deleted from its card with a second click", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger");
+  await button(page, "Costs").click();
+  for (const l of ["Basic", "Skilled", "Expert"]) { await page.getByLabel(`${l} labor at Test Forge, an hour`).fill("10"); await page.getByLabel(`${l} labor at Test Forge, an hour`).press("Tab"); await expect(page.locator("#undo")).toContainText("saved"); if (l !== "Expert") await expect(page.getByLabel(`${l} labor at Test Forge, an hour`)).toHaveValue("10"); }
+  await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toBeVisible();
+  const prices = page.locator(".hp", { hasText: "What you pay for materials" }), left = prices.locator("input");
+  for (let n = await left.count(); n > 0; n--) { await left.first().fill("5"); await left.first().press("Enter"); await expect(prices.locator("tr", { hasText: "Not known yet" })).toHaveCount(n - 1); if (n > 1) await expect(left).toHaveCount(n - 1); }
+  await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toHaveCount(0);
+  await expect(page.locator("tr", { hasText: "Large cannon balls" })).toBeVisible();
+  // Emptied: it's missing again
+  await page.getByLabel("Your own price for Iron").fill("");
+  await page.getByLabel("Your own price for Iron").press("Enter");
+  await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toBeVisible();
+  await button(page, "‹ All shoppes").click();
+  await page.getByRole("button", { name: "Delete Test Forge" }).click();
+  await expect(cell(page, "Test Forge")).toBeVisible();
+  await page.getByRole("button", { name: "Click again to delete Test Forge" }).click();
+  await expect(page.locator("#undo")).toContainText("Test Forge deleted");
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(cell(page, "Test Forge")).toBeVisible();
+});
+
 test("a pasted picture of the Staff page adds everyone, their labor and what it pays", async ({ page }) => {
   test.slow();
   await business(page);
   await addShoppe(page, "Test Forge", "Iron monger");
   const url = await drawGame(page, { ...FORGE, staff: { names: ["Lizzybeth", "Marrowind", "Testmate"], open: "Marrowind", wages: ["30", "40", "60"], can: [true, true, false], throughput: 15 } });
   await page.evaluate(async (u) => { const d = new DataTransfer(); d.items.add(new File([await (await fetch(u)).blob()], "x.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, url);
-  await expect(page.locator("#undo")).toContainText("3 staff, and what Marrowind can do", { timeout: 40_000 });
+  await expect(page.locator("#undo")).toContainText("3 staff, and what Marrowind can do and earns", { timeout: 40_000 });
   await button(page, "Staff").click();
   await expect(cell(page, "Marrowind")).toContainText("Skilled");
+  await expect(cell(page, "Marrowind")).toContainText("30 / 40their own pay");
   await expect(cell(page, "Testmate")).toContainText("Labor not set");
   await expect(page.locator(".bz-title").last()).toContainText("up to 15 labor an hour");
 });

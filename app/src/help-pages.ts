@@ -9,7 +9,7 @@ export const BUSINESS_HELP: Pages = {
   "Orders": "shoppe-orders", "To order": "shoppe-orders#reminders-to-order",
   "Ready": "shoppe-orders#what-the-orders-tab-shows", "Being made": "shoppe-orders#what-the-orders-tab-shows", "Not started": "shoppe-orders#what-the-orders-tab-shows", "Abandoned": "shoppe-orders#what-the-orders-tab-shows",
   "Restock": "shoppe-stock", "Paste your stock and prices": "shoppe-stock#pasting-prices-and-stock", "To get": "shoppe-stock#what-to-get", "In the hold": "shoppe-stock#in-the-hold",
-  "Costs": "shoppe-costs", "To fill this in": "shoppe-costs#when-something-is-missing", "Missing a price": "shoppe-costs#when-something-is-missing",
+  "Costs": "shoppe-costs", "What you pay for materials": "shoppe-costs#your-own-prices", "Your prices": "shoppe-stock#pasting-prices-and-stock", "Waiting for a price": "shoppe-costs#when-something-is-missing", "What this shoppe pays, an hour": "shoppe-staff#pay", "What your shoppes pay, an hour": "shoppe-staff#pay",
   "Recipes": "shoppe-recipes", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
   "Staff": "shoppe-staff", "No staff yet": "shoppe-staff", "Add staff": "shoppe-staff#basic-skilled-or-expert", "Everyone": "shoppe-staff#basic-skilled-or-expert", "More labor than it can use": "shoppe-staff#too-much-labor",
   "Ledger": "shoppe-ledger", "Paste your Building Records": "shoppe-ledger#getting-the-records-in", "Nothing here yet": "shoppe-ledger#getting-the-records-in", "Which shoppe are these from?": "shoppe-ledger#getting-the-records-in",

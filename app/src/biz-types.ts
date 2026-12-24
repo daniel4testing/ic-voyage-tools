@@ -70,10 +70,10 @@ export const PUZZLES: Partial<Record<Trade, string>> = { Apothecary: "Alchemistr
 export const PUZZLE_TRADES = Object.keys(PUZZLES) as Trade[];
 /** A pirate at one crafting puzzle, the same for every shoppe of that trade. `level` is the best labor they can do: it covers the ones below. */
 export interface Craft { level: Labor | null; /** When their labor stops unless they puzzle again. */ renewBy: number | null }
-export interface Job { shoppe: string }
+export interface Job { shoppe: string; /** What they're paid, where it isn't what the shoppe pays now: the game keeps what was offered the day they took the job. */ pay?: PerLabor<number | null> }
 /** A labor badge: the day it turns to dust, or just that they have one. */
 export type Badge = { dusts: number } | "yes" | null;
-export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; /** The badge is a deluxe one: 72 hours a day instead of 24. */ deluxe?: boolean; jobs: Job[]; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
+export interface Helper { id: string; ocean: string; pirate: string; badge: Badge; /** The badge is a deluxe one: 72 hours a day instead of 24. */ deluxe?: boolean; jobs: Job[]; /** Your own words about them, like whose alt they are. */ notes?: string; crafts: Partial<Record<Trade, Craft>>; /** When their public page was read for the levels. */ levelsAt?: number; changedAt: number }
 export const craftOf = (h: Helper, t: Trade): Craft => h.crafts?.[t] ?? { level: null, renewBy: null };
 
 /** The most labor an hour of each kind, by size: small, medium and deluxe stall, shoppe, upgraded. Basic is also the most of all kinds together (YPPedia). */

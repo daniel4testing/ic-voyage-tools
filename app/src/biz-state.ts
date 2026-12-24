@@ -1,12 +1,13 @@
 // What the Barnacle for Business window is showing, and how its pages save.
-import { loadAll, loadLedgers, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
+import { forgetUsual, loadAll, loadLedgers, saveAll, saveLedger, type Everything, type Usual } from "./biz-db";
 import type { Choices, Ledger } from "./biz-ledger";
 import type { Helper, Shoppe } from "./biz-types";
 import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
 import { load, save } from "./util";
 import { freshTaxes, taxesOf } from "./biz-tax";
-import { shoppeCosts, type Context } from "./biz-tree";
+import { makersOf, shoppeCosts, type Context } from "./biz-tree";
+import { keepPay, paidAt } from "./biz-labor";
 
 export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "ledger";
 export const state = {
@@ -48,6 +49,13 @@ export const choose = (kind: string, as: Choices[string]) => { save(CHOICES, { .
 /** Changes a few things about a shoppe, on top of whatever was saved meanwhile. */
 export const patch = (s: Shoppe, p: Partial<Shoppe>) => store({ shoppes: [{ ...(shoppeById(s.id) ?? s), ...p }] });
 
+/** What a shoppe pays from now on. Staff who took the job before keep their pay, like in the game. */
+export function setWages(s: Shoppe, wages: Shoppe["wages"]) {
+  const now = shoppeById(s.id) ?? s, next = { ...now, wages }, kept = keepPay(now, next, state.all.staff), before = state.all.staff.filter((h) => kept.some((k) => k.id === h.id));
+  void store({ shoppes: [next], staff: kept }).then(() => say(kept.length ? paySaid(now, kept.length) : `${now.name}'s wages are saved.`, () => void store({ shoppes: [now], staff: before })));
+}
+export const paySaid = (s: Shoppe, n: number) => `${s.name}'s wages are saved. ${n === 1 ? "One pirate" : `${n} pirates`} already there ${n === 1 ? "keeps" : "keep"} the pay they took the job for.`;
+
 export const usual = (item: string) => state.all.usual.find((u) => u.item === item) ?? null;
 /** What an item costs on the dock, as far as your own shoppes know: what they pay for it, or count it as. */
 export function dockPrice(item: string): number | null {
@@ -59,8 +67,14 @@ export function sellPrice(item: string): number | null {
   const sells = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item && l.sell !== null).map((l) => l.sell!));
   return sells.length ? Math.max(...sells) : null;
 }
-export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, taxes: taxesOf(state.ocean) });
-export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean));
+/** Your own price for a material, for every shoppe. Null: back to what the shoppe's prices page says. */
+export async function setPrice(item: string, price: number | null) {
+  const own = usual(item), way = own?.way ?? (makersOf(item, shoppes()).length ? "make" : "dock");
+  if (price === null && (way === "dock" || way === "make")) { await forgetUsual(item); await reload(); if (!state.form) draw(); return; }
+  await store({ usual: [{ ...(own ?? { way, qty: null }), item, price }] });
+}
+export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
+export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean), paidAt(s, state.all.staff));
 
 /** Under the costs: from when the tax values are, and a way to read them again. */
 export function taxNote(): HTMLElement {

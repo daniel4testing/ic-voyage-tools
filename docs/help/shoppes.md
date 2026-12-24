@@ -49,7 +49,7 @@ Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffe
 
 **Notes** are only for you.
 
-**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
+**About** has what the shoppe is: its type, size, island, owner, managers, rent and wages. Click **Edit** to change them. **Delete this shoppe** is under them, and **Delete** is on each card in **All shoppes** too. It takes a second click, and you can undo it for a few seconds. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
 
 ## More than one ocean
 

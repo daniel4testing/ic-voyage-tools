@@ -1,11 +1,11 @@
 // Barnacle for Business: who works at your shoppes, their badges, and when they have to renew their labor.
-import { AWAY_DAYS, BADGE_DAYS, LABORS, LABOR_DAYS, PUZZLES, PUZZLE_TRADES, craftOf, dayStart, daysTo, hasBadges, limitOf, mostJobs, type Helper, type Job, type Labor, type Shoppe, type Trade } from "./biz-types";
-import { check, date, dateOf, dueDay, field, form, head, hint, card, line as entry, link, main, pick, row, small, text } from "./biz-look";
+import { AWAY_DAYS, BADGE_DAYS, LABORS, LABOR_DAYS, PUZZLES, PUZZLE_TRADES, craftOf, dayStart, daysTo, hasBadges, limitOf, mostJobs, type Helper, type Job, type Labor, type PerLabor, type Shoppe, type Trade } from "./biz-types";
+import { check, date, dateOf, dueDay, field, form, head, hint, card, line as entry, link, main, number, numberOf, pick, row, small, text } from "./biz-look";
 import { headRow, quiet, table, td } from "./history-look";
-import { open, reload, render, say, shoppeById, shoppes, staff, state, store } from "./biz-state";
+import { open, reload, render, say, setWages, shoppeById, shoppes, staff, state, store } from "./biz-state";
 import { removeHelper } from "./biz-db";
 import { LEVEL_NAMES, proper, readLevels, withLevels } from "./biz-levels";
-import { DELUXE_HOURS, NORMAL_HOURS, dayOf, shareAt, tooMuch, type Extra } from "./biz-labor";
+import { DELUXE_HOURS, NORMAL_HOURS, canDo, dayOf, ownPay, payAt, shareAt, tooMuch, wagesOf, withPay, type Extra } from "./biz-labor";
 import { person, room, talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { el } from "./util";
@@ -34,6 +34,23 @@ const renewals = (h: Helper) => PUZZLE_TRADES.filter((t) => worksIn(h.jobs, t)).
 const worksIn = (jobs: Job[], t: Trade) => jobs.some((j) => shoppeById(j.shoppe)?.trade === t);
 const soonest = (h: Helper) => Math.min(hasBadges(h.ocean) && h.badge && h.badge !== "yes" ? h.badge.dusts : Infinity, ...renewals(h));
 const laborText = (h: Helper, t: Trade) => (!PUZZLES[t] ? "Any labor" : cap(craftOf(h, t).level ?? "labor not set"));
+
+/** Who they are, with your note about them under it. */
+const who = (h: Helper) => el("span", {}, person(h.pirate), ...(h.notes ? [el("small", { className: "isl quiet staff-note", textContent: h.notes })] : []));
+/** What an hour of theirs costs here, for each labor they can do. */
+function payText(h: Helper, s: Shoppe): HTMLElement {
+  const pay = wagesOf(s, h), can = canDo(s, h).filter((l) => pay[l] !== null), own = ownPay(s, h);
+  if (!can.length) return quiet("Not set");
+  return el("span", {}, el("b", { textContent: can.map((l) => pay[l]).join(" / ") }), ...(own && can.some((l) => own[l] !== null) ? [el("small", { className: "isl kb", textContent: "their own pay" })] : []));
+}
+/** The three wages of a shoppe, saved as soon as one is changed. */
+const wageInputs = (s: Shoppe) => LABORS.map((l) => {
+  const i = number(s.wages[l], `${cap(l)} labor at ${s.name}, an hour`, "–");
+  i.dataset.k = `wage:${s.id}:${l}`;
+  i.addEventListener("change", () => { const v = numberOf(i); if (v === undefined) { say("Use whole numbers for the wages."); i.value = String(s.wages[l] ?? ""); return; } setWages(s, { ...(shoppeById(s.id) ?? s).wages, [l]: v }); });
+  return i;
+});
+export const wagesCard = (s: Shoppe) => { const inputs = wageInputs(s); return card("What this shoppe pays, an hour", el("div", { className: "bz-fields" }, ...LABORS.map((l, i) => field(`${cap(l)} labor`, inputs[i]))), hint("Staff keep the pay they took the job for, like in the game. A new wage counts for them once they take the job again.")); };
 
 const readToday = (h: Helper) => !!h.levelsAt && dayStart(h.levelsAt) === dayStart(Date.now());
 
@@ -77,7 +94,8 @@ async function readAll() {
 
 /** The form for one pirate. With `at`, a new one starts with a job there. */
 export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
-  const now = Date.now(), pirate = text(h?.pirate ?? "", "Pirate", 30);
+  const now = Date.now(), pirate = text(h?.pirate ?? "", "Pirate", 30), notes = text(h?.notes ?? "", "Notes", 200);
+  notes.placeholder = "Whose account it is, for example";
   const jobs: Job[] = (h?.jobs ?? []).map((j) => ({ ...j }));
   let crafts: Helper["crafts"] = { ...h?.crafts }, levelsAt = h?.levelsAt;
   if (at && !jobs.some((j) => j.shoppe === at.id) && jobs.length < mostJobs(state.ocean)) jobs.push({ shoppe: at.id });
@@ -85,12 +103,19 @@ export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
   const deluxe = check(`Deluxe badge (${DELUXE_HOURS} hours a day, not ${NORMAL_HOURS})`, !!h?.deluxe);
   deluxe.input.addEventListener("change", () => { if (deluxe.input.checked) has.input.checked = true; });
   const list = el("div"), badges = hasBadges(state.ocean);
+  const wrong = new Set<HTMLInputElement>();
   const drawJobs = () => {
+    wrong.clear();
     list.replaceChildren(el("h3", { textContent: "Works at" }), ...jobs.map((j) => {
       const s = shoppeById(j.shoppe);
-      return el("div", { className: "bz-line" }, el("span", { className: "thing" }, ...(s ? [room(s.trade, "mini")] : []), el("b", { textContent: s?.name ?? "A shoppe that was deleted" })),
-        el("div", { className: "bz-right" }, link("Remove job", () => { jobs.splice(jobs.indexOf(j), 1); drawJobs(); })));
-    }));
+      const pays = s ? LABORS.map((l) => {
+        const i = number(j.pay?.[l] ?? null, `${cap(l)} labor at ${s.name}, their own pay`, s.wages[l] === null ? "–" : String(s.wages[l]));
+        i.addEventListener("input", () => { const v = numberOf(i); wrong[v === undefined ? "add" : "delete"](i); if (v !== undefined) j.pay = { basic: null, skilled: null, expert: null, ...j.pay, [l]: v }; });
+        return field(cap(l), i);
+      }) : [];
+      return el("div", { className: "bz-job" }, el("div", { className: "bz-line" }, el("span", { className: "thing" }, ...(s ? [room(s.trade, "mini")] : []), el("b", { textContent: s?.name ?? "A shoppe that was deleted" })),
+        el("div", { className: "bz-right" }, link("Remove job", () => { jobs.splice(jobs.indexOf(j), 1); drawJobs(); }))), ...(pays.length ? [el("div", { className: "bz-pay" }, el("span", { className: "quiet", textContent: "Paid an hour" }), ...pays)] : []));
+    }), ...(jobs.length ? [hint("Leave the pay empty when it's what the shoppe pays now, shown in grey. Fill it in for somebody who took the job at another wage.")] : []));
     const free = shoppes().filter((s) => !jobs.some((j) => j.shoppe === s.id));
     if (jobs.length >= mostJobs(state.ocean)) list.append(hint(`A pirate can have ${mostJobs(state.ocean)} jobs. Remove one to add another.`));
     else if (free.length) {
@@ -123,9 +148,11 @@ export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
     const name = proper(pirate.value);
     if (!name) return "Type the pirate's name, letters only.";
     if (staff().some((x) => x.pirate === name && x.id !== h?.id)) return `${name} is already on your staff.`;
+    if (wrong.size) return "Use whole numbers for the pay.";
     state.form = null;
-    const day = dateOf(dusts);
-    void store({ staff: [{ id: h?.id ?? crypto.randomUUID(), ocean: state.ocean, pirate: name, badge: has.input.checked ? (day !== null ? { dusts: day } : "yes") : null, deluxe: has.input.checked && deluxe.input.checked, jobs, crafts, ...(levelsAt ? { levelsAt } : {}), changedAt: now }] });
+    const day = dateOf(dusts), about = notes.value.trim();
+    const paid = jobs.map((j) => { const s = shoppeById(j.shoppe); return j.pay && s ? withPay({ jobs: [j] } as Helper, s, { ...s.wages, ...given(j.pay) }).jobs[0] : j; });
+    void store({ staff: [{ id: h?.id ?? crypto.randomUUID(), ocean: state.ocean, pirate: name, badge: has.input.checked ? (day !== null ? { dusts: day } : "yes") : null, deluxe: has.input.checked && deluxe.input.checked, jobs: paid, ...(about ? { notes: about } : {}), crafts, ...(levelsAt ? { levelsAt } : {}), changedAt: now }] });
     return null;
   };
   dusts.addEventListener("change", () => { if (dusts.value) has.input.checked = true; });
@@ -134,7 +161,7 @@ export function helperForm(h: Helper | null, at: Shoppe | null): HTMLElement {
     state.form = null;
     void removeHelper(h.id).then(reload).then(() => { render(); say(`${h.pirate} removed.`, () => void store({ staff: [h] })); });
   })] : [];
-  return card(h ? h.pirate : "Add staff", form([el("div", { className: "bz-fields" }, field("Pirate", pirate), ...(badges ? [field("Badge dusts on (optional)", dusts), has.box, deluxe.box, month] : [])), list, levels], save, () => open(null), "Save", ...gone));
+  return card(h ? h.pirate : "Add staff", form([el("div", { className: "bz-fields" }, field("Pirate", pirate), field("Notes", notes), ...(badges ? [field("Badge dusts on (optional)", dusts), has.box, deluxe.box, month] : [])), list, levels], save, () => open(null), "Save", ...gone));
 }
 
 const readAllButton = () => { const b = small("Read everyone's levels", () => void readAll(), "levels"); b.disabled = readingAll; b.title = "From their public pirate pages, one every few seconds"; return b; };
@@ -154,13 +181,17 @@ export function staffPage(): Node[] {
   const list = everyone.filter((h) => !only || h.jobs.some((j) => j.shoppe === only)).sort((a, b) => (sort === "name" ? a.pirate.localeCompare(b.pirate) : soonest(a) - soonest(b) || a.pirate.localeCompare(b.pirate)));
   out.push(card("Everyone", table(headRow("Pirate", "Works at", "Also good at", "#Jobs", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), list.flatMap((h) => {
     const next = renewals(h).sort((a, b) => a - b)[0] ?? null;
-    const line = el("tr", {}, el("td", {}, person(h.pirate)), el("td", { className: "wrap" }, ...h.jobs.map((j) => { const s = shoppeById(j.shoppe); return el("span", { className: "chip" }, s?.name ?? "?", ...(s && craftOf(h, s.trade).level ? [levelMark(craftOf(h, s.trade).level!)] : [])); }), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
+    const line = el("tr", {}, el("td", { className: "wrap" }, who(h)), el("td", { className: "wrap" }, ...h.jobs.map((j) => { const s = shoppeById(j.shoppe); return el("span", { className: "chip" }, s?.name ?? "?", ...(s && craftOf(h, s.trade).level ? [levelMark(craftOf(h, s.trade).level!)] : []), ...(s && payAt(s, h) !== null ? [el("b", { className: "pay", textContent: String(payAt(s, h)), title: "PoE an hour for their best labor" })] : [])); }), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
       el("td", { className: "wrap" }, ...PUZZLE_TRADES.filter((t) => !worksIn(h.jobs, t) && [`skilled`, `expert`].includes(craftOf(h, t).level ?? "")).map((t) => el("span", { className: "chip" }, PUZZLES[t]!, levelMark(craftOf(h, t).level!)))),
       td(`${h.jobs.length} of ${mostJobs(state.ocean)}`, h.jobs.length >= mostJobs(state.ocean) ? "num kb" : "num"), ...(badges ? [td(badgeText(h, now))] : []), td(renewText(next, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, null)))] : [line];
-  }), "everyone"), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that puzzle for ${LABOR_DAYS} days, and each puzzle has its own. Someone who doesn't log in for ${AWAY_DAYS} days loses all their jobs.`)));
+  }), "everyone"), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that puzzle for ${LABOR_DAYS} days, and each puzzle has its own. Someone who doesn't log in for ${AWAY_DAYS} days loses all their jobs. The number beside a shoppe is what they earn there an hour, for the best labor they can do.`)));
+  const paying = shoppes().filter((s) => !only || s.id === only);
+  if (paying.length) out.push(card("What your shoppes pay, an hour", table(headRow("Shoppe", "#Basic", "#Skilled", "#Expert"), paying.map((s) => el("tr", {}, el("td", { className: "wrap" }, s.name), ...wageInputs(s).map((i) => td(i, "num"))))), hint("Change a wage here when you change it in the game. Staff keep the pay they took the job for until they take it again.")));
   return out;
 }
+/** Only what was filled in. */
+const given = (p: PerLabor<number | null>) => Object.fromEntries(LABORS.filter((l) => p[l] !== null).map((l) => [l, p[l]])) as Partial<PerLabor<number>>;
 const levelMark = (l: Labor) => el("span", { className: `lvl ${l}`, textContent: cap(l) });
 const changed = (s: HTMLSelectElement, go: (v: string) => void) => { s.addEventListener("change", () => { go(s.value); render(); }); return s; };
 
@@ -177,7 +208,7 @@ function overCard(s: Shoppe, over: Extra): HTMLElement {
 function dayText(s: Shoppe, now: number): string {
   const d = dayOf(s, staff(), shoppes(), now);
   return [d.most && d.sure > d.most ? `Staff here give ${d.sure} hours of labor a day, and this shoppe can use ${d.most}.` : `You can count on ${d.sure} hours of labor a day${d.most ? `, of the ${d.most} this shoppe can use` : ""}.`, ...(d.perhaps ? [`Up to ${d.perhaps} more when their other shoppes have no work for them.`] : []), ...(d.unset ? [`${d.unset} ${d.unset === 1 ? "pirate isn't" : "pirates aren't"} counted: no badge set.`] : []),
-    "The best-paying shoppe gets a pirate's hours first. Barnacle only knows the shoppes on your list, at the wages they pay now.", ...(hasBadges(s.ocean) ? [] : [`The ${DELUXE_HOURS} hours are shared by all the pirates on an account.`])].join(" ");
+    "The best-paying shoppe gets a pirate's hours first. Barnacle only knows the shoppes on your list, and the pay you filled in.", ...(hasBadges(s.ocean) ? [] : [`The ${DELUXE_HOURS} hours are shared by all the pirates on an account.`])].join(" ");
 }
 
 /** The Staff tab of one shoppe. */
@@ -191,10 +222,15 @@ export function shoppeStaff(s: Shoppe): Node[] {
   if (known) out.push(helperForm(known, s));
   const over = tooMuch(shoppes(), staff(), now).get(s.id);
   if (over && !state.form) out.push(overCard(s, over));
+  if (!state.form) {
+    out.push(wagesCard(s));
+    const own = here.filter((h) => ownPay(s, h));
+    if (own.length) out.push(el("div", { className: "bz-row" }, hint(`${own.length === 1 ? `${own[0].pirate} has` : `${own.length} pirates have`} their own pay here.`), small("They took the job again", () => void store({ staff: own.map((h) => withPay(h, s, s.wages)) }).then(() => say("Everyone here gets what the shoppe pays now.", () => void store({ staff: own }))), "same-pay")));
+  }
   if (!here.length) out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
-  else out.push(card("", table(headRow("Pirate", "Labor", "Hours a day", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), here.flatMap((h) => {
-    const line = el("tr", {}, el("td", {}, person(h.pirate)), td(laborText(h, s.trade)), el("td", { className: "wrap" }, hoursText(h, s, now)), ...(badges ? [td(badgeText(h, now))] : []), td(renewText(PUZZLES[s.trade] ? craftOf(h, s.trade).renewBy : null, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
-    return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 6 }, helperForm(h, s)))] : [line];
+  else out.push(card("", table(headRow("Pirate", "Labor", "Pay an hour", "Hours a day", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), here.flatMap((h) => {
+    const line = el("tr", {}, el("td", { className: "wrap" }, who(h)), td(laborText(h, s.trade)), td(payText(h, s)), el("td", { className: "wrap" }, hoursText(h, s, now)), ...(badges ? [td(badgeText(h, now))] : []), td(renewText(PUZZLES[s.trade] ? craftOf(h, s.trade).renewBy : null, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
+    return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, s)))] : [line];
   })), hint(dayText(s, now)), ...(PUZZLES[s.trade] ? [hint("Levels come from everyone's public pirate page, once a day when you open this shoppe.")] : [])));
   return out;
 }

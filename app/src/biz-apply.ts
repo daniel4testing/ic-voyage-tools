@@ -1,8 +1,9 @@
 // Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
 import { addLines, lastRent, type Ledger, type Line } from "./biz-ledger";
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
+import { keepPay, ownPay, withPay } from "./biz-labor";
 import type { PageRead } from "./biz-read";
-import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type Reminder, type Shoppe } from "./biz-types";
+import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type PerLabor, type Reminder, type Shoppe } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
@@ -52,8 +53,12 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     if (s.reminders.length < before) said.push(`${before - s.reminders.length} no longer to order`);
   }
   if (read.wages) {
-    s.wages = Object.fromEntries(LABORS.map((l) => [l, read.wages![l] ?? s.wages[l]])) as Shoppe["wages"];
+    const before = s;
+    s = { ...s, wages: Object.fromEntries(LABORS.map((l) => [l, read.wages![l] ?? s.wages[l]])) as Shoppe["wages"] };
+    const kept = keepPay(before, s, staff);
+    changed.push(...kept);
     said.push(LABORS.every((l) => read.wages![l] !== null) ? `Wages: ${LABORS.map((l) => `${s.wages[l]} ${l}`).join(", ")}` : "Some of the wages. Check them in About");
+    if (kept.length) said.push(`${kept.length} staff keep the pay they took the job for`);
   }
   if (read.staff) {
     const r = read.staff, here = staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id));
@@ -61,16 +66,17 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
       const h = staff.find((x) => x.ocean === s.ocean && x.pirate === pirate), labor = r.open?.pirate === pirate ? r.open.labor : null;
       const works = !!h?.jobs.some((j) => j.shoppe === s.id), was = h ? craftOf(h, s.trade) : { level: null, renewBy: null };
       const best = [...LABORS].reverse().find((l) => labor?.[l]?.can) ?? null, level = PUZZLES[s.trade] && best ? best : was.level;
-      if (works && level === was.level) continue;
+      // The page says what this pirate earns, which can be older than what the shoppe pays now
+      const pay = labor && (Object.fromEntries(LABORS.map((l) => [l, labor[l]?.wage ?? null])) as PerLabor<number | null>);
       const crafts = { ...h?.crafts, ...(level ? { [s.trade]: { ...was, level } } : {}) };
-      changed.push({ ...(h ?? { id: crypto.randomUUID(), ocean: s.ocean, pirate, badge: null, jobs: [], changedAt: now }), jobs: works ? h!.jobs : [...(h?.jobs ?? []), { shoppe: s.id }], crafts });
+      const next = { ...(h ?? { id: crypto.randomUUID(), ocean: s.ocean, pirate, badge: null, jobs: [], changedAt: now }), jobs: works ? h!.jobs : [...(h?.jobs ?? []), { shoppe: s.id }], crafts } satisfies Helper, paid = pay ? withPay(next, s, pay) : next;
+      if (works && level === was.level && JSON.stringify(ownPay(s, paid)) === JSON.stringify(ownPay(s, next))) continue;
+      changed.push(paid);
     }
     // Gone from the list, when the whole list was read
     if (r.count !== null && r.names.length === r.count) for (const h of here) if (!r.names.includes(h.pirate)) changed.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
-    const pays = r.open?.labor;
-    if (pays) s.wages = { basic: pays.basic?.wage ?? s.wages.basic, skilled: pays.skilled?.wage ?? s.wages.skilled, expert: pays.expert?.wage ?? s.wages.expert };
     if (r.throughput !== null) { s.throughput = r.throughput; s.size = sizeWith(s.trade, r.throughput) ?? s.size; }
-    said.push(`${r.names.length} staff${pays ? `, and what ${r.open!.pirate} can do` : ""}`);
+    said.push(`${r.names.length} staff${r.open ? `, and what ${r.open.pirate} can do and earns` : ""}`);
   }
   return { shoppes: [s], staff: changed, said: said.join(". ") };
 }

@@ -3,14 +3,15 @@ import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./bi
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
-import { RECIPES, onlyIn } from "./biz-tree";
+import { RECIPES, onlyIn, paidFor, type Recipe } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
 import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
-import { costs, open, patch, reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, type Tab } from "./biz-state";
+import { costs, open, patch, paySaid, reload, reloadLedgers, render, say, setPrice, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, usual, type Tab } from "./biz-state";
 import { loadLedgers, removeShoppe } from "./biz-db";
 import { ledgerLinks, ledgerTab } from "./biz-ledger-page";
-import { shoppeStaff } from "./biz-staff-page";
+import { keepPay, ownPay, paidAt } from "./biz-labor";
+import { shoppeStaff, wagesCard } from "./biz-staff-page";
 import { showRecipe } from "./biz-recipe-page";
 import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
@@ -56,9 +57,26 @@ export function listPage(): Node[] {
     return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
       el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet("All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : [])),
-      ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`)));
+      ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;
+}
+/** Deletes a shoppe, its records and the jobs there, and offers to take it back. */
+function erase(s: Shoppe) {
+  const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
+  state.form = null;
+  const back = followShoppe(s, null);
+  void loadLedgers().then((all) => all.get(s.id)).then((had) => removeShoppe(s.id, people).then(reload).then(() => reloadLedgers()).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }).then(() => (had ? storeLedger(had, s) : undefined)); }); }));
+}
+const kindOf = (s: Shoppe) => (isStall(s) ? "stall" : "shoppe");
+/** The same, where a slip is easy: it asks for a second click. */
+function deleteLink(s: Shoppe, words = "Delete"): HTMLButtonElement {
+  let sure = false;
+  const b = link(words, () => { if (sure) { erase(s); return; } sure = true; b.textContent = "Click again to delete it"; }, `delete:${s.id}`);
+  b.setAttribute("aria-label", `${words === "Delete" ? "Delete" : words}${words === "Delete" ? ` ${s.name}` : ""}`);
+  b.addEventListener("click", () => { if (sure) b.setAttribute("aria-label", `Click again to delete ${s.name}`); });
+  b.addEventListener("blur", () => { sure = false; b.textContent = words; });
+  return b;
 }
 const dueLine = (d: Due) => el("span", { className: levelClass[d.level], textContent: d.text });
 
@@ -88,7 +106,7 @@ function overview(s: Shoppe): Node[] {
     ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])), showCard(s)),
     el("div", { className: "stack" }, notes, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
       line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
-      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set"))))));
+      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set")), row(deleteLink(s, `Delete this ${kindOf(s)}`))))));
   return out;
 }
 
@@ -121,17 +139,13 @@ function details(s: Shoppe | null): HTMLElement {
     const next = s ? { ...(shoppeById(s.id) ?? s), ...v } : newShoppe({ ocean: state.ocean, ...v });
     state.form = null;
     if (s) followShoppe(s, next);
-    void store({ shoppes: [next] }).then(() => { if (!s) go(next.id); });
+    const kept = s ? keepPay(shoppeById(s.id) ?? s, next, staff()) : [];
+    void store({ shoppes: [next], staff: kept }).then(() => { if (!s) go(next.id); else if (kept.length) say(paySaid(next, kept.length)); });
     return null;
   };
-  const erase = s ? [small("Delete this shoppe", () => {
-    const people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id));
-    state.form = null;
-    const back = followShoppe(s, null);
-    void loadLedgers().then((all) => all.get(s.id)).then((had) => removeShoppe(s.id, people).then(reload).then(() => reloadLedgers()).then(() => { go(null); say(`${s.name} deleted.`, () => { back(); void store({ shoppes: [s], staff: people }).then(() => (had ? storeLedger(had, s) : undefined)); }); }));
-  })] : [];
+  const gone = s ? [small("Delete this shoppe", () => erase(s))] : [];
   return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
-    field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...erase));
+    field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...gone));
 }
 
 /** A shoppe Barnacle saw in the game and doesn't have yet. */
@@ -206,13 +220,33 @@ function restock(s: Shoppe): Node[] {
 function costPage(s: Shoppe): Node[] {
   const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here")];
   if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()} yet: what goes in changes with the colours picked.` }))];
-  const wages = LABORS.every((l) => s.wages[l] !== null);
-  if (!wages || !s.stock.length) out.push(card("To fill this in", ...(wages ? [] : [line("What you pay for an hour of labor", small("Set wages", () => { state.tab = "overview"; open("shoppe:edit"); }))]), ...(s.stock.length ? [] : [line("Your material prices, from the prices page in the game", small("Paste prices", () => clip.paste()))])));
+  const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
+  if (LABORS.some((l) => paid[l] === null)) out.push(wagesCard(s));
+  if (!s.stock.length) out.push(card("Your prices", line("Paste them from the prices page in the game, all at once", small("Paste prices", () => clip.paste())), hint("Or type them one by one below.")));
+  const waiting = list.some((c) => c.missing.some((m) => !/ wage$/.test(m)));
+  if (waiting) out.push(pricesCard(s, list.map((c) => c.recipe)));
   const done = list.filter((c) => !c.missing.length), rest = list.filter((c) => c.missing.length);
   const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
   if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
     td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
     taxNote(), hint(`Materials count at what you pay for them, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : ""}`)));
-  if (rest.length) out.push(card("Missing a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
+  if (rest.length) out.push(card("Waiting for a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
+  if (!waiting) out.push(pricesCard(s, list.map((c) => c.recipe)));
+  if (here.length) out.push(hint(`Labor counts at what the staff here are paid, on average: ${LABORS.filter((l) => paid[l] !== null).map((l) => `${price(paid[l]!)} ${l}`).join(", ")}. Some have their own pay.`));
   return out;
+}
+
+/** What each material counts at, with a place to type your own price. The ones without a price come first. */
+let allPrices = false;
+function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
+  const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
+  const all = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))].sort().map((item) => ({ item, own: usual(item), ...paidFor(stock.get(item), usual(item)) }));
+  const none = all.filter((m) => m.price === null), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => m.price !== null) : [])];
+  const b = small(allPrices ? "Only what's missing" : `Show all ${all.length}`, () => { allPrices = !allPrices; render(); }, "all-prices");
+  return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
+    const theirs = stock.get(m.item)?.buy ?? stock.get(m.item)?.use ?? null, i = number(m.own?.price ?? null, `Your own price for ${m.item}`, theirs === null ? "" : String(theirs));
+    i.dataset.k = `price:${m.item}`;
+    i.addEventListener("change", () => { const v = numberOf(i); if (v === undefined) { say("Use a whole number for the price."); i.value = String(m.own?.price ?? ""); return; } void setPrice(m.item, v); });
+    return el("tr", {}, td(thing(m.item)), td(m.price === null ? quiet("–") : poe(m.price), "num"), td(m.from ? from[m.from] : quiet("Not known yet"), "quiet wrap"), td(i, "num"));
+  })), hint("Your own price counts first, at all your shoppes. Empty it to go back to the shoppe's prices."));
 }

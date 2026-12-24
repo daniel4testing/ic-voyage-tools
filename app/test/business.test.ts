@@ -1,4 +1,6 @@
 // Barnacle for Business (2.0): what's pasted and read, recipes and costs, and what needs you. Everything here is made up.
+import { keepPay, ownPay, paidAt, wagesOf, withPay } from "../src/biz-labor";
+import { paidFor } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { levelOf, levelsFrom, withLevels } from "../src/biz-levels";
 import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
@@ -188,9 +190,10 @@ it("reading the staff page: labor is only set for the pirate whose page is open,
   const old: Helper = { id: "h", ocean: "emerald", pirate: "Oldmate", badge: "yes", jobs: [{ shoppe: s.id }], crafts: {}, changedAt: 0 };
   const read = { panel: null, orders: null, staff: { names: ["Testmate", "Marrowind"], open: { pirate: "Marrowind", labor: { basic: { wage: 30, can: true }, skilled: { wage: 40, can: true }, expert: { wage: 60, can: false } } }, throughput: 15, count: 2 } };
   const c = applyPage(read as any, s, [old], NOW);
-  expect(c.shoppes[0].wages).toEqual({ basic: 30, skilled: 40, expert: 60 });
+  expect(c.shoppes[0].wages).toEqual(WAGES); // the page says what one pirate earns, not what the shoppe pays
   expect(c.staff.find((h) => h.pirate === "Marrowind")!.crafts).toEqual({ "Iron monger": { level: "skilled", renewBy: null } });
-  expect(c.staff.find((h) => h.pirate === "Testmate")).toMatchObject({ jobs: [{ shoppe: s.id }], crafts: {} });
+  expect(c.staff.find((h) => h.pirate === "Marrowind")!.jobs).toEqual([{ shoppe: s.id, pay: { basic: 30, skilled: 40, expert: 60 } }]);
+  expect(c.staff.find((h) => h.pirate === "Testmate")!.jobs).toEqual([{ shoppe: s.id }]);
   expect(c.staff.find((h) => h.id === "h")).toMatchObject({ badge: "yes", jobs: [] });
 });
 
@@ -242,5 +245,32 @@ describe("labor levels from a pirate's page", () => {
   it("a new level keeps the renew day, and a puzzle that isn't on the page keeps its level", () => {
     const next = withLevels({ Distillery: { level: "basic", renewBy: 5 }, Shipyard: { level: "expert", renewBy: null } }, { Distillery: "skilled" });
     expect(next).toMatchObject({ Distillery: { level: "skilled", renewBy: 5 }, Shipyard: { level: "expert" } });
+  });
+});
+
+describe("staff keep the pay they took the job for", () => {
+  const s = shoppe("Forge", "Iron monger"), at = (l: "basic" | "skilled" | "expert", pirate = "Testmate"): Helper => ({ id: pirate, ocean: "emerald", pirate, badge: "yes", jobs: [{ shoppe: s.id }], crafts: { "Iron monger": { level: l, renewBy: null } }, changedAt: 0 });
+
+  it("when the shoppe's wages change, only what changed is kept, and a pay that's the shoppe's again is let go", () => {
+    const dearer = { ...s, wages: { ...s.wages, skilled: 25 } }, [kept] = keepPay(s, dearer, [at("skilled")]);
+    expect(ownPay(s, kept)).toEqual({ basic: null, skilled: 20, expert: null });
+    expect(wagesOf(dearer, kept)).toEqual({ basic: 10, skilled: 20, expert: 30 });
+    // A third wage: still what they took the job for. And back to the first one: nothing of their own left
+    expect(keepPay(dearer, { ...s, wages: { ...s.wages, skilled: 28 } }, [kept])).toEqual([]);
+    expect(ownPay(s, keepPay(dearer, s, [kept])[0])).toBeNull();
+  });
+  it("filling in wages that weren't set changes nobody's pay", () => {
+    const blank = { ...s, wages: { basic: null, skilled: null, expert: null } };
+    expect(keepPay(blank, s, [at("expert")])).toEqual([]);
+  });
+  it("labor costs what the staff who can do it are paid, on average", () => {
+    const own = withPay(at("skilled", "Oldmate"), s, { ...s.wages, skilled: 14 });
+    expect(paidAt(s, [at("skilled"), own])).toEqual({ basic: 10, skilled: 17, expert: 30 });
+    const made = (w?: ReturnType<typeof paidAt>) => shoppeCosts(s, undefined, null, w).find((c) => c.recipe.hours.skilled)!;
+    expect(made(paidAt(s, [own])).labor).toBeLessThan(made().labor);
+  });
+  it("a price of your own counts before the shoppe's", () => {
+    const l = { item: "Iron", have: 0, buy: 10, sell: null, use: 12, min: 0, max: 0 };
+    expect([paidFor(l, null), paidFor({ ...l, buy: null }, null), paidFor(undefined, null), paidFor(l, { way: "dock", qty: null, price: 7 }), paidFor(l, { way: "plunder", qty: null, price: null })].map((x) => x.price)).toEqual([10, 12, null, 7, 0]);
   });
 });

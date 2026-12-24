@@ -1,7 +1,7 @@
 // Barnacle for Business: how a pirate's hours are shared between their jobs. The game gives a labor badge 24 hours a day
 // and a deluxe one 72, and the best-paying job takes them first, for as long as it has work (YPPedia, Labor).
-// An estimate: jobs elsewhere aren't known here, and somebody's own pay is what was offered the day they took the job.
-import { LABORS, PUZZLES, craftOf, daysTo, hasBadges, limitOf, type Helper, type Shoppe } from "./biz-types";
+// An estimate: jobs elsewhere aren't known here. Somebody's pay is what was offered the day they took the job, so it can be their own.
+import { LABORS, PUZZLES, craftOf, daysTo, hasBadges, limitOf, type Helper, type Labor, type PerLabor, type Shoppe } from "./biz-types";
 
 export const NORMAL_HOURS = 24, DELUXE_HOURS = 72;
 
@@ -12,10 +12,35 @@ export function hoursOf(h: Helper, now: number): number | null {
   if (h.badge !== "yes" && daysTo(h.badge.dusts, now) < 0) return 0;
   return h.deluxe ? DELUXE_HOURS : NORMAL_HOURS;
 }
-/** What a shoppe pays for the best labor they can do there. Null when its wages aren't set. */
+/** The labor they can do at a shoppe. A level that isn't set counts as basic. */
+export const canDo = (s: Pick<Shoppe, "trade">, h: Helper): readonly Labor[] => (PUZZLES[s.trade] ? LABORS.slice(0, LABORS.indexOf(craftOf(h, s.trade).level ?? "basic") + 1) : LABORS);
+/** What somebody is paid at a shoppe: their own pay, and the shoppe's where they have none. */
+export function wagesOf(s: Shoppe, h: Helper): PerLabor<number | null> {
+  const own = h.jobs.find((j) => j.shoppe === s.id)?.pay, at = (l: Labor) => own?.[l] ?? s.wages[l];
+  return { basic: at("basic"), skilled: at("skilled"), expert: at("expert") };
+}
+/** Gives somebody their own pay at a shoppe. Where it's the same as the shoppe's, there's nothing to keep. */
+export function withPay(h: Helper, s: Pick<Shoppe, "id" | "wages">, pay: PerLabor<number | null>): Helper {
+  const at = (l: Labor) => (pay[l] === s.wages[l] ? null : pay[l]), own = { basic: at("basic"), skilled: at("skilled"), expert: at("expert") };
+  return { ...h, jobs: h.jobs.map((j) => (j.shoppe === s.id ? { shoppe: j.shoppe, ...(LABORS.some((l) => own[l] !== null) ? { pay: own } : {}) } : j)) };
+}
+export const ownPay = (s: Pick<Shoppe, "id">, h: Helper) => h.jobs.find((j) => j.shoppe === s.id)?.pay ?? null;
+/** The shoppe's wages change from `s` to `next`: who already works there keeps the pay they had. Only the ones it changes. */
+export const keepPay = (s: Shoppe, next: Shoppe, staff: Helper[]): Helper[] => staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id)).flatMap((h) => {
+  const kept = withPay(h, next, wagesOf(s, h));
+  return JSON.stringify(ownPay(s, kept)) === JSON.stringify(ownPay(s, h)) ? [] : [kept];
+});
+/** What an hour of each labor costs a shoppe: what the staff who can do it are paid, on average. With nobody for it, what the shoppe pays. */
+export function paidAt(s: Shoppe, staff: Helper[]): PerLabor<number | null> {
+  const at = (l: Labor) => {
+    const paid = staff.filter((h) => h.jobs.some((j) => j.shoppe === s.id) && canDo(s, h).includes(l)).map((h) => wagesOf(s, h)[l]).filter((w): w is number => w !== null);
+    return paid.length ? paid.reduce((a, b) => a + b, 0) / paid.length : s.wages[l];
+  };
+  return { basic: at("basic"), skilled: at("skilled"), expert: at("expert") };
+}
+/** What somebody gets for the best labor they can do at a shoppe. Null when no pay is known. */
 export function payAt(s: Shoppe, h: Helper): number | null {
-  const best = PUZZLES[s.trade] ? craftOf(h, s.trade).level ?? "basic" : "expert";
-  const paid = LABORS.slice(0, LABORS.indexOf(best) + 1).map((l) => s.wages[l]).filter((w): w is number => w !== null);
+  const wages = wagesOf(s, h), paid = canDo(s, h).map((l) => wages[l]).filter((w): w is number => w !== null);
   return paid.length ? Math.max(...paid) : null;
 }
 
