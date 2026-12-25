@@ -2,7 +2,7 @@
 // products, the Highlights tab, and watching from the main window. Every shoppe is made up.
 import { expect, test, type Page } from "@playwright/test";
 import { INVENTORY, PRICES, drawGame, type Drawn } from "./business-seed";
-import { fakeNative } from "./fake-native";
+import { fakeNative, toMode } from "./fake-native";
 import { seedGoals, seedShoppes } from "./shoppe-world";
 
 const PANEL: Drawn = { shoppe: "Test Forge", trade: "Iron Monger", owner: "Testmate", managers: ["Pengybr"], tax: ["Weekly tax:", "7,250", "Due in 5 days."] };
@@ -88,7 +88,7 @@ test("the main window: Highlights in the place of Crew, and Watch the game", asy
   await page.goto("/");
   const tab = (n: string) => page.locator(`.tabs [data-tab="${n}"]`), high = page.locator("#highlights");
   await expect(tab("highlights")).toBeHidden();
-  await page.click("#mode-shoppes");
+  await toMode(page, "shoppes");
   await expect(tab("crew")).toBeHidden();
   await tab("highlights").click();
   await expect(high).toContainText("Add your shoppes first");
@@ -113,7 +113,7 @@ test("the main window: Highlights in the place of Crew, and Watch the game", asy
   await expect(page.locator("#watch")).toHaveText("Watch the game");
   // Crew is back with a pillage
   await page.goto("/");
-  await page.click("#mode-pillage");
+  await toMode(page, "pillage");
   await expect(tab("crew")).toBeVisible();
   await expect(tab("highlights")).toBeHidden();
 });

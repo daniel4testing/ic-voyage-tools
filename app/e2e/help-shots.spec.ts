@@ -7,7 +7,7 @@ import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
 import { drawGame } from "./business-seed";
 import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
-import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
+import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
 test.skip(!OUT, "only when making help pictures");
@@ -310,7 +310,7 @@ test("shoppe-goals", async ({ page }) => {
 });
 test("shoppe-highlights", async ({ page }) => {
   await open(page, base, 700);
-  await page.click("#mode-shoppes");
+  await toMode(page, "shoppes");
   await page.evaluate(seedShoppes);
   await page.evaluate(seedGoals);
   await page.reload();

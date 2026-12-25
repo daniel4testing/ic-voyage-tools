@@ -1,6 +1,6 @@
 # Sea monster hunts (SMH mode)
 
-Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
+Click the button at the top of the app and pick **SMH** (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
 
 - **Atlantis**: the segment timer and gunner pay, for hunts played in segments.
 - **Kraken**: the entry clock, who brought what, and the bombing timer, for kraken lairs. It's described [further down](#kraken-hunt).

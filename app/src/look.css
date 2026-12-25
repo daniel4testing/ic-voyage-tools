@@ -41,6 +41,7 @@ h1, h2 { color: var(--sun); }
 }
 [data-icon="book"] { --icon: var(--icon-book); } [data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
 [data-icon="flag"] { --icon: var(--icon-flag); } [data-icon="pirate"] { --icon: var(--icon-pirate); }
+[data-icon="swords"] { --icon: var(--icon-swords); } [data-icon="kraken"] { --icon: var(--icon-kraken); }
 [data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
 [data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
 [data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
@@ -54,9 +55,21 @@ h1, h2 { color: var(--sun); }
 /* Top bar, mode switch, tabs */
 header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .brand { color: var(--sun); font-size: 1.1rem; }
-.mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
-.mode-switch button { color: var(--sage-2); }
-.mode-switch button.on { background: var(--gold); color: var(--deck-2); }
+.mode-pick { position: relative; flex: none; }
+.mode-btn { position: relative; display: flex; align-items: center; background: var(--deck); color: var(--sun); border: 1.5px solid var(--gold); border-radius: 9px; padding: 0.25rem 0.55rem; font: 400 0.95rem/1.25 var(--head); }
+.mode-btn::after { content: ""; margin-left: 0.45rem; border: 5px solid transparent; border-top: 6px solid var(--gold); border-bottom: 0; }
+.mode-btn[aria-expanded="true"]::after { transform: scaleY(-1); }
+.mode-btn:hover, .mode-btn[aria-expanded="true"] { background: #24506a; }
+.mode-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--alarm); border: 2px solid var(--deck-2); }
+.mode-menu { position: absolute; z-index: 60; left: 0; top: calc(100% + 6px); width: 236px; display: grid; gap: 2px; padding: 5px; background: var(--deck-2); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 0 0 1px var(--edge), 0 10px 26px rgba(0, 0, 0, .6); }
+.mode-menu[hidden] { display: none; }
+.mode-menu button { display: flex; align-items: center; gap: 0.3rem; width: 100%; padding: 0.5rem 0.55rem; background: none; border: 0; border-radius: 7px; color: var(--parchment); text-align: left; }
+.mode-menu button::before { width: 28px; height: 28px; }
+.mode-menu button > span:first-child { flex: 1; min-width: 0; }
+.mode-menu b { display: block; font: 400 1rem/1.25 var(--head); }
+.mode-menu small { display: block; color: var(--salt); font-size: 0.8rem; }
+.mode-menu button:hover { background: var(--deck); }
+.mode-menu button.on { background: var(--deck); box-shadow: inset 3px 0 0 var(--sun); } .mode-menu button.on b { color: var(--sun); }
 .top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
 .top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
 .tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
@@ -603,7 +616,7 @@ select { max-width: 100%; min-width: 0; }
    still, wide-eyed face instead of the pop. */
 /* 9.18: the header also has the progress bars' .bar class (styles.css: 1.7rem high, overflow hidden), so it clipped
    Barney's eyes against the top of the window. He now starts 2px lower (same space in the layout) and may overhang the header. */
-header.bar { overflow: visible; }
+header.bar { overflow: visible; height: auto; border-width: 0 0 1px; border-radius: 0; }
 header.bar .barney-wrap { position: relative; flex: none; display: block; width: 44px; height: 31px; margin: -3px -0.1rem -7px 0; }
 header.bar .barney { width: 44px; height: 31px; display: block; overflow: visible; }
 .barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
@@ -994,15 +1007,9 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }
 
 /* ---- 2.0: the Shoppes tab ---- */
-.mode-switch .badge { margin-left: 0.25rem; }
-/* The word, or only the chest when the pirate's name wouldn't fit beside it (biztab.ts) */
-#mode-shoppes::before { display: none; }
-.bar.tight #mode-shoppes { position: relative; padding-left: 0.35rem; padding-right: 0.35rem; }
-.bar.tight #mode-shoppes::before { display: inline-block; margin: 0; }
-.bar.tighter { gap: 0.3rem; padding-left: 0.35rem; padding-right: 0.35rem; }
-.bar.tighter .mode-switch button { font-size: 0.7rem; padding-left: 0.3rem; padding-right: 0.3rem; }
+/* The pirate's name wouldn't fit: the mode button keeps only its picture (biztab.ts) */
 .bar.tight .mode-word { display: none; }
-.bar.tight #shoppes-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; min-width: 0; padding: 0; margin: 0; font-size: 0; }
+.bar.tight .mode-btn::before { margin-right: 0; }
 .shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }
 .shoppes-due:empty { display: none; }
 .shoppes-due li { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }

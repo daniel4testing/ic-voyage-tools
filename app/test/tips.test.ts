@@ -87,6 +87,14 @@ test("the Building Records are told by their frame and their striped lines", asy
   for (const c of [0x022158, 0x2c5f7a, 0x3399ff]) { box(24, 100, 880, 500, c); box(24, 600, 880, 29, 0xb5b686); expect(findPanel(p)?.box.x0, c.toString(16)).toBe(947); }
   expect(findRecords(game(3, 4))).toBeNull();
 });
+test("the same page inside the window's title bar and its unseen border", async () => {
+  // Windows gives the whole window: 8 pixels more on the left and 31 on top, which a player's own screenshot doesn't have
+  for (const [dx, dy] of [[0, 0], [1, 31], [8, 31], [11, 45]]) {
+    const p = game(0, 4), box = (x: number, y: number, w: number, h: number, c: number) => { for (let j = y + dy; j < y + dy + h; j++) for (let i = x + dx; i < Math.min(W, x + dx + w); i++) p.data.set([c >> 16, (c >> 8) & 255, c & 255, 255], (j * W + i) * 4); };
+    box(0, 0, 930, 780, 0x2c5f7a); box(3, 70, 925, 700, 0xc5c7ae); box(15, 76, 900, 1, 0x475a5e); box(15, 76, 1, 600, 0x475a5e); box(24, 149, 880, 29, 0xb5b686);
+    expect(findRecords(p), `${dx},${dy}`).toMatchObject({ x0: 15 + dx, y0: 76 + dy });
+  }
+});
 
 test("he stays inside the game's window, beside what he points at", async () => {
   const s = await see(["Inventory", "Buy/Sell Commodities"]);

@@ -63,7 +63,7 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 
 ## Pillage or SMH
 
-The **Pillage | SMH** switch at the top changes the app for [sea monster hunts](smh.md). The app offers to switch when a hunt starts.
+The button at the top says what Barnacle is doing now. Click it to pick **Pillage**, **SMH** for [sea monster hunts](smh.md), or **Shoppes** for [your shoppes and stalls](shoppes.md). The app offers to switch when a hunt starts.
 
 ## Damage layout and shortcuts
 

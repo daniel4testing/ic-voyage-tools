@@ -16,6 +16,7 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     const urgent = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size, badge = $("shoppes-badge");
     badge.hidden = !urgent;
     badge.textContent = String(urgent);
+    $("mode-dot").hidden = !urgent; // the list is closed most of the time
     fit();
     $("shoppes-none").hidden = names.size > 0;
     $("shoppes-fine").hidden = !names.size || due.length > 0;
@@ -48,11 +49,11 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   const high = highlightsTab({ open });
   $("shoppes-open").addEventListener("click", () => open(null));
   $("shoppes-watch").addEventListener("click", () => open(null, true));
-  // The pirate's name always fits: the button drops its word for that when it has to
+  // The pirate's name always fits: the mode button drops its word for that when it has to
   const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
   const fit = () => {
-    bar.classList.remove("tight", "tighter");
-    for (const c of ["tight", "tighter"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(c);
+    bar.classList.remove("tight");
+    if (name.scrollWidth > name.clientWidth) bar.classList.add("tight");
   };
   new ResizeObserver(fit).observe(bar);
   new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });

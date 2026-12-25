@@ -315,3 +315,9 @@ export async function tickGunner(page: Page, pirate: string) {
     && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
   await page.locator("#gunner-list label", { hasText: pirate }).click();
 }
+
+/** Picks a mode from the list in the top bar, as a player does. */
+export async function toMode(page: Page, mode: "pillage" | "smh" | "shoppes"): Promise<void> {
+  await page.click("#mode-btn");
+  await page.click(`#mode-${mode}`);
+}

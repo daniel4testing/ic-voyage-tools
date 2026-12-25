@@ -37,6 +37,8 @@ ICONS = {
             "...eekee....", "..bbbbbbb...", ".bbbbbbbbb..", "............", "............", "............"],
  'hourglass': ["kkkkkkkk....", ".keeeeek....", "..keyyk.....", "...kyk......", "...kek......", "..keyek.....",
                ".keyyyek....", "kkkkkkkk....", "............", "............", "............", "............"],
+ 'swords': ["ul........lu", "uul......luu", ".uul....luu.", "..uul..luu..", "...uulluu...", "....uuuu....", "....luul....", "yy.luulul.yy",
+            ".yyul..luyy.", "..yy....yy..", ".bbyy..yybb.", "bb........bb"],
  'compass': [".....oo.....", "...ooeeoo...", "..oeerreeo..", ".oeeerreeeo.", ".oeeerreeeo.", "oeeeerreeeeo",
              "oeeeekkeeeeo", ".oeeekkeeeo.", ".oeeekkeeeo.", "..oeekkeeo..", "...ooeeoo...", ".....oo....."],
  'bell': [".....yy.....", "....yyyy....", "...yyyyyy...", "...yyyyyy...", "...yyyyyy...", "..yyyyyyyy..",

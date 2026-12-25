@@ -43,14 +43,15 @@ const across = (p: Pixels, y: number, c: number, from: number) => { const to = (
 /** The list of the Building Records: a thin frame straight on the page, and every other line darker. `was`: it was open a
  * moment ago, so the lines may all be selected by now. */
 export function findRecords(p: Pixels, was = false): Box | null {
-  for (let y = 20; y < Math.min(160, p.height - 200); y++) {
-    if (!across(p, y, LINE, 30) || !is(p, 30, y - 2, OPEN) || !is(p, 30, y + 2, OPEN)) continue;
-    let x0 = 30, x1 = 30, y1 = y;
+  // Windows puts an unseen border of some pixels around the window, so everything counts from the frame itself
+  for (let y = 20; y < Math.min(200, p.height - 200); y++) {
+    if (!across(p, y, LINE, 50) || !is(p, 50, y - 2, OPEN) || !is(p, 50, y + 2, OPEN)) continue;
+    let x0 = 50, x1 = 50, y1 = y;
     while (x0 > 0 && is(p, x0 - 1, y, LINE)) x0--;
     while (x1 < p.width && is(p, x1, y, LINE)) x1++;
     while (y1 < p.height && is(p, x0, y1, LINE)) y1++;
     if (y1 - y < 150) return null;
-    for (let at = y + 10; !was && at < y1; at++) if (across(p, at, STRIPE, 30)) was = true;
+    for (let at = y + 10; !was && at < y1; at++) if (across(p, at, STRIPE, x0 + 20)) was = true;
     return was ? { x0, x1, y0: y, y1 } : null;
   }
   return null;

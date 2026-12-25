@@ -1,6 +1,6 @@
 // SMH mode: the banner, the Hunt tab, the segment clock, gunner pay, Purser Pete, and History.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, append, calls, fakeNative, tickGunner } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, tickGunner, toMode } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = {
@@ -22,7 +22,7 @@ test("a monster hunt offers SMH mode, which swaps Pillage and Damage for Hunt", 
   await expect(page.locator('.tabs [data-tab="crew"]')).toBeVisible();
   await expect(page.locator("#mode-smh")).toHaveClass(/on/);
   // And back.
-  await page.click("#mode-pillage");
+  await toMode(page, "pillage");
   await expect(page.locator('.tabs [data-tab="damage"]')).toBeVisible();
 });
 
@@ -86,7 +86,7 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   // End the hunt: it's in History (Pillage tab, back in Pillage mode).
   await page.click("#paycard-skip");
   await page.click("#hunt-end");
-  await page.click("#mode-pillage");
+  await toMode(page, "pillage");
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#view-history");
   await expect(page.locator("#history-list li").first()).toContainText("SMH");

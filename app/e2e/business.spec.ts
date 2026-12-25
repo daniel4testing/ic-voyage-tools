@@ -1,6 +1,6 @@
 // Barnacle for Business (2.0): its own window, and the Shoppes side of the main one. Every shoppe here is made up.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, calls, fakeNative } from "./fake-native";
+import { PENGYBR, calls, fakeNative, toMode } from "./fake-native";
 import { INVENTORY, MY_SHOPPES, PRICES, TAXES, drawGame, type Drawn, type Row } from "./business-seed";
 
 const button = (page: Page, name: string | RegExp, root = "#page") => page.locator(root).getByRole("button", { name, exact: typeof name === "string" });
@@ -421,7 +421,7 @@ test("nothing is cut off, wide or on a narrow window", async ({ page }) => {
 test("the main window: Shoppes beside Pillage and SMH, with what needs you", async ({ page, context }) => {
   await fakeNative(page, { windows: [PENGYBR] });
   await page.goto("/");
-  await page.click("#mode-shoppes");
+  await toMode(page, "shoppes");
   await expect(page.locator("#shoppes-none")).toBeVisible();
   await expect(page.locator("[data-tab=pillage]")).toBeHidden();
   await page.click("#shoppes-open");
@@ -433,9 +433,9 @@ test("the main window: Shoppes beside Pillage and SMH, with what needs you", asy
   await addShoppe(other, "Test Forge", "Iron monger", { "Rent due on": day(1) });
   await expect(page.locator("#shoppes-due")).toContainText("Rent due tomorrow");
   await expect(page.locator("#shoppes-badge")).toHaveText("1");
-  await page.click("#mode-pillage");
+  await toMode(page, "pillage");
   await expect(page.locator("#tab-pillage")).toBeVisible();
-  await expect(page.locator("#shoppes-badge")).toBeVisible();
+  await expect(page.locator("#mode-dot")).toBeVisible();
   for (const width of [360, 280]) {
     await page.setViewportSize({ width, height: 700 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

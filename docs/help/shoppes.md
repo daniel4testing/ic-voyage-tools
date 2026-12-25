@@ -2,7 +2,7 @@
 
 From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
 
-Click **Shoppes** at the top of the app. What needs you is listed there. **Watch the game** puts Barnacle beside the game to [read the shoppe you're in](shoppe-orders.md#watching-the-game), and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
+Click the button at the top of the app and pick **Shoppes**. What needs you is listed there. **Watch the game** puts Barnacle beside the game to [read the shoppe you're in](shoppe-orders.md#watching-the-game), and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
 
 ![Your shoppes in Barnacle for Business](img/shoppes.png)
 

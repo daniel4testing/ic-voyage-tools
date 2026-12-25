@@ -54,6 +54,7 @@ import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState,
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
+import * as modeMenu from "./mode-menu";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
@@ -926,9 +927,7 @@ function applyMode() {
   const smh = settings.mode === "smh";
   const show = settings.showTabs;
   const shoppes = settings.shoppesView; // over either mode: a pillage or hunt goes on being followed under it
-  $("mode-pillage").classList.toggle("on", !smh && !shoppes);
-  $("mode-smh").classList.toggle("on", smh && !shoppes);
-  $("mode-shoppes").classList.toggle("on", shoppes);
+  modeMenu.show(shoppes ? "mode-shoppes" : smh ? "mode-smh" : "mode-pillage");
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
   tabBtn("shoppes").hidden = tabBtn("highlights").hidden = !shoppes;
   tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
@@ -4372,7 +4371,8 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 }
 
 // Modes, hunt, history, away, skills, tabs
-for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
+modeMenu.setup();
+for (const b of document.querySelectorAll<HTMLButtonElement>("#mode-menu button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
 $("mode-shoppes").addEventListener("click", showShoppes);
