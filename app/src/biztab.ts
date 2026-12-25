@@ -59,5 +59,6 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
   void document.fonts?.ready.then(fit);
   setInterval(() => void refresh(), 30 * 60_000); // days pass: rent, badges, labor
-  return { refresh };
+  /** How many shoppes are on the ocean you're playing on. */
+  return { refresh, count: () => names.size };
 }

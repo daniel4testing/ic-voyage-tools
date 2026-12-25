@@ -49,6 +49,8 @@ interface Reader { who: Who; chat: Reading | null; game: (Reading & { log: GameL
 
 /** How far back to look when the tab starts reading: one whole entry. */
 const LOOK_BACK_MS = 35 * 60_000;
+/** The next entry usually begins within a few minutes. */
+const BETWEEN_ENTRIES_MS = 15 * 60_000;
 const NEW_RUN_AFTER_MS = 2 * 60 * 60_000;
 /** A warning is only typed this soon after its turn begins: a late one would mislead. */
 const WARN_WITHIN_MS = 8_000;
@@ -635,5 +637,12 @@ export function setupKraken(host: KrakenHost) {
     if (now !== drawn) { drawn = now; render(); }
   }, 1000);
 
-  return { render, down: () => down(true), inLair: () => !!openEntry(run) };
+  /** The run that's going on, for your Discord profile: between two entries too, but not long after the last one. */
+  const going = () => {
+    const first = run.entries[0], last = run.entries.at(-1);
+    if (!first || !last || run.over || Date.now() - (last.endedAt ?? entryEnds(last)) > BETWEEN_ENTRIES_MS) return null;
+    return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
+  };
+
+  return { render, down: () => down(true), inLair: () => !!openEntry(run), going };
 }

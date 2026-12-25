@@ -2,7 +2,7 @@
 import Database from "better-sqlite3";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { choose, covers, gifProblem } from "../src/barneys";
+import { BUILT_IN, choose, covers, gifProblem } from "../src/barneys";
 import type { Db, DbStatement } from "../src/db";
 import worker from "../src/index";
 import { signSession } from "../src/session";
@@ -64,6 +64,7 @@ describe("which Barney shows", () => {
     expect(choose("usual", "all", "2026-12-20", 100, [], [santa, later])).toBe("ux");
     expect(choose("blockade", "all", "2026-12-20", 100, [], [santa])).toBe("cannon");
     expect(choose("usual", "all", "2026-07-01", 100, [], [santa])).toBe("calm");
+    expect([choose("kraken", "all", "2026-12-20", 100, [], [santa]), choose("shoppe", "all", "2026-12-20", 100, [], [santa])]).toEqual(["tentacles", "coins"]);
     const forced = [{ channel: "beta" as const, barney: "b", until: 200 }, { channel: "all" as const, barney: "a", until: null }];
     expect(choose("blockade", "all", "2026-12-20", 100, forced, [santa])).toBe("a");
     expect(choose("usual", "beta", "2026-12-20", 100, forced, [santa])).toBe("b");
@@ -71,7 +72,7 @@ describe("which Barney shows", () => {
   });
   it("only square GIFs of a sensible size", () => {
     expect(gifProblem(gif(1))).toBeNull();
-    expect(gifProblem(builtIn("calm"))).toBeNull();
+    for (const id of Object.keys(BUILT_IN)) expect(gifProblem(builtIn(id)), id).toBeNull();
     expect(gifProblem(gif(1, 512, 300))).toMatch(/square/);
     expect(gifProblem(gif(1, 64, 64))).toMatch(/64/);
     expect(gifProblem(gif(1, 512, 512, 1_000_001))).toMatch(/1 MB/);
@@ -85,6 +86,8 @@ describe("the picture's address", () => {
     const r = await shown("all", "blockade");
     expect(r.type).toBe("image/gif");
     expect(is(r.bytes, builtIn("cannon"))).toBe(true);
+    expect(is((await shown("beta", "kraken")).bytes, builtIn("tentacles"))).toBe(true);
+    expect(is((await shown("all", "shoppe")).bytes, builtIn("coins"))).toBe(true);
     for (const p of ["/barney/all/usual/x.gif", "/barney/me/usual/2026-12-25-14.gif", "/barney/all/usual/2026-12-25-14.svg"]) {
       expect((await worker.fetch(new Request(`https://barnacle.here${p}`), env as never)).status, p).toBe(404);
     }

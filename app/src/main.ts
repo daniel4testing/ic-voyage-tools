@@ -3488,17 +3488,21 @@ setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and s
 // What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
 
 let presenceSent = "";
+let shoppesSince: number | null = null;
 function updatePresence() {
   const now = Date.now();
   const ocean = currentOcean();
   const p = tracker.pillage;
   const smh = settings.mode === "smh";
+  shoppesSince = settings.shoppesView ? shoppesSince ?? now : null;
   const { wins, losses } = score();
   // Only blockades being played (not ones about to start), and not on a card you closed
   const live = settings.blockadeWarnings && ocean && blockadeOcean === ocean ? dueGroups(blockadeList, ocean, now, blockadeClosed).filter(isLive) : [];
   const playing = live.flatMap((g) => g.blockades).filter((b) => b.phase === "round" || b.phase === "break");
   const activity = presenceFor(settings.presence, {
     ocean,
+    kraken: smh ? kraken.going() : null,
+    shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab.count() },
     hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
