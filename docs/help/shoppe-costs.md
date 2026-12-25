@@ -33,17 +33,17 @@ When the buyer picks the colors, the cost starts with "from": it's the least it 
 
 Not everything comes from the dock. Under **What you pay for materials**, pick how you get each one:
 
-- **Barnacle works it out:** your own price if you typed one, otherwise what the shoppe buys it for. If the ledger only has bid tickets for it, those count.
+- **Barnacle works it out:** your own price if you typed one, otherwise what the shoppe buys it for. If this shoppe's ledger only has bid tickets for it, those count.
 - **Bought dockside:** what the shoppe offers for it.
-- **Bid ticket:** what your tickets really cost, on average, in the last eight weeks of [the ledger](shoppe-ledger.md). The game writes a line in the Building Records when a bid is placed, so pasting those is enough. **Write down a bid ticket** adds one by hand.
+- **Bid ticket:** what your tickets really cost, on average, in the last eight weeks of this shoppe's [ledger](shoppe-ledger.md). The game writes a line in the Building Records when a bid is placed, so pasting those is enough. **Write down a bid ticket** adds one by hand.
 - **Plundered:** counts at 0.
 - **Traded:** type what it cost you under **Your own price**.
 
-What you pick counts at all your shoppes and in Recipes. A price you type yourself counts before the average of your tickets.
+What you pick counts at this shoppe only, and in [Recipes](shoppe-recipes.md) for what this shoppe makes. Each of your shoppes has its own. A price you type yourself counts before the average of your tickets.
 
 ## Your own prices
 
-**What you pay for materials** lists every material this shoppe can use, what it counts at and why. Type a number under **Your own price** for anything the shoppe doesn't buy, or that you get for another price somewhere else. Your own price counts before the shoppe's, at all your shoppes and in [Recipes](shoppe-recipes.md). Empty it to go back to the shoppe's prices.
+**What you pay for materials** lists every material this shoppe can use, what it counts at and why. Type a number under **Your own price** for anything the shoppe doesn't buy, or that you get for another price somewhere else. Your own price counts before the shoppe's, at this shoppe only. Empty it to go back to the shoppe's prices.
 
 What you really earned with it is in [the ledger](shoppe-ledger.md).
 
