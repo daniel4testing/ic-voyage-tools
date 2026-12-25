@@ -136,6 +136,12 @@ describe("costs", () => {
     expect(sent.find((x) => x.shoppe.id === apothecary.id)).toMatchObject({ orders: [{ item: "Kraken's blood", qty: 15 }], needs: [{ item: "Kraken's ink", qty: 300 }] });
     expect(sent.find((x) => x.shoppe.id === weavery.id)!.orders).toEqual([{ item: "Black cloth", qty: 100 }]);
   });
+  it("a price you set counts at the shoppe you set it for, and at no other", () => {
+    const one = shoppe("One", "Iron monger"), two = shoppe("Two", "Iron monger"), prices = new Map([[one.id, 11], [two.id, 4]]);
+    const c = context([one, two], (item, at) => (item === "Iron" && at ? { way: "bid", qty: null, price: prices.get(at.id)! } : null));
+    const iron = (id?: string) => tree("Large cannon balls", 10, id ? { "Large cannon balls": [{ way: "make", qty: null, price: null, shoppe: id }] } : {}, c).parts[0].materials.find((m) => m.item === "Iron")!;
+    expect([iron(one.id), iron(two.id)].map((n) => [n.at?.name, n.cost / n.need])).toEqual([["One", 11], ["Two", 4]]);
+  });
 });
 
 describe("what needs you", () => {

@@ -214,6 +214,38 @@ test("bid tickets count in the costs: written down, picked, or at a price you ty
   expect(errors).toEqual([]);
 });
 
+test("your own price and how you get it are each shoppe's own", async ({ page }) => {
+  const errors = await world(page);
+  // Saved by an older Barnacle, where they counted at every shoppe: each starts with a copy
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+    const t = db.transaction(["shoppes", "usual"], "readwrite"), all = t.objectStore("shoppes").getAll();
+    all.onsuccess = () => { for (const { own: _, ...s } of all.result) { t.objectStore("shoppes").put(s); if (s.id === "1") t.objectStore("shoppes").put({ ...s, id: "9", name: "The Second Forge" }); } };
+    t.objectStore("usual").put({ item: "Iron", way: "bid", qty: null, price: 11 });
+    await new Promise((ok, no) => { t.oncomplete = ok; t.onerror = no; });
+    db.close();
+  });
+  await page.reload();
+  const iron = page.locator("tr", { has: page.getByLabel("How you get Iron") }), own = page.getByLabel("Your own price for Iron");
+  const go = async (name: string) => { await page.click(".bz-nav [data-page=shoppes]"); await openShoppe(page, name, "Costs"); if (!(await own.count())) await page.getByRole("button", { name: /^Show all/ }).last().click(); };
+  await go("Second Forge");
+  await expect(own).toHaveValue("11");
+  await own.fill("4"); await own.press("Enter");
+  await page.getByLabel("How you get Iron").selectOption("Traded");
+  await expect(iron.locator("td").nth(2)).toHaveText("4");
+  await go("Stubborn");
+  await expect(own).toHaveValue("11");
+  await expect(page.getByLabel("How you get Iron")).toHaveValue("bid");
+  await own.fill(""); await own.press("Enter");
+  await page.getByLabel("How you get Iron").selectOption("Barnacle works it out");
+  await expect(iron).toContainText("What this shoppe buys it for");
+  await page.reload();
+  await go("Second Forge");
+  await expect(own).toHaveValue("4");
+  await expect(page.getByLabel("How you get Iron")).toHaveValue("trade");
+  expect(errors).toEqual([]);
+});
+
 test("while it watches, the window is small and says what it has read", async ({ page }) => {
   test.slow();
   const errors = await world(page);

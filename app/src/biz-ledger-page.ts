@@ -7,6 +7,7 @@ import { choices, choose, costs, ledgerOf, open, reloadLedgers, render, say, sho
 import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
 import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
+import { materials } from "./biz-share";
 import { WAYS, makersOf } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
 import { clock, day, headRow, num, quiet, short, shortDay, table, td } from "./history-look";
@@ -60,7 +61,7 @@ function knownFor(s: Shoppe): Known {
       }
       return made.get(item)!;
     },
-    usual: (item) => { const u = usual(item), each = u ? u.price ?? (u.way === "plunder" ? 0 : null) : null; return u && each !== null && u.way !== "make" ? { how: u.way === "dock" ? "bought" : WAYS[u.way].toLowerCase(), each } : null; },
+    usual: (item) => { const u = usual(item, s) ?? (materials(s.trade).has(item) ? null : usual(item, null) ?? shoppes().map((x) => usual(item, x)).find((x) => x?.way === "plunder" && x.price === null) ?? null), each = u ? u.price ?? (u.way === "plunder" ? 0 : null) : null; return u && each !== null && u.way !== "make" ? { how: u.way === "dock" ? "bought" : WAYS[u.way].toLowerCase(), each } : null; },
     offer: (item) => s.stock.find((l) => l.item === item)?.buy ?? null,
   };
 }

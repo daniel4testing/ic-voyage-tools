@@ -241,6 +241,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/run-edits.ts` | What you add or correct, laid over the game's own numbers, and when a run is marked "Manually edited" |
 | `business.html`, `src/business-window.ts`, `src/biz-shoppe-page.ts`, `src/biz-staff-page.ts`, `src/biz-recipe-page.ts`, `src/biz-look.ts`, `src/biz-state.ts`, `src/business-window.css` | Barnacle for Business (2.0): its window, its pages, and how they look |
 | `src/biz-watch.ts`, `src/biz-see.ts`, `src/biz-read.ts`, `src/biz-parse.ts` | Watch the game (2.0): when it asks for a picture, how it tells a shoppe page from anything else by its colours, reading it, and the tables you paste |
+| `src/biz-digits.ts` | Tells the numbers in the orders and the wages apart by their pixels, without the text reader (2.0) |
 | `src/biz-tree.ts`, `src/biz-recipe-data.ts`, `src/biz-due.ts`, `src/biz-apply.ts`, `src/biz-types.ts`, `src/biz-db.ts` | Recipes and costs, what needs you, putting what was read into a shoppe, and saving it |
 | `src/biz-labor.ts` | How a pirate's hours of labor are shared between their jobs, and shoppes with more labor than they can use (2.0) |
 | `src/biz-show.ts` | What a pirate page says about a shoppe (2.0): the fields in My page, and the switch in the shoppe |

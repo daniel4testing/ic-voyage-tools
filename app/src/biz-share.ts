@@ -79,7 +79,7 @@ const eq = (a: unknown, b: unknown) => a === b || words(a) === words(b);
 
 /** Everything that can be in what a trade makes, and in what that's made of. */
 const inTrade = new Map<string, Set<string>>();
-function materials(trade: string): Set<string> {
+export function materials(trade: string): Set<string> {
   let out = inTrade.get(trade);
   if (out) return out;
   inTrade.set(trade, (out = new Set()));
@@ -88,7 +88,7 @@ function materials(trade: string): Set<string> {
   return out;
 }
 
-type Around = Pick<Everything, "staff" | "usual"> & { goals?: Goal[] };
+type Around = Pick<Everything, "staff"> & { goals?: Goal[] };
 /** Goals with other shoppes in them stay on this PC: the others couldn't see all of it. */
 const only = (all: Around, id: string) => (all.goals ?? []).filter((g) => g.shoppes.length === 1 && g.shoppes[0] === id);
 const strip = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
@@ -102,7 +102,7 @@ export function docOf(s: Shoppe, all: Around, choices: Choices, told: Told[]): D
     stock: { stock: s.stock, stockAt: s.stockAt }, coffers: { coffers: s.coffers, coffersAt: s.coffersAt }, orders: { orders: s.orders, ordersAt: s.ordersAt, ordersTotal: s.ordersTotal },
     reminders: Object.fromEntries(s.reminders.map((r) => [r.id, r])), needs: Object.fromEntries(s.needs.map((n) => [n.id, n])), staff,
     // Which of your shoppes makes it is only known here
-    usual: Object.fromEntries(all.usual.filter((u) => mine.has(u.item)).map((u) => [u.item, strip({ ...u, shoppe: undefined })])), choices, told };
+    usual: Object.fromEntries(Object.entries(s.own).filter(([item]) => mine.has(item)).map(([item, u]) => [item, strip({ ...u, item, shoppe: undefined })])), choices, told };
 }
 
 // ---------- Two people's changes ----------
@@ -163,7 +163,7 @@ export function mergeRecords(base: Records | null, mine: Records, theirs: Record
 
 // ---------- Back into the app ----------
 
-export interface Put { shoppe: Shoppe; staff: Helper[]; usual: Usual[]; forget: string[]; goals: Goal[]; noGoals: string[] }
+export interface Put { shoppe: Shoppe; staff: Helper[]; goals: Goal[]; noGoals: string[] }
 /** What changes on this PC for a shoppe to say what `d` says. `old` is what it said before, so what's gone from it goes here too. */
 export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
   const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, ...(d.products ? { products: d.products.products, productsAt: d.products.at } : {}), reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
@@ -176,9 +176,10 @@ export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
     staff.push(strip({ ...had, deluxe: undefined, notes: undefined, levelsAt: undefined, ...rest, jobs: here ? had.jobs.map((j) => (j.shoppe === s.id ? job : j)) : [...had.jobs, job] }) as Helper);
   }
   for (const h of all.staff) if (h.jobs.some((j) => j.shoppe === s.id) && old.staff[low(h.pirate)] && !d.staff[low(h.pirate)]) staff.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
-  const usual = Object.values(d.usual).filter((u) => !eq(u, old.usual[u.item])).map((u) => { const own = all.usual.find((x) => x.item === u.item); return own?.shoppe && own.way === u.way ? { ...u, shoppe: own.shoppe } : u; });
+  // What this trade doesn't use never went along, and which of your shoppes makes something is only known here
+  shoppe.own = { ...Object.fromEntries(Object.entries(s.own).filter(([item]) => !old.usual[item])), ...Object.fromEntries(Object.values(d.usual).map(({ item, ...u }) => { const mine = s.own[item]; return [item, mine?.shoppe && mine.way === u.way ? { ...u, shoppe: mine.shoppe } : u]; })) };
   const aims = d.goals ?? {}, goals = Object.values(aims).filter((g) => !eq(g, old.goals?.[g.id])).map((g): Goal => ({ ...g, ocean: shoppe.ocean, shoppes: [s.id], changedAt: d.at }));
-  return { shoppe, staff, usual, goals, noGoals: Object.keys(old.goals ?? {}).filter((k) => !aims[k]), forget: Object.keys(old.usual).filter((k) => !d.usual[k]) };
+  return { shoppe, staff, goals, noGoals: Object.keys(old.goals ?? {}).filter((k) => !aims[k]) };
 }
 
 /** Whoever has the code runs their own app, so what comes in is looked at before it's believed. Null: it isn't a shoppe. */

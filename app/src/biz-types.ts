@@ -1,5 +1,7 @@
 // Barnacle for Business (2.0): what's kept about shoppes and stalls. It's all on this PC (biz-db.ts).
 
+import type { Source } from "./biz-tree";
+
 export const TRADES = ["Apothecary", "Distillery", "Furnisher", "Iron monger", "Shipyard", "Tailor", "Weavery", "Estate agent"] as const;
 export type Trade = (typeof TRADES)[number];
 
@@ -51,6 +53,8 @@ export interface Shoppe {
   charged?: PerLabor<number | null>;
   products?: Product[];
   productsAt?: number;
+  /** How you get each material here and your own price for it. Every shoppe has its own. */
+  own: Record<string, Source>;
   /** The most labor an hour, from the Staff page in the game. Null: what its type and size give (`limitOf`). */
   throughput: number | null;
   rent: number | null;
@@ -112,7 +116,7 @@ export const LABOR_DAYS = 31;
 export const newShoppe = (v: Pick<Shoppe, "ocean" | "name" | "trade"> & Partial<Shoppe>): Shoppe => ({
   id: crypto.randomUUID(), size: "shoppe", island: "", role: "owner", owner: "", managers: [], notes: "",
   wages: { basic: null, skilled: null, expert: null }, throughput: null, rent: null, rentDue: null, stock: [], stockAt: null, coffers: null, coffersAt: null, recordsAt: null,
-  orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: Date.now(), ...v,
+  orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], own: {}, changedAt: Date.now(), ...v,
 });
 
 /** Midnight at the start of a day, `add` days later. */

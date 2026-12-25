@@ -7,7 +7,7 @@ import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
 import { load, save } from "./util";
 import { freshTaxes, taxesOf } from "./biz-tax";
-import { makersOf, shoppeCosts, type Context, type Way } from "./biz-tree";
+import { makersOf, shoppeCosts, type Context, type Source, type Way } from "./biz-tree";
 import { keepPay, paidAt } from "./biz-labor";
 
 export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "goals" | "ledger" | "sharing";
@@ -66,7 +66,14 @@ export function setWages(s: Shoppe, wages: Shoppe["wages"]) {
 }
 export const paySaid = (s: Shoppe, n: number) => `${s.name}'s wages are saved. ${n === 1 ? "One pirate" : `${n} pirates`} already there ${n === 1 ? "keeps" : "keep"} the pay they took the job for.`;
 
-export const usual = (item: string) => state.all.usual.find((u) => u.item === item) ?? null;
+/** How you get an item at a shoppe, when you said so there. Without a shoppe: what counts where none of yours makes the thing it's for. */
+export const usual = (item: string, s: Shoppe | null): Source | null => (s ? (shoppeById(s.id) ?? s).own[item] : state.all.usual.find((u) => u.item === item)) ?? null;
+/** Says how you get an item at a shoppe, there and nowhere else. Null: Barnacle works it out. */
+export async function setUsual(item: string, s: Shoppe | null, source: Source | null) {
+  if (s) { const { [item]: _, ...own } = (shoppeById(s.id) ?? s).own; await patch(s, { own: source ? { ...own, [item]: source } : own }); }
+  else if (source) await store({ usual: [{ ...source, item }] });
+  else { await forgetUsual(item); await reload(); if (!state.form) draw(); }
+}
 /** What an item costs on the dock, as far as your own shoppes know: what they pay for it, or count it as. */
 export function dockPrice(item: string): number | null {
   const lines = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item));
@@ -77,33 +84,32 @@ export function sellPrice(item: string): number | null {
   const sells = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item && l.sell !== null).map((l) => l.sell!));
   return sells.length ? Math.max(...sells) : null;
 }
-/** Your own price for a material, for every shoppe. Null: back to what the shoppe's prices page says. */
-export async function setPrice(item: string, price: number | null) {
-  const own = usual(item), way = own?.way ?? (makersOf(item, shoppes()).length ? "make" : "dock");
-  if (price === null && (way === "dock" || way === "make")) { await forgetUsual(item); await reload(); if (!state.form) draw(); return; }
-  await store({ usual: [{ ...(own ?? { way, qty: null }), item, price }] });
+/** Your own price for a material at this shoppe. Null: back to what the shoppe's prices page says. */
+export async function setPrice(s: Shoppe, item: string, price: number | null) {
+  const own = usual(item, s), way = own?.way ?? (makersOf(item, shoppes()).length ? "make" : "dock");
+  if (price === null && (way === "dock" || way === "make")) return setUsual(item, s, null);
+  await setUsual(item, s, { ...(own ?? { way, qty: null }), price });
 }
-/** How you get a material, for every shoppe. Null: Barnacle works it out. */
-export async function setWay(item: string, way: Way | null) {
-  const own = usual(item);
-  if (way === null && own?.price == null) { await forgetUsual(item); await reload(); if (!state.form) draw(); return; }
-  await store({ usual: [{ item, qty: null, price: way === "plunder" ? null : own?.price ?? null, way: way ?? "dock" }] });
+/** How you get a material at this shoppe. Null: Barnacle works it out. */
+export async function setWay(s: Shoppe, item: string, way: Way | null) {
+  const own = usual(item, s);
+  await setUsual(item, s, way === null && own?.price == null ? null : { qty: null, price: way === "plunder" ? null : own?.price ?? null, way: way ?? "dock" });
 }
-/** The bid tickets for a material in the last eight weeks of records: this shoppe's, or else those of the others. */
-export function tickets(item: string, s?: Shoppe): Tickets | null {
+/** The bid tickets for a material in the last eight weeks of records: this shoppe's, or without one, those of all of them. */
+export function tickets(item: string, s: Shoppe | null): Tickets | null {
   if (!state.ledgers) return null;
-  const at = (x: Shoppe) => boughtLately(ledgerOf(x.id)).get(item.toLowerCase()), own = s && at(s);
-  if (own?.bid) return own;
+  const at = (x: Shoppe) => boughtLately(ledgerOf(x.id)).get(item.toLowerCase());
+  if (s) return at(s) ?? null;
   const all = shoppes().map(at).filter((x): x is Tickets => !!x?.bid);
   if (!all.length) return null;
   const add = (k: "bid" | "dock") => all.reduce<Tickets["bid"]>((t, x) => (x[k] ? { qty: (t?.qty ?? 0) + x[k].qty, paid: (t?.paid ?? 0) + x[k].paid, last: Math.max(t?.last ?? 0, x[k].last) } : t), null);
-  return { bid: add("bid"), dock: own?.dock ?? add("dock") };
+  return { bid: add("bid"), dock: add("dock") };
 }
 let asked = false;
 /** The records say what the tickets cost, so the pages with costs need them too. */
 export function needRecords() { if (state.ledgers || asked) return; asked = true; void reloadLedgers(true).catch(() => { state.ledgers = new Map(); }).then(() => { if (!state.form) draw(); }); }
-export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, tickets: (item) => tickets(item), taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
-export const costs = (s: Shoppe) => shoppeCosts(s, usual, taxesOf(s.ocean), paidAt(s, state.all.staff), (item) => tickets(item, s));
+export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, tickets, taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
+export const costs = (s: Shoppe) => shoppeCosts(s, (item) => usual(item, s), taxesOf(s.ocean), paidAt(s, state.all.staff), (item) => tickets(item, s));
 
 /** Under the costs: from when the tax values are, and a way to read them again. */
 export function taxNote(): HTMLElement {

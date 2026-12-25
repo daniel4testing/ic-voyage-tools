@@ -47,6 +47,12 @@ export const saveAll = (v: { shoppes?: Shoppe[]; staff?: Helper[]; usual?: Usual
   for (const u of v.usual ?? []) get("usual").put(u);
   for (const g of v.goals ?? []) get("goals").put({ ...g, changedAt: Date.now() });
 });
+/** Your own prices and ways once counted at every shoppe. A shoppe saved back then starts with a copy of them, and is on its own from there. */
+export const separated = (s: Shoppe, usual: Usual[]): Shoppe => (s.own ? s : { ...s, own: Object.fromEntries(usual.map(({ item, ...u }) => [item, u])) });
+const separateAll = () => change(["shoppes", "usual"], (get) => {
+  const list = get("shoppes").getAll(), usual = get("usual").getAll();
+  usual.onsuccess = () => { for (const s of list.result as Shoppe[]) if (!s.own) get("shoppes").put(separated(s, usual.result as Usual[])); };
+});
 export const forgetUsual = (item: string) => change(["usual"], (get) => { get("usual").delete(item); });
 export const removeGoal = (id: string) => change(["goals"], (get) => { get("goals").delete(id); });
 export const removeHelper = (id: string) => change(["staff"], (get) => { get("staff").delete(id); });
@@ -80,8 +86,8 @@ export async function within(id: string, work: (now: { shoppe: Shoppe | null; st
     for (const r of got) r.onsuccess = () => {
       if (--left) return;
       try {
-        const [shoppe, staff, usual, ledger, link, goals] = got.map((x) => x.result), out = work({ shoppe: shoppe ? newShoppe(shoppe) : null, staff, usual, goals, ledger: ledger && withoutScraps(ledger), link });
-        if (out.put) { get("shoppes").put(out.put.shoppe); for (const h of out.put.staff) get("staff").put({ ...h, changedAt: Date.now() }); for (const u of out.put.usual) get("usual").put(u); for (const k of out.put.forget) get("usual").delete(k); for (const g of out.put.goals) get("goals").put(g); for (const g of out.put.noGoals) get("goals").delete(g); touched = true; }
+        const [shoppe, staff, usual, ledger, link, goals] = got.map((x) => x.result), out = work({ shoppe: shoppe ? newShoppe(separated(shoppe, usual)) : null, staff, usual, goals, ledger: ledger && withoutScraps(ledger), link });
+        if (out.put) { get("shoppes").put(out.put.shoppe); for (const h of out.put.staff) get("staff").put({ ...h, changedAt: Date.now() }); for (const g of out.put.goals) get("goals").put(g); for (const g of out.put.noGoals) get("goals").delete(g); touched = true; }
         if (out.ledger) { if (out.ledger.lines.length) get("ledger").put(out.ledger); else get("ledger").delete(id); touched = true; }
         if (out.link) { get("shared").put(out.link); touched = true; }
       } catch (e) { failed = e; got[0].transaction!.abort(); }
@@ -91,12 +97,17 @@ export async function within(id: string, work: (now: { shoppe: Shoppe | null; st
 
 export interface Everything { shoppes: Shoppe[]; staff: Helper[]; usual: Usual[]; goals: Goal[] }
 export async function loadAll(): Promise<Everything> {
+  let got = await readAll();
+  if (got.shoppes.some((s) => !s.own)) { await separateAll(); got = await readAll(); }
+  return got;
+}
+async function readAll(): Promise<Everything> {
   const db = await open();
   try {
     const all = <S extends Store>(s: S) => new Promise<Kept[S][]>((resolve, reject) => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => resolve(r.result as Kept[S][]); r.onerror = () => reject(r.error); });
     const [shoppes, staff, usual, goals] = await Promise.all([all("shoppes"), all("staff"), all("usual"), all("goals")]);
     // Saved by an older version, perhaps: anything it didn't have yet starts empty
-    return { shoppes: shoppes.filter((s) => TRADES.includes(s.trade)).map((s) => newShoppe({ ...s, size: s.size in SIZES ? s.size : "shoppe" })).sort((a, b) => a.name.localeCompare(b.name)), staff: staff.sort((a, b) => a.pirate.localeCompare(b.pirate)), usual, goals: goals.sort((a, b) => (a.by ?? Infinity) - (b.by ?? Infinity) || a.name.localeCompare(b.name)) };
+    return { shoppes: shoppes.filter((s) => TRADES.includes(s.trade)).map((s) => newShoppe({ ...s, own: s.own, size: s.size in SIZES ? s.size : "shoppe" })).sort((a, b) => a.name.localeCompare(b.name)), staff: staff.sort((a, b) => a.pirate.localeCompare(b.pirate)), usual, goals: goals.sort((a, b) => (a.by ?? Infinity) - (b.by ?? Infinity) || a.name.localeCompare(b.name)) };
   } finally { db.close(); }
 }
 /** Every shoppe's records. Apart from the rest, because they grow: only the ledger's own pages need them. */

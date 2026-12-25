@@ -2,6 +2,7 @@
 // The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
 import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
+import { digitsIn } from "./biz-digits";
 import { exact, findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
@@ -110,7 +111,7 @@ export class ShoppeReader {
     if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
       const numbers = async (fields: Box[]) => {
         const got: (number | null)[] = [];
-        for (const f of fields) got.push(readCount((await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
+        for (const f of fields) got.push(readCount(digitsIn(p, f) || (await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
         return got.some((x) => x !== null) ? (Object.fromEntries(LABORS.map((l, i) => [l, got[i]])) as PerLabor<number | null>) : null;
       };
       out.wages = await numbers(seen.wages.fields);
@@ -141,12 +142,34 @@ export class ShoppeReader {
     }
     if (at.size < 6) return null;
     const first = Math.floor(t.first + 1e-6), cells = new Map<number, Partial<Record<Col, string>>>();
+    const put = (row: number, col: Col, text: string) => { const c = cells.get(row) ?? {}; c[col] = c[col] ? `${c[col]} ${text}` : text; cells.set(row, c); };
+    /** The rows in full view, with where they are. */
+    const inView = Array.from({ length: Math.ceil((t.bottom - t.rowTop) / t.rowHeight) + 1 }, (_, i) => first + i)
+      .map((row) => ({ row, y: Math.round(t.rowTop + (row - t.first) * t.rowHeight) })).filter(({ y }) => y >= t.rowTop - 2 && y + t.rowHeight <= t.bottom + 2);
+    /** Rows with a number that had to be read as writing, and it could be wrong. */
+    const doubt = new Set<number>();
     for (const [col, box] of at) {
-      for (const l of await this.lines(p, box, col === "qty" || col === "escrow" ? "0123456789," : "")) {
+      if (col === "qty" || col === "escrow") {
+        const cell = (y: number): Box => ({ x0: box.x0, x1: box.x1, y0: Math.max(t.rowTop, y), y1: Math.min(t.bottom, y + t.rowHeight - 1) });
+        const got = inView.map(({ row, y }) => ({ row, y, text: digitsIn(p, cell(y)) }));
+        for (const g of got) if (g.text) put(g.row, col, g.text);
+        const left = got.filter((g) => g.text === null);
+        if (!left.length) continue;
+        // Not the game's usual numbers: the whole column at once, and one that stands alone also by itself
+        const column = await this.lines(p, box, "0123456789,");
+        for (const g of left) {
+          let text = column.filter((l) => l.y1 - l.y0 >= t.rowHeight * 0.3 && rowAt(t, (l.y0 + l.y1) / 2) === g.row).map((l) => l.text).join(" ");
+          if (text.length < 2) {
+            const alone = (await this.lines(p, cell(g.y), "0123456789,", true))[0];
+            if (alone && alone.text !== text) { if (text) doubt.add(g.row); if (!text || alone.sure >= 60) text = alone.text; }
+          }
+          if (text) put(g.row, col, text);
+        }
+        continue;
+      }
+      for (const l of await this.lines(p, box)) {
         if (l.y1 > t.bottom + 1 || l.y1 - l.y0 < t.rowHeight * 0.3) continue;
-        const row = rowAt(t, (l.y0 + l.y1) / 2), c = cells.get(row) ?? {};
-        c[col] = c[col] ? `${c[col]} ${l.text}` : l.text;
-        cells.set(row, c);
+        put(rowAt(t, (l.y0 + l.y1) / 2), col, l.text);
       }
     }
     const last = Math.max(-1, ...cells.keys()), total = t.total ?? last + 1;
@@ -156,6 +179,7 @@ export class ShoppeReader {
       const y = t.rowTop + (row - t.first) * t.rowHeight;
       if (row < first || y < t.rowTop - 2 || y + t.rowHeight > t.bottom + 2) continue;
       rows[row] = readOrder({ buyer: c.buyer ?? "", item: c.item ?? "", qty: c.qty ?? "", last: c.last ?? "", ready: c.ready ?? "", escrow: c.escrow ?? "" }, known.items, known.names);
+      if (rows[row] && doubt.has(row)) rows[row]!.unsure = true;
     }
     const under = await this.lines(p, { x0: t.head.x0 + (t.head.x1 - t.head.x0 >> 1), x1: Math.min(p.width, t.head.x1 + 2), y0: t.bottom + 2, y1: Math.min(p.height, t.bottom + 34) });
     const sum = /escrow\s*[:;.]?\s*([\d.,]+)/i.exec(under.map((l) => l.text).join(" "));

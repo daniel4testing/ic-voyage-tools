@@ -295,19 +295,19 @@ let allPrices = false;
 function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
   const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", bid: "", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
   // One color of a kind with a price is enough to work with: the others of that kind aren't missing
-  const names = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))], cost = (item: string) => paidFor(stock.get(item), usual(item), tickets(item, s)).price, fixed = new Set(names.filter((m) => !optionsOf(m))), spare = new Set<string>();
+  const names = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))], cost = (item: string) => paidFor(stock.get(item), usual(item, s), tickets(item, s)).price, fixed = new Set(names.filter((m) => !optionsOf(m))), spare = new Set<string>();
   for (const m of names) { const any = optionsOf(m); if (any && any.some((o) => cost(o) !== null)) for (const o of any) if (!fixed.has(o)) spare.add(o); }
-  const all = [...new Set(names.flatMap((m) => optionsOf(m) ?? [m]))].sort().map((item) => ({ item, own: usual(item), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item), tickets(item, s)) }));
+  const all = [...new Set(names.flatMap((m) => optionsOf(m) ?? [m]))].sort().map((item) => ({ item, own: usual(item, s), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item, s), tickets(item, s)) }));
   const none = all.filter((m) => m.price === null && !spare.has(m.item)), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => !none.includes(m)) : [])];
   const b = small(allPrices ? "Only what's missing" : `Show all ${all.length}`, () => { allPrices = !allPrices; render(); }, "all-prices");
   return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "How you get it", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
     const theirs = stock.get(m.item)?.buy ?? stock.get(m.item)?.use ?? null, i = number(m.own?.price ?? null, `Your own price for ${m.item}`, theirs === null ? "" : String(theirs));
     i.dataset.k = `price:${m.item}`;
-    i.addEventListener("change", () => { const v = priceOf(i); if (v === undefined) { say("Use a number for the price, like 12 or 4.5."); i.value = String(m.own?.price ?? ""); return; } void setPrice(m.item, v); });
+    i.addEventListener("change", () => { const v = priceOf(i); if (v === undefined) { say("Use a number for the price, like 12 or 4.5."); i.value = String(m.own?.price ?? ""); return; } void setPrice(s, m.item, v); });
     const ways: [string, string][] = [["", "Barnacle works it out"], ...(["bid", "dock", "plunder", "trade", ...(m.own?.way === "make" ? ["make"] : [])] as Way[]).map((w): [string, string] => [w, WAYS[w]])], how = pick(`How you get ${m.item}`, ways, m.own?.way ?? "");
     how.dataset.k = `way:${m.item}`;
-    how.addEventListener("change", () => void setWay(m.item, (how.value || null) as Way | null));
-    const b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in the records yet. " : ""}${from[m.from]}` : "";
+    how.addEventListener("change", () => void setWay(s, m.item, (how.value || null) as Way | null));
+    const b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in this shoppe's records yet. " : ""}${from[m.from]}` : "";
     return el("tr", {}, td(thing(m.item)), td(how), td(m.price === null ? quiet("–") : price(m.price), "num"), td(why || quiet("Not known yet"), "quiet wrap"), td(i, "num"));
-  })), hint("How you get it and your own price count at all your shoppes. A price you type counts first. Without one, a bid ticket counts at what your tickets cost in the last eight weeks of the ledger, and dockside at what the shoppe offers."));
+  })), hint("How you get it and your own price count at this shoppe only. A price you type counts first. Without one, a bid ticket counts at what this shoppe's tickets cost in the last eight weeks of its ledger, and dockside at what the shoppe offers."));
 }

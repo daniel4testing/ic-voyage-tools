@@ -76,7 +76,7 @@ describe("the Products table", () => {
     expect(orderPrice(s, "Sloop", null)).toBeNull();
   });
   it("goes to who shares the shoppe, and an older Barnacle that doesn't know it doesn't delete it", () => {
-    const all = { staff: [], usual: [] }, mine = docOf(s, all, {}, []), plain = JSON.parse(JSON.stringify(mine));
+    const all = { staff: [] }, mine = docOf(s, all, {}, []), plain = JSON.parse(JSON.stringify(mine));
     expect(checkDoc(plain)).toEqual(plain);
     expect(checkDoc({ ...plain, products: { at: 1, products: [{ key: 1 }] } })).toBeNull();
     const { products: _, ...rest } = plain, { charged: __, ...about } = rest.about, older = { ...rest, about, at: mine.at + 9 };

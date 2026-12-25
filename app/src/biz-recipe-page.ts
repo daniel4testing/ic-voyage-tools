@@ -4,8 +4,7 @@ import { RECIPES, recipeOf, WAYS, eachCost, makersOf, toSend, tree, type Source,
 import type { Need, Reminder } from "./biz-types";
 import { card, cardWith, field, head, hint, kpi, line, link, main, number, numberOf, poe, price, priceOf, row, small, text, two, pick } from "./biz-look";
 import { headRow, num, quiet, table, td } from "./history-look";
-import { context, needRecords, render, say, sellPrice, shoppeById, store, taxNote, usual } from "./biz-state";
-import { forgetUsual } from "./biz-db";
+import { context, needRecords, render, say, sellPrice, setUsual, shoppeById, store, taxNote, usual } from "./biz-state";
 import { reload } from "./biz-state";
 import { colored, goodsIn, optionsOf, picksIn } from "./biz-colors";
 import { orderPrice } from "./biz-products";
@@ -32,11 +31,11 @@ function picked(): { base: string; picks: (string | null)[] } {
 }
 /** The colors to pick, for something that comes in several. Each says what one of it costs, when that's known. */
 function colorCard(): HTMLElement[] {
-  const recipe = recipeOf(plans.item)!, { base, picks } = picked(), c = context();
+  const recipe = recipeOf(plans.item)!, { base, picks } = picked(), c = context(), makers = makersOf(plans.item, c.shoppes), maker = makers.find((s) => chosen()[plans.item]?.some((x) => x.shoppe === s.id)) ?? makers[0] ?? null;
   if (!recipe.colors) return [];
   const fields = recipe.colors.map((k, i) => {
     const same = recipe.colors!.length > 1 ? `${["First", "Second", "Third"][i]} color` : k.kind === "herb" ? "Herb" : "Color";
-    const s = pick(same, [["", "Not picked yet"], ...k.of.map((o): [string, string] => { const g = goodsIn(k.kind, o), p = usual(g)?.price ?? c.price(g); return [o, `${o.charAt(0).toUpperCase()}${o.slice(1)}${p === null ? "" : ` (${price(p)} each)`}`]; })], picks[i] ?? "");
+    const s = pick(same, [["", "Not picked yet"], ...k.of.map((o): [string, string] => { const g = goodsIn(k.kind, o), p = usual(g, maker)?.price ?? c.price(g); return [o, `${o.charAt(0).toUpperCase()}${o.slice(1)}${p === null ? "" : ` (${price(p)} each)`}`]; })], picks[i] ?? "");
     s.dataset.k = `color:${i}`;
     s.addEventListener("change", () => {
       const now = picks.map((p, j) => (j === i ? s.value || null : p));
@@ -154,7 +153,7 @@ function ways(n: TreeNode): HTMLElement {
     return got.map((s) => (s === rest ? { ...s, qty: null } : s));
   };
   const put = (s: Source[]) => { plans.chosen = { ...plans.chosen, [plans.item]: { ...chosen(), [n.path]: s } }; keep(); };
-  const mine = usual(n.item);
+  const mine = usual(n.item, n.at), here = n.at ? ` at ${n.at.name}` : "";
   const done = main("Save", () => { const s = read(); if (!s) return; put(s); editing = null; render(); });
   const box = card(root ? `How do you get ${n.item}?` : `How did you get the ${n.item}?`, line("You need", el("b", { className: "kb", textContent: num(n.need) })),
     table(headRow("Way", "#How many", "#You paid, each"), inputs.map((i) => el("tr", {}, td(WAYS[i.w]), td(i.qty, "num"), i.w === "make" ? td(now.get("make") && now.get("make")!.qty ? price(now.get("make")!.cost / now.get("make")!.qty) : quiet("from the tree"), "num") : td(i.price, "num")))),
@@ -163,9 +162,9 @@ function ways(n: TreeNode): HTMLElement {
       const s = read(); if (!s) return;
       put(s); editing = null;
       const most = s.find((x) => x.qty === null) ?? s[0];
-      void store({ usual: [{ ...most, qty: null, item: n.item }] }).then(() => say(`${n.item} counts as "${WAYS[most.way].toLowerCase()}" from now on.`));
+      void setUsual(n.item, n.at, { ...most, qty: null }).then(() => say(`${n.item} counts as "${WAYS[most.way].toLowerCase()}"${here} from now on.`));
     })]), link("Cancel", () => { editing = null; render(); })),
-    ...(mine && !root ? [row(quiet(`Every time: ${WAYS[mine.way].toLowerCase()}${mine.price !== null ? ` at ${poe(mine.price)}` : ""}.`), link("Forget", () => void forgetUsual(n.item).then(reload).then(render)))] : []));
+    ...(mine && !root ? [row(quiet(`Every time${here}: ${WAYS[mine.way].toLowerCase()}${mine.price !== null ? ` at ${poe(mine.price)}` : ""}.`), link("Forget", () => void setUsual(n.item, n.at, null)))] : []));
   box.id = "ways";
   return box;
 }

@@ -6,7 +6,7 @@ import { newShoppe, type Helper, type Shoppe } from "../src/biz-types";
 
 const shoppe = (more: Partial<Shoppe> = {}) => newShoppe({ id: "a", ocean: "emerald", name: "Test Forge", trade: "Iron monger", island: "Admiral Island", owner: "Testmate", changedAt: 1, ...more });
 const helper = (pirate: string, more: Partial<Helper> = {}): Helper => ({ id: pirate, ocean: "emerald", pirate, badge: null, jobs: [{ shoppe: "a" }], crafts: {}, changedAt: 1, ...more });
-const doc = (s: Shoppe, staff: Helper[] = [], usual: never[] | { item: string; way: "dock"; qty: null; price: number }[] = []) => docOf(s, { staff, usual }, {}, []);
+const doc = (s: Shoppe, staff: Helper[] = [], own: Shoppe["own"] = s.own) => docOf({ ...s, own }, { staff }, {}, []);
 const wire = (d: Doc) => JSON.parse(JSON.stringify(d)) as Doc;
 
 describe("the invite and the lock", () => {
@@ -57,17 +57,21 @@ describe("two people's changes", () => {
     expect(Object.keys(both.staff)).toEqual(["ann", "dan"]);
   });
   it("comes back into the app without touching other shoppes", () => {
-    const s = shoppe({ id: "local" }), ann = helper("Ann", { id: "h1", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), bob = helper("Bob", { id: "h2", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), all = { staff: [ann, bob], usual: [] };
+    const s = shoppe({ id: "local" }), ann = helper("Ann", { id: "h1", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), bob = helper("Bob", { id: "h2", jobs: [{ shoppe: "local" }, { shoppe: "other" }] }), all = { staff: [ann, bob] };
     const old = docOf(s, all, {}, []), next = { ...old, staff: { ann: { ...old.staff.ann, notes: "hers" }, cat: { pirate: "Cat", badge: null, crafts: {} } }, usual: { Iron: { item: "Iron", way: "dock" as const, qty: null, price: 4 } } };
     const put = putDoc(wire(next), old, s, all);
     expect(put.staff.map((h) => [h.pirate, h.notes, h.jobs.map((j) => j.shoppe)])).toEqual([["Ann", "hers", ["local", "other"]], ["Cat", undefined, ["local"]], ["Bob", undefined, ["other"]]]);
     expect(put.shoppe).toMatchObject({ id: "local", role: "owner" });
-    const after = { staff: put.staff, usual: put.usual };
+    expect(put.shoppe.own).toEqual({ Iron: { way: "dock", qty: null, price: 4 } }); // at this shoppe, and at no other
+    const after = { staff: put.staff };
     expect(sameDoc(docOf(put.shoppe, after, {}, []), next)).toBe(true); // nothing to send back
     expect(old.usual).toEqual({});
   });
   it("only what this trade uses goes along with the prices", () => {
-    expect(Object.keys(docOf(shoppe(), { staff: [], usual: [{ item: "Iron", way: "dock", qty: null, price: 3 }, { item: "Rum spice", way: "dock", qty: null, price: 3 }] }, {}, []).usual)).toEqual(["Iron"]);
+    const rum = { way: "dock" as const, qty: null, price: 3 }, own = shoppe({ own: { Iron: { way: "dock", qty: null, price: 3 }, "Rum spice": rum } });
+    expect(Object.keys(doc(own).usual)).toEqual(["Iron"]);
+    const theirs = { ...doc(own), usual: {} };
+    expect(putDoc(theirs, doc(own), own, { staff: [] }).shoppe.own).toEqual({ "Rum spice": rum }); // the one that never went along stays
   });
   it("says what changed, once an hour for the same thing", () => {
     const after = doc({ ...had, wages: { basic: 11, skilled: 20, expert: 30 }, orders: [{ buyer: "X", item: "Y", qty: 1, last: "", ready: "Ready", escrow: null }], ordersAt: 5 }, [helper("Ann", { levelsAt: 9 }), helper("Cat")]);

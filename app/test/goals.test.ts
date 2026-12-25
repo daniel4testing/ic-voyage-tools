@@ -33,7 +33,7 @@ describe("goals", () => {
 });
 
 describe("goals in a shared shoppe", () => {
-  const doc = (goals: Goal[]) => docOf(shoppe(), { staff: [], usual: [], goals }, {}, []);
+  const doc = (goals: Goal[]) => docOf(shoppe(), { staff: [], goals }, {}, []);
   it("only the ones for that shoppe alone go along", () => expect(Object.keys(doc([goal(), goal({ id: "two", shoppes: ["a", "b"] })]).goals!)).toEqual(["g"]));
   it("two people's goals both stay, and a deleted one stays gone", () => {
     const base = doc([goal()]);

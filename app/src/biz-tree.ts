@@ -68,16 +68,16 @@ export interface Part {
   orders: number; made: number; hours: PerLabor<number>; labor: number; /** Sales tax on those orders, when the ocean's tax values are known. */ tax: number; shoppe: Shoppe | null;
   materials: TreeNode[];
 }
-export interface TreeNode { path: string; item: string; need: number; parts: Part[]; cost: number; missing: boolean }
+export interface TreeNode { path: string; item: string; need: number; /** The shoppe that makes something out of it. */ at: Shoppe | null; parts: Part[]; cost: number; missing: boolean }
 
 export interface Context {
   shoppes: Shoppe[];
-  /** Your own way for an item, when you've set one to use every time. */
-  usual: (item: string) => Source | null;
+  /** Your own way for an item at the shoppe it's for, when you've set one to use every time. No shoppe: it's for none of yours. */
+  usual: (item: string, at: Shoppe | null) => Source | null;
   /** What it costs on the dock, if you know. */
   price: (item: string) => number | null;
-  /** What bid tickets cost lately, from the records. */
-  tickets?: (item: string) => Tickets | null;
+  /** What bid tickets cost lately, from that shoppe's records. */
+  tickets?: (item: string, at: Shoppe | null) => Tickets | null;
   taxes?: Taxes | null;
   /** What an hour costs at a shoppe, when some staff have their own pay. */
   paid?: (s: Shoppe) => PerLabor<number | null>;
@@ -90,10 +90,10 @@ export const makersOf = (item: string, shoppes: Shoppe[]) => shoppes.filter((s) 
 const onlyTickets = (t: Tickets | null | undefined) => !!t?.bid && !t.dock;
 const ticketPrice = (t: Tickets | null | undefined) => (t?.bid ? t.bid.paid / t.bid.qty : null);
 /** How an item is got when nothing was chosen here: your usual way, made if one of your shoppes can, or bought. */
-function guess(item: string, root: boolean, c: Context): Source {
-  const usual = c.usual(item);
+function guess(item: string, root: boolean, c: Context, at: Shoppe | null): Source {
+  const usual = c.usual(item, at);
   if (usual && !(root && usual.way !== "make" && !!recipeOf(item))) return { ...usual, qty: null };
-  if (!recipeOf(item) && onlyTickets(c.tickets?.(item))) return { way: "bid", qty: null, price: null };
+  if (!recipeOf(item) && onlyTickets(c.tickets?.(item, at))) return { way: "bid", qty: null, price: null };
   return !!recipeOf(item) && (root || makersOf(item, c.shoppes).length) ? { way: "make", qty: null, price: null } : { way: "dock", qty: null, price: null };
 }
 
@@ -107,24 +107,24 @@ export function shares(need: number, sources: Source[]): { source: Source; qty: 
   return out;
 }
 
-export function tree(item: string, need: number, chosen: Record<string, Source[]>, c: Context, path = item, above: string[] = []): TreeNode {
+export function tree(item: string, need: number, chosen: Record<string, Source[]>, c: Context, path = item, above: string[] = [], at: Shoppe | null = null): TreeNode {
   const recipe = recipeOf(item);
-  const parts = shares(need, chosen[path] ?? [guess(item, !above.length, c)]).map(({ source, qty }): Part => {
+  const parts = shares(need, chosen[path] ?? [guess(item, !above.length, c, at)]).map(({ source, qty }): Part => {
     const part: Part = { source, qty, cost: 0, missing: false, orders: 0, made: 0, hours: NO_HOURS, labor: 0, tax: 0, shoppe: null, materials: [] };
     if (source.way !== "make" || !recipe || above.includes(item)) {
-      const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? (optionsOf(item) ? cheapest(item, (o) => c.usual(o)?.price ?? c.price(o))?.price ?? null : c.price(item)) : source.way === "bid" ? ticketPrice(c.tickets?.(item)) : null);
+      const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? (optionsOf(item) ? cheapest(item, (o) => c.usual(o, at)?.price ?? c.price(o))?.price ?? null : c.price(item)) : source.way === "bid" ? ticketPrice(c.tickets?.(item, at)) : null);
       return { ...part, cost: qty * (price ?? 0), missing: price === null && qty > 0 };
     }
     const makers = makersOf(item, c.shoppes), shoppe = makers.find((s) => s.id === source.shoppe) ?? makers[0] ?? null;
     const orders = Math.ceil(qty / recipe.makes), hours = { basic: orders * recipe.hours.basic, skilled: orders * recipe.hours.skilled, expert: orders * recipe.hours.expert };
-    const materials = recipe.materials.map(([m, n]) => tree(m, n * orders, chosen, c, `${path}/${m}`, [...above, item]));
+    const materials = recipe.materials.map(([m, n]) => tree(m, n * orders, chosen, c, `${path}/${m}`, [...above, item], shoppe));
     const tax = c.taxes ? orders * orderTax(recipe, c.taxes) : 0;
     const wages = shoppe && (c.paid?.(shoppe) ?? shoppe.wages);
     let labor = 0, missing = materials.some((m) => m.missing);
     if (qty > 0) for (const l of LABORS) { const wage = wages?.[l] ?? null; if (hours[l] && wage === null) missing = true; labor += hours[l] * (wage ?? 0); }
     return { ...part, shoppe, orders, made: orders * recipe.makes, hours, labor, tax, materials, missing, cost: labor + tax + materials.reduce((s, m) => s + m.cost, 0) };
   });
-  return { path, item, need, parts, cost: parts.reduce((s, p) => s + p.cost, 0), missing: parts.some((p) => p.missing) };
+  return { path, item, need, at, parts, cost: parts.reduce((s, p) => s + p.cost, 0), missing: parts.some((p) => p.missing) };
 }
 
 /** What each one costs, counting everything the orders give (an order can give more than you need). */
@@ -166,7 +166,7 @@ const hasNow = (s: Shoppe, item: string, now = new Date()) => { const at = new D
 export interface MadeCost { recipe: Recipe; /** Some colors aren't picked: this is with the cheapest ones. */ from: boolean; materials: number; labor: number; tax: number; each: number; sell: number | null; /** A price or a wage that isn't known yet. */ missing: string[] }
 /** What each thing this shoppe can make costs it: materials at what it pays for them, and its wages. Use/Cost is what
  *  it charges others for a material in an order, so that only stands in when it doesn't buy the material. */
-export function shoppeCosts(s: Shoppe, usual: Context["usual"] = () => null, taxes: Taxes | null = null, wages: PerLabor<number | null> = s.wages, tickets: (item: string) => Tickets | null = () => null): MadeCost[] {
+export function shoppeCosts(s: Shoppe, usual: (item: string) => Source | null = () => null, taxes: Taxes | null = null, wages: PerLabor<number | null> = s.wages, tickets: (item: string) => Tickets | null = () => null): MadeCost[] {
   const line = new Map(s.stock.map((l) => [l.item, l])), pays = (m: string) => paidFor(line.get(m), usual(m), tickets(m)).price;
   // The same few open lines are in hundreds of recipes
   const known = new Map<string, number | null>(), priceOf = (m: string) => { let p = known.get(m); if (p === undefined) known.set(m, (p = optionsOf(m) ? cheapest(m, pays)?.price ?? null : pays(m))); return p; };
