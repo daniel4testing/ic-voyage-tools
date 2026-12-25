@@ -83,9 +83,9 @@ The count starts by itself when a keg sinks the head, because the game's own log
 | Turn | What happens |
 |---|---|
 | 1 and 2 | Safe: no tentacles |
-| 3 | Tentacles come back |
-| 4 | Guard tentacles come back: get out of the zone |
-| 5 | The head rises, and its wave sinks boats nearby |
+| 3 | The last safe turn: the tentacles come back when its moves have played out |
+| 4 | The tentacles are back, and the guard tentacles come when it ends |
+| 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 

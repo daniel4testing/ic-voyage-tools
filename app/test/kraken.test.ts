@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ownerFromLines } from "../src/clientlog";
 import {
-  ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, headDown, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
+  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, headDown, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
   parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
 } from "../src/kraken";
 
@@ -220,6 +220,21 @@ describe("a real bombing run", () => {
     expect(bombView(b, turns, when(22, 47, 25))).toMatchObject({ turn: 3 });
     expect(bombView(b, turns, when(22, 48, 10))).toMatchObject({ turn: 5, late: false });
     expect(bombView(b, turns, up.t)).toMatchObject({ late: true });
+  });
+  it("the tentacles are there from turn 4 and the guards from turn 5 (Dec 25 2026)", () => {
+    const G = (t: string, text: string) => `2026/12/25 ${t} INFO rp.doLog: ${text}`;
+    const at = (m: number, s: number) => new Date(2026, 11, 25, 1, m, s).getTime();
+    // The keg's turn at 01:09:35, then the times "Adding vessel to skirmish view" came: 10 or more tentacles, then the 2 guards
+    const played = read("Pengybr", [G("01:00:15:048", "Enabling environment mod for skirmish [mod=kraken]"),
+      ...["01:09:35:300", "01:09:55:300", "01:10:15:300", "01:10:35:300", "01:10:55:300"].map((t) => G(t, "Executing skirmish hands..."))])
+      .filter((e) => e.kind === "turn").map((e) => e.t);
+    const b = headDown(played, at(9, 38));
+    expect(bombView(b, played, at(10, 34)).turn).toBe(3); // still none
+    expect(bombView(b, played, at(10, 43)).turn).toBe(4);
+    expect(bombView(b, played, at(11, 8)).turn).toBe(5);
+    expect(BOMB_TEXT.down).toContain("back in 3 turns");
+    expect(BOMB_TEXT[4]).toContain("Tentacles are back");
+    expect(BOMB_TEXT[5]).toBe("Out of zone!");
   });
   it("a second keg while the head is down starts the five turns over", () => {
     const sinking = (t: string, n: number) => Array.from({ length: n }, (_, i) => L(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));

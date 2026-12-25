@@ -264,7 +264,7 @@ export function setupKraken(host: KrakenHost) {
       li.className = v.late || n < v.turn ? "done" : n === v.turn ? "now" : "";
       if (n === v.turn && !v.late) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
     }
-    if ((v.turn === 3 || v.turn === 4) && !v.late && bomb.warned < v.turn) {
+    if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn) {
       bomb.warned = v.turn;
       if (bomb.mine && TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
     }
@@ -279,7 +279,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-chat-how").textContent = auto
       ? "Barnacle types each of these with /vessel at its turn, only while the game or Barnacle is in front."
       : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
-    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 3", BOMB_TEXT[3]], ["Turn 4", BOMB_TEXT[4]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
+    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
       b.addEventListener("click", async () => {
         try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }

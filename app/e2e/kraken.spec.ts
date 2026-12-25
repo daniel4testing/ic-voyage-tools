@@ -141,8 +141,8 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   await page.click("#kr-post");
   await page.click("#kr-down"); // again
   await page.clock.runFor(1_500);
-  expect(await typed()).toEqual(["Kraken down! Tentacles back in 2 turns."]);
-  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
+  expect(await typed()).toEqual(["Kraken down! Tentacles back in 3 turns."]);
+  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
   expect((await typed()).slice(1)).toEqual(["Tentacles are back. Head up in 2 turns.", "Out of zone!"]);
   await log(page, GAME, "Player sinking.");
   await page.clock.runFor(3_000);
@@ -188,7 +188,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await expect(page.locator("#kr-title")).toHaveText("Entry 1");
   await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
   await fiveTurns();
-  const said = ["Kraken down! Tentacles back in 2 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
+  const said = ["Kraken down! Tentacles back in 3 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
   expect(await typed()).toEqual(said);
   // Pressed as well, a moment before the log says so: still one count and one warning
   await page.clock.runFor(18_000);
