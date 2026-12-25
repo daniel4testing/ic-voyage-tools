@@ -91,6 +91,8 @@ A keg that hits while the head is still down starts the five turns over, and Bar
 
 The count starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
 
+Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4** for the move of the turn the head will likely be hit on. With **Post for me** on, Barnacle tells the ship; otherwise it copies the line for you to paste. It's only a call: the count still starts when the head really goes down.
+
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
 - **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.

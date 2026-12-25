@@ -150,6 +150,24 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   await expect(page.locator("#kr-bomb-on")).toBeHidden();
 });
 
+test("bombing: Down 1 to Down 4 tell the ship which move the head goes down on, without starting the count", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(2_000);
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  await expect(page.locator("#kr-calls button")).toHaveText(["Down 1", "Down 2", "Down 3", "Down 4"]);
+  await page.click("#kr-calls button:nth-child(2)");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Down 2! The head goes down on move 2 of this turn.");
+  await page.clock.runFor(3_000);
+  expect(await typed()).toEqual([]);
+  await page.click("#kr-chat summary"); await page.click("#kr-post");
+  await page.dblclick("#kr-calls button:nth-child(1)");
+  await page.clock.runFor(1_500);
+  expect(await typed()).toEqual(["Down 1! The head goes down on move 1 of this turn."]);
+  await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
 test("the clock can be fixed, and the tab opens by itself from Atlantis only", async ({ page }) => {
   await openKraken(page, one);
   await page.click('.tabs [data-tab="crew"]');

@@ -453,6 +453,10 @@ export const BOMB_TEXT = {
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
 
+/** Said just before the keg lands: which of the turn's four moves the head is likely to be hit on. */
+export const CALL_MOVES = [1, 2, 3, 4] as const;
+export const callText = (move: number) => `Down ${move}! The head goes down on move ${move} of this turn.`;
+
 /** `from`: when turn 1 began, the game turn that was played just before the head went down. */
 export interface Bomb { downAt: number; from: number }
 

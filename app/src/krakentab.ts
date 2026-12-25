@@ -6,7 +6,7 @@ import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOMB_TEXT, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
+  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
   mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry,
   type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
 } from "./kraken";
@@ -49,6 +49,7 @@ const NEW_RUN_AFTER_MS = 2 * 60 * 60_000;
 const WARN_WITHIN_MS = 8_000;
 /** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
 const POST_AFTER_PRESS_MS = 800;
+const CALL_AGAIN_MS = 2_000;
 const TAIL = 1024 * 1024;
 
 const keyOf = (w: Who) => `${w.pirate}@${w.ocean}`.toLowerCase();
@@ -200,6 +201,18 @@ export function setupKraken(host: KrakenHost) {
     const send = async () => { $("kr-chat-status").textContent = `"${text}" ${await host.post([text], false)}`; };
     if (afterPress) setTimeout(() => void send(), POST_AFTER_PRESS_MS); else void send();
   }
+  let calledAt = 0;
+  /** "Down 1": the bomber's own call before the keg lands. The count still starts when the head really goes down. */
+  async function call(move: number) {
+    if (Date.now() - calledAt < CALL_AGAIN_MS) return; // a double click calls once
+    calledAt = Date.now();
+    if (autoPost()) { warn(callText(move), true); return; }
+    await copyWarning(callText(move));
+  }
+  async function copyWarning(text: string) {
+    try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
+    catch { $("kr-chat-status").textContent = "Couldn't copy."; }
+  }
   /** The game log said the head went down, so there's nothing to press. */
   function downFromLog(e: Extract<KrakenEvent, { kind: "headdown" }>) {
     const now = Date.now();
@@ -281,10 +294,7 @@ export function setupKraken(host: KrakenHost) {
       : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
     $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
-      b.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
-        catch { $("kr-chat-status").textContent = "Couldn't copy."; }
-      });
+      b.addEventListener("click", () => void copyWarning(text));
       return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", { textContent: text }), b);
     }));
   }
@@ -434,6 +444,11 @@ export function setupKraken(host: KrakenHost) {
   // ---------- Buttons ----------
 
   $("kr-down").addEventListener("click", () => down());
+  $("kr-calls").replaceChildren(...CALL_MOVES.map((move) => {
+    const b = el("button", { type: "button", className: "secondary", textContent: `Down ${move}` });
+    b.addEventListener("click", () => void call(move));
+    return b;
+  }));
   $("kr-sank").addEventListener("click", sank);
   for (const [id, v] of [["kr-post", "post"], ["kr-copy", "copy"]] as const) $(id).addEventListener("click", () => { localStorage.setItem("ivt_kraken_warn", v); renderChat(); });
   $("kr-view-entry").addEventListener("click", () => { view = "entry"; render(); });
