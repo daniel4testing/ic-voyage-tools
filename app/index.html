@@ -45,7 +45,7 @@
   <div id="guide" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="guide-title">
     <div class="modal-box guide-box">
       <p id="guide-step" class="guide-step"></p>
-      <h1 id="guide-title"></h1>
+      <div class="head-q"><h1 id="guide-title"></h1><button class="qhelp" data-help="setup#the-setup-guide" aria-label="Help: the setup guide" title="How does this work?"></button></div>
       <div id="guide-body"></div>
       <div class="row guide-nav">
         <button id="guide-back" class="link">Back</button>
@@ -140,7 +140,7 @@
       </section>
       <section id="signin" class="panel" hidden>
         <div class="head-q"><h1 data-icon="pirate">Sign in</h1><button class="qhelp" data-help="sign-in" aria-label="Help: signing in" title="How does this work?"></button></div>
-        <p id="signin-text">Sign in with Discord to share your list or join other people's. Your own list works without signing in.</p>
+        <p id="signin-text">Sign in with Discord to meet the other players, share your list, or join other people's. Your own list works without signing in.</p>
         <label class="check signin-join"><input id="signin-join" type="checkbox" checked> Join the Barnacle Discord server, so the bot can send you Discord DMs</label>
         <button id="signin-btn" class="primary">Sign in with Discord</button>
       </section>
@@ -816,7 +816,7 @@
         <div>
           <dt>Help</dt>
           <dd>
-            <p class="btn-row"><button id="help-btn" class="secondary small-btn">Help pages</button><button id="guide-btn" class="secondary small-btn">Setup guide</button><button id="diag-btn" class="secondary small-btn">Copy diagnostics</button></p>
+            <p class="btn-row"><button id="help-btn" class="secondary small-btn">Help pages</button><button id="guide-btn" class="secondary small-btn">Setup guide</button><button id="practice-btn" class="secondary small-btn">Pretend pillage</button><button id="diag-btn" class="secondary small-btn">Copy diagnostics</button></p>
             <p class="btn-row"><button id="roadmap-btn" class="link" type="button">What's coming in 2.0</button></p>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
           </dd>

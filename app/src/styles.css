@@ -442,6 +442,30 @@ body.enemy-window .hint { margin-top: 0.6rem; }
 #guide-body .choices { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0; }
 #guide-body ul.done { list-style: none; padding: 0; margin: 0.5rem 0; }
 #guide-body ul.done li { padding: 0.2rem 0; }
+/* 1.8: "Is this you?", and the last pillage read from their log */
+.who-list { list-style: none; padding: 0 !important; margin: 0.5rem 0; }
+.who-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--rule); }
+.who-list li > span { flex: 1; min-width: 0; }
+.who-list small { display: block; color: var(--salt); }
+.first-look { margin: 0.6rem 0; padding: 0.6rem 0.7rem; border-radius: 8px; background: var(--harbor); }
+.first-look h2 { margin: 0; }
+#guide-body .first-look p { margin: 0.2rem 0; }
+.look-numbers { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; list-style: none; padding: 0 !important; margin: 0.4rem 0 !important; }
+.look-numbers b { font-size: 1.35rem; }
+/* 1.8: the pretend pillage (practice.ts). Fixed heights, so nothing jumps while it plays. */
+.pr-barney { display: flex; align-items: center; gap: 0.7rem; min-height: 5.6rem; }
+.pr-face { flex: none; width: 64px; }
+.pr-face svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pr-say { margin: 0; font-size: 0.95rem; }
+.pr-box h2.sec { margin: 0.6rem 0 0.25rem; }
+.pr-log { list-style: none; margin: 0; padding: 0.4rem 0.5rem !important; min-height: 10.4rem; border-radius: 6px; background: var(--harbor); font-family: ui-monospace, Consolas, monospace; }
+.modal-box .pr-log li { font-size: 0.72rem; line-height: 1.4; padding: 0.1rem 0; color: var(--salt); overflow-wrap: anywhere; }
+.modal-box .pr-log li:last-child { color: var(--parchment); }
+.pr-show { min-height: 7rem; }
+.pr-show .battles { padding: 0; margin: 0 0 0.2rem; }
+.pr-warning { display: grid; gap: 0.1rem; padding: 0.5rem 0.7rem; border-radius: 8px; border: 1px solid var(--alarm); border-top-width: 4px; }
+.pr-warning b { font-size: 1.1rem; }
+.pr-warning .what { color: var(--alarm); }
 .guide-nav { margin-top: 1rem; }
 .guide-nav .grow { flex: 1; }
 

@@ -32,6 +32,44 @@ test("guide-welcome", async ({ page }) => {
   await shot(page, "guide-welcome");
 });
 
+// 1.8: the first five minutes
+const PLAYED = `====== 2026/12/22 ======
+[21:00:00] Going aboard the Hot Carp...
+[21:01:00] This vessel is now Pillaging.
+${["Grumpy Herring", "Mean Mackerel", "Sour Sardine", "Salty Sprat"].map((e, i) => `[21:0${i + 2}:00] You intercepted the Sloop '${e}'!
+[21:0${i + 2}:10] Hot Carp has grappled ${e}. A melee breaks out between the crews!
+${crew.slice(0, 3).flatMap((c, n) => Array(3 - n).fill(`[21:0${i + 2}:20] ${c} swings a devious blow against Lazy Jack, jarring some treasure loose!`)).join("\n")}
+[21:0${i + 2}:30] The victors plundered 6,480 pieces of eight from the defeated vessel.
+${i === 2 ? "[21:04:31] Arr" : `[21:0${i + 2}:31] Ye received 1,215 pieces of eight as your initial cut of the booty!`}`).join("\n")}
+[21:30:00] The booty has been divided!
+`;
+const guided = (files: Record<string, string>): World => ({ windows: [], files, settings: {}, showGuide: true });
+test("guide-is-this-you", async ({ page }) => {
+  await open(page, guided({ [CHAT]: PLAYED, "C:\\Users\\me\\Seaspray_meridian_log": "[21:00:00] Ahoy\n" }));
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-title")).toHaveText("Is this you?");
+  await shot(page, "guide-is-this-you");
+});
+test("guide-last-pillage, guide-discord", async ({ page }) => {
+  await open(page, { ...guided({ [CHAT]: PLAYED }), windows: [PENGYBR] });
+  await page.click("#guide-next");
+  await expect(page.locator(".first-look")).toBeVisible();
+  await shot(page, "guide-last-pillage");
+  await page.click("#guide-next");
+  await shot(page, "guide-discord");
+});
+test("pretend-pillage", async ({ page }) => {
+  await open(page, guided({}), 700);
+  await page.locator("#guide-body button", { hasText: "pretend pillage" }).click();
+  const next = page.locator("#practice button", { hasText: "Next" });
+  await next.click(); await page.waitForTimeout(1700);
+  if (process.env.HELP_EXTRA) await shot(page, "x-practice-warning");
+  await next.click(); await next.click(); await page.waitForTimeout(7200);
+  await shot(page, "pretend-pillage");
+  await next.click(); await next.click(); await page.waitForTimeout(1700);
+  if (process.env.HELP_EXTRA) await shot(page, "x-practice-pay");
+});
+
 test("getting-started", async ({ page }) => {
   await open(page, { windows: [], files: {}, settings: {} });
   await tab(page, "warnings");
