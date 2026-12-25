@@ -18,7 +18,9 @@ drawing space (viewBox `11 35 78 54`).
 | Coffee notes: hungry, sad, crying, grumpy (approved Dec 17) | `app/src/barney-faces.ts`, made by `docs/barney/coffee-faces.py` |
 | War mode: the cannon, for blockade warnings (approved Dec 18) | `app/src/barney-faces.ts`, made by `docs/barney/war-faces.py` |
 | Discord profile: calm, Santa hat, cannon, animated (1.7) | `docs/site/img/discord-barney-*.gif`, made by `docs/barney/discord-gifs.mjs` from the drawings above |
+| Discord profile: counting coins (shoppes) and dodging tentacles (Kraken Hunt), animated (2.0, approved Dec 25) | `docs/site/img/discord-barney-{coins,tentacles}.gif`, drawn in `docs/barney/discord-scenes.mjs` from the master copy |
 | The website's bigger moments: hiding in his shell, the flag, the ✓ sign (approved Dec 22) | `worker/scripts/barney-scenes.mjs`, cut from the master copy |
+| Pixel Barney at the shoppe counters (2.0) | `app/src/shoppe-pics/`, made by `app/scripts/shoppe-scenes.py` |
 | App and Store icons | `app/src-tauri/icons/` (PNG and ICO) |
 | Master copy | `docs/barney/barney-master.svg` |
 

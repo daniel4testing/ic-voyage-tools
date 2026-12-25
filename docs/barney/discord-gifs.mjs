@@ -1,12 +1,14 @@
-// Barney for Discord profiles (1.7): the three animated pictures, docs/site/img/discord-barney-*.gif.
+// Barney for Discord profiles (1.7): the animated pictures, docs/site/img/discord-barney-*.gif.
 // Barney, his Santa hat and the cannon are taken as they are from the app (the locked drawings, docs/BARNEY.md);
 // only the sea behind him is added. Discord animates a GIF only when it comes from a web address, so these are
-// served by barnacle.here. Run: node docs/barney/discord-gifs.mjs (needs app/node_modules, Playwright's Chromium, ffmpeg).
+// served by barnacle.here. The two from 2.0, coins and tentacles, are drawn picture by picture in discord-scenes.mjs.
+// Run: node docs/barney/discord-gifs.mjs [names; all of them if none] (needs app/node_modules, Playwright's Chromium, ffmpeg).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { coins, tentacles } from "./discord-scenes.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const { chromium } = createRequire(join(ROOT, "app/package.json"))("@playwright/test");
@@ -37,14 +39,17 @@ const CSS = `body{margin:0}svg{display:block}
 @keyframes shot{0%,58%{opacity:0;transform:translate(0,0)}60%{opacity:1;transform:translate(0,0)}80%{opacity:1;transform:translate(40px,-12px)}81%,100%{opacity:0;transform:translate(40px,-12px)}}
 @keyframes fizz{0%{transform:scale(.7)}100%{transform:scale(1.2) rotate(45deg)}}`;
 
-const FRAMES = 48, STEP = 100; // 4.8 s at 10 frames a second
+const DRAWN = { coins, tentacles };
+const only = process.argv.slice(2), wanted = [...Object.keys(PICTURES), ...Object.keys(DRAWN)].filter((n) => !only.length || only.includes(n));
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-await Promise.all(Object.entries(PICTURES).map(async ([name, art]) => {
+await Promise.all(wanted.map(async (name) => {
+  const draw = DRAWN[name], [FRAMES, STEP] = draw ? [60, 80] : [48, 100]; // 4.8 s either way
   const dir = mkdtempSync(join(tmpdir(), "barney-"));
   const page = await browser.newPage({ viewport: { width: 512, height: 512 } });
-  await page.setContent(`<style>${CSS}</style><svg width="512" height="512" viewBox="0 0 100 100">${SEA}${art}</svg>`);
+  await page.setContent(`<style>${CSS}</style><div>${draw ? "" : `<svg width="512" height="512" viewBox="0 0 100 100">${SEA}${PICTURES[name]}</svg>`}</div>`);
   for (let i = 0; i < FRAMES; i++) {
-    await page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, i * STEP);
+    if (draw) await page.evaluate((svg) => { document.querySelector("div").innerHTML = svg; }, draw(i / FRAMES));
+    else await page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, i * STEP);
     await page.screenshot({ path: join(dir, `${String(i).padStart(2, "0")}.png`) });
   }
   execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(1000 / STEP), "-i", join(dir, "%02d.png"),
