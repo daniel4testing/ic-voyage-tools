@@ -74,7 +74,8 @@ export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]
     const inventory = at(/^\W*inventory/i), products = at(/^\W*products/i), prices = at(/^\W*commodities/i);
     if (inventory) { out.page = "inventory"; out.inventory = inventory; } else if (prices) { out.page = "prices"; out.prices = prices; out.products = products; }
   }
-  if (buttons.length) {
+  // On the pages without a pointer nothing more is read, so reading those stays quick
+  if (buttons.length && out.page !== "other") {
     const read = await names(buttons.map((b) => ({ x0: b.x0 + 2, x1: b.x1 - 1, y0: b.y0, y1: b.y1 }))), i = read.findIndex((t) => /build|rec.rd/i.test(t));
     if (i >= 0) out.records = buttons[i];
   }
