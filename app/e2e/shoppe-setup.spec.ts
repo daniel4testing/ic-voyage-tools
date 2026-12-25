@@ -109,7 +109,8 @@ test("another shoppe: the one before goes away at once, and a click on a pirate 
   await page.click("#watch");
   await expect(side).toBeVisible();
   await expect(side.locator(".beside-steps")).toHaveCount(0);
-  const names = Array.from({ length: 23 }, (_, i) => `Test${"abcdefghijklmnopqrstuvw"[i]}orin`);
+  // Names that read the same with any computer's letters: with one letter apart, the reader rightly asks for a click on some
+  const names = ["Amberton", "Brackwater", "Candlemas", "Dunmore", "Elderman", "Farhaven", "Greenwater", "Hammerton", "Kettleman", "Lanternest", "Marrowind", "Northman", "Oakhaven", "Pepperton", "Ravensea", "Saltwater", "Tamarand", "Underwood", "Vandermeer", "Westerman", "Yarrowden", "Bannerman", "Cobblestone"];
   await page.evaluate(() => { const seen = ((window as any).__heads = new Set<string>()); new MutationObserver(() => { for (const h of document.querySelectorAll("#beside h2")) seen.add(h.firstChild!.textContent!); }).observe(document.getElementById("beside")!, { childList: true, subtree: true }); });
   // Straight to one of its pages
   const page2 = (open: string) => drawGame(page, { ...PANEL, staff: { names, open, wages: ["25", "30", "50"], can: [true, true, false], throughput: 15 } });
