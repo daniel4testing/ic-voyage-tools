@@ -5,7 +5,7 @@ You don't need an account for most of the app, **My list** included. Signing in 
 - **share your blocklist** with people you invite, and **join lists** others share with you;
 - get [tells and alerts in your Discord DMs](discord-dms.md).
 
-1. On the **Warnings** tab, leave **Join the Barnacle Discord server** ticked if you want Discord DMs, and click **Sign in with Discord**.
+1. In the [setup guide](setup.md#the-setup-guide) or on the **Warnings** tab, leave **Join the Barnacle Discord server** ticked if you want Discord DMs, and click **Sign in with Discord**.
 2. Your browser opens Discord. Check it's the right account and click **Authorize**. With the box ticked, Discord also asks to let Barnacle **join servers for you**: that's only used once, to add you to the Barnacle server.
 3. Back in the app, your shared lists load, and the app says if you joined the server.
 

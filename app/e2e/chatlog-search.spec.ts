@@ -38,6 +38,7 @@ test("game not open yet: waits for it, and choosing by hand works", async ({ pag
   await fakeNative(page, { windows: [], showGuide: true, files: { [chat]: "[21:00:00] Hello\n" } });
   await page.goto("/");
   await page.click("#guide-next");
+  await page.locator("#guide-body button", { hasText: "That's not me" }).click(); // 1.8 offers the log it found first
   await expect(page.locator("#guide-body")).toContainText("Waiting for the game");
   await page.evaluate((p) => { (window as any).__pick = p; }, chat);
   await page.locator("#guide-body button", { hasText: "Choose the file myself" }).click();

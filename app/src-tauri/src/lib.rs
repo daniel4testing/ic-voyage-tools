@@ -379,44 +379,62 @@ struct FoundChatLog {
     size: u64,
 }
 
-/// Looks for a pirate's chat log where people usually save it, so nobody has to hunt for the file.
-/// The game names chat logs "<Pirate>_<ocean>_<anything the player typed>", saved wherever they
-/// chose: this looks (one level only, file names only) in the folder of a chat log chosen before,
-/// the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), and the
-/// game's own folders. Newest first; the app then checks each one really is a chat log.
-#[tauri::command]
-fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
-    if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
-        return Vec::new();
+/// At most this many folders are looked in inside each usual folder (some people keep hundreds there).
+const MAX_SUBFOLDERS: usize = 200;
+
+/// Where people usually save a chat log, with the words the app shows for each place: the folder of a chat log chosen
+/// before, the Windows user folder, Documents, Desktop and Downloads (and their OneDrive versions), the folders
+/// directly inside Documents and Desktop, and the game's own folders.
+fn chat_log_folders(near: Option<&str>) -> Vec<(std::path::PathBuf, String)> {
+    let mut folders: Vec<(std::path::PathBuf, String)> = Vec::new();
+    if let Some(parent) = near.filter(|n| logpath::is_local(n)).and_then(|n| std::path::Path::new(n).parent()) {
+        folders.push((parent.to_path_buf(), "the folder of your other chat log".into()));
     }
-    let prefix = format!("{}_{}_", pirate.to_lowercase(), ocean.to_lowercase());
-    let mut folders: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
-    if let Some(parent) = near.as_deref().filter(|n| logpath::is_local(n)).and_then(|n| std::path::Path::new(n).parent()) {
-        folders.push((parent.to_path_buf(), "the folder of your other chat log"));
-    }
+    let mut deeper: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(home) = std::env::var("USERPROFILE") {
         let home = std::path::PathBuf::from(home);
-        folders.push((home.clone(), "your user folder"));
-        folders.push((home.join("Documents"), "Documents"));
-        folders.push((home.join("Desktop"), "Desktop"));
-        folders.push((home.join("Downloads"), "Downloads"));
+        folders.push((home.clone(), "your user folder".into()));
+        folders.push((home.join("Documents"), "Documents".into()));
+        folders.push((home.join("Desktop"), "Desktop".into()));
+        folders.push((home.join("Downloads"), "Downloads".into()));
+        deeper.extend([home.join("Documents"), home.join("Desktop")]);
     }
     for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
         if let Ok(od) = std::env::var(var) {
             let od = std::path::PathBuf::from(od);
-            folders.push((od.join("Documents"), "OneDrive Documents"));
-            folders.push((od.join("Desktop"), "OneDrive Desktop"));
-            folders.push((od, "OneDrive"));
+            folders.push((od.join("Documents"), "OneDrive Documents".into()));
+            folders.push((od.join("Desktop"), "OneDrive Desktop".into()));
+            deeper.extend([od.join("Documents"), od.join("Desktop")]);
+            folders.push((od, "OneDrive".into()));
         }
     }
     for (dir, _) in client_log_folders(None) {
-        folders.push((dir, "the game's folder"));
+        folders.push((dir, "the game's folder".into()));
     }
+    for dir in deeper {
+        folders.extend(subfolders(&dir));
+    }
+    folders
+}
+
+/// The folders directly inside one (not links to elsewhere).
+fn subfolders(dir: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .take(MAX_SUBFOLDERS)
+        .map(|e| (e.path(), format!("the folder \"{}\"", e.file_name().to_string_lossy())))
+        .collect()
+}
+
+/// The files directly inside these folders whose names pass, newest first.
+fn chat_logs_in(folders: Vec<(std::path::PathBuf, String)>, wanted: impl Fn(&str) -> bool) -> Vec<FoundChatLog> {
     let mut found: Vec<FoundChatLog> = Vec::new();
     for (folder, place) in folders {
         let Ok(entries) = std::fs::read_dir(&folder) else { continue };
         for e in entries.filter_map(Result::ok) {
-            if !e.file_name().to_string_lossy().to_lowercase().starts_with(&prefix) {
+            if !wanted(&e.file_name().to_string_lossy()) {
                 continue;
             }
             let Ok(meta) = e.metadata() else { continue };
@@ -433,12 +451,41 @@ fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<
                 .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
-            found.push(FoundChatLog { path, place: place.to_string(), modified_ms, size: meta.len() });
+            found.push(FoundChatLog { path, place: place.clone(), modified_ms, size: meta.len() });
         }
     }
     found.sort_by_key(|f| std::cmp::Reverse(f.modified_ms));
+    found
+}
+
+/// Looks for a pirate's chat log where people usually save it, so nobody has to hunt for the file.
+/// The game names chat logs "<Pirate>_<ocean>_<anything the player typed>", saved wherever they
+/// chose: this looks at the file names in `chat_log_folders`. Newest first; the app then checks each
+/// one really is a chat log.
+#[tauri::command(async)]
+fn search_chat_logs(pirate: String, ocean: String, near: Option<String>) -> Vec<FoundChatLog> {
+    if !is_pirate_name(&pirate) || ocean.is_empty() || !ocean.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Vec::new();
+    }
+    let prefix = format!("{}_{}_", pirate.to_lowercase(), ocean.to_lowercase());
+    let mut found = chat_logs_in(chat_log_folders(near.as_deref()), |name| name.to_lowercase().starts_with(&prefix));
     found.truncate(10);
     found
+}
+
+/// The same places, before the game is open (1.8): any pirate's chat log, so the setup guide can ask "Is this you?".
+#[tauri::command(async)]
+fn list_chat_logs() -> Vec<FoundChatLog> {
+    let mut found = chat_logs_in(chat_log_folders(None), is_chat_log_name);
+    found.truncate(30);
+    found
+}
+
+/// "<Pirate>_<ocean>_<anything>", on one of the game's oceans.
+fn is_chat_log_name(name: &str) -> bool {
+    let mut parts = name.splitn(3, '_');
+    let (Some(pirate), Some(ocean), Some(_)) = (parts.next(), parts.next(), parts.next()) else { return false };
+    is_pirate_name(pirate) && OCEANS.contains(&ocean.to_ascii_lowercase().as_str())
 }
 
 /// The last part of the chat log (whole lines only), so the app can tell on start-up which vessel
@@ -1164,6 +1211,7 @@ pub fn run() {
             close_enemy_window,
             find_chat_log,
             search_chat_logs,
+            list_chat_logs,
             read_log_tail,
             set_damage_state,
             get_damage_state,
@@ -1185,6 +1233,31 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn chat_log_names() {
+        for ok in ["Pengybr_emerald_peng", "Tange_Meridian_my log.txt", "Some-East_cerulean_"] {
+            assert!(super::is_chat_log_name(ok), "{ok}");
+        }
+        for bad in ["Pengybr_emerald", "notes_for_work", "tax_2026_emerald", "_emerald_x", "Peng ybr_emerald_x"] {
+            assert!(!super::is_chat_log_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn finds_chat_logs_one_folder_down() {
+        let dir = std::env::temp_dir().join(format!("barnacle-find-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("YPP").join("old")).unwrap();
+        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "notes.txt"] {
+            std::fs::write(dir.join("YPP").join(name), "x").unwrap();
+        }
+        std::fs::write(dir.join("YPP").join("old").join("Tange_emerald_t"), "x").unwrap();
+        let found = super::chat_logs_in(super::subfolders(&dir), super::is_chat_log_name);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].path.ends_with("Pengybr_emerald_peng"));
+        assert_eq!(found[0].place, "the folder \"YPP\"");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn hearties_logs_are_told_apart() {
         let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));

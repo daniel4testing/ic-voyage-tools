@@ -2,9 +2,28 @@
 
 ## The setup guide
 
-The first time you open the app, a short guide walks you through it: your chat log (found by itself once the game is open, or how to turn chat logging on if there isn't one yet), the game's own log, signing in, and docking. Each step shows ✓ once it works. Open it again any time from **Settings › Help › Setup guide**.
+The first time you open the app, a short guide walks you through it. Open it again any time from **Settings › Help › Setup guide**.
 
 ![The setup guide](img/guide-welcome.png)
+
+From 1.8, it goes like this:
+
+1. **Your chat log.** Barnacle looks for it in the [usual places](chat-log.md#the-app-finds-it-by-itself). If the game isn't open yet, it shows the pirates it found and asks which one is you. If there's no chat log, it shows how to turn chat logging on.
+2. **Your last pillage.** As soon as it has your log, it shows your last pillage: battles, wins and greedies.
+3. **Discord.** Join the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx) to meet the other players and get help, and [sign in](sign-in.md) to share blocklists and get Discord DMs. It's optional: **Not now** skips it.
+4. **Docking.** Keep Barnacle beside the game window, or not.
+
+![Barnacle asks which pirate is you](img/guide-is-this-you.png)
+
+![Your last pillage, read from your chat log](img/guide-last-pillage.png)
+
+## The pretend pillage
+
+Not on a ship right now? Barney can play a one-minute example (from 1.8), so you see what Barnacle does: a blocklist warning, the greedy count and the pay. Open it from the setup guide or from **Settings › Help › Pretend pillage**.
+
+It's only an example. Nothing is typed into the game, sent or saved, and the pirates in it are made up.
+
+![The pretend pillage](img/pretend-pillage.png)
 
 ## Getting started list
 
