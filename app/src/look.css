@@ -869,6 +869,7 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .kr-turns li.now::after { content: "now"; margin-left: auto; font-size: 0.72rem; font-weight: 700; color: var(--navy); background: var(--brass); border-radius: 8px; padding: 1px 7px; }
 .kr-bomb-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
 .kr-bomb-btns button { margin: 0; min-height: 44px; font-size: 1rem; }
+#kr-calls button { padding-left: 0.2rem; padding-right: 0.2rem; font-size: 0.92rem; white-space: nowrap; }
 .kr-bomb.on .kr-bomb-btns .primary { font-size: 0.92rem; }
 .kr-chat summary, #kr-totals summary { cursor: pointer; color: #a9c9e6; font-size: 0.88rem; }
 .kr-chat .seg, .kr-chat p, #kr-totals p { margin: 0.5rem 0 0 !important; }
@@ -890,13 +891,17 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .stats.kr-four div { padding: 0.35rem 0.1rem; text-align: center; background: var(--deck-2); border: 0; }
 .stats.kr-four .kr-lost b { color: var(--alarm); }
 .stats.kr-four span { font-size: 0.74rem; line-height: 1.2; display: block; }
-.kr-step { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--salt); }
-.kr-step > div { display: flex; align-items: center; gap: 0.1rem; }
-.kr-step b { min-width: 1.05rem; text-align: center; font-family: var(--head); font-weight: 400; font-size: 1.05rem; color: var(--yellow); }
-.kr-step button { width: 24px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: #22465a; color: var(--parchment); font: 700 1rem/1 Tahoma, Verdana, sans-serif; cursor: pointer; }
-.kr-step button:hover:not(:disabled) { background: #356a86; }
-.kr-step button:disabled { opacity: 0.4; cursor: default; }
-@media (max-width: 335px) { #kr-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.5rem; } }
+.kr-report { align-items: center; margin: 0.4rem 0; }
+.kr-report .row { margin: 0; }
+.kr-edit { margin-left: auto; }
+input.kr-count { width: 100%; max-width: 3.2rem; min-width: 0; padding: 0.2rem 0.1rem; text-align: center; margin: 0; -moz-appearance: textfield; appearance: textfield; }
+input.kr-count::-webkit-inner-spin-button { display: none; }
+.kr-bomber { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
+.kr-bomber select, .kr-edit-tools select { width: auto; max-width: 100%; margin: 0; }
+.kr-edit-tools { margin: 0.4rem 0; }
+.kr-edit-tools .row { margin: 0.4rem 0 0; }
+.kr-bomber input { width: 3.2rem; }
+.kr-edit-tools .row input { flex: 1 1 6rem; min-width: 0; }
 #kr-totals .kr-four { margin: 0.5rem 0; }
 #kr-totals label { font-size: 0.78rem; color: var(--salt); min-width: 0; }
 #kr-totals input { width: 100%; box-sizing: border-box; }

@@ -63,11 +63,14 @@ test("an entry from start to finish: the clock, the table, your own boat", async
   await expect(page.locator("#kr-mine-stats")).toHaveText("2picked up1delivered0in your boat1lost");
 
   // Fix by hand, and from the ship totals
-  await page.click('#kr-steps [data-loot="pods"] button[aria-label="One more pods"]');
-  await expect(row(page, "Pengybr")).toHaveText(["0", "1", "1", "0"]);
+  await expect(page.locator("#kr-totals")).toBeHidden();
+  await page.click("#kr-edit");
+  await page.fill('#kr-rows [aria-label="Pengybr, pods"]', "1"); await page.keyboard.press("Tab");
+  await expect(page.locator('#kr-rows [aria-label="Pengybr, ink"]')).toBeFocused();
   await page.click("#kr-totals summary");
   await page.fill('#kr-totals [data-total="eggs"]', "3");
   await page.click("#kr-totals-go");
+  await page.click("#kr-edit-tools button:has-text('Done')");
   await expect(row(page, "Pengybr")).toHaveText(["2", "1", "1", "0"]);
 
   // The lair closes, then the voyage ends: summary, History, and the way back
@@ -88,6 +91,56 @@ test("an entry from start to finish: the clock, the table, your own boat", async
   await page.click("#kr-over-undo");
   await expect(page.locator("#kr-over")).toBeHidden();
   expect(await kinds()).toEqual([]);
+});
+
+test("Edit: a load the game never wrote down, a pirate it never named, and a run that's already in History", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await say(page, CHAT, "Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle");
+  await page.clock.runFor(2_000);
+  const box = (label: string) => page.locator(`#kr-rows [aria-label="${label}"]`);
+  await page.click("#kr-edit");
+  await page.fill("#kr-edit-tools input[placeholder]", "monlizzy"); await page.keyboard.press("Enter");
+  await expect(box("Monlizzy, eggs")).toBeFocused();
+  await page.keyboard.type("4");
+  // A load arrives while the number is being typed: it's kept, and the load is counted
+  await say(page, CHAT, "Elerrina loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle");
+  await page.clock.runFor(3_000);
+  await expect(box("Monlizzy, eggs")).toBeFocused();
+  await expect(box("Monlizzy, eggs")).toHaveValue("4");
+  await expect(box("Elerrina, ink")).toHaveValue("1");
+  await page.keyboard.press("Tab");
+  await page.fill('#kr-edit-tools [aria-label="Times the kraken was sunk"]', "3"); await page.keyboard.press("Tab");
+  await page.click("#kr-edit-tools button:has-text('Done')");
+  await expect(row(page, "Monlizzy")).toHaveText(["4", "0", "0", "0"]);
+  await expect(page.locator("#kr-rows tr", { hasText: "Monlizzy" })).toContainText("edited");
+  await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk 3 times");
+  // Someone else is bombing: picked from the list
+  await page.selectOption("#kr-bomber select", "Monlizzy");
+  await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk 3 times by Monlizzy");
+  await expect(page.locator("#kr-rows tr", { hasText: "Monlizzy" })).toContainText("bomber");
+  // Later loads go on top
+  await say(page, CHAT, "Monlizzy loaded 1 kraken's egg safely aboard the Imperial Barnacle");
+  await page.clock.runFor(2_000);
+  await expect(row(page, "Monlizzy")).toHaveText(["5", "0", "0", "0"]);
+  const copied = () => page.evaluate(() => (window as any).__clipboard);
+  await page.click("#kr-loot-copy");
+  expect(await copied()).toBe("Kraken entry 1: Monlizzy 5 eggs, Elerrina 1 egg 1 ink, kraken sunk 3 times by Monlizzy");
+  await page.click("#kr-view-run"); await page.click("#kr-loot-copy");
+  expect(await copied()).toBe("Kraken run, 1 entry: 6 eggs, 1 ink, most eggs: Monlizzy with 5, kraken sunk 3 times by Monlizzy");
+
+  await say(page, CHAT, "Imperial Barnacle disengaged from the battle.", "A displeased kraken dips into the dark depths and disappears.");
+  await page.clock.runFor(8_000);
+  await say(page, CHAT, "This vessel is now Evading.");
+  await page.clock.runFor(2_000);
+  await page.click("#kr-entries summary");
+  await page.click('#kr-entries button[aria-label="Edit entry 1"]');
+  await page.fill('#kr-entries [aria-label="Elerrina, eggs"]', "2"); await page.keyboard.press("Tab");
+  await page.click("#kr-entries button:has-text('Done')");
+  await expect(page.locator("#kr-over-stats")).toContainText("7eggs");
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_history:pengybr@emerald") ?? "[]"));
+  expect(history.map((h: any) => [h.kind, h.eggs])).toEqual([["kraken", 7]]);
 });
 
 test("opened in the middle of an entry, and restarted: it catches up and counts nothing twice", async ({ page }) => {
@@ -141,13 +194,45 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   await page.click("#kr-post");
   await page.click("#kr-down"); // again
   await page.clock.runFor(1_500);
-  expect(await typed()).toEqual(["Kraken down! Tentacles back in 2 turns."]);
-  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
+  expect(await typed()).toEqual(["Kraken down! Tentacles back in 3 turns."]);
+  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
   expect((await typed()).slice(1)).toEqual(["Tentacles are back. Head up in 2 turns.", "Out of zone!"]);
   await log(page, GAME, "Player sinking.");
   await page.clock.runFor(3_000);
   expect((await typed()).at(-1)).toBe("Bomber sunk! No bombing for now.");
   await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
+test("bombing: Down 1 to Down 4 tell the ship which move the head goes down on, without starting the count", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(2_000);
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  await expect(page.locator("#kr-calls button")).toHaveText(["Down 1", "Down 2", "Down 3", "Down 4"]);
+  await page.click("#kr-calls button:nth-child(2)");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Down 2! The head goes down on move 2 of this turn.");
+  await page.clock.runFor(3_000);
+  expect(await typed()).toEqual([]);
+  await page.click("#kr-chat summary"); await page.click("#kr-post");
+  await page.dblclick("#kr-calls button:nth-child(1)");
+  await page.clock.runFor(1_500);
+  expect(await typed()).toEqual(["Down 1! The head goes down on move 1 of this turn."]);
+  await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
+test("Purser Pete before an entry: the clock waits for him", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await page.clock.runFor(4_000);
+  await say(page, CHAT, "The purser is checking a manifest before we engage. Stand by.");
+  await page.clock.runFor(8_000);
+  await expect(page.locator("#kr-phase")).toHaveText("Purser Pete is checking: the clock waits for him");
+  await expect(page.locator("#kr-left")).toHaveText("30:00");
+  await say(page, CHAT, "Manifest checked. Back to it!");
+  await page.clock.runFor(10_000);
+  await expect(page.locator("#kr-phase")).toHaveText("left in this entry");
+  await expect(page.locator("#kr-left")).toHaveText(/^29:(49|50|51)$/);
 });
 
 test("the clock can be fixed, and the tab opens by itself from Atlantis only", async ({ page }) => {
@@ -188,7 +273,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await expect(page.locator("#kr-title")).toHaveText("Entry 1");
   await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
   await fiveTurns();
-  const said = ["Kraken down! Tentacles back in 2 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
+  const said = ["Kraken down! Tentacles back in 3 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
   expect(await typed()).toEqual(said);
   // Pressed as well, a moment before the log says so: still one count and one warning
   await page.clock.runFor(18_000);
@@ -204,7 +289,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await fiveTurns();
   expect(await typed()).toEqual(before);
   await page.click("#kr-end"); await page.clock.runFor(1_000);
-  await expect(page.locator("#kr-over-list")).toContainText("Heads you bombed2");
+  await expect(page.locator("#kr-over-list")).toContainText("Kraken sunk3 times (2 by Pengybr)");
 });
 
 test("a keg while the head is down: the count starts over, or it says the head is still down", async ({ page }) => {
