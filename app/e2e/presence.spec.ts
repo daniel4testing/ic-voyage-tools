@@ -1,6 +1,6 @@
 // 1.7: Barnacle on your Discord profile. What reaches the native side, and that no name ever does.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, fakeNative } from "./fake-native";
+import { PENGYBR, append, fakeNative, toMode } from "./fake-native";
 import { seedShoppes } from "./shoppe-world";
 
 const LOG = "C:\\logs\\Pengybr_emerald_x.log";
@@ -55,11 +55,11 @@ test("on Shoppes: Barney counts coins, with how many shoppes and never their nam
   await page.reload();
   await pick(page, "all");
   await expect.poll(() => last(page)).toMatchObject({ details: null, slot: "usual" });
-  await page.click('#mode-shoppes');
+  await toMode(page, "shoppes");
   await expect.poll(() => last(page), { timeout: 15_000 }).toMatchObject({ details: "Minding 3 shoppes", state: "Emerald", slot: "shoppe" });
   expect((await last(page)).start).toBeGreaterThan(Date.now() / 1000 - 60);
   expect(JSON.stringify(await sent(page))).not.toMatch(/Pengybr|Anvil|Kelp|Thread|Admiral|64.?200|81.?300/);
-  await page.click('#mode-pillage');
+  await toMode(page, "pillage");
   await expect.poll(() => last(page), { timeout: 15_000 }).toMatchObject({ details: null, start: null, slot: "usual" });
 });
 
