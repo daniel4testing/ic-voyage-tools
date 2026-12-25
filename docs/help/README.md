@@ -21,6 +21,8 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
 
+**Want to get better at the game?** See our [guides](../guides/README.md), starting with [Kraken Hunt bombing](../guides/kraken-bombing.md).
+
 **Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).
 
 **What's next?** See [what's coming in 2.0](roadmap.md).

@@ -21,6 +21,7 @@ strong, b { color: var(--parchment); }
 :target { scroll-margin-top: 1rem; animation: flash 2s ease-out; }
 @keyframes flash { from { background: rgba(209, 184, 42, 0.22); } to { background: transparent; } }
 img { display: block; max-width: 100%; height: auto; margin: 0.9rem 0; border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
+img[src^="/img/guides/"] { width: 24rem; }
 code { background: var(--deck-2); padding: 0.05em 0.35em; border-radius: 4px; font-size: 0.92em; }
 pre { background: var(--deck-2); padding: 0.7rem 0.9rem; border-radius: 8px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
