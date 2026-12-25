@@ -81,14 +81,14 @@ Awake; [W]::Front($G)
 $tipT = 'Barnacle - Barney'
 function Tip { [W]::Find($tipT) }
 Check 'pop-up shows over the game' { Awake; (Tip) -ne 0 } 60
-Start-Sleep 2; $T = Tip
-"tip: $([W]::Where($T)) top: $([W]::Top($T))" | Out-Host; State; Shot 'scene'
+Start-Sleep 2; $pop = Tip
+"tip: $([W]::Where($pop)) top: $([W]::Top($pop))" | Out-Host; State; Shot 'scene'
 Check 'the game keeps the keyboard' { [W]::GetForegroundWindow() -eq $G }
 Set-Content "$here\page.txt" 'stock'
 Start-Sleep 9
-$T = Tip; "tip on the page: $([W]::Where($T))" | Out-Host; Shot 'stock'
-$r = New-Object W+R; [void][W]::GetWindowRect($T, [ref]$r); $cx = [int](($r.L + $r.Rt) / 2); $cy = [int](($r.T + $r.B) / 2)
-Check 'it is above the game' { (Order @($T, $G)) }
+$pop = Tip; "tip on the page: $([W]::Where($pop))" | Out-Host; Shot 'stock'
+$r = New-Object W+R; [void][W]::GetWindowRect($pop, [ref]$r); $cx = [int](($r.L + $r.Rt) / 2); $cy = [int](($r.T + $r.B) / 2)
+Check 'it is above the game' { (Order @($pop, $G)) }
 Check 'what is under the mouse is the game, not the pop-up' { [W]::At($cx, $cy) -eq $G }
 foreach ($x in ($r.L + 20), $cx, ($r.Rt - 90), ($r.Rt - 30)) { Remove-Item "$here\clicks.txt" -ErrorAction SilentlyContinue; [W]::Click($x, $cy); Check "a click at $x goes to the game" { Test-Path "$here\clicks.txt" } }
 Check 'the game still in front' { [W]::GetForegroundWindow() -eq $G }
