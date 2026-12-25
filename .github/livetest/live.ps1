@@ -74,7 +74,7 @@ $other = Win 'Some other program' 200 100 900 700 'Gray'; $O = $other.H
 "game: $([W]::Where($G))" | Out-Host
 $app = Start-Process $Exe -PassThru
 for ($i = 0; $i -lt 200; $i++) { $S = [W]::Find('Barnacle for Business'); if ($S -ne 0) { break }; Start-Sleep -Milliseconds 200 }
-$B = [W]::Find('Barnacle'); [void][W]::MoveWindow($B, 1500, 500, 360, 500, $true)
+$B = [W]::Find('Barnacle'); [void][W]::MoveWindow($B, 1540, 860, 360, 200, $true)
 Start-Sleep 5
 function Awake { [W]::SetCursorPos((Get-Random -Min 20 -Max 60), 700) | Out-Null }
 Awake; [W]::Front($G)
@@ -96,14 +96,14 @@ Check 'it is above the game' { (Order @($pop, $G)) }
 Check 'what is under the mouse is the game, not the pop-up' { [W]::At($cx, $cy) -eq $G }
 foreach ($x in ($r.L + 20), $cx, ($r.Rt - 90), ($r.Rt - 30)) { Remove-Item "$here\clicks.txt" -ErrorAction SilentlyContinue; [W]::Click($x, $cy); Check "a click at $x goes to the game" { Test-Path "$here\clicks.txt" } }
 Check 'the game still in front' { [W]::GetForegroundWindow() -eq $G }
-function Copy($text) { Remove-Item "$here\copied.txt" -ErrorAction SilentlyContinue; [IO.File]::WriteAllText("$here\copy.tmp", $text); Move-Item "$here\copy.tmp" "$here\copy.txt"; while (-not (Test-Path "$here\copied.txt")) { Start-Sleep -Milliseconds 10 } }
+function GameCopy($text) { Remove-Item "$here\copied.txt" -ErrorAction SilentlyContinue; [IO.File]::WriteAllText("$here\copy.tmp", $text); Move-Item "$here\copy.tmp" "$here\copy.txt"; while (-not (Test-Path "$here\copied.txt")) { Start-Sleep -Milliseconds 10 } }
 $S = [W]::Find('Barnacle for Business')
-Copy '{"volumeCapacity":113000,"contents":[{"Iron":650},{"Wood":900}],"inventoryOid":1,"massCapacity":226000,"coffers":120500}'
+GameCopy '{"volumeCapacity":113000,"contents":[{"Iron":650},{"Wood":900}],"inventoryOid":1,"massCapacity":226000,"coffers":120500}'
 Start-Sleep 3; Shot 'copied-inventory'
 $was = [W]::Where((Tip)); Set-Content "$here\page.txt" 'records'
 Check 'records opened: the pop-up is there' { $n = Tip; $n -ne 0 -and [W]::Where($n) -ne $was } 15
 Start-Sleep 2; Shot 'records'
-Copy "December 20, 2026, 12:05 PM`t48`tSold 1 unit of Large cannon balls to Testbuyer at Test Forge.`nDecember 20, 2026, 11:26 AM`t96`tSold 2 units of Large cannon balls to Testbuyer at Test Forge."
+GameCopy "December 20, 2026, 12:05 PM`t48`tSold 1 unit of Large cannon balls to Testbuyer at Test Forge.`nDecember 20, 2026, 11:26 AM`t96`tSold 2 units of Large cannon balls to Testbuyer at Test Forge."
 [W]::Front($S)
 "in front right after the copy: $([W]::Title([W]::GetForegroundWindow()))" | Out-Host
 Start-Sleep 4; Shot 'copied-records'
