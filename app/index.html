@@ -29,6 +29,7 @@
     <button role="tab" data-tab="hunt" hidden>Atlantis</button>
     <button role="tab" data-tab="kraken" hidden>Kraken</button>
     <button role="tab" data-tab="shoppes" hidden>Shoppes</button>
+    <button role="tab" data-tab="highlights" hidden>Highlights</button>
     <button role="tab" data-tab="damage">Damage</button>
     <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
@@ -530,9 +531,19 @@
         <p id="shoppes-none">Keep a shoppe or a stall? See when rent is due, what's ready, who has to renew their labor and what things cost you to make.</p>
         <p id="shoppes-fine" class="quiet" hidden>Nothing needs you right now.</p>
         <ul id="shoppes-due" class="shoppes-due"></ul>
-        <button id="shoppes-open" class="primary">Open Barnacle for Business</button>
+        <button id="shoppes-watch" class="primary" data-icon="compass">Watch the game</button>
+        <p class="hint">Barnacle sits beside the game and reads your shoppe while you're in it.</p>
+        <button id="shoppes-open" class="secondary">Open Barnacle for Business</button>
         <button class="secondary small-btn" data-my-page>Show my shoppes on my page</button>
         <p id="shoppes-status" class="hint"></p>
+      </section>
+    </section>
+
+    <!-- Highlights (2.0): goals that get close, and good news from the shoppes (biz-highlights-tab.ts). In the Crew tab's place while Shoppes is on -->
+    <section id="tab-highlights" class="tab" hidden>
+      <section class="panel shoppes">
+        <div class="head-q"><h1 data-icon="star">Highlights</h1><button class="qhelp" data-help="shoppes#highlights" aria-label="Help: highlights" title="How does this work?"></button></div>
+        <div id="highlights"></div>
       </section>
     </section>
 

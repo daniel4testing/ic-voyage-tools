@@ -141,6 +141,7 @@ export class ShoppeReader {
       else if (!at.size) return null; // the first column isn't the buyer: some other table
     }
     if (at.size < 6) return null;
+    if (t.total === 0) return { rows: [], escrow: null };
     const first = Math.floor(t.first + 1e-6), cells = new Map<number, Partial<Record<Col, string>>>();
     const put = (row: number, col: Col, text: string) => { const c = cells.get(row) ?? {}; c[col] = c[col] ? `${c[col]} ${text}` : text; cells.set(row, c); };
     /** The rows in full view, with where they are. */

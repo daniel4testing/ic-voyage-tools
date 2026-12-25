@@ -7,21 +7,27 @@ import { BUSINESS_SIDE } from "./biz-db";
 import type { PageRead } from "./biz-read";
 import { SAYINGS } from "./biz-sayings";
 import { setupSteps, type SetupStep, type StepKey } from "./biz-setup";
-import { shoppeById } from "./biz-state";
-import { LABORS, type Shoppe } from "./biz-types";
+import { shoppeById, staff } from "./biz-state";
+import { ordersNews, staffNews, wagesNews } from "./biz-news";
+import { LABORS, type Order, type Shoppe } from "./biz-types";
 import { button, clock, num, shortDay } from "./history-look";
 import { qhelp } from "./window-help";
 import { $, el } from "./util";
 
-interface Fresh { at: number; /** What was read, when it's more than the shoppe itself says. */ text?: string; /** There's more to do on that page. */ more?: boolean }
-interface Seen { at: number; fresh: Partial<Record<StepKey, Fresh>>; /** Everybody on the staff list, and what each one earns once their page was open. */ staff: Map<string, string | null> }
+/** How long something that was just read stands out. */
+const NEW_MS = 6000;
+const ago = (at: number) => (Date.now() - at < 60_000 ? "just now" : `at ${clock(at)}`);
+
+interface Fresh { at: number; /** What was read, when it's more than the shoppe itself says. */ text?: string; /** What's different from before. Empty: nothing. Null: there was nothing to compare with. */ news: string[] | null; /** There's more to do on that page. */ more?: boolean }
+interface Seen { at: number; fresh: Partial<Record<StepKey, Fresh>>; /** Everybody on the staff list, and what each one earns once their page was open. */ staff: Map<string, string | null>; /** The last whole table of orders before the one that's being read. */ orders: Order[] | null }
 
 export interface Beside {
   start: () => void; stop: () => void; on: () => boolean; draw: () => void;
   status: (text: string, reading: boolean, watching: boolean) => void;
-  /** A page of this shoppe was read. */ read: (s: Shoppe, r: PageRead, whole: boolean | null) => void;
+  /** A page of this shoppe was read. */ read: (s: Shoppe, r: PageRead, whole: boolean | null, before: Shoppe | null, crew: string[]) => void;
+  /** One of its pages was opened again, and nothing on it changed. */ again: (s: Shoppe, page: StepKey) => void;
   /** This is the shoppe you're in. */ at: (s: Shoppe | null) => void;
-  /** Something of this shoppe was pasted. */ pasted: (s: Shoppe, what: StepKey) => void;
+  /** Something of this shoppe was pasted. */ pasted: (s: Shoppe, what: StepKey, news: string[] | null) => void;
   /** The shoppe you're in, as far as Barnacle knows. */ here: () => Shoppe | null;
 }
 export function beside(o: { stop: () => void; again: () => void; found: () => HTMLElement | null; paste: () => void }): Beside {
@@ -29,14 +35,17 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
   /** The names of the staff are shown. */
   let names = false;
   const seen = new Map<string, Seen>();
-  const of = (id: string) => { const g: Seen = seen.get(id) ?? { at: 0, fresh: {}, staff: new Map() }; seen.set(id, g); g.at = Date.now(); return g; };
+  /** Keeps what was new a moment longer: scrolling back, or clicking a pirate, reads the same page once more. */
+  const put = (g: Seen, key: StepKey, f: Fresh) => { const was = g.fresh[key]; g.fresh[key] = was?.news?.length && f.news && !f.news.length && f.at - was.at < 60_000 ? { ...f, at: was.at, news: was.news } : f; };
+  const of = (id: string) => { const g: Seen = seen.get(id) ?? { at: 0, fresh: {}, staff: new Map(), orders: null }; seen.set(id, g); g.at = Date.now(); return g; };
 
   function step(x: SetupStep, g: Seen | undefined): HTMLElement {
     const f = g?.fresh[x.key], state = f?.more ? "more" : f ? "done" : x.done ? "old" : "", when = f?.at ?? x.at;
     const people = x.key !== "staff" || !g?.staff.size ? [] : [button(names ? "Hide names and pay" : "Names and pay", "link", () => { names = !names; draw(); }, "beside:names"), ...(!names ? [] : [el("small", { textContent: "Somebody earns something else? Click them in the game, or change it on the Staff page here." }), el("ul", { className: "beside-staff" }, ...[...g.staff].map(([n, pay]) => el("li", { className: pay ? "done" : "" }, el("span", { textContent: n }), el("small", { textContent: pay ?? "the shoppe's pay" }))))])];
+    const said = f && !f.more ? [el("small", { className: `news${Date.now() - f.at < NEW_MS ? " fresh" : ""}${f.news?.length ? " more-news" : ""}`, textContent: `${f.news?.length ? "Updated" : f.news ? "Looked again" : "Read"} ${ago(f.at)}${f.news ? `: ${f.news.join(", ") || "nothing new"}` : ""}` })] : [];
     return el("li", { className: state }, el("span", { className: "tick", textContent: f?.more ? "…" : f || x.done ? "✓" : "○", ariaLabel: f?.more ? "Partly read" : f || x.done ? "Done" : "Not done yet" }),
-      el("div", {}, el("b", { textContent: x.optional ? `${x.name} (optional)` : x.name }), el("small", { textContent: f?.text ?? (x.done ? x.has : `${x.how}.`) }), ...people),
-      x.paste ? button("Paste", f || x.done ? "link" : "secondary small-btn", o.paste, `beside:${x.key}`) : el("small", { className: "quiet", textContent: x.done && when ? (new Date(when).toDateString() === new Date().toDateString() ? clock(when) : shortDay.format(when)) : "" }));
+      el("div", {}, el("b", { textContent: x.optional ? `${x.name} (optional)` : x.name }), el("small", { textContent: f?.text ?? (x.done ? x.has : `${x.how}.`) }), ...said, ...people),
+      x.paste ? button("Paste", f || x.done ? "link" : "secondary small-btn", o.paste, `beside:${x.key}`) : el("small", { className: "quiet", textContent: !f && x.done && when ? (new Date(when).toDateString() === new Date().toDateString() ? clock(when) : shortDay.format(when)) : "" }));
   }
   const draw = () => {
     const box = $("beside"), s = here ? shoppeById(here) : null, found = o.found();
@@ -51,13 +60,15 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     box.replaceChildren(
       el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading" : "Watching") : "Not watching" }), words)),
       ...(found ? [found] : []),
-      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
+      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))), ...(watching ? [el("p", { className: "hint keep", textContent: "What you copy in the game comes in by itself. Paste does it by hand." })] : []))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
       ...(others.length ? [el("p", { className: "beside-others hint" }, "Also read: ", ...others.flatMap((x, i) => [...(i ? [", "] : []), button(x.name, "link", () => { here = x.id; draw(); }, `beside:at:${x.id}`)]))] : []),
       el("div", { className: "bz-row" }, watching ? button("Stop watching", "primary small-btn", o.stop, "beside-stop") : button("Watch again", "primary small-btn", o.again, "beside-again"), button("Full window", "secondary small-btn", full, "beside-full")));
     if (at) box.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
   };
   /** Back to the whole window. It goes on watching if it was. */
   function full() { wanted = false; clearTimeout(timer); if (on) { on = false; void invoke("watch_full").catch(() => undefined); } draw(); }
+  // "Just now" turns into a time, and what stood out stops standing out
+  setInterval(() => { if (on && !o.found() && [...seen.values()].some((g) => Object.values(g.fresh).some((f) => Date.now() - f.at < 80_000))) draw(); }, 10_000);
   async function follow() {
     clearTimeout(timer);
     if (!wanted || busy) return;
@@ -76,13 +87,16 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     stop: full,
     status: (t, r, w) => { if (t === text && r === reading && w === watching) return; text = t; reading = r; watching = w; draw(); },
     at: (s) => { if (here === (s?.id ?? null)) return; here = s?.id ?? null; draw(); },
-    pasted: (s, what) => { here = s.id; of(s.id).fresh[what] = { at: Date.now() }; draw(); },
-    read: (s, r, whole) => {
+    pasted: (s, what, news) => { here = s.id; of(s.id).fresh[what] = { at: Date.now(), news }; draw(); },
+    again: (s, page) => { const g = of(s.id), f = g.fresh[page]; if (!f || f.more) return; put(g, page, { ...f, at: Date.now(), news: [] }); draw(); },
+    read: (s, r, whole, before, crew) => {
       const g = of(s.id), at = Date.now();
+      // While a long table is being scrolled, what's saved is only part of it: compare with the whole one from before
+      if (before && before.ordersAt !== null && before.orders.length === before.ordersTotal) g.orders = before.orders;
       here = s.id;
-      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; g.fresh.orders = { at, more: n < all || whole === false, text: n < all ? `${num(n)} of ${num(all)}. Scroll down for the rest` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }; }
-      if (r.wages) g.fresh.wages = { at, more: Object.values(r.wages).some((w) => w === null), text: Object.values(r.wages).map((w) => w ?? "?").join(" / ") };
-      if (r.staff) g.fresh.staff = { at, ...staffSaid(g.staff, r.staff) };
+      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; put(g, "orders", { at, news: n < all || !g.orders ? null : ordersNews(g.orders, s.orders), more: n < all || whole === false, text: !all ? "No orders right now" : n < all ? `${num(n)} of ${num(all)}. Scroll down for the rest` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }); }
+      if (r.wages) put(g, "wages", { at, news: before && LABORS.some((l) => before.wages[l] !== null) ? wagesNews(before, s) : null, more: Object.values(r.wages).some((w) => w === null), text: Object.values(r.wages).map((w) => w ?? "?").join(" / ") });
+      if (r.staff) put(g, "staff", { at, news: crew.length ? staffNews(crew, staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id)).map((h) => h.pirate)) : null, ...staffSaid(g.staff, r.staff) });
       draw();
     },
   };

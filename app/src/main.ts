@@ -260,6 +260,7 @@ function showTab(name: string) {
     if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
+  if (name === "highlights") void businessTab.refresh();
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -929,11 +930,11 @@ function applyMode() {
   $("mode-smh").classList.toggle("on", smh && !shoppes);
   $("mode-shoppes").classList.toggle("on", shoppes);
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
-  tabBtn("shoppes").hidden = !shoppes;
+  tabBtn("shoppes").hidden = tabBtn("highlights").hidden = !shoppes;
   tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
   tabBtn("hunt").hidden = tabBtn("kraken").hidden = shoppes || !smh || !show.pillage;
   tabBtn("damage").hidden = shoppes || smh || !show.damage;
-  tabBtn("crew").hidden = !show.crew;
+  tabBtn("crew").hidden = shoppes || !show.crew; // a shoppe has no crew: Highlights has its place
   if (tabBtn(activeTab)?.hidden) showTab("warnings");
   if (smh) void updateEnemyWindow();
   renderCrew();
@@ -4839,6 +4840,7 @@ async function registerShortcuts() {
         if (event.state !== "Pressed") return;
         if (def.action.type === "lookUp") {
           if (settings.mode !== "smh" || !settings.showTabs.crew) return;
+          if (settings.shoppesView) setMode("smh"); // Shoppes has no Crew tab
           showTab("crew");
           void invoke("show_app").catch(() => {}).then(trophies.focus);
         } else if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }

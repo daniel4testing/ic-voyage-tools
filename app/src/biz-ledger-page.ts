@@ -3,7 +3,8 @@
 import { talk, thing } from "./biz-art";
 import { card, cardWith, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
 import { SAYINGS } from "./biz-sayings";
-import { choices, choose, costs, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger, usual } from "./biz-state";
+import { choices, choose, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger } from "./biz-state";
+import { bookOf, type Book } from "./biz-known";
 import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
 import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
@@ -23,7 +24,7 @@ export const ledgerLinks = { paste: () => {}, go: (_id: string, _tab: "ledger" |
 
 let waiting: Line[] | null = null; // pasted, and it isn't clear which shoppe it's from
 /** Puts pasted records where they belong: the shoppe they name or already have lines in, or else the one that's open. */
-export async function takeRecords(lines: Line[], inside: Shoppe | null = null): Promise<Shoppe | null> {
+export async function takeRecords(lines: Line[], inside: Shoppe | null = null): Promise<{ shoppe: Shoppe; added: number } | null> {
   await reloadLedgers(true);
   const all = shoppes(), had = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n)[0], named = shoppeIn(lines)?.toLowerCase();
   const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (had && had.n >= 3 ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
@@ -33,45 +34,18 @@ export async function takeRecords(lines: Line[], inside: Shoppe | null = null): 
     waiting = lines; state.page = "ledger"; state.shoppe = null; open("ledger:where");
     return null;
   }
-  await put(lines, to, home !== null && here !== null && home.id !== here.id);
-  return to;
+  return { shoppe: to, added: await put(lines, to, home !== null && here !== null && home.id !== here.id) };
 }
-async function put(lines: Line[], s: Shoppe, moved = false) {
+async function put(lines: Line[], s: Shoppe, moved = false): Promise<number> {
   const old = ledgerOf(s.id), change = applyRecords(lines, old, s);
   await storeLedger(change.ledger, change.shoppe);
   say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue }) : undefined);
+  return change.added;
 }
 function whereCard(): HTMLElement {
   const which = pick("Shoppe", shoppes().map((s): [string, string] => [s.id, s.name]), ""), lines = waiting ?? [];
   return card("Which shoppe are these from?", form([el("p", { textContent: `The ${num(lines.length)} records you pasted don't say. Barnacle keeps each shoppe's records apart.` }), field("Shoppe", which)],
     () => { const s = shoppeById(which.value); if (!s) return "Pick a shoppe."; state.form = null; waiting = null; void put(lines, s); return null; }, () => { waiting = null; open(null); }, "Add them"));
-}
-
-// ---------- Costs ----------
-
-/** What's known about costs apart from the records themselves: recipes at this shoppe's prices, your usual ways and its offers. */
-function knownFor(s: Shoppe): Known {
-  const made = new Map<string, ReturnType<Known["make"]>>(), lists = new Map<string, ReturnType<typeof costs>>();
-  const list = (x: Shoppe) => { let l = lists.get(x.id); if (!l) lists.set(x.id, (l = costs(x))); return l; };
-  return {
-    make: (item) => {
-      if (!made.has(item)) {
-        const makers = makersOf(item, shoppes()), at = [s, ...makers.filter((m) => m.id !== s.id)].map((m) => list(m).find((c) => c.recipe.item === item && !c.missing.length)).find((c) => !!c);
-        made.set(item, at ? { each: at.each, materials: at.materials } : null);
-      }
-      return made.get(item)!;
-    },
-    usual: (item) => { const u = usual(item, s) ?? (materials(s.trade).has(item) ? null : usual(item, null) ?? shoppes().map((x) => usual(item, x)).find((x) => x?.way === "plunder" && x.price === null) ?? null), each = u ? u.price ?? (u.way === "plunder" ? 0 : null) : null; return u && each !== null && u.way !== "make" ? { how: u.way === "dock" ? "bought" : WAYS[u.way].toLowerCase(), each } : null; },
-    offer: (item) => s.stock.find((l) => l.item === item)?.buy ?? null,
-  };
-}
-interface Book { s: Shoppe; ledger: Ledger; all: Entry[]; known: Known }
-const read = new WeakMap<Ledger, { key: string; all: Entry[] }>();
-function bookOf(s: Shoppe): Book {
-  const ledger = ledgerOf(s.id), key = JSON.stringify([s.name, s.owner, s.managers, s.role === "owner" ? state.me : "", choices()]);
-  let was = read.get(ledger);
-  if (was?.key !== key) read.set(ledger, (was = { key, all: entries(ledger.lines, s.name, [s.owner, ...s.managers, state.me].filter(Boolean), choices()) }));
-  return { s, ledger, all: was.all, known: knownFor(s) };
 }
 
 // ---------- The page ----------

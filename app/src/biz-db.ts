@@ -124,3 +124,6 @@ export const BUSINESS_SETUP = "ivt_business_setup";
 export const BUSINESS_SIDE = "ivt_business_side";
 /** In localStorage while the pirate being followed is in a puzzle: the main window knows it from the game's log. */
 export const PUZZLE_NOW = "ivt_in_puzzle";
+/** Where the main window wants Barnacle for Business to open: on a page, or watching the game. Used once, and only right away. */
+export const BUSINESS_GO = "ivt_business_go";
+export interface BusinessGo { page: "shoppes" | "goals" | "ledger" | null; watch: boolean; at: number }

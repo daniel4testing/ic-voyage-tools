@@ -3,6 +3,7 @@ import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./bi
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
+import { kindIn, kindsOf } from "./biz-kinds";
 import { orderable } from "./biz-limited";
 import { recipeOf, WAYS, paidFor, type MadeCost, type Recipe, type Way } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
@@ -46,7 +47,7 @@ export function listPage(): Node[] {
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
-      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then switch on Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", openJoin, "join"))), ...startCard()]),
+      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then click Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", openJoin, "join"))), ...startCard()]),
       ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : state.form === "shoppe:join" ? [joinCard()] : [])];
   }
   const kinds = [...new Set(all.map((s) => s.trade))].sort();
@@ -239,6 +240,13 @@ function restock(s: Shoppe): Node[] {
 /** Looking for one thing among hundreds, and only what the shoppe takes orders for. */
 let search = "", offered = false, allOrders = false;
 const MANY = 30;
+/** Which kinds are picked, for each type of shoppe. None: all of them. */
+const picked = new Map<Trade, Set<string>>();
+/** A row above each kind, when there's more than one. `list` is in the order of the kinds. */
+function byKind<T>(list: T[], kind: (x: T) => string, wide: number, rowOf: (x: T) => HTMLElement): HTMLElement[] {
+  const more = new Set(list.map(kind)).size > 1;
+  return list.flatMap((x, i) => { const k = kind(x); return [...(more && (!i || kind(list[i - 1]) !== k) ? [el("tr", { className: "kind" }, el("th", { colSpan: wide, scope: "colgroup", textContent: k }))] : []), rowOf(x)]; });
+}
 function costPage(s: Shoppe): Node[] {
   needRecords();
   const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", small("Write down a bid ticket", () => open("record:new"), "ticket"))];
@@ -255,9 +263,17 @@ function costPage(s: Shoppe): Node[] {
   if (unknown.length) out.push(card("New in the game", hint(`${unknown.map((p) => p.name).join(", ")}: Barnacle doesn't know yet what goes in. The game shows it under Recipes.`)));
   const off = new Set(s.products ? list.filter((c) => !productOf(s, c.recipe.item)?.on).map((c) => c.recipe.item) : []);
   if (!off.size) offered = false;
-  // What can only be ordered for a while comes first
+  // Always by kind, and within one, what can only be ordered for a while comes first
   const soon = (c: MadeCost) => Number(orderable(c.recipe.item) === true);
-  const typed = search.trim().toLowerCase(), shown = list.filter((c) => (!offered || !off.has(c.recipe.item)) && (!typed || c.recipe.item.toLowerCase().includes(typed))).sort((a, b) => soon(b) - soon(a));
+  const all = kindsOf(s.trade), kind = (c: MadeCost) => kindIn(s.trade, c.recipe.item), at = (c: MadeCost) => all.indexOf(kind(c));
+  const has = all.map((k): [string, number] => [k, list.filter((c) => kind(c) === k).length]).filter(([, n]) => n), only = new Set([...(picked.get(s.trade) ?? [])].filter((k) => has.some(([x]) => x === k)));
+  const typed = search.trim().toLowerCase(), shown = list.filter((c) => (!offered || !off.has(c.recipe.item)) && (!typed || c.recipe.item.toLowerCase().includes(typed)) && (!only.size || only.has(kind(c)))).sort((a, b) => at(a) - at(b) || soon(b) - soon(a));
+  if (has.length > 1) {
+    const chip = (text: string, on: boolean, go: () => void, key: string) => { const b = small(text, go, `kind:${key}`); b.className = `chip${on ? " on" : ""}`; b.setAttribute("aria-pressed", String(on)); return b; };
+    const chips = el("div", { className: "kinds" }, chip("Everything", !only.size, () => { picked.delete(s.trade); render(); }, ""), ...has.map(([k, n]) => chip(`${k} ${num(n)}`, only.has(k), () => { if (!only.delete(k)) only.add(k); picked.set(s.trade, only); render(); }, k)));
+    chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "What to show");
+    out.push(chips);
+  }
   if (list.length > MANY || off.size) {
     const i = text(search, "Find a product", 40); i.placeholder = "Find a product"; i.dataset.k = "find";
     i.addEventListener("input", () => { search = i.value; render(); });
@@ -270,14 +286,14 @@ function costPage(s: Shoppe): Node[] {
   const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
   const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }))];
   const profit = (c: MadeCost) => (c.sell === null ? -Infinity : c.sell - c.each);
-  if (dock.length) out.push(card(made.length ? "Sold on the dock" : "", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), dock.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item)), ...parts(c), td(c.sell === null ? quiet("–") : poe(c.sell), "num"), left(c.sell === null ? null : c.sell - c.each), td(openIt(c))))),
+  if (dock.length) out.push(card(made.length ? "Sold on the dock" : "", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), byKind(dock.sort((a, b) => at(a) - at(b) || soon(b) - soon(a) || profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)), kind, taxes ? 8 : 7, (c) => el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item)), ...parts(c), td(c.sell === null ? quiet("–") : poe(c.sell), "num"), left(c.sell === null ? null : c.sell - c.each), td(openIt(c))))),
     hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.`)));
   if (made.length) {
-    // In the game's own order when it's known, and what it takes orders for first
-    const priced = made.map((c) => ({ c, p: orderPrice(s, c.recipe, taxes)! })).sort((a, b) => Number(off.has(a.c.recipe.item)) - Number(off.has(b.c.recipe.item)));
+    // Within a kind, what it takes orders for comes first
+    const priced = made.map((c) => ({ c, p: orderPrice(s, c.recipe, taxes)! })).sort((a, b) => at(a.c) - at(b.c) || Number(off.has(a.c.recipe.item)) - Number(off.has(b.c.recipe.item)));
     const some = allOrders || priced.length <= MANY ? priced : priced.slice(0, MANY), any = priced.some(({ p }) => !p.missing.length), colors = made.some((c) => c.from);
     out.push(cardWith("Made to order", priced.length > MANY ? small(allOrders ? "Show fewer" : `Show all ${num(priced.length)}`, () => { allOrders = !allOrders; render(); }, "all-orders") : el("span"),
-      table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost", "#Order price", taxes ? "#Profit" : "#Left, before tax", ""), some.map(({ c, p }) => { const total = p.missing.length ? null : p.total;
+      table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost", "#Order price", taxes ? "#Profit" : "#Left, before tax", ""), byKind(some, ({ c }) => kind(c), taxes ? 8 : 7, ({ c, p }) => { const total = p.missing.length ? null : p.total;
         return el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item), ...(off.has(c.recipe.item) ? [el("small", { className: "isl quiet", textContent: "Switched off in the game" })] : [])), ...parts(c), td(total === null ? quiet("–") : poe(total), "num"), left(total === null ? null : total - c.each * c.recipe.makes), td(openIt(c))); })),
       hint(`These aren't sold on the dock: the game makes them for whoever orders. ${any ? "The order price is what the game charges for one: the Use/cost of its materials, the labor you charge, the sales tax and your own price adjustment." : `For the order price, Barnacle needs ${[...(!s.stock.some((l) => l.use !== null) ? ["your Use/cost prices (paste Prices)"] : []), ...(!s.charged ? ["what you charge for labor (open Wages and Charged rates while Barnacle watches)"] : []), ...(s.stock.some((l) => l.use !== null) && s.charged ? ["a Use/cost price for each material in it"] : [])].join(" and ")}.`}${any && !s.products ? " Paste Products too, or your adjustments aren't in it." : ""}${colors ? " With colors to pick, it's the cheapest color you have a price for: open the recipe to pick others." : ""}${s.trade === "Shipyard" ? " The doubloons ships cost aren't counted." : ""}`)));
   }

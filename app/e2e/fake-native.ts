@@ -278,6 +278,7 @@ export async function fakeNative(page: Page, world: World) {
           case "start_login_listener": return 5123; // sign-in: the app's temporary local port
           case "watch_beside": return g.__beside ?? "none"; // 2.0: no game window to sit beside, unless a test says so
           case "watch_full": return null;
+          case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }

@@ -927,6 +927,26 @@ fn game_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, St
     Ok(tauri::ipc::Response::new(win::front_picture()?.unwrap_or_default()))
 }
 
+/// What was copied, and Windows' own number for that copy: a higher one next time means something new was copied.
+#[derive(serde::Serialize)]
+struct Copied {
+    mark: u32,
+    text: Option<String>,
+}
+
+/// The table or the records the player just copied in the game, while "Watch the game" is on in the business window.
+/// Windows says which program made a copy. Only the game's own copies are opened, and only while the game is the window
+/// in front: anything copied anywhere else, like a password, is never looked at. `after` is the last copy that was seen;
+/// without it, nothing is read and the answer only says which one is newest.
+#[tauri::command(async)]
+fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied, String> {
+    if window.label() != "business" {
+        return Ok(Copied { mark: 0, text: None });
+    }
+    let (mark, text) = win::front_copy(after)?;
+    Ok(Copied { mark, text })
+}
+
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -937,7 +957,7 @@ fn is_pirate_name(name: &str) -> bool {
 mod win {
     use std::thread::sleep;
     use std::time::Duration;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+    use windows::Win32::Foundation::{BOOL, HGLOBAL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
@@ -945,6 +965,8 @@ mod win {
     };
     use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
@@ -1059,6 +1081,58 @@ mod win {
             }
             Ok(Some(out))
         }
+    }
+
+    unsafe fn program_of(hwnd: HWND) -> u32 {
+        let mut program = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut program));
+        program
+    }
+
+    const PLAIN_TEXT: u32 = 13; // CF_UNICODETEXT
+    const LONGEST_COPY: usize = 4_000_000; // letters
+
+    /// The newest copy's number, and its text if the game made it after the one numbered `after`.
+    pub fn front_copy(after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        unsafe {
+            let mark = GetClipboardSequenceNumber();
+            let Some(after) = after else { return Ok((mark, None)) };
+            if mark == after {
+                return Ok((mark, None));
+            }
+            // Which program copied it. Not the game, or Windows doesn't say: it stays closed.
+            let owner = GetClipboardOwner().map(|w| program_of(w)).unwrap_or(0);
+            if owner == 0 || !client_windows().iter().any(|(w, _)| program_of(*w) == owner) {
+                return Ok((mark, None));
+            }
+            // Another window is in front: it's looked at when the player is back in that game
+            let front = GetForegroundWindow();
+            if program_of(front) != owner || !title_of(front).is_some_and(|t| t.starts_with(PREFIX)) {
+                return Ok((after, None));
+            }
+            OpenClipboard(HWND::default()).map_err(|e| e.to_string())?;
+            // Something else may have been copied just now
+            let text = if GetClipboardSequenceNumber() == mark { Some(plain_text()) } else { None };
+            let _ = CloseClipboard();
+            Ok(match text {
+                Some(text) => (mark, text),
+                None => (after, None),
+            })
+        }
+    }
+
+    /// The text on the clipboard, which has to be open.
+    unsafe fn plain_text() -> Option<String> {
+        let data = HGLOBAL(GetClipboardData(PLAIN_TEXT).ok()?.0);
+        let start = GlobalLock(data) as *const u16;
+        if start.is_null() {
+            return None;
+        }
+        let all = std::slice::from_raw_parts(start, GlobalSize(data) / 2);
+        let end = all.iter().position(|c| *c == 0).unwrap_or(all.len());
+        let text = (end > 0 && end <= LONGEST_COPY).then(|| String::from_utf16_lossy(&all[..end]));
+        let _ = GlobalUnlock(data);
+        text
     }
 
     pub fn idle_seconds() -> u64 {
@@ -1402,6 +1476,9 @@ mod win {
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
         Ok(None)
     }
+    pub fn front_copy(_after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        Ok((0, None))
+    }
     pub fn idle_seconds() -> u64 {
         0
     }
@@ -1543,6 +1620,7 @@ pub fn run() {
             open_business_window,
             open_page_window,
             game_picture,
+            game_copy,
             find_chat_log,
             search_chat_logs,
             list_chat_logs,

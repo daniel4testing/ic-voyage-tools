@@ -6,9 +6,10 @@ The game has no way to copy a shoppe's orders. Barnacle can read them from the s
 
 ## Watching the game
 
-While **Watch the game** is on, Barnacle looks at the game's window every two seconds. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
+Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes** in the main window. While it's on, Barnacle looks at the game's window every two seconds. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
 
-- **Which shoppe:** elsewhere in a shoppe, it reads only that panel on the right, so what you paste goes to the right one.
+- **Which shoppe:** elsewhere in a shoppe, it reads only that panel on the right, so what you copy goes to the right one.
+- **What you copy:** double-click the tab of a table in the game, and it's in Barnacle a moment later. You don't have to paste it.
 - **Long lists:** scroll the table in the game once, and Barnacle adds the rows it couldn't see before.
 - **Checked:** the orders' escrow is added up and compared with the game's own total. Barnacle tells you when they don't match, so you can look for a line it read wrong.
 - **You stay in control:** it's off every time you open the window. It only looks while the game is the window in front and you're using the computer, stops after 15 minutes without a shoppe page, and pauses while you're in a puzzle.
@@ -29,12 +30,12 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 1. **Orders:** open **Manage Orders**, and scroll down if the list is long.
 2. **Wages:** open **Wages and Charged rates**.
 3. **Staff:** open **Staff**, and scroll down if the list is long. If a name couldn't be read, Barnacle says which pirate to click. Nobody else has to be clicked: they count as earning what the shoppe pays ([somebody who earns something else](shoppe-staff.md)).
-4. **Prices** and **Inventory:** double-click the tab of each page in the game, which copies it, and click **Paste** beside its name.
-5. **Building Records** (optional): select the lines, press **Ctrl+C** and click **Paste**.
+4. **Prices** and **Inventory:** double-click the tab of each page in the game. The game says it copied it, and it comes in by itself.
+5. **Products** and **Building Records** (optional): double-click **Products** the same way. For the records, select the lines and press **Ctrl+C** in the game.
 
-**✓** is done, **…** means there's more to do on that page, and **○** wasn't opened yet. What you paste goes to the shoppe whose name is at the top of the list. If it went to the wrong one, click **Undo**. The rent day comes from the panel on the right of the game.
+**✓** is done, **…** means there's more to do on that page, and **○** wasn't opened yet. What you copy goes to the shoppe you're in. If something doesn't come in, click **Paste** beside its name. If it went to the wrong one, click **Undo**. The rent day comes from the panel on the right of the game.
 
-Come back the same way whenever you want it all up to date. Everything can also be typed by hand on the shoppe's own tabs.
+Come back the same way whenever you want it all up to date. Under each page, the small window then says what's different, like **Updated just now: 2 new orders**, or that there's nothing new. Everything can also be typed by hand on the shoppe's own tabs.
 
 ## Is this shoppe yours?
 

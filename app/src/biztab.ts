@@ -1,7 +1,8 @@
 // The main window's part of Barnacle for Business (2.0): what your shoppes need, and the way into their window.
 // It only reads what's saved, and only while it's showing or something changed, so it costs a pillage nothing.
 import { dueNow, type Due } from "./biz-due";
-import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
+import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, loadAll, type BusinessGo } from "./biz-db";
+import { highlightsTab } from "./biz-highlights-tab";
 import { room, saying, talk } from "./biz-art";
 import type { Trade } from "./biz-types";
 import { $, el } from "./util";
@@ -34,14 +35,19 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
       names = new Map(here.map((s) => [s.id, { name: s.name, trade: s.trade }]));
       due = dueNow(here, all.staff, Date.now());
       draw();
+      if (high.showing()) await high.draw(all, o.who()?.split("@")[0] ?? "", ocean);
     } catch (e) { o.error("shoppes", String(e)); }
   };
   new BroadcastChannel(BUSINESS_CHANNEL).addEventListener("message", () => void refresh());
-  $("shoppes-open").addEventListener("click", () => {
-    const who = o.who();
+  const open = (page: BusinessGo["page"], watch = false) => {
+    const who = o.who(), go: BusinessGo = { page, watch, at: Date.now() };
     if (who) localStorage.setItem(BUSINESS_WHO, who);
+    if (page || watch) localStorage.setItem(BUSINESS_GO, JSON.stringify(go));
     o.openWindow().catch((e) => { $("shoppes-status").textContent = "The window couldn't be opened."; o.error("shoppes window", String(e)); });
-  });
+  };
+  const high = highlightsTab({ open });
+  $("shoppes-open").addEventListener("click", () => open(null));
+  $("shoppes-watch").addEventListener("click", () => open(null, true));
   // The pirate's name always fits: the button drops its word for that when it has to
   const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
   const fit = () => {

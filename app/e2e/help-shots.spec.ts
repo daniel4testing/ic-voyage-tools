@@ -306,7 +306,19 @@ test("shoppe-goals", async ({ page }) => {
   await page.evaluate(seedGoals);
   await page.reload();
   await page.click(".bz-nav [data-page=goals]");
-  await until(page, "shoppe-goals", ".goals", 655);
+  await until(page, "shoppe-goals", ".goals", 735);
+});
+test("shoppe-highlights", async ({ page }) => {
+  await open(page, base, 700);
+  await page.click("#mode-shoppes");
+  await page.evaluate(seedShoppes);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.waitForTimeout(800);
+  await tab(page, "highlights");
+  await page.locator(".high-list li").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-highlights");
 });
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);

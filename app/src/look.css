@@ -1016,3 +1016,14 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .new20 li > div { min-width: 0; } .new20 li span { display: block; color: var(--salt); font-size: .85rem; } .new20 li > button { width: auto; flex: none; }
 #new20-barney .bz-face { width: 62px; height: 49px; } #new20-barney .talk { gap: 12px; } #new20-barney .bubble { padding: 7px 11px; } #new20-barney .bubble p { font-size: .92rem; }
 .new20 h1 { font-size: 1.25rem; margin: 0; }
+#shoppes-watch { font-size: 1.05rem; padding: 0.65rem; } #shoppes-watch + .hint { margin: 0.35rem 0 0.8rem; }
+#highlights h2 { margin: 1.1rem 0 0.4rem; }
+#highlights .talk { gap: 14px; margin: .2rem 0 .7rem; } #highlights .bz-face { width: 62px; height: 49px; } #highlights .bubble { padding: 7px 11px; } #highlights .bubble p { font-size: .92rem; }
+.high-goals, .high-list { list-style: none; margin: 0 0 0.7rem; padding: 0; }
+.high-goals li, .high-list li { padding: 0.55rem 0; border-top: 1px solid var(--rule); } .high-goals li:first-child, .high-list li:first-child { border-top: 0; }
+.high-goals small, .high-list small { display: block; margin-top: 0.2rem; color: var(--salt); }
+.high-goals .goal-top { display: flex; justify-content: space-between; gap: 0.7rem; } .high-goals .goal-top b { min-width: 0; overflow-wrap: anywhere; } .high-goals .goal-top span { flex: none; color: var(--salt); }
+.high-goals .near .goal-top span { color: var(--sun); font-weight: 700; } .high-goals .done .goal-top span { color: var(--good); font-weight: 700; }
+.high-goals .goal-bar { height: 12px; margin-top: 0.35rem; border-radius: 6px; overflow: hidden; background: var(--deck-2); } .high-goals .goal-bar i { display: block; height: 100%; background: var(--brass); } .high-goals .done .goal-bar i { background: var(--good); }
+.high-list li { display: flex; gap: 0.7rem; align-items: center; } .high-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.high-icon { flex: none; width: 28px; height: 28px; background: var(--icon-coin) center / contain no-repeat; image-rendering: pixelated; } .high-icon.week { background-image: var(--icon-star); } .high-icon.shoppe { background-image: var(--icon-flag); }

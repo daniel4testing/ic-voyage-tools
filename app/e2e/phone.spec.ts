@@ -74,6 +74,26 @@ test("the main window tells what's new once, and stops when it was switched off 
   expect((await server(page)).saved).toBeNull();
 });
 
+test("a shoppe that's being set up tells nothing, and nothing comes when it's done either", async ({ page }) => {
+  await fakeNative(page, { signedIn: true, settings: { ivt_phone: JSON.stringify({ on: true }), ivt_checklist_hidden: "1" } });
+  await page.clock.install();
+  await page.goto("/");
+  await page.evaluate(() => sessionStorage.setItem("__phone", JSON.stringify({ on: true, phones: [], saved: null, told: [] })));
+  await page.clock.runFor(31_000);
+  await expect.poll(async () => (await server(page)).saved).not.toBeNull(); // no shoppes yet
+  // Added now, with orders that are ready
+  const orders = (n: number) => Array.from({ length: n }, () => ({ buyer: "A", item: "Iron", qty: 1, last: "", ready: "Ready", escrow: 1 })), now = () => page.evaluate(() => Date.now());
+  await seed(page, { coffers: 100_000, ordersAt: await now(), changedAt: await now(), orders: orders(2) });
+  await page.clock.runFor(11 * 60_000);
+  await expect.poll(async () => (await server(page)).saved.data.rent).toHaveLength(1);
+  await page.clock.runFor(2 * HOUR);
+  expect((await server(page)).told).toEqual([]);
+  // From then on there's news again
+  await seed(page, { coffers: 100_000, ordersAt: await now(), orders: orders(3) });
+  await page.clock.runFor(11 * 60_000);
+  await expect.poll(async () => (await server(page)).told).toHaveLength(1);
+});
+
 test.describe("barnacle.here/phone", () => {
   let site: Server, base = "", asked: { what: string; body: any }[] = [];
   test.beforeAll(async () => {

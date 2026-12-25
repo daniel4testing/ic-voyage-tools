@@ -32,14 +32,14 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
     box(10, 56, 995, 1, "#475a5e");
     for (const [, name, a, b] of cols) { box(a, 57, 1, 26, "#475a5e"); box(a + 1, 57, 1, 26, "#ffffff"); box(a + 2, 58, b - a - 2, 24, "#2c5f7a"); say(name, (a + b) / 2, 76, "#d7c94f", undefined, "center"); }
     box(993, 57, 12, 26, "#2c5f7a"); box(993, 57, 1, 26, "#475a5e"); box(10, 82, 995, 1, "#475a5e");
-    box(10, top, 983, bottom - top, "#e0e1d3");
+    if (d.rows.length) box(10, top, 983, bottom - top, "#e0e1d3"); // an empty table has no rows drawn at all
     const first = d.first ?? 0;
-    for (let i = 0; i < view; i++) {
+    for (let i = 0; i < (d.rows.length ? view : 0); i++) {
       const r = d.rows[first + i], y = top + i * high;
       box(10, y + 21, 983, 1, "#7d9094");
       if (r) for (const [k, , a, b] of cols) say(r[k], k === "qty" || k === "escrow" ? b - 6 : a + 2, y + 16, "#000", undefined, k === "qty" || k === "escrow" ? "right" : "left");
     }
-    for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
+    if (d.rows.length) for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
     box(10, bottom, 995, 1, "#475a5e"); box(993, top, 1, bottom - top, "#475a5e"); box(994, top, 11, bottom - top, "#c5c7ae");
     if (d.rows.length > view) {
       const start = top + 10, track = bottom - 1 - 10 - start, handle = Math.round((track * view) / d.rows.length), at = start + Math.round((track * first) / d.rows.length);
