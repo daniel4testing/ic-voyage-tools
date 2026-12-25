@@ -1,5 +1,6 @@
 // Reading a shoppe page off a picture of the game, on this PC, with the reader the booty screenshots use (Tesseract).
 // The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
+import { BUSINESS_LABELS } from "./biz-db";
 import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
 import { digitsIn } from "./biz-digits";
@@ -31,6 +32,8 @@ export function sameList(before: ListRow[], now: ListRow[]): boolean {
   const same = now.map((r, i) => r.print === before[i].print && r.y0 === before[i].y0);
   return now.every((r, i) => same[i] || ((r.open || before[i].open) && Math.abs(r.y0 + r.y1 - before[i].y0 - before[i].y1) <= 4)) && (now.length <= 2 || same.some(Boolean));
 }
+
+const labelsKnown = (): Record<string, string> => { try { const m = JSON.parse(localStorage.getItem(BUSINESS_LABELS) ?? "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
 
 export class ShoppeReader {
   private reader: Promise<Reader> | null = null;
@@ -105,11 +108,18 @@ export class ShoppeReader {
     this.list = { page, rows, names: out };
     return out;
   }
-  /** What's written on tabs and buttons, one line in each box. */
-  labels(p: Pixels, boxes: Box[]): Promise<string[]> {
+  /** What's written on tabs and buttons, one line in each box. They always look the same, so each is read only once, ever. */
+  async labels(p: Pixels, boxes: Box[]): Promise<string[]> {
+    const looks = boxes.map((b) => `${b.x1 - b.x0}x${b.y1 - b.y0}:${exact(p, b)}`);
+    const known = labelsKnown(), out = looks.map((l) => known[l] ?? ""), left = boxes.map((_, i) => i).filter((i) => !Object.hasOwn(known, looks[i]));
+    if (!left.length) return out;
     return this.run(async () => {
-      const out: string[] = [];
-      for (const b of boxes) out.push((await this.lines(p, b, "", true))[0]?.text ?? "");
+      for (const i of left) {
+        const l = (await this.lines(p, boxes[i], "", true))[0];
+        out[i] = l?.text ?? "";
+        if (l && l.sure >= 70) known[looks[i]] = l.text;
+      }
+      localStorage.setItem(BUSINESS_LABELS, JSON.stringify(Object.fromEntries(Object.entries(known).slice(-120))));
       return out;
     });
   }

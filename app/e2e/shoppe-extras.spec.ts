@@ -117,3 +117,47 @@ test("the main window: Highlights in the place of Crew, and Watch the game", asy
   await expect(tab("crew")).toBeVisible();
   await expect(tab("highlights")).toBeHidden();
 });
+
+test("every shoppe type has a price for each of its materials in Costs, also when others are still missing", async ({ page }) => {
+  test.setTimeout(100_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await page.evaluate(seedShoppes);
+  // What the game sells on its markets, by who needs it
+  const RAW: [string, string[]][] = [
+    ["Distillery", ["Hemp", "Iron", "Sugar cane", "Wood"]],
+    ["Apothecary", ["Elderberries", "Gold nuggets", "Iron", "Kraken's ink", "Madder", "Nettle", "Old man's beard", "Tellurium", "Weld"]],
+    ["Weavery", ["Gold nuggets", "Hemp", "Old man's beard", "Tellurium"]],
+    ["Iron monger", ["Chalcocite", "Cubanite", "Iron", "Leushite", "Lorandite", "Masuyite", "Papagoite", "Serandite", "Sincosite", "Tellurium", "Thorianite", "Wood"]],
+    ["Shipyard", ["Iron", "Lacquer", "Sail cloth", "Stone", "Wood"]],
+    ["Tailor", ["Gold nuggets", "Iron"]],
+    ["Furnisher", ["Hemp", "Iron", "Stone", "Sugar cane", "Varnish", "Wood"]],
+  ];
+  await page.evaluate(async (all) => {
+    const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const store = db.transaction("shoppes", "readwrite").objectStore("shoppes"), one = await new Promise<any>((ok) => { const r = store.getAll(); r.onsuccess = () => ok(r.result[0]); });
+    // All of these have a price already, and nothing else does
+    for (const [trade, items] of all) store.put({ ...one, id: `t-${trade}`, name: `Test ${trade}`, trade, orders: [], stock: items.map((item) => ({ item, have: 5, buy: 7, sell: null, use: 9, min: null, max: null })) });
+    await new Promise((ok) => { store.transaction.oncomplete = ok; });
+    db.close();
+  }, RAW);
+  await page.reload();
+  for (const [trade, items] of RAW) {
+    await page.click(".bz-nav [data-page=shoppes]");
+    await page.locator(".shop", { hasText: `Test ${trade}` }).getByRole("button", { name: "Open" }).click();
+    await page.click('[data-k="tab:costs"]');
+    const card = page.locator("#material-prices");
+    for (const item of items) await expect(card.getByLabel(`Your own price for ${item}`, { exact: true }), `${trade}: ${item}`).toBeVisible();
+  }
+  // Furnisher has the longest list: looking for one
+  await page.getByLabel("Find a material").fill("hemp");
+  await expect(page.locator("#material-prices tbody tr:not(.kind)")).toHaveCount(await page.locator("#material-prices tbody tr:not(.kind)", { hasText: /hemp/i }).count());
+  if (process.env.SHOTS) {
+    await page.click(".bz-nav [data-page=shoppes]");
+    await page.locator(".shop", { hasText: "Test Distillery" }).getByRole("button", { name: "Open" }).click();
+    await page.click('[data-k="tab:costs"]');
+    await page.getByLabel("Find a material").fill("");
+    await page.getByRole("button", { name: "Prices of materials" }).click();
+    await page.screenshot({ path: `${process.env.SHOTS}/materials.png` });
+  }
+});

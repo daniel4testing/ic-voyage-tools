@@ -29,7 +29,7 @@ import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
 import { goods, room, saying, talk, thing } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
-import { el } from "./util";
+import { $, el } from "./util";
 
 const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["goals", "Goals", "star"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
 let trade = "", island = "";
@@ -249,7 +249,7 @@ function byKind<T>(list: T[], kind: (x: T) => string, wide: number, rowOf: (x: T
 }
 function costPage(s: Shoppe): Node[] {
   needRecords();
-  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", small("Write down a bid ticket", () => open("record:new"), "ticket"))];
+  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", row(...(list.length ? [small("Prices of materials", () => $("material-prices").scrollIntoView({ block: "start" }), "materials")] : []), small("Write down a bid ticket", () => open("record:new"), "ticket")))];
   if (state.form === "record:new") out.push(recordForm(s, "bid"));
   if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()}.` }))];
   const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
@@ -306,17 +306,22 @@ function costPage(s: Shoppe): Node[] {
   return out;
 }
 
-/** What each material counts at, with a place to type your own price. The ones without a price come first. */
-let allPrices = false;
+/** What each material counts at, with a place to type your own price. All of them, always: a hidden one looks like it was forgotten. */
+let onlyMissing = false, material = "";
 function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
   const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", bid: "", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
   // One color of a kind with a price is enough to work with: the others of that kind aren't missing
   const names = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))], cost = (item: string) => paidFor(stock.get(item), usual(item, s), tickets(item, s)).price, fixed = new Set(names.filter((m) => !optionsOf(m))), spare = new Set<string>();
   for (const m of names) { const any = optionsOf(m); if (any && any.some((o) => cost(o) !== null)) for (const o of any) if (!fixed.has(o)) spare.add(o); }
   const all = [...new Set(names.flatMap((m) => optionsOf(m) ?? [m]))].sort().map((item) => ({ item, own: usual(item, s), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item, s), tickets(item, s)) }));
-  const none = all.filter((m) => m.price === null && !spare.has(m.item)), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => !none.includes(m)) : [])];
-  const b = small(allPrices ? "Only what's missing" : `Show all ${all.length}`, () => { allPrices = !allPrices; render(); }, "all-prices");
-  return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "How you get it", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
+  const none = all.filter((m) => m.price === null && !spare.has(m.item)), some = none.length > 0 && none.length < all.length, less = onlyMissing && some, typed = material.trim().toLowerCase();
+  // What goes into the shoppe's goods for the dock comes first, and in each group what still needs a price
+  const docks = new Set(recipes.filter((r) => !r.toOrder).flatMap((r) => r.materials.flatMap(([m]) => optionsOf(m) ?? [m]))), group = (m: { item: string }) => (docks.has(m.item) ? "For what's sold on the dock" : "For what's made to order");
+  const shown = (less ? none : all).filter((m) => m.item.toLowerCase().includes(typed)).sort((a, b) => Number(docks.has(b.item)) - Number(docks.has(a.item)) || Number(none.includes(b)) - Number(none.includes(a)));
+  const b = small(less ? `Show all ${all.length}` : "Only what's missing", () => { onlyMissing = !less; render(); }, "all-prices"), find = text(material, "Find a material", 40);
+  find.placeholder = "Find a material"; find.dataset.k = "find-material";
+  find.addEventListener("input", () => { material = find.value; render(); });
+  const card = cardWith("What you pay for materials", some ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), ...(all.length > 12 || material ? [row(find, ...(shown.length ? [] : [quiet("Nothing here is called that.")]))] : []), table(headRow("Material", "Your own price", "#Counts at", "Because", "How you get it"), byKind(shown, group, 5, (m) => {
     const theirs = stock.get(m.item)?.buy ?? stock.get(m.item)?.use ?? null, i = number(m.own?.price ?? null, `Your own price for ${m.item}`, theirs === null ? "" : String(theirs));
     i.dataset.k = `price:${m.item}`;
     i.addEventListener("change", () => { const v = priceOf(i); if (v === undefined) { say("Use a number for the price, like 12 or 4.5."); i.value = String(m.own?.price ?? ""); return; } void setPrice(s, m.item, v); });
@@ -324,6 +329,8 @@ function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
     how.dataset.k = `way:${m.item}`;
     how.addEventListener("change", () => void setWay(s, m.item, (how.value || null) as Way | null));
     const b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in this shoppe's records yet. " : ""}${from[m.from]}` : "";
-    return el("tr", {}, td(thing(m.item)), td(how), td(m.price === null ? quiet("–") : price(m.price), "num"), td(why || quiet("Not known yet"), "quiet wrap"), td(i, "num"));
+    return el("tr", {}, td(thing(m.item)), td(i), td(m.price === null ? quiet("–") : price(m.price), "num"), td(why || quiet("Not known yet"), "quiet wrap"), td(how));
   })), hint("How you get it and your own price count at this shoppe only. A price you type counts first. Without one, a bid ticket counts at what this shoppe's tickets cost in the last eight weeks of its ledger, and dockside at what the shoppe offers."));
+  card.id = "material-prices";
+  return card;
 }

@@ -126,6 +126,8 @@ export const BUSINESS_SIDE = "ivt_business_side";
 export const BUSINESS_TIPS = "ivt_business_tips";
 /** When each thing was last copied in the game, per shoppe, so he only asks for what's old. */
 export const BUSINESS_COPIED = "ivt_business_copied";
+/** What's written on the game's tabs and buttons, by how each one looks: it's read once, and known at once after that. */
+export const BUSINESS_LABELS = "ivt_business_labels";
 /** What Barney's pop-up over the game says right now, for its window (tip.html). */
 export const BUSINESS_TIP = "ivt_business_tip";
 /** In localStorage while the pirate being followed is in a puzzle: the main window knows it from the game's log. */

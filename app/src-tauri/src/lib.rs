@@ -935,8 +935,8 @@ struct Copied {
 }
 
 /// The table or the records the player just copied in the game, while "Watch the game" is on in the business window.
-/// Windows says which program made a copy. Only the game's own copies are opened, and only while the game is the window
-/// in front: anything copied anywhere else, like a password, is never looked at. `after` is the last copy that was seen;
+/// Windows says which program made a copy. Only the game's own copies are opened, and only while the game or
+/// Barnacle is in front: anything copied anywhere else, like a password, is never looked at. `after` is the last copy that was seen;
 /// without it, nothing is read and the answer only says which one is newest.
 #[tauri::command(async)]
 fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied, String> {
@@ -1250,9 +1250,11 @@ mod win {
             if owner == 0 || !client_windows().iter().any(|(w, _)| program_of(*w) == owner) {
                 return Ok((mark, None));
             }
-            // Another window is in front: it's looked at when the player is back in that game
+            // Another program is in front: it's looked at when the player is back in that game. Barnacle's own window
+            // counts too, because that's where you look right after copying.
             let front = GetForegroundWindow();
-            if program_of(front) != owner || !title_of(front).is_some_and(|t| t.starts_with(PREFIX)) {
+            let game = program_of(front) == owner && title_of(front).is_some_and(|t| t.starts_with(PREFIX));
+            if !game && program_of(front) != std::process::id() {
                 return Ok((after, None));
             }
             OpenClipboard(HWND::default()).map_err(|e| e.to_string())?;

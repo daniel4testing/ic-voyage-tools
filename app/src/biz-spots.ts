@@ -80,8 +80,8 @@ export interface Spots {
   inventory: Box | null; prices: Box | null; products: Box | null;
   /** All the tabs together. */ tabs: Box | null;
   buttons: Box[]; /** The button that opens them. */ records: Box | null; /** Their list, when it's open. */ list: Box | null; panel: Box | null; width: number; height: number; }
-/** `names`: reads what's written in each box, and remembers it while the box looks the same. `before`: what was seen last. */
-export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]>, before: Spots | null = null): Promise<Spots> {
+/** `names`: reads what's written in each box, and remembers it while the box looks the same. `before`: what was seen last. `o.buttons`: whether the buttons matter now. */
+export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]>, before: Spots | null = null, o = { buttons: true }): Promise<Spots> {
   const panel = findPanel(p), tabs = findTabs(p), buttons = panel ? findButtons(p, panel) : [];
   const out: Spots = { page: tabs.length || pageOpen(p) ? "other" : null, inventory: null, prices: null, products: null, tabs: null, buttons, records: null, list: null, panel: panel?.box ?? null, width: p.width, height: p.height };
   if (!panel) return out;
@@ -97,7 +97,7 @@ export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]
     if (out.list) out.page = "records";
   }
   // On the pages without a pointer nothing more is read, so reading those stays quick
-  if (buttons.length && out.page !== "other" && out.page !== "records") {
+  if (o.buttons && buttons.length && !out.page) {
     const read = await names(buttons.map((b) => ({ x0: b.x0 + 2, x1: b.x1 - 1, y0: b.y0, y1: b.y1 }))), i = read.findIndex((t) => /build|rec.rd/i.test(t));
     if (i >= 0) out.records = buttons[i];
   }

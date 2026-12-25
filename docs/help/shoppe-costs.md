@@ -47,7 +47,7 @@ What you pick counts at this shoppe only, and in [Recipes](shoppe-recipes.md) fo
 
 ## Your own prices
 
-**What you pay for materials** lists every material this shoppe can use, what it counts at and why. Type a number under **Your own price** for anything the shoppe doesn't buy, or that you get for another price somewhere else. Your own price counts before the shoppe's, at this shoppe only. Empty it to go back to the shoppe's prices.
+**What you pay for materials** lists every material this shoppe can use, what it counts at and why. The **Prices of materials** button at the top of Costs takes you there. What goes into the goods you sell on the dock comes first. **Find a material** looks one up, and **Only what's missing** hides the ones that have a price. Type a number under **Your own price** for anything the shoppe doesn't buy, or that you get for another price somewhere else. Your own price counts before the shoppe's, at this shoppe only. Empty it to go back to the shoppe's prices.
 
 What you really earned with it is in [the ledger](shoppe-ledger.md).
 

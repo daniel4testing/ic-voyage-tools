@@ -16,7 +16,9 @@ function draw() {
   const ring = $("ring"), box = $("barney");
   ring.hidden = !t.mark;
   if (t.mark) { const [x, y, w, h] = t.mark; Object.assign(ring.style, { left: px(x), top: px(y), width: px(w), height: px(h) }); }
-  box.className = `tip-${t.side}`;
+  const news = box.textContent !== t.text;
+  if (news) { box.className = ""; void box.offsetWidth; } // the hop starts again
+  box.className = `tip-${t.side} new`;
   Object.assign(box.style, { left: px(t.from), width: px(t.wide) });
   box.replaceChildren(face(t.text === DONE ? "cheer" : "calm"), el("p", { className: "tip-says", textContent: t.text }));
 }

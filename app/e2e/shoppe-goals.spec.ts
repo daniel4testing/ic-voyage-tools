@@ -186,7 +186,6 @@ test("shoppes by island and by type", async ({ page }) => {
 test("bid tickets count in the costs: written down, picked, or at a price you type", async ({ page }) => {
   const errors = await world(page);
   await openShoppe(page, "Stubborn", "Costs");
-  await page.getByRole("button", { name: /^Show all/ }).last().click();
   const iron = page.locator("tr", { has: page.getByLabel("How you get Iron") });
   await expect(iron).toContainText("What this shoppe buys it for");
   await button(page, "Write down a bid ticket").click();
@@ -227,7 +226,7 @@ test("your own price and how you get it are each shoppe's own", async ({ page })
   });
   await page.reload();
   const iron = page.locator("tr", { has: page.getByLabel("How you get Iron") }), own = page.getByLabel("Your own price for Iron");
-  const go = async (name: string) => { await page.click(".bz-nav [data-page=shoppes]"); await openShoppe(page, name, "Costs"); if (!(await own.count())) await page.getByRole("button", { name: /^Show all/ }).last().click(); };
+  const go = async (name: string) => { await page.click(".bz-nav [data-page=shoppes]"); await openShoppe(page, name, "Costs"); };
   await go("Second Forge");
   await expect(own).toHaveValue("11");
   await own.fill("4"); await own.press("Enter");

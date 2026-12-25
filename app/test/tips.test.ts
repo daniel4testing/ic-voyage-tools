@@ -1,6 +1,6 @@
 // Barney's pop-ups over the game (2.0): where he finds the tabs and the buttons, what he asks for next, and where he stands.
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Pixels } from "../src/biz-see";
+import { findPanel, type Pixels } from "../src/biz-see";
 import { findRecords, findTabs, pageOpen, spots } from "../src/biz-spots";
 import { DONE, due, nextTip, placeTip, wasCopied, type TipStep } from "../src/biz-tips";
 
@@ -30,7 +30,8 @@ describe("what he finds", () => {
     expect(findTabs(game(0, 4))).toEqual([]);
     expect([pageOpen(game(2, 0)), pageOpen(game(0, 4))]).toEqual([true, false]);
     const s = await see(["Inventory", "Buy/Sell Commodities", "Market Bidding"]);
-    expect([s.page, s.inventory?.x0, s.prices, s.buttons.length, s.records?.y0]).toEqual(["inventory", 12, null, 4, 656]);
+    expect([s.page, s.inventory?.x0, s.prices, s.buttons.length, s.records]).toEqual(["inventory", 12, null, 4, null]); // the buttons are read only when they matter
+    expect((await see([])).records?.y0).toBe(656);
     const q = await see(["Commodities", "Products", "Tax Rates"]);
     expect([q.page, q.prices?.x0, q.products?.x0, q.inventory]).toEqual(["prices", 12, 112, null]);
     expect((await see(["At This Shoppe", "For This Shoppe"])).page).toBe("other");
@@ -57,7 +58,7 @@ describe("what he asks for", () => {
     expect(nextTip(["products", "records"], prices)!.mark).toEqual(prices.products);
     expect(nextTip(["records"], prices)).toMatchObject({ mark: null, side: "under" });
     expect(nextTip(ALL, other)).toBeNull(); // the orders, staff and wages are read without him
-    expect(nextTip(ALL, scene)).toMatchObject({ mark: null, text: expect.stringContaining("Next, your inventory") });
+    expect(nextTip(ALL, scene)).toMatchObject({ mark: null, side: "scene", text: expect.stringContaining("Manage the Shoppe") });
     expect(nextTip(["records"], scene)).toMatchObject({ mark: scene.records, side: "left", text: expect.stringContaining("Click here") });
     expect(nextTip([], scene)).toBeNull();
     expect(nextTip([], scene, { finished: true })!.text).toBe(DONE);
@@ -76,8 +77,14 @@ test("the Building Records are told by their frame and their striped lines", asy
   expect(t.text).toBe("Select a bit of the list, press Ctrl+A, then Ctrl+C.");
   expect(nextTip(["records"], s, { older: true })!.text).toMatch(/^Click Download older entries until.*Ctrl\+A, then Ctrl\+C\.$/);
   expect(at.x + at.w).toBeLessThan(920);
+  expect(nextTip([], s)).toBeNull();
+  expect(nextTip([], s, { again: true })).toEqual(t); // opened again another time
+  expect(nextTip([], s, { got: true })!.text).toMatch(/^Got them!/);
+  expect(nextTip(["prices"], s, { got: true })!.text).toMatch(/^Got them! Next, your prices/);
   expect(nextTip(ALL, s)).toEqual(t); // the page that's open comes first
   expect(nextTip(["prices"], s)!.text).toContain("Next, your prices");
+  // Every line selected, in whatever colour: the shoppe is still known by its panel
+  for (const c of [0x022158, 0x2c5f7a, 0x3399ff]) { box(24, 100, 880, 500, c); box(24, 600, 880, 29, 0xb5b686); expect(findPanel(p)?.box.x0, c.toString(16)).toBe(947); }
   expect(findRecords(game(3, 4))).toBeNull();
 });
 
@@ -91,7 +98,10 @@ test("he stays inside the game's window, beside what he points at", async () => 
   const at = placeTip(nextTip(ALL, s)!, s, 1)!;
   expect([at.x + at.mark![0] + 4, at.y + at.mark![1] + 3]).toEqual([s.inventory!.x0, s.inventory!.y0]);
   expect(at.x + at.from).toBeGreaterThan(s.tabs!.x1); // he never covers a tab
+  // With no page open he's beside the panel, over the shoppe
+  const scene = placeTip(nextTip(ALL, await see([]))!, s, 1)!;
+  expect([scene.side, scene.x + scene.w < 945, scene.y]).toEqual(["scene", true, 356]);
   // A small game window: no room under the buttons, so he stands left of the panel
-  const small = placeTip(nextTip(ALL, await see([]))!, { width: W, height: 720 }, 1)!;
+  const small = placeTip(nextTip(["prices"], s)!, { width: W, height: 720 }, 1)!;
   expect(small.x + small.w).toBeLessThan(945); expect(small.y + small.h).toBeLessThanOrEqual(720);
 });

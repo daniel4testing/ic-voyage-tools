@@ -22,21 +22,28 @@ export function due(s: Pick<Shoppe, "id" | "productsAt" | "recordsAt">, now = Da
 }
 
 /** Everything in pixels of the game's window. */
-export interface Tip { text: string; /** What he points at. */ mark: Box | null; /** Where he stands. */ side: "right" | "left" | "under" | "in"; at: Box }
+export interface Tip { text: string; /** What he points at. */ mark: Box | null; /** Where he stands. */ side: "right" | "left" | "under" | "in" | "scene"; at: Box }
 const GO: Record<TipStep, string> = {
-  inventory: "Next, your inventory. Open its page and I'll show you the tab.",
-  prices: "Next, your prices. Open Manage prices and I'll show you the tab.",
-  products: "Next, your products. Open Manage prices and I'll show you the tab.",
-  records: "Last one: click Building Records, up here.",
+  inventory: "Click Manage the Shoppe and open your inventory. I'll show you what to copy there.",
+  prices: "Next, your prices. Open Manage prices, and I'll show you the tab.",
+  products: "Next, your products. Open Manage prices, and I'll show you the tab.",
+  records: "Last one: click Building Records, on the right.",
 };
 export const DONE = "That's everything. Thank you, Cap!";
 
-/** What Barney shows. `finished`: the last thing was copied a moment ago. `older`: the records were never copied, or long ago, so the first page of them isn't enough. */
-export function nextTip(due: TipStep[], s: Spots, { finished = false, older = false } = {}): Tip | null {
+/** What Barney shows. `finished`: the last thing was copied a moment ago. `older`: the records were never copied, or long ago, so the first page of them isn't enough. `again`: the records were just opened, so he helps even if they aren't due. `got`: something came in a moment ago. */
+export function nextTip(due: TipStep[], s: Spots, { finished = false, older = false, again = false, got = false } = {}): Tip | null {
   if (!s.panel) return null;
+  const panel = s.panel;
   const last = s.buttons[s.buttons.length - 1], free = last ? { x0: s.panel.x0, x1: s.panel.x1, y0: last.y1, y1: s.height } : null;
-  const say = (text: string): Tip | null => (free ? { text, mark: null, side: "under", at: free } : null);
+  // With no page open he stands over the shoppe, beside the panel, where he's easy to see
+  const say = (text: string): Tip | null => (!s.page ? { text, mark: null, side: "scene", at: panel } : free ? { text, mark: null, side: "under", at: free } : null);
   const point = (text: string, tab: Box): Tip => ({ text, mark: tab, side: "right", at: s.tabs ?? tab });
+  if (s.page === "records" && s.list) {
+    const say = (text: string): Tip => ({ text, mark: null, side: "in", at: s.list! });
+    if (got && !due.includes("records")) return say(due.length ? `Got them! ${GO[due[0]]}` : `Got them! ${DONE}`);
+    if (due.includes("records") || again) return say(`${older ? "Click Download older entries until there are no more. Then select" : "Select"} a bit of the list, press Ctrl+A, then Ctrl+C.`);
+  }
   if (!due.length) return finished ? say(DONE) : null;
   if (s.page === "inventory" && s.inventory && due.includes("inventory")) return point("Double-click “Inventory” to copy it.", s.inventory);
   if (s.page === "prices") {
@@ -44,7 +51,6 @@ export function nextTip(due: TipStep[], s: Spots, { finished = false, older = fa
     if (s.products && due.includes("products")) return point("Double-click “Products” to copy those.", s.products);
   }
   const next = due[0];
-  if (s.page === "records" && s.list && due.includes("records")) return { text: `${older ? "Click Download older entries until there are no more. Then select" : "Select"} a bit of the list, press Ctrl+A, then Ctrl+C.`, mark: null, side: "in", at: s.list };
   // Orders, staff and wages are read without him
   if (s.page === "other") return null;
   if (next === "records" && !s.page && s.records) return { text: "Click here, and I'll show you how to copy them.", mark: s.records, side: "left", at: s.records };
@@ -60,6 +66,10 @@ export function placeTip(t: Tip, game: { width: number; height: number }, scale:
     // No room under the buttons: just left of them, over the shoppe
     if (h < px(70)) return t.at.x0 < px(260) ? null : { x: t.at.x0 - px(256), y: Math.max(0, t.at.y0 - px(100)), w: px(248), h: px(100), text: t.text, mark: null, side: t.side, from: 0, wide: px(248) };
     return { x: t.at.x0, y, w, h, text: t.text, mark: null, side: t.side, from: 0, wide: w };
+  }
+  if (t.side === "scene") {
+    const w = px(370), x = t.at.x0 - px(24) - w;
+    return x < 0 ? null : { x, y: t.at.y0, w, h: px(130), text: t.text, mark: null, side: t.side, from: 0, wide: w };
   }
   // In the list's own first line, where the game leaves room on the right
   if (t.side === "in") {

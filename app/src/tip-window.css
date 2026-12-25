@@ -4,14 +4,21 @@ body.tip-window::before, body.tip-window::after { content: none !important; }
 #ring { position: absolute; box-sizing: border-box; border: 3px solid #ffd84a; border-radius: 7px; box-shadow: 0 0 0 1px #2a2208, inset 0 0 0 1px #2a2208; animation: tip-ring 1.6s ease-in-out infinite; }
 #barney { position: absolute; box-sizing: border-box; top: 0; height: 100%; display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 14px; }
 #barney .bz-face { width: 56px; height: 44px; order: 2; }
-.tip-says { position: relative; flex: 1; margin: 0; padding: 7px 10px; background: #fff6d6; color: #2a2208; border: 2px solid #2a2208; border-radius: 10px; font: 600 14px/1.25 "Segoe UI", system-ui, sans-serif; }
+.tip-says { position: relative; flex: 1; margin: 0; padding: 7px 10px; background: #ffdf4d; color: #2a2208; border: 2px solid #2a2208; border-radius: 10px; box-shadow: 0 0 0 2px #fffbe6, 0 3px 10px rgba(0, 0, 0, .55); font: 600 14px/1.25 "Segoe UI", system-ui, sans-serif; }
 /* The little tail, toward what he points at */
 :is(.tip-right, .tip-in) .tip-says::before, :is(.tip-right, .tip-in) .tip-says::after, .tip-left .tip-says::before, .tip-left .tip-says::after { content: ""; position: absolute; top: 50%; border: 9px solid transparent; transform: translateY(-50%); }
 :is(.tip-right, .tip-in) .tip-says::before { right: 100%; border-left: 0; border-right: 12px solid #2a2208; }
-:is(.tip-right, .tip-in) .tip-says::after { right: 100%; border-width: 6px; border-left: 0; border-right: 9px solid #fff6d6; }
+:is(.tip-right, .tip-in) .tip-says::after { right: 100%; border-width: 6px; border-left: 0; border-right: 9px solid #ffdf4d; }
 #barney.tip-left { padding: 3px 14px 3px 6px; } #barney.tip-left .bz-face { order: 0; }
 .tip-left .tip-says::before { left: 100%; border-right: 0; border-left: 12px solid #2a2208; }
-.tip-left .tip-says::after { left: 100%; border-width: 6px; border-right: 0; border-left: 9px solid #fff6d6; }
+.tip-left .tip-says::after { left: 100%; border-width: 6px; border-right: 0; border-left: 9px solid #ffdf4d; }
 #barney.tip-under { padding: 3px 8px; }
-@keyframes tip-ring { 50% { transform: scale(1.05); border-color: #fff1a8; } }
-body.barney-still #ring, body.barney-still .bz-face * { animation: none !important; }
+/* Over the shoppe, with no page open: larger, because nothing else says where to look */
+#barney.tip-scene { padding: 6px 10px; gap: 8px; } #barney.tip-scene .bz-face { width: 104px; height: 82px; }
+.tip-scene .tip-says { padding: 11px 14px; border-width: 3px; font-size: 17px; }
+/* He hops when he has something new to say, and gives a little nudge now and then */
+#barney.new { animation: tip-hop .7s ease-out 1, tip-nudge 9s ease-in-out 3s infinite; }
+@keyframes tip-hop { 0% { transform: translateY(14px); opacity: 0; } 45% { transform: translateY(-5px); opacity: 1; } 70% { transform: translateY(2px); } }
+@keyframes tip-nudge { 0%, 92%, 100% { transform: none; } 94%, 98% { transform: translateX(-4px); } 96% { transform: translateX(4px); } }
+@keyframes tip-ring { 50% { transform: scale(1.05); border-color: #fff6c4; } }
+body.barney-still #ring, body.barney-still #barney, body.barney-still .bz-face * { animation: none !important; }

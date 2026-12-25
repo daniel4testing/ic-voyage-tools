@@ -4,7 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { PanelRead } from "./biz-parse";
 
-const EVERY_MS = 1000, WAIT_MS = 15_000;
+const EVERY_MS = 300, WAIT_MS = 8000, /** A picture from just before the copy says where you are too: nobody changes shoppes that quickly. */ FRESH_MS = 3000, /** Without a newer one, the last shoppe you were in counts for this long. */ LAST_MS = 10 * 60_000;
 
 /** The last time a picture showed which shoppe you're in, and when that picture was asked for. */
 export interface Place { at: number; panel: PanelRead | null }
@@ -18,7 +18,7 @@ export function copies(o: { /** Whether it's something Barnacle can use. */ know
     if (got.text && o.known(got.text) && !(got.text === by.text && Date.now() - by.at < 120_000)) waiting = { text: got.text, at: Date.now() };
     if (!waiting) return;
     const { at, panel } = o.place(), { text } = waiting;
-    if (panel && at >= waiting.at) { waiting = null; o.take(text, panel); }
+    if (panel && at >= waiting.at - (Date.now() - waiting.at > WAIT_MS ? LAST_MS : FRESH_MS)) { waiting = null; o.take(text, panel); }
     else if (Date.now() - waiting.at > WAIT_MS) { waiting = null; o.lost(); }
   }
   const loop = async (mine: number) => {
