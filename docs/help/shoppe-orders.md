@@ -14,6 +14,7 @@ Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes
 - **Checked:** the orders' escrow is added up and compared with the game's own total. Barnacle tells you when they don't match, so you can look for a line it read wrong.
 - **You stay in control:** it's off every time you open the window. It only looks while the game is the window in front and you're using the computer, stops after 15 minutes without a shoppe page, and pauses while you're in a puzzle.
 - **It only reads.** It never clicks, scrolls or types anything in your shoppe.
+- **Barney points the way:** he pops up over the game and shows what to copy next ([Barney in the game](#barney-in-the-game)).
 
 While it watches, the window gets small and sits **beside the game**, on the right when there's room. If the game fills the whole screen, it goes in the game's lower left corner, and you can drag it away. It minimizes and comes back with the game, and with Barnacle's main window. **Full window** makes it big again and goes on watching. **Stop watching** makes it big too.
 
@@ -36,6 +37,23 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 **✓** is done, **…** means there's more to do on that page, and **○** wasn't opened yet. What you copy goes to the shoppe you're in. If something doesn't come in, click **Paste** beside its name. If it went to the wrong one, click **Undo**. The rent day comes from the panel on the right of the game.
 
 Come back the same way whenever you want it all up to date. Under each page, the small window then says what's different, like **Updated just now: 2 new orders**, or that there's nothing new. Everything can also be typed by hand on the shoppe's own tabs.
+
+## Barney in the game
+
+While Barnacle watches and you're in a shoppe on your list, Barney shows up over the game's window and points at the next thing to copy, with a yellow ring around it. He asks for one thing at a time:
+
+1. **Inventory:** double-click its tab.
+2. **Prices:** double-click **Commodities** on Manage prices.
+3. **Products:** double-click that tab, on the same page.
+4. **Building Records:** click the button on the right, under Arrange furniture. Then select the lines and press **Ctrl+C**.
+
+When something came in, he goes on to the next. When he has it all, he leaves. He asks again for the inventory, the prices and the records after a day, and for the products after a week.
+
+- **He's never in the way:** he's a small window of Barnacle's own, and your clicks go straight through him to the game. He doesn't click or change anything there.
+- **He comes and goes with the game:** he's gone when you use another program, start a puzzle or stop watching.
+- **To switch him off,** untick **Barney shows me what to copy, in the game** in the small window.
+
+If you play in full screen, Windows may not show him over the game.
 
 ## Is this shoppe yours?
 
