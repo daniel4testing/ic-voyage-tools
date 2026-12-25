@@ -256,6 +256,15 @@ export class RunBook {
     this.flush();
   }
 
+  /** Counts corrected by hand after the run was over. */
+  krakenFixed(run: KrakenRun, own: string[]) {
+    const kept = this.notes.runs.kraken;
+    if (!kept || kept.kind !== "kraken" || kept.endedAt !== run.over?.at) return;
+    kept.loot = Object.fromEntries(tallyRun(run, own, kept.endedAt).rows.map((r) => [r.pirate, { ...r.counts }]));
+    kept.bombs = runSummary(run, own, kept.endedAt).bombs;
+    this.flush();
+  }
+
   /** Haunted Seas and Cursed Isles aren't kept yet, and battles on a hunt aren't a pillage. */
   private wanted(kind: RunKind): boolean {
     const n = this.notes;
