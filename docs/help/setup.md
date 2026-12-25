@@ -31,6 +31,12 @@ On first run, the **Warnings** tab shows a short list. Each step ticks itself of
 
 ![Getting started](img/getting-started.png)
 
+## New in 2.0
+
+If you had Barnacle before 2.0, the **Warnings** tab shows once what's new: [Barnacle for Business](shoppes.md), [the full history](history.md) and [your pirate page](pirate-page.md). **Got it** closes it for good.
+
+Each of their windows has its own short start the first time you open it. The line at the bottom has the help pages, and Barnacle for Business can show its **Getting started** list again from there.
+
 ## Dock it beside the game
 
 **Settings › Dock** keeps the app against the left or right edge of the game window and moves it along with the game. You can resize its width; the height follows the game.

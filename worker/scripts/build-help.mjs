@@ -9,7 +9,9 @@
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
+//   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
+import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { Marked } from "marked";
@@ -42,7 +44,19 @@ export const DESCRIPTIONS = {
   "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
   quartermaster: "QuarterMaster (QM) for Puzzle Pirates no longer works. See which of its jobs Barnacle, a free Windows app, does today: planking, pay, damage and crew.",
-  roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, Evade mode, expeditions and shared live pillages.",
+  shoppes: "Keep your Puzzle Pirates shoppes and stalls in order: rent, orders, staff, restocking, production costs and recipes, in Barnacle for Business.",
+  "shoppe-orders": "Keep track of a Puzzle Pirates shoppe's orders in Barnacle: it reads the Manage Orders and Staff pages while you look at them.",
+  "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
+  "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
+  "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
+  "shoppe-goals": "Set goals for your Puzzle Pirates shoppes, like stocking up for a blockade or saving for an upgrade, and see how far you are.",
+  "shoppe-recipes": "Production trees for Puzzle Pirates recipes: rum, dyes, paints, cloth, cannon balls and more, down to the raw materials.",
+  "shoppe-staff": "Labor in Puzzle Pirates shoppes: staff, badges, basic, skilled and expert, hours a day, and when each pirate has to renew.",
+  "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
+  "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
+  history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
+  "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
+  roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, shoppe keeping, full history, Evade mode and expeditions.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
   contact: "Report a bug, share an idea or ask a question about Barnacle, the free Puzzle Pirates app.",
@@ -237,6 +251,19 @@ export function buildSite() {
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
   // 1.6.0: the front page and its pictures
   for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
+  // 2.0: the pictures a pirate page can have (the server and the app's preview use these same files): Barney's approved
+  // drawings and the app's own icons as they are, and the six ships
+  const svg = (s) => (s.includes("xmlns=") ? s : s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+  const barneys = { calm: readFileSync(join(DOCS, "barney", "barney-master.svg"), "utf8"), cheer: FACES.BARNEY_CHEER, coin: FACES.BARNEY_COIN, cannon: FACES.BARNEY_WAR_CANNON, sleepy: FACES.BARNEY_SLEEPY, sad: FACES.BARNEY_SAD, grumpy: FACES.BARNEY_COFFEE_GRUMPY, hungry: FACES.BARNEY_COFFEE_HUNGRY };
+  for (const [id, face] of Object.entries(barneys)) files[`img/pirate/${id}.svg`] = svg(face);
+  const icons = readFileSync(resolve(DOCS, "../app/src/icons.css"), "utf8");
+  for (const [id, icon] of Object.entries({ skull: "skull", pirate: "pirate", anchorlight: "anchorlight", compass: "compass", chest: "chest", coins: "coin", kraken: "kraken", keg: "keg", flag: "flag", bottle: "bottle" }))
+    files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
+  for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
+  // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
+  for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
+  // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
+  for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)

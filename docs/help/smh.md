@@ -56,6 +56,20 @@ Leaving the ship only **pauses** the hunt: the clock stops, no segments end and 
 
 When a hunt ends, a card at the top says why and what was saved. **Undo** (for 10 minutes) puts the hunt back and takes it out of History, in case it ended when it shouldn't have. **End this hunt** ends it yourself.
 
+## Booty before you port
+
+The chat log never says how many boxes are in the booty. After the first segment, **Booty before you port** on the Atlantis tab takes the sunken boxes, ancient lockers, antediluvian chests and the PoE. Type them, or let Barnacle read them:
+
+1. When you aren't in a puzzle, open the booty in the game so the **Inventory** table and the **Coffers** beside it show.
+2. Press **Windows + Shift + S** and select them.
+3. In Barnacle, click **Paste a screenshot** (or press Ctrl + V), check the numbers, then click **Save to this hunt**.
+
+The picture is read on your PC and isn't kept. A number Barnacle isn't sure of stays blank for you to type.
+
+## Hunts in the full history
+
+**Your past Atlantis runs** and **Your past kraken runs**, at the bottom of their tabs, open the full history, with the segments, chests, booty and your PoE for each run. See [the full history](history.md). Haunted Seas and Cursed Isles aren't included yet.
+
 ## Kraken hunt
 
 The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboats go out. When SMH mode starts on a voyage to a lair, it opens on this tab.

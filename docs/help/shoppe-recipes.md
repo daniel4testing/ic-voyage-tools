@@ -1,0 +1,25 @@
+# Recipes and the production tree
+
+Pick something to make, and how many. **Recipes** draws everything that goes into it, down to the raw materials.
+
+![The production tree of a paint](img/shoppe-recipes.png)
+
+## The production tree
+
+Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places: say how many came from each. **Use this every time** remembers it for every recipe.
+
+What you plundered counts as free. If one of your shoppes sells it, Barnacle shows for how much, so you know what you're using up.
+
+**Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
+
+## Sending it to your shoppes
+
+**Send reminders** puts each order on the list of the shoppe that makes it, with what to restock first. Barnacle only reminds you: you place the orders in the game. When it reads the orders again and finds the new ones, the reminder goes away by itself.
+
+**What to do** lists the whole job in order: what to get and what to order, at which shoppe. Both need the shoppes that make it to be on your list.
+
+## Which recipes it knows
+
+It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+
+Back to [shoppes and stalls](shoppes.md).

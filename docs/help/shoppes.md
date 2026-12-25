@@ -1,0 +1,64 @@
+# Shoppes and stalls (Barnacle for Business)
+
+From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
+
+Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
+
+![Your shoppes in Barnacle for Business](img/shoppes.png)
+
+## Your first time
+
+The window starts with a **Getting started** list. Each step ticks itself off, and the **?** next to it explains it. In about this order:
+
+1. **Add your shoppes**, all at once from your public pirate page.
+2. **[Set one up](shoppe-orders.md#setting-up-a-shoppe)**: go to it in the game, and Barnacle ticks off its orders, wages, staff, prices and inventory. Do the same for the others when you're there.
+3. **See what you earn**: paste the Building Records (optional).
+4. **Set a goal** (optional).
+5. **Run it together** with your managers (optional).
+6. **Get it on your phone** (optional).
+
+You don't have to do them all. The list goes away when the first two are done or when you click **Hide this**, and **Getting started** at the bottom of the window brings it back.
+
+## Every page explained
+
+- [Orders, and watching the game](shoppe-orders.md)
+- [Stock, prices and rent](shoppe-stock.md)
+- [What things cost you to make](shoppe-costs.md)
+- [Goals](shoppe-goals.md)
+- [The ledger: what your shoppes earn](shoppe-ledger.md)
+- [Recipes and the production tree](shoppe-recipes.md)
+- [Staff, badges and labor](shoppe-staff.md)
+- [Sharing a shoppe with its managers](shoppe-sharing.md)
+- [Notifications on your phone](shoppe-phone.md)
+- [Showing a shoppe on your pirate page](pirate-page.md#your-shoppes-on-it)
+
+## Adding a shoppe
+
+There are three ways, and you can mix them:
+
+- **All at once:** click **Add my shoppes**. Barnacle looks at your public page on the game's website, lists the shoppes and stalls you own or manage there, and adds the ones you leave ticked. The page doesn't say how big each one is, so check the sizes.
+- **By hand:** click **Add shoppe** and fill in what you know. Only the name and the type are needed.
+- **By watching the game:** click **Watch the game**, go to your shoppe and open **Manage Orders** or **Staff**. Barnacle reads the name, type, owner, managers and rent day by itself, and asks if the shoppe is yours.
+
+It works for shoppes you own and for shoppes you manage. With more than a few, pick an island or a type at the top of **All shoppes** to see only those.
+
+Everything Barnacle fills in by itself can also be typed: look for **Edit**, or a button to add something, on each tab.
+
+## Inside a shoppe
+
+Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffers and the orders, as Barnacle last read them. The other tabs are **Orders**, **Staff**, **Restock**, **Costs**, **Goals**, **Ledger** and **Sharing**.
+
+**Needs you** lists what to do next, the most urgent first: rent, orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
+
+**Notes** are only for you.
+
+**About** has what the shoppe is: its type, size, island, owner, managers, rent, coffers and wages. Click **Edit** to change them. **Delete this shoppe** is under them, and **Delete** is on each card in **All shoppes** too. It takes a second click, and you can undo it for a few seconds. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
+
+## More than one ocean
+
+Shoppes on different oceans have nothing to do with each other, so the window shows one ocean at a time. If you have shoppes on more than one, pick the ocean at the top.
+
+## What Barnacle can't do
+
+- See your shoppe while you're somewhere else in the game. It knows what it last read, and shows when that was.
+- Place orders, move stock or change prices. Those stay with you.

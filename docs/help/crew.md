@@ -4,6 +4,8 @@ Who's aboard since you boarded, marked **crew** or **jobber**, when they came ab
 
 ![The Crew tab with skills](img/crew-skills.png)
 
+From 2.0, a line under each name says how often that pirate has **sailed with you** and their greedies then, or **First time with you**. It comes from the runs saved on your PC.
+
 ## Block and Plank
 
 Each pirate has two buttons:

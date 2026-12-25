@@ -1,6 +1,6 @@
 [package]
 name = "ic-voyage-tools"
-version = "1.8.0-beta.4.1"
+version = "2.0.0-beta.4"
 description = "Barnacle: YPP voyage tools"
 license-file = "../../LICENSE.md"
 edition = "2021"
@@ -35,4 +35,5 @@ windows = { version = "0.58", features = [
   "Win32_Graphics_Gdi",
   "Win32_UI_HiDpi",
   "Win32_System_Registry",
+  "Win32_Storage_Xps",
 ] }

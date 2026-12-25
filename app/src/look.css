@@ -2,6 +2,7 @@
    yellow numbers, sage chat strips — over the same layout and features. Loaded after styles.css,
    so it only changes how things look. Icons come from icons.css (scripts/pixel-icons.py). */
 @import "./icons.css";
+@import "./biz-art.css";
 
 :root {
   --harbor: #142f3d;   /* background */
@@ -38,11 +39,11 @@ h1, h2 { color: var(--sun); }
   content: ""; display: inline-block; flex: none; width: 22px; height: 22px; margin-right: 0.4rem; vertical-align: -5px;
   background: var(--icon) center / contain no-repeat; image-rendering: pixelated;
 }
-[data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
+[data-icon="book"] { --icon: var(--icon-book); } [data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
 [data-icon="flag"] { --icon: var(--icon-flag); } [data-icon="pirate"] { --icon: var(--icon-pirate); }
 [data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
 [data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
-[data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
+[data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
 [data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
 [data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
 [data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
@@ -56,9 +57,6 @@ header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
 .mode-switch button { color: var(--sage-2); }
 .mode-switch button.on { background: var(--gold); color: var(--deck-2); }
-.mode-switch .mode-more { opacity: 0.55; font-weight: 400; }
-.mode-switch .mode-more:hover { opacity: 0.85; }
-@media (max-width: 519px) { .mode-switch .mode-more { display: none; } }
 .top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
 .top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
 .tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
@@ -969,3 +967,52 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 #tro-ladders { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px 8px; margin: 0.6rem 0 0; align-items: baseline; }
 #tro-ladders dt { font-family: var(--head); font-size: 0.9rem; }
 #tro-ladders dd { margin: 0; color: var(--salt); font-size: 0.8rem; line-height: 1.45; }
+
+/* Suggestions under a text field (suggest.ts), in both windows */
+.ty { position: relative; display: block; }
+.dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--deck); border: 1px solid var(--yellow); border-radius: 8px; overflow: hidden; margin: 4px 0 0; padding: 0; list-style: none; box-shadow: 0 8px 20px #0008; }
+.dd li { padding: 8px 12px; font-size: .92rem; color: var(--parchment); cursor: pointer; }
+.dd li.on, .dd li:hover { background: #214a5f; }
+.dd mark { background: none; color: var(--yellow); font-weight: 700; }
+
+/* 2.0: Kraken's blood and the route on the Pillage tab, the Atlantis booty, and who sailed with you before */
+.extra-card .xline { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.extra-card .xline[hidden] { display: none; }
+.extra-card .xline:not([hidden]) + .xline { border-top: 1px solid var(--rule); margin-top: .45rem; padding-top: .45rem; }
+.extra-card .xline b, .extra-card .xline .small { display: block; }
+.extra-card .yn { width: 116px; flex: none; align-self: center; margin: 0; }
+.extra-card .xline .small-btn { flex: none; width: auto; }
+.route-form label { display: block; font-size: .85rem; color: var(--salt); margin: .35rem 0; }
+.extra-card .route-form input { width: 100%; }
+.extra-card .route-form .row, .booty-card .row { margin-top: .6rem; }
+.booty-card summary { cursor: pointer; font: 400 1rem var(--head); }
+.booty-card label { display: grid; grid-template-columns: 1fr 118px; align-items: center; gap: 8px; margin: .4rem 0; font-size: .9rem; }
+.booty-card input { width: 100%; text-align: right; }
+.booty-card .paste { margin: .5rem 0; }
+.booty-card .bad input { border-color: var(--yellow); }
+.booty-card .bad small { grid-column: 1 / -1; color: var(--yellow); text-align: right; }
+.sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }
+
+/* ---- 2.0: the Shoppes tab ---- */
+.mode-switch .badge { margin-left: 0.25rem; }
+/* The word, or only the chest when the pirate's name wouldn't fit beside it (biztab.ts) */
+#mode-shoppes::before { display: none; }
+.bar.tight #mode-shoppes { position: relative; padding-left: 0.35rem; padding-right: 0.35rem; }
+.bar.tight #mode-shoppes::before { display: inline-block; margin: 0; }
+.bar.tighter { gap: 0.3rem; padding-left: 0.35rem; padding-right: 0.35rem; }
+.bar.tighter .mode-switch button { font-size: 0.7rem; padding-left: 0.3rem; padding-right: 0.3rem; }
+.bar.tight .mode-word { display: none; }
+.bar.tight #shoppes-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; min-width: 0; padding: 0; margin: 0; font-size: 0; }
+.shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }
+.shoppes-due:empty { display: none; }
+.shoppes-due li { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.shoppes-due li > div:last-child { display: grid; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
+.shoppes-due li:first-child { border-top: 0; }
+.shoppes-due .lost { color: var(--alarm); } .shoppes-due .good, .shoppes-due .won { color: var(--good); } .shoppes-due .kb { color: var(--sun); }
+
+/* 2.0: "New in 2.0" (newtab.ts), in the coffee card's frame */
+.new20 ul { list-style: none; margin: 0; padding: 0; }
+.new20 li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.new20 li > div { min-width: 0; } .new20 li span { display: block; color: var(--salt); font-size: .85rem; } .new20 li > button { width: auto; flex: none; }
+#new20-barney .bz-face { width: 62px; height: 49px; } #new20-barney .talk { gap: 12px; } #new20-barney .bubble { padding: 7px 11px; } #new20-barney .bubble p { font-size: .92rem; }
+.new20 h1 { font-size: 1.25rem; margin: 0; }

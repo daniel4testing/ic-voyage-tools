@@ -1,0 +1,36 @@
+# Stock, prices and rent
+
+![What to restock](img/shoppe-restock.png)
+
+## Pasting prices and stock
+
+The game copies these for you:
+
+1. Open the shoppe's prices page in the game and **double-click its tab**. That copies the whole table.
+2. Go to that shoppe in Barnacle for Business and press **Ctrl+V**.
+
+Barnacle's small window [beside the game](shoppe-orders.md#setting-up-a-shoppe) has a **Paste** button for each, so you can do it all while you're there.
+
+Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
+
+## Changing them by hand
+
+Click **Edit** on the Restock tab to change what's in the hold, the minimums and maximums, the prices and the coffers, or to add something. This only changes Barnacle, so set the same in the game. The next table you paste takes the place of yours.
+
+## What to get
+
+**To get** lists what's down to the minimum you set in the game, and how much to get to reach your maximum. It also lists what you need for the orders you [planned in Recipes](shoppe-recipes.md). Click **Got it** when you have it.
+
+Nothing listed? The minimums come from the prices page in the game. Set them there, then paste it again.
+
+## In the hold
+
+Everything the shoppe has, with its minimum, maximum and prices. At its minimum, a thing isn't sold on the dock any more, but orders can still use it up. At its maximum the shoppe stops buying, but you can still deliver more.
+
+## Rent
+
+The rent is due every week. If you haven't paid it by hand by then, the game takes it from the coffers. If they can't cover it, the shoppe goes dark until it's paid, and orders nobody started are cancelled. After four weeks a shoppe is lost, and after two weeks a stall, with everything in it.
+
+So Barnacle warns you when the coffers it last read don't cover a rent that's due within 3 days. Orders in escrow don't count: that PoE isn't in the coffers yet.
+
+Back to [shoppes and stalls](shoppes.md).

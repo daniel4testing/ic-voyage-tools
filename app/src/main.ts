@@ -27,7 +27,7 @@ import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
-import { COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
+import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { DISCORD_INVITE, help } from "./links";
 import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
 import { setupPractice } from "./practice";
@@ -42,7 +42,14 @@ import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntP
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
-import { clearRuns, putRun, removeRun } from "./run-db";
+import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { setupBusinessTab } from "./biztab";
+import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
+import { setupPages } from "./pagetab";
+import { setupPhone } from "./phonetab";
+import { setupSharing } from "./biz-share-sync";
+import { setupNew } from "./newtab";
+import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
@@ -100,6 +107,9 @@ const settings = {
   set cardsReversed(v: boolean) { localStorage.setItem("ivt_cards_reversed", v ? "1" : "0"); },
   get mode(): "pillage" | "smh" { return localStorage.getItem("ivt_mode") === "smh" ? "smh" : "pillage"; },
   set mode(v: "pillage" | "smh") { localStorage.setItem("ivt_mode", v); },
+  /** The Shoppes side of Barnacle is showing (2.0). */
+  get shoppesView() { return localStorage.getItem("ivt_shoppes_view") === "1"; },
+  set shoppesView(v: boolean) { localStorage.setItem("ivt_shoppes_view", v ? "1" : "0"); },
   get skills(): DutySkill[] { return load<DutySkill[]>("ivt_skill_pick", []).filter((x) => (DUTY_SKILLS as readonly string[]).includes(x)); },
   set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
   get showTabs(): Record<"pillage" | "damage" | "crew", boolean> { return load("ivt_show_tabs", { pillage: true, damage: true, crew: true }); },
@@ -166,8 +176,8 @@ const profileKey = () => clientKey() ?? "default";
 const keyed = (base: string) => `${base}:${profileKey()}`;
 const tracker = new PillageTracker();
 // Barney's coffee notes (coffee.ts): declared early, because the warnings list can be drawn during start-up
-let coffee = coffeeState(load<unknown>("ivt_coffee", null), Date.now());
-save("ivt_coffee", coffee);
+let coffee = coffeeState(load<unknown>(COFFEE_KEY, null), Date.now());
+save(COFFEE_KEY, coffee);
 let coffeeShownKey = "";
 let coffeeReady = false; // set at the end of start-up: renderAlerts can run before everything it reads exists
 let paid: Record<string, number> = {};
@@ -223,7 +233,7 @@ type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: s
 let typingQueue: Promise<unknown> = Promise.resolve();
 // ---------- Terms of use (1.6.0) ----------
 /** Raise this when the terms change: everyone is asked to accept them again. */
-export const TERMS_VERSION = "1";
+export const TERMS_VERSION = "2";
 const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_VERSION;
 
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
@@ -354,6 +364,8 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
+    const before = extras.sailed(m.pirate);
+    if (before && m.pirate.toLowerCase() !== client?.pirate.toLowerCase()) name.append(el("span", { className: "sailed", textContent: before }));
     const isMe = m.pirate.toLowerCase() === client?.pirate.toLowerCase(); // a hand-off's crew list can include you
     const planking = plankTargetFor(m.pirate);
     if (planking?.plank?.state === "failed" || (planking && planking.id === HAND_PLANK && planking.plank?.state === "skipped")) {
@@ -384,6 +396,8 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(a.pirate);
     if (rates) name.append(rates);
+    const before = extras.sailed(a.pirate);
+    if (before) name.append(el("span", { className: "sailed", textContent: before }));
     return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: hm(a.at), title: a.at }));
   }));
   $("crew-gone-wrap").hidden = left.length === 0;
@@ -910,12 +924,15 @@ function labelWith(className: string, ...children: (Node | string)[]): HTMLLabel
 function applyMode() {
   const smh = settings.mode === "smh";
   const show = settings.showTabs;
-  $("mode-pillage").classList.toggle("on", !smh);
-  $("mode-smh").classList.toggle("on", smh);
+  const shoppes = settings.shoppesView; // over either mode: a pillage or hunt goes on being followed under it
+  $("mode-pillage").classList.toggle("on", !smh && !shoppes);
+  $("mode-smh").classList.toggle("on", smh && !shoppes);
+  $("mode-shoppes").classList.toggle("on", shoppes);
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
-  tabBtn("pillage").hidden = smh || !show.pillage;
-  tabBtn("hunt").hidden = tabBtn("kraken").hidden = !smh || !show.pillage;
-  tabBtn("damage").hidden = smh || !show.damage;
+  tabBtn("shoppes").hidden = !shoppes;
+  tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
+  tabBtn("hunt").hidden = tabBtn("kraken").hidden = shoppes || !smh || !show.pillage;
+  tabBtn("damage").hidden = shoppes || smh || !show.damage;
   tabBtn("crew").hidden = !show.crew;
   if (tabBtn(activeTab)?.hidden) showTab("warnings");
   if (smh) void updateEnemyWindow();
@@ -923,12 +940,24 @@ function applyMode() {
 }
 
 function setMode(mode: "pillage" | "smh") {
+  if (settings.shoppesView) {
+    settings.shoppesView = false;
+    applyMode();
+    if (settings.mode === mode) { showTab(mode === "smh" ? (krakenAhead() ? "kraken" : "hunt") : "pillage"); return; }
+  }
   if (settings.mode === mode) return;
   if (mode === "pillage") finishHunt("Switched to Pillage mode");
   settings.mode = mode;
   $("mode-banner").hidden = true;
   applyMode();
   showTab(mode === "smh" ? (krakenAhead() ? "kraken" : "hunt") : "pillage");
+}
+
+function showShoppes() {
+  settings.shoppesView = true;
+  applyMode();
+  showTab("shoppes");
+  void businessTab.refresh();
 }
 
 let offeredFor: string | null = null;
@@ -1270,6 +1299,7 @@ function renderHuntClock() {
 
 function renderHunt() {
   renderHuntClock();
+  extras.renderBooty();
   $("hunt-sync").hidden = !!hunt.clock && !resyncOpen;
   $("hunt-resync").hidden = !hunt.clock || resyncOpen;
   $("hunt-started").hidden = !hunt.clock || resyncOpen;
@@ -1444,15 +1474,30 @@ const runBook = new RunBook({
   me: () => client?.pirate ?? null,
   vessel: () => currentVessel,
   ship: () => (clientState.vessel && clientState.vessel.name === currentVessel ? clientState.vessel.ship : currentVessel ? vesselTypes[currentVessel] : null) ?? null,
-  crew: () => ({ aboard: Object.keys(crew.members), jobbers: [...new Set([...crew.jobbers, ...Object.values(crew.members).filter((m) => m.role === "jobber").map((m) => m.pirate)])] }),
-  put: (run) => void putRun(run).catch((e) => noteError("run details", String(e))),
-  remove: (id) => void removeRun(id).catch((e) => noteError("run details", String(e))),
+  crew: () => { const here = aboardNow(crew); return { aboard: here.map((m) => m.pirate), jobbers: here.filter((m) => m.role === "jobber").map((m) => m.pirate) }; }, // who left during a pillage is in the pillage itself
+  put: (run) => void putRun(run).then(historyChanged).catch((e) => noteError("run details", String(e))),
+  remove: (id) => void removeRun(id).then(historyChanged).catch((e) => noteError("run details", String(e))),
   keep: (notes) => save(keyed("ivt_run_notes"), notes),
 }, loadRunNotes());
 /** Whatever goes wrong with the details, reading the chat log and paying carry on. */
 function details<T>(work: () => T): T | undefined {
   try { return work(); } catch (e) { noteError("run details", String(e)); return undefined; }
 }
+const extras = setupExtras({
+  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()),
+  logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
+  openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
+});
+const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError });
+const pages = setupPages({ who: clientKey, error: noteError, signIn: async () => {
+  const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+  renderStatus();
+  if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
+  return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
+} });
+setupPhone({ error: noteError });
+setupSharing({ error: noteError });
+const newIn20 = setupNew({ shoppes: () => showShoppes(), closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -1465,7 +1510,7 @@ function recordPillage() {
   const sum = summarize(p, paid, rules.battles);
   addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
     plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid,
-    counted: rules.battles });
+    counted: rules.battles, run: runBook.notes.pillageId });
 }
 
 let historyView = false;
@@ -1485,9 +1530,26 @@ function renderHistory() {
     stat(big(st.plunder), "PoE plunder and treasure"),
     stat(st.avgMinutes === null ? "–" : fmtMin(st.avgMinutes), "average length"),
   );
+  // From the saved runs, once there are any this week: your own cut instead of the plunder, and Kraken's blood
+  const saved = extras.summary(), week = saved?.week;
+  if (week?.pillages) $("history-stats").replaceChildren(
+    stat(week.typical === null ? "–" : poe(Math.round(week.typical)), "PoE per pirate, typical battle"),
+    stat(`${Math.round((100 * week.won) / Math.max(1, week.battles))}%`, "battles won"),
+    stat(String(week.kb), week.kbOf ? `Kraken's blood, ${week.kbOf} ${week.kbOf === 1 ? "battle" : "battles"} recorded` : "Kraken's blood, none recorded yet"),
+    stat(String(week.pillages), week.pillages === 1 ? "pillage this week" : "pillages this week"),
+  );
+  // Each entry's saved run. What was deleted in the full history, or was somebody else's, isn't listed here either.
+  const detail = (e: HistoryEntry) => {
+    const kind = e.kind === "hunt" ? "atlantis" : e.kind;
+    return saved?.runs.find((r) => (e.kind === "pillage" && e.run ? r.id === e.run : r.kind === kind && Math.abs(r.endedAt - e.endedAt) < 10 * 60_000));
+  };
+  const listed = historyEntries.filter((e) => !detail(e)?.hidden);
   $("history-best").textContent = st.best ? `Best this week: ${new Date(st.best.endedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${poe(st.best.plunder)} PoE.` : "";
   const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("history-list").replaceChildren(...historyEntries.slice(0, 50).map((e) => e.kind === "pillage"
+  const own = (e: HistoryEntry) => { const d = detail(e); return d && d.own ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small",
+    textContent: `${d.about ? `${d.about}. ` : ""}${e.kind === "pillage" ? `${e.won} of ${e.battles} won` : ""}` })), el("div", { className: "num" }, poe(d.own), el("span", { className: "quiet small", textContent: "your PoE" }))) : null; };
+  $("history-list").replaceChildren(...listed.slice(0, 50).map((e) => e.kind === "pillage" && own(e) ? own(e)!
+    : e.kind === "pillage"
     ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small", textContent: `${e.battles} battles, ${e.won} won${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: topText(e) })))
     : e.kind === "kraken"
@@ -1495,7 +1557,7 @@ function renderHistory() {
         el("div", { className: "num" }, `${e.eggs} ${e.eggs === 1 ? "egg" : "eggs"}`, el("span", { className: "quiet small", textContent: `${e.pods} ${e.pods === 1 ? "pod" : "pods"}, ${e.ink} ink, ${e.other} other` })))
     : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
-  $("history-empty").hidden = historyEntries.length > 0;
+  $("history-empty").hidden = listed.length > 0;
 }
 
 // ---------- While you were away ----------
@@ -1725,7 +1787,8 @@ function renderCoffee() {
   const card = document.getElementById("coffee-card");
   if (!card || !coffeeReady) return;
   const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
-  const show = coffeeDue(coffee, Date.now()) && !busy;
+  newIn20.busy(busy);
+  const show = coffeeDue(coffee, Date.now()) && !busy && $("new20").hidden;
   if (show) {
     const note = coffeeNote(coffee);
     const key = `${coffee.shown}:${note.key}`;
@@ -1739,12 +1802,13 @@ function renderCoffee() {
   card.hidden = !show;
   $<HTMLInputElement>("coffee-notes").checked = !coffee.off;
 }
-function setCoffee(next: typeof coffee) { coffee = next; save("ivt_coffee", coffee); coffeeShownKey = ""; renderCoffee(); }
+function setCoffee(next: typeof coffee) { coffee = next; save(COFFEE_KEY, coffee); coffeeShownKey = ""; renderCoffee(); }
 $("coffee-later").addEventListener("click", () => setCoffee(coffeeLater(coffee, Date.now())));
 $("coffee-buy").addEventListener("click", () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); });
 $("support-btn").addEventListener("click", () => void openUrl(COFFEE_URL));
 $("coffee-notes").addEventListener("change", (e) => setCoffee({ ...coffee, off: !(e.target as HTMLInputElement).checked }));
 setInterval(renderCoffee, 60_000);
+window.addEventListener("storage", (e) => { if (e.key === COFFEE_KEY) { coffee = coffeeState(load<unknown>(COFFEE_KEY, null), Date.now()); coffeeShownKey = ""; renderCoffee(); } }); // answered in another window
 
 /** Closes the warnings that match (the ✕ on a card, Clear all, or by themselves). */
 function closeAlerts(which: (a: Alert) => boolean) {
@@ -1972,6 +2036,7 @@ function renderPillage() {
     summary = `Pillage since ${hm(p.startedAt ?? battles[0].startedAt)}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
   }
   $("pillage-summary").textContent = summary;
+  extras.render();
 
   const card = $("summary-card");
   card.hidden = !p.ended || battles.length === 0;
@@ -2240,7 +2305,7 @@ let autoTabTimer: ReturnType<typeof setTimeout> | null = null;
  * shown, and never away from Settings (someone may be in the middle of changing something).
  */
 function autoTab(tab: "damage" | "pillage", delayMs = 0) {
-  if (!settings.autoTabs || settings.mode !== "pillage") return;
+  if (!settings.autoTabs || settings.mode !== "pillage" || settings.shoppesView) return;
   if (autoTabTimer) clearTimeout(autoTabTimer);
   const go = () => {
     autoTabTimer = null;
@@ -2685,7 +2750,9 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  void businessTab.refresh();
   runBook.load(loadRunNotes());
+  extras.switched();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   if (!settings.logPath) {
     // A pirate we haven't seen: look for their log beside the last one used.
@@ -2732,7 +2799,8 @@ let followingGame = false;
 let dockedAt = 0;
 let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
-  const side = mainDockSide();
+  const side = mainDockSide(), free = side === "right" ? "left" : "right";
+  if (localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
   if (side === "off") {
     if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
     if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
@@ -2836,6 +2904,7 @@ async function readLog() {
       if (last && last.result !== lastResult) battleEnded(last);
       if (tracker.pillage !== before) { paid = {}; for (const k of Object.keys(payStatus)) delete payStatus[k]; } // a new pillage began
       if (!event) continue;
+      if (!catchingUp && event.kind === "chat" && event.channel === "say") pages.heard(event.pirate, event.text, event.time); // the phrase for a pirate page
       if (!catchingUp && SHIP_NEWS.has(event.kind)) shipActiveAt = Date.now();
       if (!catchingUp && event.kind === "goingAboard") checkListsNow();
       if (event.kind === "boarded" || event.kind === "greedy" || (event.kind === "chat" && event.channel === "say" && aboard !== NOT_ABOARD)) sawName(event.pirate);
@@ -2946,7 +3015,7 @@ async function readLog() {
           break;
       }
       if (event.kind === "bootyDivided" && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
-      if (details(() => runBook.line(event, before, tracker.pillage))) runChanged = true;
+      if (details(() => runBook.line(event, before, tracker.pillage))) { runChanged = true; if (settings.mode === "smh") extras.renderBooty(); }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
       if (!catchingUp) forwardEvent(event);
@@ -4305,7 +4374,8 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
-for (const id of ["mode-more", "roadmap-btn"]) $(id).addEventListener("click", () => void openUrl(help("roadmap")));
+$("mode-shoppes").addEventListener("click", showShoppes);
+$("roadmap-btn").addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
 $("sync-seg").addEventListener("click", () => { syncKind = "segment"; renderHunt(); });
@@ -4375,7 +4445,7 @@ $("history-clear").addEventListener("click", async () => {
   historyEntries = [];
   save(keyed("ivt_history"), historyEntries);
   runBook.forget();
-  void clearRuns(profileKey()).catch((e) => noteError("run details", String(e)));
+  void clearRuns(profileKey()).then(historyChanged).catch((e) => noteError("run details", String(e)));
   renderHistory();
 });
 $("away-ok").addEventListener("click", () => { $("away").hidden = true; });
@@ -4445,7 +4515,10 @@ renderForward();
 // Walks a new person through the setup, doing each step with the app's own controls. 1.8: the chat log is found even
 // before the game is open, their last pillage shows straight away, and the Discord invitation comes right after it.
 let guideStep = 0;
-const GUIDE_STEPS = ["welcome", "chatlog", "community", "dock", "done"] as const;
+const ALL_GUIDE_STEPS = ["welcome", "chatlog", "community", "dock", "done"] as const;
+/** What Barnacle is for (2.0). Someone who only keeps shoppes doesn't need a chat log or lists. */
+let usedFor: "pillage" | "shoppes" | "both" = "pillage";
+let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
 const practice = setupPractice();
 $("practice-btn").addEventListener("click", () => practice.open());
 
@@ -4505,7 +4578,20 @@ function renderGuide() {
       $("guide-title").textContent = "Welcome aboard";
       guideFill(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
+        el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." }),
         el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about a minute." }),
+        el("h2", { textContent: "What do you want to use it for?" }),
+        el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
+          const b = guideButton(label, () => {
+            usedFor = use;
+            GUIDE_STEPS = use === "shoppes" ? ["welcome", "dock", "done"] : ALL_GUIDE_STEPS;
+            if (use === "shoppes") showShoppes(); else if (settings.shoppesView) setMode(settings.mode);
+            renderGuide();
+          }, usedFor === use);
+          b.setAttribute("aria-pressed", String(usedFor === use));
+          return b;
+        })),
+        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }),
         el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
@@ -4606,6 +4692,11 @@ function renderGuide() {
     }
     case "done": {
       $("guide-title").textContent = "You're set";
+      if (usedFor === "shoppes") {
+        guideFill(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
+          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
+        break;
+      }
       const coffeeLink = el("button", { className: "link", textContent: "buy Barney a coffee" });
       coffeeLink.addEventListener("click", () => void openUrl(COFFEE_URL));
       guideFill(
@@ -4614,7 +4705,8 @@ function renderGuide() {
           el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
           el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
-        el("p", { textContent: "The tabs fill in as you play. The help pages explain each one." }),
+        el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
+        el("p", { textContent: "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." }),
         el("div", { className: "choices" }, practiceButton(), helpLink("README", "Open the help pages")),
         el("p", { className: "hint" }, "Barnacle is free. If it saves your pillages one day, you can ", coffeeLink, "."));
       break;
@@ -4811,6 +4903,8 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+void businessTab.refresh();
+extras.refresh(4000);
 
 // ---------- Blocklist files, and /mute for a list (1.8): listpanel.ts ----------
 
@@ -4865,7 +4959,7 @@ const kraken = setupKraken({
     renderHistory();
   },
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
-  show: (why) => { if (settings.mode === "smh" && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
+  show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
   shortcut: () => (settings.shortcutsOn && shortcutMap.krakenDown && !shortcutErrors.krakenDown ? prettyKeys(shortcutMap.krakenDown) : null),
 });
@@ -4874,6 +4968,7 @@ renderStatus();
 renderAlerts();
 renderSkillPicker();
 applyMode();
+if (settings.shoppesView) showTab("shoppes");
 renderCrew();
 renderHunt();
 renderHistory();
@@ -4884,6 +4979,9 @@ void syncLists();
 rebuildBlocklist();
 setInterval(() => void readLog(), 1000);
 setInterval(() => void readClientLog(), 1000);
+// Barnacle for Business takes no pictures of the game while you're in a puzzle (biz-watch.ts)
+localStorage.removeItem(PUZZLE_NOW);
+setInterval(() => { const now = inPuzzle() ? "1" : null; if (now !== localStorage.getItem(PUZZLE_NOW)) { if (now) localStorage.setItem(PUZZLE_NOW, now); else localStorage.removeItem(PUZZLE_NOW); } }, 500);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
 setInterval(() => void runListSync(), LIST_SLOW_MS); // shared lists, full sync: every 15 minutes

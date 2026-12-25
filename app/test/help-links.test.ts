@@ -2,6 +2,7 @@
 // The site's pages are in worker/help-site/, built from docs/ (npm run help in worker/).
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { BUSINESS_HELP, HISTORY_HELP, NAMED, PAGE_HELP } from "../src/help-pages";
 import { HELP_SITE, help } from "../src/links";
 
 const site = new URL("../../worker/help-site/", import.meta.url);
@@ -26,6 +27,13 @@ describe("help links", () => {
   it("every ? in the app opens a page and section that exist", () => {
     const targets = [...html.matchAll(/data-help="([^"]+)"/g)].map((m) => m[1]);
     expect(targets.length).toBeGreaterThan(20);
+    for (const t of targets) expect(exists(t), t).toBe(true);
+  });
+
+  it("so does every ? in the other windows", () => {
+    const start = readFileSync(new URL("../src/biz-start.ts", import.meta.url), "utf8"), shop = readFileSync(new URL("../src/business-window.ts", import.meta.url), "utf8");
+    const targets = [...[BUSINESS_HELP, HISTORY_HELP, PAGE_HELP].flatMap((p) => Object.values(p)), ...NAMED.map(([, p]) => p), ...[...start.matchAll(/help: "([^"]+)"/g), ...shop.matchAll(/qhelp\("([^"]+)"/g), ...shop.matchAll(/"(shoppe[\w-]*#[\w-]+)"/g)].map((m) => m[1])];
+    expect(targets.length).toBeGreaterThan(50);
     for (const t of targets) expect(exists(t), t).toBe(true);
   });
 

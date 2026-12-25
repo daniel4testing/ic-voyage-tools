@@ -1,0 +1,28 @@
+/* My page (2.0): the editor on the left, the page as people see it on the right. */
+.pw { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pw .stack { min-width: 0; }
+.pw .preview { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.address { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.address code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--deck-2); border: 1px solid #4a6878; border-radius: 8px; padding: 7px 10px; font-size: .8rem; }
+.address button { width: auto; }
+.order { list-style: none; margin: 0; padding: 0; }
+.order li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--rule); background: var(--deck); }
+.order li:first-child { border-top: 0; }
+.order li label { flex: 1; cursor: pointer; } .order li.off label { color: var(--salt); }
+.order .grip { width: 22px; min-height: 26px; padding: 0; background: none; border: 0; box-shadow: none; color: var(--salt); cursor: grab; touch-action: none; font-size: 1rem; letter-spacing: -2px; }
+.order li.held { opacity: .6; } .order li.held .grip { cursor: grabbing; }
+.pics { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.pics button { padding: 3px; min-height: 0; aspect-ratio: 1; background: var(--deck-2); border: 2px solid transparent; border-radius: 8px; box-shadow: none; cursor: pointer; }
+.pics button img { display: block; width: 100%; height: 100%; object-fit: contain; } .pics.icons img { image-rendering: pixelated; }
+.pics button[aria-pressed="true"], .colours button[aria-pressed="true"] { border-color: var(--sun); }
+.colours { display: flex; gap: 8px; margin-top: 10px; }
+.colours button { width: 36px; height: 36px; min-height: 0; padding: 0; border: 2px solid transparent; border-radius: 8px; box-shadow: none; cursor: pointer; }
+.colours .sea { background: #1d5068; } .colours .red { background: #6b2f2a; } .colours .green { background: #2f5a3a; } .colours .purple { background: #4a3568; } .colours .gold { background: #7a6420; }
+.phrase { background: #dcdcc3; color: var(--navy); font: 400 1.35rem/1.35 var(--head); border-radius: 10px; padding: 14px 18px; margin: 10px 0; user-select: text; }
+.pw-one { max-width: 560px; }
+.pw-one p { max-width: 60ch; }
+.pw-one ol { margin: 0 0 12px; padding-left: 1.3rem; } .pw-one ol li { margin: 4px 0; }
+.shops .shown { margin: 4px 0 14px 26px; }
+@media (max-width: 900px) { .pw { grid-template-columns: minmax(0, 1fr); } }
+
+.page-window .shops { display: block; } /* .shops is also the grid of shoppes in Barnacle for Business */

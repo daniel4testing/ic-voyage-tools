@@ -196,6 +196,17 @@ async fn fetch_pirate_page(ocean: String, pirate: String) -> Result<String, Stri
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/pirate.wm?target={pirate}")).await
 }
 
+/// 2.0: downloads an ocean's public Tax Rates page (https://<ocean>.puzzlepirates.com/yoweb/econ/taxrates.wm), for
+/// what things cost to make in Barnacle for Business. At most once an hour while you look at costs, or when you click for it. Nothing about you is sent.
+#[tauri::command]
+async fn fetch_tax_page(ocean: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) {
+        return Err("That isn't a known ocean.".into());
+    }
+    yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
+}
+
 /// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
 /// trophies in the Crew tab. `group` is the number in the page's own "Show" link, for the trophies it folds away.
 #[tauri::command]
@@ -299,7 +310,7 @@ struct ListsResponse {
 }
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
-/// and changes to lists you own or edit. Also hand-off codes and
+/// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0) and
 /// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
@@ -311,6 +322,12 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || (path.starts_with("/api/lists/") && safe(&path))
         || path == "/api/signout-everywhere"
         || path == "/api/handoff"
+        || path == "/api/phone" // shoppe notifications on a phone (2.0)
+        || (path.starts_with("/api/phone/") && safe(&path))
+        || path == "/api/shoppes" // shoppes run together with other people (2.0)
+        || (path.starts_with("/api/shoppes/") && safe(&path))
+        || path == "/api/pages" // pirate pages (2.0)
+        || (path.starts_with("/api/pages/") && safe(&path))
         || (path.starts_with("/api/handoff/") && safe(&path));
     if !path_ok {
         return Err("That isn't a lists address.".into());
@@ -619,11 +636,91 @@ struct DockFollow {
     own_minimised: bool,
     /// This window went down with the game, so it comes back with it.
     went_with_game: bool,
+    /// With no room beside the game, put it small in the game's corner once, where it can be dragged away from,
+    /// instead of keeping it over the game's edge.
+    corner: bool,
+    /// It's in that corner, or wherever it was dragged to from there.
+    in_corner: bool,
+    /// The game window it's beside, when no pirate is named: the one used last.
+    client: isize,
+    /// Barnacle's main window was minimised at the last check.
+    main_minimised: bool,
+    /// This window went down with the main window, so it comes back with it.
+    went_with_main: bool,
 }
 
 /// One per docked window, by its label.
 #[derive(Default)]
 struct DockFollows(Mutex<std::collections::HashMap<String, DockFollow>>);
+
+/// Where the business window was before it went beside the game: position, inner size, and whether it was maximised.
+type Place = (tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>, bool);
+#[derive(Default)]
+struct WatchPlace(Mutex<Option<Place>>);
+
+/// While the business window watches the game (2.0): makes it narrow and keeps it beside the game, like the Split window,
+/// so you can see what it's reading. Which game: the one you used last. Same answers as dock_to_client, or "corner".
+#[tauri::command]
+fn watch_beside(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, place: tauri::State<WatchPlace>, side: String) -> Result<String, String> {
+    if window.label() != "business" || win::client_windows().is_empty() {
+        return Ok("none".into());
+    }
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    let main_minimised = window.app_handle().get_webview_window("main").is_some_and(|w| w.is_minimized().unwrap_or(false));
+    let mut follows = follows.0.lock().unwrap_or_else(|e| e.into_inner());
+    let follow = follows.entry("business".into()).or_insert_with(|| DockFollow { game_minimised: true, corner: true, main_minimised, ..Default::default() });
+    // It goes down with Barnacle's main window too, which goes down with the game it follows. Only at that moment: if the
+    // player opens this window from the taskbar meanwhile, it stays open.
+    if main_minimised != follow.main_minimised {
+        follow.main_minimised = main_minimised;
+        if main_minimised {
+            follow.went_with_main = win::minimise(own.0 as isize);
+        } else if std::mem::take(&mut follow.went_with_main) {
+            win::reopen(own.0 as isize);
+        }
+    }
+    if follow.went_with_main {
+        if window.is_minimized().unwrap_or(false) {
+            return Ok("none".into());
+        }
+        follow.went_with_main = false;
+    }
+    let mut place = place.0.lock().unwrap_or_else(|e| e.into_inner());
+    if place.is_none() {
+        let maximised = window.is_maximized().unwrap_or(false);
+        if maximised {
+            let _ = window.unmaximize();
+        }
+        let at = window.outer_position().map_err(|e| e.to_string())?;
+        let size = window.inner_size().map_err(|e| e.to_string())?;
+        *place = Some((at, size, maximised));
+        let _ = window.set_min_size(Some(tauri::LogicalSize::new(260.0, 150.0)));
+        let _ = window.set_size(tauri::LogicalSize::new(340.0, 640.0));
+    }
+    win::dock(own.0 as isize, side == "left", None, follow)
+}
+
+/// Back to a normal window, where it was before.
+#[tauri::command]
+fn watch_full(window: tauri::WebviewWindow, follows: tauri::State<DockFollows>, place: tauri::State<WatchPlace>) -> Result<(), String> {
+    if window.label() != "business" {
+        return Ok(());
+    }
+    follows.0.lock().unwrap_or_else(|e| e.into_inner()).remove("business");
+    let Some((at, size, maximised)) = place.0.lock().unwrap_or_else(|e| e.into_inner()).take() else { return Ok(()) };
+    let own = window.hwnd().map_err(|e| e.to_string())?;
+    win::set_topmost(own.0 as isize, false);
+    // Twice: moving to a screen with another scale makes Windows resize the window
+    for _ in 0..2 {
+        let _ = window.set_position(at);
+        let _ = window.set_size(size);
+    }
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(480.0, 400.0)));
+    if maximised {
+        let _ = window.maximize();
+    }
+    Ok(())
+}
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
@@ -692,6 +789,124 @@ async fn close_enemy_window(app: AppHandle) {
     }
 }
 
+/// Set while the history window is being created, so a second one can never be started meanwhile.
+static HISTORY_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// Opens the full history window, or brings the open one to the front. Async for the same reason as the enemy window.
+#[tauri::command]
+async fn open_history_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("history") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    if HISTORY_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    let result = build_page_window(&app, "history", "history.html", "Barnacle - History");
+    HISTORY_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+static PAGE_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// Opens "My page" (2.0), where you make your pirate's page, or brings it to the front.
+#[tauri::command]
+async fn open_page_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("mypage") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    if PAGE_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    let result = build_page_window(&app, "mypage", "mypage.html", "Barnacle - My page");
+    PAGE_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+/// A normal window: never docked, never always on top, and it doesn't minimise with the game. It isn't in
+/// capabilities/default.json, so its page can't use any of Tauri's plugins.
+fn build_page_window(app: &AppHandle, label: &str, page: &str, title: &str) -> Result<(), String> {
+    let w = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(page.into()))
+        .title(title)
+        .inner_size(1180.0, 800.0)
+        .min_inner_size(480.0, 400.0)
+        .background_color(tauri::window::Color(0x14, 0x2f, 0x3d, 0xff)) // no white flash while the page loads
+        .visible(false) // shown once it's in its place
+        .additional_browser_args(BROWSER_ARGS)
+        .build()
+        .map_err(|e| e.to_string())?;
+    // On the screen Barnacle is on, and beside Barnacle when there's room
+    if let Some(main) = app.get_webview_window("main") {
+        if let (Ok(Some(m)), Ok(at), Ok(size)) = (main.current_monitor(), main.outer_position(), main.outer_size()) {
+            let work = m.work_area();
+            let (x, y, wide, tall) = history_place(
+                (work.position.x, work.position.y, work.size.width as i32, work.size.height as i32),
+                (at.x, size.width as i32),
+                m.scale_factor(),
+            );
+            // Twice: moving to a screen with another scale makes Windows resize the window
+            for _ in 0..2 {
+                let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+                let _ = w.set_size(tauri::PhysicalSize::new(wide as u32, tall as u32));
+            }
+        }
+    }
+    w.show().map_err(|e| e.to_string())?;
+    w.set_focus().map_err(|e| e.to_string())
+}
+
+/// Where the history window goes: (x, y, width, height) in real pixels. `work` is the screen without the taskbar, `main`
+/// is Barnacle's left edge and width. Barnacle may be always on top, so the window takes the bigger space beside it if
+/// that's wide enough, or else the middle of the screen. Never larger than the screen.
+fn history_place(work: (i32, i32, i32, i32), main: (i32, i32), scale: f64) -> (i32, i32, i32, i32) {
+    let px = |v: f64| (v * scale).round() as i32;
+    let (wx, wy, ww, wh) = work;
+    let left = (main.0 - wx).clamp(0, ww);
+    let right = (wx + ww - main.0 - main.1).clamp(0, ww);
+    let (from, room) = if left.max(right) < px(760.0) { (wx, ww) } else if right >= left { (wx + ww - right, right) } else { (wx, left) };
+    let frame = px(40.0); // the title bar and edges, outside the size being set
+    let width = px(1180.0).min(room - px(16.0)).max(1);
+    let height = px(800.0).min(wh - frame).max(1);
+    (from + (room - width) / 2, wy + (wh - frame - height) / 2, width, height)
+}
+
+/// Set while the Barnacle for Business window is being created, so a second one can never be started meanwhile.
+static BUSINESS_OPENING: AtomicBool = AtomicBool::new(false);
+
+/// Opens Barnacle for Business (2.0), or brings the open one to the front. The same kind of window as the full history.
+#[tauri::command]
+async fn open_business_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("business") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    if BUSINESS_OPENING.swap(true, Ordering::SeqCst) {
+        return Ok(()); // already being created
+    }
+    // A new window starts afresh
+    app.state::<DockFollows>().0.lock().unwrap_or_else(|e| e.into_inner()).remove("business");
+    *app.state::<WatchPlace>().0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let result = build_page_window(&app, "business", "business.html", "Barnacle for Business");
+    BUSINESS_OPENING.store(false, Ordering::SeqCst);
+    result
+}
+
+/// A picture of the game's window, for reading shoppe pages while the player has "Watch the game" switched on.
+/// Only the game's own window, only while it's the window being used and a key or the mouse was touched in the last two
+/// minutes, and only for the business window: anywhere else the answer is empty. The picture goes straight to that
+/// window's memory; nothing is written to disk. The answer is the width and height (4 bytes each) and then the pixels.
+#[tauri::command(async)]
+fn game_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, String> {
+    if window.label() != "business" || win::idle_seconds() > 120 {
+        return Ok(tauri::ipc::Response::new(Vec::new()));
+    }
+    Ok(tauri::ipc::Response::new(win::front_picture()?.unwrap_or_default()))
+}
+
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -704,7 +919,11 @@ mod win {
     use std::time::Duration;
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
-    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
+        SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -715,7 +934,7 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
-        GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        GWL_EXSTYLE, GW_HWNDPREV, PW_RENDERFULLCONTENT, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         SWP_NOZORDER, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
     };
 
@@ -772,6 +991,54 @@ mod win {
 
     pub fn front_client() -> Option<String> {
         unsafe { title_of(GetForegroundWindow()).filter(|t| t.starts_with(PREFIX)) }
+    }
+
+    /// The game's window as a picture, if the player is using it: width, height, then red, green, blue and alpha.
+    /// PrintWindow draws that one window, so nothing lying over it (or beside it) can end up in the picture.
+    pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if !title_of(hwnd).is_some_and(|t| t.starts_with(PREFIX)) || IsIconic(hwnd).as_bool() {
+                return Ok(None);
+            }
+            let mut r = RECT::default();
+            GetWindowRect(hwnd, &mut r).map_err(|e| e.to_string())?;
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            if !(200..=8000).contains(&w) || !(200..=8000).contains(&h) {
+                return Ok(None);
+            }
+            let screen = GetDC(None);
+            let dc = CreateCompatibleDC(screen);
+            let bitmap = CreateCompatibleBitmap(screen, w, h);
+            let before = SelectObject(dc, bitmap);
+            let drawn = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool();
+            SelectObject(dc, before);
+            let mut info = BITMAPINFO::default();
+            info.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h, // from the top down
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            };
+            let mut out = vec![0u8; 8 + (w * h * 4) as usize];
+            let lines = if drawn { GetDIBits(dc, bitmap, 0, h as u32, Some(out[8..].as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS) } else { 0 };
+            let _ = DeleteObject(bitmap);
+            let _ = DeleteDC(dc);
+            ReleaseDC(None, screen);
+            if lines != h {
+                return Err("Windows didn't give a picture of the game.".into());
+            }
+            out[..4].copy_from_slice(&(w as u32).to_le_bytes());
+            out[4..8].copy_from_slice(&(h as u32).to_le_bytes());
+            for p in out[8..].chunks_exact_mut(4) {
+                p.swap(0, 2); // Windows keeps blue first
+                p[3] = 255;
+            }
+            Ok(Some(out))
+        }
     }
 
     pub fn idle_seconds() -> u64 {
@@ -845,6 +1112,29 @@ mod win {
         }
     }
 
+    /// Minimises a window without taking the keyboard from anything. Says whether it was open.
+    pub fn minimise(own_raw: isize) -> bool {
+        let own = HWND(own_raw as *mut _);
+        unsafe {
+            let open = !IsIconic(own).as_bool();
+            if open {
+                let _ = ShowWindow(own, SW_SHOWMINNOACTIVE);
+            }
+            open
+        }
+    }
+
+    /// The game window to stay beside when no pirate is named: the one used last. With two games open, minimising one
+    /// must not send the window to the other.
+    fn client_used(follow: &mut super::DockFollow) -> Option<HWND> {
+        let windows = client_windows();
+        let front = unsafe { GetForegroundWindow() };
+        let at = |raw: isize| windows.iter().map(|(h, _)| *h).find(|h| h.0 as isize == raw);
+        let client = at(front.0 as isize).or_else(|| at(follow.client)).or_else(|| windows.first().map(|(h, _)| *h))?;
+        follow.client = client.0 as isize;
+        Some(client)
+    }
+
     /// Opens a minimised window without taking the keyboard from the game.
     pub fn reopen(own_raw: isize) {
         let own = HWND(own_raw as *mut _);
@@ -898,7 +1188,7 @@ mod win {
 
     pub fn dock(own_raw: isize, left: bool, pirate: Option<&str>, follow: &mut super::DockFollow) -> Result<String, String> {
         let own = HWND(own_raw as *mut _);
-        let Some(client) = client_for(pirate) else {
+        let Some(client) = (if pirate.is_none() && follow.corner { client_used(follow) } else { client_for(pirate) }) else {
             set_topmost(own_raw, false);
             return Ok("none".into());
         };
@@ -952,6 +1242,17 @@ mod win {
                 (true, None, None) => (c.left, width, "overlap"),
                 (false, None, None) => (c.right - width, width, "overlap"),
             };
+
+            if follow.corner && status == "overlap" {
+                if !follow.in_corner {
+                    follow.in_corner = true;
+                    let scale = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
+                    let (cw, ch, gap) = ((320.0 * scale) as i32, (230.0 * scale) as i32, (10.0 * scale) as i32);
+                    SetWindowPos(own, HWND::default(), c.left + gap, c.bottom - ch - gap, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE).map_err(|e| e.to_string())?;
+                }
+                return Ok("corner".into());
+            }
+            follow.in_corner = false;
 
             let (nx, ny, nw, nh) = (x - bl, c.top - bt, w + bl + br, (c.bottom - c.top) + bt + bb);
             if (full.left, full.top, full.right - full.left, full.bottom - full.top) != (nx, ny, nw, nh) {
@@ -1049,6 +1350,9 @@ mod win {
 mod win {
     pub fn set_topmost(_own: isize, _on: bool) {}
     pub fn reopen(_own: isize) {}
+    pub fn minimise(_own: isize) -> bool {
+        false
+    }
     pub fn dock(_own: isize, _left: bool, _pirate: Option<&str>, _follow: &mut super::DockFollow) -> Result<String, String> {
         Ok("none".into())
     }
@@ -1074,6 +1378,9 @@ mod win {
 
     pub fn client_in_front() -> bool {
         false
+    }
+    pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
     }
     pub fn idle_seconds() -> u64 {
         0
@@ -1182,6 +1489,7 @@ pub fn run() {
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
         .manage(DockFollows::default())
+        .manage(WatchPlace::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -1207,8 +1515,14 @@ pub fn run() {
             game_command,
             dock_to_client,
             undock,
+            watch_beside,
+            watch_full,
             open_enemy_window,
             close_enemy_window,
+            open_history_window,
+            open_business_window,
+            open_page_window,
+            game_picture,
             find_chat_log,
             search_chat_logs,
             list_chat_logs,
@@ -1218,6 +1532,7 @@ pub fn run() {
             enemy_action,
             find_client_logs,
             fetch_pirate_page,
+            fetch_tax_page,
             fetch_trophy_page,
             show_app,
             fetch_blockades,
@@ -1233,6 +1548,22 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn history_window_stays_on_barnacles_screen() {
+        let place = super::history_place;
+        // Barnacle docked left of the game: the bigger space is on its right
+        assert_eq!(place((0, 0, 1920, 1040), (0, 360), 1.0), (550, 100, 1180, 800));
+        // A second screen to the left has negative positions; the window goes there with Barnacle
+        let (x, _, w, _) = place((-1920, 0, 1920, 1040), (-360, 360), 1.0);
+        assert!(x >= -1920 && x + w <= -360, "{x} {w}");
+        // A small laptop, at 150%, with no room beside Barnacle: the middle, no larger than the screen
+        let (x, y, w, h) = place((0, 0, 1366, 728), (900, 540), 1.5);
+        assert!(x >= 0 && x + w <= 1366 && y >= 0 && y + h <= 728, "{x} {y} {w} {h}");
+        // Barnacle partly off the screen
+        let (x, _, w, _) = place((0, 0, 1920, 1040), (-200, 360), 1.0);
+        assert!(x >= 160 && x + w <= 1920, "{x} {w}");
+    }
+
     #[test]
     fn chat_log_names() {
         for ok in ["Pengybr_emerald_peng", "Tange_Meridian_my log.txt", "Some-East_cerulean_"] {
