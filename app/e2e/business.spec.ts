@@ -356,9 +356,14 @@ test("prices typed on the Costs tab, and a shoppe deleted from its card with a s
   await button(page, "Costs").click();
   for (const l of ["Basic", "Skilled", "Expert"]) { await page.getByLabel(`${l} labor at Test Forge, an hour`).fill("10"); await page.keyboard.press("Tab"); await expect(page.locator("#undo")).toContainText("saved"); if (l !== "Expert") await expect(page.getByLabel(`${l} labor at Test Forge, an hour`)).toHaveValue("10"); }
   await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toBeVisible();
-  const prices = page.locator(".hp", { hasText: "What you pay for materials" }), left = prices.locator("input");
+  const prices = page.locator(".hp", { hasText: "What you pay for materials" }), left = prices.locator('input[data-k^="price:"]');
   // One color of a kind is enough, so some prices take several lines off the list
   const waiting = page.locator(".hp", { hasText: "Waiting for a price" });
+  const all = await left.count();
+  await page.getByLabel("Your own price for Iron").fill("5"); await page.getByLabel("Your own price for Iron").press("Enter");
+  await expect(prices).toContainText("Only what's missing");
+  await expect(left).toHaveCount(all); // the ones with a price stay in the list
+  await button(page, "Only what's missing").click();
   for (let n = await left.count(); await waiting.count(); n = await left.count()) {
     await left.first().fill("5"); await left.first().press("Enter");
     await expect.poll(async () => (await waiting.count()) === 0 || (await left.count()) < n).toBe(true);
@@ -483,7 +488,7 @@ test("a shipyard's costs have every ship, also the one of the month, without a s
   await business(page);
   await addShoppe(page, "Test Anchor", "Shipyard", WAGES);
   await button(page, "Costs").click();
-  for (const [item, own] of [["Iron", "14"], ["Wood", "19"], ["Sail cloth", "35"]]) { const i = page.getByLabel(`Your own price for ${item}`, { exact: true }); await expect(async () => { if (await i.count()) { await i.fill(own); await i.dispatchEvent("change"); } await expect(i).toHaveCount(0, { timeout: 1000 }); }).toPass(); }
+  for (const [item, own] of [["Iron", "14"], ["Wood", "19"], ["Sail cloth", "35"]]) { const i = page.getByLabel(`Your own price for ${item}`, { exact: true }); await expect(async () => { await i.fill(own); await i.press("Enter"); await expect(page.locator("tr", { has: i }).locator("td").nth(2)).toHaveText(own, { timeout: 1000 }); }).toPass(); }
   await expect(cell(page, "Junk").first()).toBeVisible();
   await expect(cell(page, "Grand Frigate").first()).toBeVisible();
   await expect(page.locator("#page")).toContainText("Limited Edition: Sloop (Yuletide Class)");
