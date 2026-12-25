@@ -187,7 +187,7 @@
 <tr>
 <td><code>read_log_tail</code></td>
 <td>Reads the last part of the same chat log when the app starts or you switch pirates</td>
-<td>The same files only as <code>read_log</code>. Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. Like everything from the log, it stays on your PC.</td>
+<td>The same files only as <code>read_log</code>. Up to the last 512 KB of the file you chose, read once, only to work out which vessel you&#39;re aboard (or which crew you&#39;re jobbing for) and whether a battle is going on. From 1.8, the setup guide also reads up to the last 4 MB once, to show you your last pillage; it keeps nothing from it. Like everything from the log, it stays on your PC.</td>
 </tr>
 <tr>
 <td><code>find_client_logs</code></td>
@@ -307,7 +307,12 @@
 <tr>
 <td><code>search_chat_logs</code></td>
 <td>Finds the chat log of the pirate you&#39;re playing by itself (1.5.2), so you don&#39;t have to look for it</td>
-<td>Reads only the <strong>file names</strong> directly inside a few folders (not the folders below them): the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), and the game&#39;s own folders. It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
+<td>Reads only the <strong>file names</strong> directly inside a few folders: the folder of a chat log you chose before, your Windows user folder, Documents, Desktop, Downloads (and their OneDrive versions), the game&#39;s own folders, and, from 1.8, the folders directly inside Documents and Desktop (at most 200 of each, and nothing deeper). It only returns files whose names start with that pirate&#39;s name and ocean, like <code>Pengybr_emerald_…</code>. The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Nothing else is opened.</td>
+</tr>
+<tr>
+<td><code>list_chat_logs</code></td>
+<td>Finds chat logs before the game is open (1.8), so the setup guide can ask &quot;Is this you?&quot;</td>
+<td>Reads only the <strong>file names</strong> in the same folders as <code>search_chat_logs</code>, and returns only files named like a chat log (<code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>, on one of the game&#39;s four oceans). The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Used only while the setup guide is on that step.</td>
 </tr>
 <tr>
 <td><code>save_list_file</code>, <code>open_list_file</code></td>
@@ -600,6 +605,14 @@
 <tr>
 <td><code>src/auth.ts</code></td>
 <td>Discord sign-in from the app: opens your browser and receives the sign-in on a temporary local address</td>
+</tr>
+<tr>
+<td><code>src/firstlook.ts</code></td>
+<td>The setup guide&#39;s &quot;Is this you?&quot; and &quot;Your last pillage&quot; (1.8): whose log a file name says it is, and the last pillage counted from the log&#39;s end</td>
+</tr>
+<tr>
+<td><code>src/practice.ts</code></td>
+<td>The pretend pillage (1.8): a made-up example that plays inside its own window. It types nothing into the game, sends nothing and saves nothing</td>
 </tr>
 <tr>
 <td><code>src/logparse.ts</code></td>

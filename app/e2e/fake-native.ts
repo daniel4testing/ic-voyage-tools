@@ -84,6 +84,10 @@ export async function fakeNative(page: Page, world: World) {
               .filter((p) => (p.split("\\").pop() ?? "").toLowerCase().startsWith(prefix))
               .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: 0, size: g.__files[path].length }));
           }
+          case "list_chat_logs": // 1.8: any pirate's chat log, newest first (the order they're given in)
+            return Object.keys(g.__files)
+              .filter((p) => /^[a-z]+(-(east|west))?_(cerulean|emerald|meridian|obsidian)_/i.test(p.split("\\").pop() ?? ""))
+              .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: Date.now(), size: g.__files[path].length }));
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {
