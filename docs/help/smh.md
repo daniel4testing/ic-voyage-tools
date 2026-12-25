@@ -70,11 +70,15 @@ The table counts eggs, pods, ink and other treasure (cuttle boxes, chests and te
 
 With two games open on the same ocean, Barnacle reads both and counts each load once. With one, a load in the same second your own boat docks or sinks can be missed, because the game doesn't write it down. Compare with the ship totals in the game's left panel now and then.
 
+**Something missing?** The game doesn't always write a load down, for example one in the last second of an entry. Click **Edit** under the table and type the right numbers for anyone, or add a pirate who isn't listed, then click **Done**. A pirate you corrected is marked **edited**, and Barnacle keeps counting new loads on top. An entry that's over has its own **Edit** under **Entries this run**.
+
+**Post to vessel** and **Copy** under the table give a report for vessel chat: this entry pirate by pirate, or the whole run if the table shows **Whole run**.
+
 ### Your own loot
 
 The game never says when you load treasure yourself. Barnacle counts what you pick up, and checks what your boat did next: back at the ship, it's **delivered**; if you sink, or the lair closes while you're still out, it's **lost**.
 
-If a number is wrong, use **−** and **+**. Or open **Work mine out from the ship totals** and type the totals from the game's left panel: yours becomes the ship's total less what everyone else brought.
+If a number is wrong, click **Edit** under the table. There you can also open **Work mine out from the ship totals** and type the totals from the game's left panel: yours becomes the ship's total less what everyone else brought.
 
 ### Bombing
 
@@ -86,6 +90,8 @@ The count starts by itself when a keg sinks the head, because the game's own log
 | 3 | The last safe turn: the tentacles come back when its moves have played out |
 | 4 | The tentacles are back, and the guard tentacles come when it ends |
 | 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
+
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry, and names the bomber when it's one of your own pirates. The game doesn't say who the bomber is when it's someone else.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 

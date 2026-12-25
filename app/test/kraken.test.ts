@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { ownerFromLines } from "../src/clientlog";
 import {
-  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, headDown, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
-  parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
+  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, fixSunk, headDown, headsSunk, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
+  parseBreakIn, runLines, runSummary, sunkText, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
 } from "../src/kraken";
 
 const DAY = new Date(2026, 11, 19);
@@ -150,6 +150,19 @@ describe("entries and runs", () => {
     expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ entries: 1, minutes: 30, topEggs: { pirates: ["Elerrina"], n: 2 } });
     expect(tallyRun(run, ["Pengybr"], LATER).total).toEqual({ eggs: 2, pods: 1, ink: 0, other: 0 });
     expect(runLines(newRun(), [], LATER)).toEqual(["Kraken run, 0 entries: no treasure"]);
+  });
+  it("counts how often the kraken was sunk, by whom, and takes a correction", () => {
+    const run = newRun(), t0 = at("01:40:00");
+    applyKraken(run, { kind: "start", t: t0, boats: 2 });
+    const down = (t: number, pirate: string, mine: boolean) => applyKraken(run, { kind: "headdown", t: t0 + t, pirate, mine });
+    down(60_000, "Pengybr", true); down(160_000, "Silvestras", false); down(160_000, "Pengybr", true);
+    expect(headsSunk(run.entries[0])).toEqual({ n: 2, by: ["Pengybr"], mine: 2 });
+    expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: no treasure, kraken sunk 2 times by Pengybr"]);
+    fixSunk(run.entries[0], 5);
+    expect(headsSunk(run.entries[0]).n).toBe(5);
+    down(260_000, "Pengybr", false); // someone else's keg: no name
+    expect(headsSunk(run.entries[0])).toEqual({ n: 6, by: ["Pengybr"], mine: 2 });
+    expect(sunkText({ n: 3, by: ["Pengybr"], mine: 2 })).toBe("3 times (2 by Pengybr)");
   });
   it("reads the game's counter", () => {
     expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);

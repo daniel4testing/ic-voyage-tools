@@ -181,6 +181,10 @@ export interface KrakenEntry {
   fix: Record<string, Counts>;
   /** Heads you sank that only your press of Head down told about; the game log's are in `events`. */
   bombs: number;
+  /** Who pressed, for those. */
+  bomber?: string;
+  /** Your correction by hand of how often the kraken was sunk, added to the count. */
+  sunkFix?: number;
 }
 
 export interface KrakenRun {
@@ -250,6 +254,7 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
     if (same?.kind === "headdown") {
       if (same.mine || !e.mine) return false;
       same.mine = true;
+      same.pirate = e.pirate;
       return true;
     }
   } else if (entry.events.some((x) => x.kind === e.kind && x.t === e.t && x.pirate === e.pirate)) return false;
@@ -401,6 +406,34 @@ const LABEL: Record<Loot, [string, string]> = { eggs: ["egg", "eggs"], pods: ["p
 export const lootText = (c: Counts, sep = ", ", none = "nothing yet") =>
   LOOTS.filter((l) => c[l] > 0).map((l) => `${c[l]} ${LABEL[l][c[l] === 1 ? 0 : 1]}`).join(sep) || none;
 
+/** How often the kraken was sunk, and how many of those by your own pirates: the game names no other bomber. */
+export interface Sunk { n: number; by: string[]; mine: number }
+
+export function headsSunk(entry: KrakenEntry): Sunk {
+  const heads = entry.events.filter((x) => x.kind === "headdown");
+  const mine = heads.filter((x) => x.mine);
+  const seen = heads.length + entry.bombs;
+  const n = Math.max(0, seen + (entry.sunkFix ?? 0));
+  const own = mine.length + entry.bombs;
+  const by = own && n ? [...new Set([...mine.map((x) => x.pirate), ...(entry.bombs && entry.bomber ? [entry.bomber] : [])])] : [];
+  return { n, by, mine: own === seen && own ? n : Math.min(n, own) };
+}
+export function fixSunk(entry: KrakenEntry, to: number) {
+  entry.sunkFix = (entry.sunkFix ?? 0) + Math.max(0, Math.round(to)) - headsSunk(entry).n;
+}
+export function runSunk(run: KrakenRun): Sunk {
+  const all = run.entries.map(headsSunk).filter((s) => s.n);
+  const n = all.reduce((t, s) => t + s.n, 0);
+  return { n, mine: all.reduce((t, s) => t + s.mine, 0), by: [...new Set(all.flatMap((s) => s.by))] };
+}
+/** "17 times by Pengybr", "once", "3 times (2 by Pengybr)" when someone else's keg hit too */
+export function sunkText(s: Sunk) {
+  const n = s.n === 1 ? "once" : `${s.n} times`;
+  if (!s.by.length) return n;
+  const by = `by ${s.by.join(" and ")}`;
+  return s.mine === s.n ? `${n} ${by}` : `${n} (${s.mine} ${by})`;
+}
+
 export function runSummary(run: KrakenRun, own: string[], now: number) {
   const t = tallyRun(run, own, now);
   const top = (l: Loot) => {
@@ -411,7 +444,7 @@ export function runSummary(run: KrakenRun, own: string[], now: number) {
   for (const b of Object.values(t.own)) for (const l of LOOTS) { lostSunk[l] += b.lostSunk[l]; lostTime[l] += b.lostTime[l]; }
   return {
     entries: run.entries.length, total: t.total, topEggs: top("eggs"), topPods: top("pods"), lostSunk, lostTime,
-    bombs: run.entries.reduce((s, e) => s + e.bombs + e.events.filter((x) => x.kind === "headdown" && x.mine).length, 0),
+    bombs: runSunk(run).mine, sunk: runSunk(run),
     minutes: Math.round(run.entries.reduce((s, e) => s + ((e.endedAt ?? now) - e.startedAt), 0) / 60_000),
   };
 }
@@ -421,14 +454,16 @@ export function runLines(run: KrakenRun, own: string[], now: number, max = 120):
   const s = runSummary(run, own, now);
   const best = (l: string, x: { pirates: string[]; n: number } | null) => (x ? [`most ${l}: ${x.pirates.join(" and ")} with ${x.n}`] : []);
   return chunk(`Kraken run, ${s.entries} ${s.entries === 1 ? "entry" : "entries"}`,
-    [...lootText(s.total, "|", "no treasure").split("|"), ...best("eggs", s.topEggs), ...best("pods", s.topPods)], max);
+    [...lootText(s.total, "|", "no treasure").split("|"), ...best("eggs", s.topEggs), ...best("pods", s.topPods), ...(s.sunk.n ? [`kraken sunk ${sunkText(s.sunk)}`] : [])], max);
 }
 
 /** One entry, pirate by pirate, for vessel chat. */
 export function entryLines(run: KrakenRun, index: number, own: string[], now: number, max = 120): string[] {
   const rows = tallyEntry(run.entries[index], own, now).rows.filter((r) => sum(r.counts));
   const label = `Kraken entry ${index + 1}`;
-  return rows.length ? chunk(label, rows.map((r) => `${r.pirate} ${lootText(r.counts, " ")}`), max) : [`${label}: no treasure`];
+  const sunk = headsSunk(run.entries[index]);
+  const parts = [...(rows.length ? rows.map((r) => `${r.pirate} ${lootText(r.counts, " ")}`) : ["no treasure"]), ...(sunk.n ? [`kraken sunk ${sunkText(sunk)}`] : [])];
+  return chunk(label, parts, max);
 }
 
 /** The game's "Break in" counter as typed: "18:40", "1840" or "18.40", up to 30:00. */

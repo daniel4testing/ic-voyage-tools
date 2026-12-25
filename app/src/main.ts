@@ -4731,6 +4731,12 @@ const kraken = setupKraken({
   history: () => historyEntries,
   addHistory,
   runOver: (run, own, at) => void details(() => runBook.kraken(run, own, at)),
+  fixHistory: (endedAt, counts, run, own) => {
+    historyEntries = historyEntries.map((h) => (h.kind === "kraken" && h.endedAt === endedAt ? { ...h, ...counts } : h));
+    save(keyed("ivt_history"), historyEntries);
+    renderHistory();
+    void details(() => runBook.krakenFixed(run, own));
+  },
   removeHistory: (e) => {
     if (e.kind === "kraken") details(() => runBook.drop("kraken"));
     historyEntries = historyEntries.filter((h) => !(h.kind === e.kind && h.endedAt === e.endedAt));

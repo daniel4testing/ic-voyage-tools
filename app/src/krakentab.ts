@@ -6,10 +6,11 @@ import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryLeft, entryLines, fixLoot, headDown, lootText,
-  mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, tallyEntry, tallyRun, timeOutEntry,
+  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
+  mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, runSunk, sunkText, tallyEntry, tallyRun, timeOutEntry,
   type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
 } from "./kraken";
+import { cleanPirate } from "./lists";
 import { splitLines } from "./matcher";
 import { $, el, load, save } from "./util";
 
@@ -31,6 +32,8 @@ export interface KrakenHost {
   history(): HistoryEntry[];
   addHistory(e: HistoryEntry): void;
   removeHistory(e: HistoryEntry): void;
+  /** Corrects a run that's already in History. */
+  fixHistory(endedAt: number, counts: Counts & { bombs: number; topEggs: string | null }, run: KrakenRun, own: string[]): void;
   /** A run is over: its details are saved too. */
   runOver(run: KrakenRun, own: string[], at: number): void;
   /** An entry has just started, or Head down was pressed from the game. */
@@ -71,6 +74,9 @@ export function setupKraken(host: KrakenHost) {
    */
   let bomb: (Bomb & { warned: number; pirate: string; auto: boolean; mine: boolean; up: boolean }) | null = null;
   const keep = () => save("ivt_kraken", run);
+  /** The entry whose counts are being corrected by hand, in the table at the top or in the list of entries. */
+  let editing: { entry: KrakenEntry; top: boolean } | null = null;
+  const isEditing = (e: KrakenEntry | undefined, top: boolean) => !!e && editing?.entry === e && editing.top === top;
   const me = () => host.followed()?.pirate ?? null;
   const own = () => { const p = me(); return p ? [p] : []; };
   const autoPost = () => localStorage.getItem("ivt_kraken_warn") === "post";
@@ -168,7 +174,7 @@ export function setupKraken(host: KrakenHost) {
     if (e.t > run.since && (e.kind === "start" || (e.kind === "out" && !old))) {
       const last = run.entries.at(-1);
       if (last && !run.over && e.t - (last.endedAt ?? last.startedAt + ENTRY_MS) > NEW_RUN_AFTER_MS) finishRun("The last entry was over two hours ago", last.endedAt ?? last.startedAt + ENTRY_MS);
-      if (run.over) { run = newRun(run.since, run.lair); saved = null; }
+      if (run.over) { run = newRun(run.since, run.lair); saved = null; editing = null; }
     }
     const count = run.entries.length;
     const changed = applyKraken(run, e, host.vessel(), old);
@@ -242,7 +248,7 @@ export function setupKraken(host: KrakenHost) {
     const pirate = me() ?? "";
     bomb = { ...headDown(turns.get(pirate) ?? [], now), warned: 0, pirate, auto: false, mine: true, up: false };
     const entry = openEntry(run);
-    if (entry) { entry.bombs++; keep(); }
+    if (entry) { entry.bombs++; if (pirate) entry.bomber = pirate; keep(); }
     if (fromGame) host.show("bomb");
     $("kr-chat-status").textContent = "";
     renderBomb();
@@ -321,15 +327,85 @@ export function setupKraken(host: KrakenHost) {
     $("kr-phase").textContent = !left ? "The lair is closing" : e.approx ? "counted from the first boat: fix the clock below if it's off" : "left in this entry";
   }
 
-  function lootTable(t: Tally, tags: boolean): HTMLTableRowElement[] {
-    return t.rows.filter((r) => r.own || total(r.counts)).map((r) => {
+  /** `entry`: its counts, when only one entry is shown. `edit`: with boxes to type them in. */
+  function lootTable(t: Tally, tags: boolean, entry?: KrakenEntry, edit = false): HTMLTableRowElement[] {
+    // While editing, a pirate set to nothing stays, and nobody moves
+    const shown = edit ? [...t.rows].sort((a, b) => a.pirate.localeCompare(b.pirate)) : t.rows.filter((r) => r.own || total(r.counts));
+    return shown.map((r) => {
       const name = el("td", {}, r.pirate);
+      if (entry && LOOTS.some((l) => entry.fix[r.pirate]?.[l])) name.append(el("span", { className: "kr-tag", textContent: "edited" }));
       if (r.pirate === me()) name.append(el("span", { className: "kr-tag", textContent: "you" }));
       if (tags && kits.get(r.pirate) === "powderboat") name.append(el("span", { className: "kr-tag", textContent: "bomber" }));
       const boat = tags ? t.own[r.pirate]?.boat ?? [] : [];
       if (boat.length) name.append(el("span", { className: "kr-boat", textContent: `in ${r.pirate === me() ? "your" : "the"} boat: ${boat.map((l) => lootText({ eggs: 0, pods: 0, ink: 0, other: 0, [l]: 1 })).join(" and ")}` }));
-      return el("tr", {}, name, ...LOOTS.map((l) => el("td", { className: "num", textContent: String(r.counts[l]) })));
+      return el("tr", {}, name, ...LOOTS.map((l) => {
+        const cell = el("td", { className: "num" });
+        cell.append(edit && entry ? countBox(entry, r.pirate, l, r.counts[l]) : String(r.counts[l]));
+        return cell;
+      }));
     });
+  }
+
+  const countBox = (entry: KrakenEntry, pirate: string, loot: Loot, n: number) =>
+    numberBox(`${pirate} ${loot}`, `${pirate}, ${NAMES[loot].toLowerCase()}`, n, (v) => fixLoot(entry, pirate, loot, v, own(), Date.now()));
+  function numberBox(key: string, label: string, n: number, set: (v: number) => void) {
+    const box = Object.assign(document.createElement("input"), { type: "number", min: "0", max: "999", step: "1", value: String(n), className: "kr-count", ariaLabel: label });
+    box.dataset.box = key;
+    box.addEventListener("focus", () => box.select());
+    // Saved with each key, so nothing typed is lost if a new load redraws the table
+    box.addEventListener("input", () => {
+      const v = Math.floor(Number(box.value));
+      if (!box.value.trim() || !(v >= 0 && v <= 999)) return;
+      set(v);
+      fixed();
+    });
+    box.addEventListener("blur", () => { if (!box.value.trim()) render(); });
+    return box;
+  }
+
+  /** "Add a pirate" and Done, under the table being edited: for someone the game never named. */
+  function editTools(entry: KrakenEntry) {
+    const input = Object.assign(document.createElement("input"), { type: "text", maxLength: 40, placeholder: "Add a pirate", autocomplete: "off", spellcheck: false, ariaLabel: "Add a pirate to this entry" });
+    input.dataset.box = "add";
+    const add = el("button", { type: "button", className: "secondary small-btn", textContent: "Add" });
+    const done = el("button", { type: "button", className: "primary small-btn", textContent: "Done" });
+    const go = () => {
+      const pirate = cleanPirate(input.value);
+      if (!pirate) { $("kr-status").textContent = "Type a pirate's name, letters only."; return; }
+      $("kr-status").textContent = "";
+      input.value = "";
+      entry.fix[pirate] ??= { eggs: 0, pods: 0, ink: 0, other: 0 };
+      fixed();
+      document.querySelector<HTMLElement>(`[data-box="${pirate} eggs"]`)?.focus();
+    };
+    add.addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") go(); });
+    done.addEventListener("click", () => edit(null));
+    const sunk = numberBox("sunk", "Times the kraken was sunk", headsSunk(entry).n, (v) => fixSunk(entry, v));
+    return el("div", { className: "kr-edit-tools" }, el("label", { className: "small" }, "Kraken sunk ", sunk), el("div", { className: "row" }, input, add, done));
+  }
+
+  /** The boxes already show these numbers: redrawing them would take the cursor, or the button being clicked, away. */
+  function boxesShow(where: HTMLElement, t: Tally, entry: KrakenEntry) {
+    const boxes = [...where.querySelectorAll<HTMLInputElement>(".kr-count")];
+    const want = new Map([...t.rows.flatMap((r) => LOOTS.map((l) => [`${r.pirate} ${l}`, r.counts[l]] as const)), ["sunk", headsSunk(entry).n]]);
+    return boxes.length === want.size && boxes.every((b) => (b === document.activeElement && !b.value) || Number(b.value) === want.get(b.dataset.box!));
+  }
+
+  function edit(to: typeof editing) {
+    if (!to && editing) for (const [p, f] of Object.entries(editing.entry.fix)) if (LOOTS.every((l) => !f[l])) delete editing.entry.fix[p];
+    editing = to;
+    $("kr-status").textContent = $("kr-mine-status").textContent = "";
+    keep(); render();
+  }
+
+  /** A count was corrected: a run that's already in History is put right there too. */
+  function fixed() {
+    if (run.over) {
+      const s = runSummary(run, own(), Date.now());
+      host.fixHistory(run.over.at, { ...s.total, bombs: s.bombs, topEggs: s.topEggs?.pirates.join(" and ") ?? null }, run, own());
+    }
+    keep(); render();
   }
 
   function renderMine(entry: KrakenEntry | undefined, t: Tally) {
@@ -341,27 +417,11 @@ export function setupKraken(host: KrakenHost) {
     const stat = (n: number, label: string, cls = "") => el("div", { className: cls }, el("b", { textContent: String(n) }), el("span", { textContent: label }));
     $("kr-mine-stats").replaceChildren(stat(b.picked, "picked up"), stat(b.delivered, "delivered"), stat(b.boat.length, "in your boat"), stat(lost, "lost", lost ? "kr-lost" : ""));
     const linked = [...readers.values()].some((r) => r.who.pirate === pirate && r.game);
-    const warn = b.unsure ? `${b.unsure} ${b.unsure === 1 ? "pickup" : "pickups"} couldn't be checked, so ${b.unsure === 1 ? "it isn't" : "they aren't"} counted. Add what got home with +.`
-      : openEntry(run) && !linked ? "Barnacle hasn't found this game's own log yet, so it can't tell when your boat gets home. Fix your count by hand." : "";
+    const warn = b.unsure ? `${b.unsure} ${b.unsure === 1 ? "pickup" : "pickups"} couldn't be checked, so ${b.unsure === 1 ? "it isn't" : "they aren't"} counted. Add what got home with Edit.`
+      : openEntry(run) && !linked ? "Barnacle hasn't found this game's own log yet, so it can't tell when your boat gets home. Fix your count with Edit." : "";
     $("kr-mine-warn").textContent = warn;
     $("kr-mine-warn").hidden = !warn;
-    $("kr-fixes").hidden = view === "run" || !entry;
-    const mine = t.rows.find((r) => r.pirate === pirate)!.counts;
-    $("kr-steps").replaceChildren(...LOOTS.map((l) => {
-      const step = (by: number, text: string, label: string) => {
-        const x = el("button", { type: "button", textContent: text, ariaLabel: `${label} ${NAMES[l].toLowerCase()}`, disabled: by < 0 && !mine[l] });
-        x.addEventListener("click", () => {
-          if (!entry) return;
-          fixLoot(entry, pirate, l, mine[l] + by, own(), Date.now());
-          keep(); render();
-          $("kr-steps").querySelector<HTMLElement>(`[data-loot="${l}"] button:${by < 0 ? "first" : "last"}-of-type`)?.focus();
-        });
-        return x;
-      };
-      const box = el("div", { className: "kr-step" }, el("span", { textContent: NAMES[l] }), el("div", {}, step(-1, "−", "One fewer"), el("b", { textContent: String(mine[l]) }), step(1, "+", "One more")));
-      box.dataset.loot = l;
-      return box;
-    }));
+    $("kr-totals").hidden = !isEditing(entry, true);
   }
 
   let posting = false;
@@ -374,6 +434,7 @@ export function setupKraken(host: KrakenHost) {
   }
 
   function renderEntries() {
+    if (editing && !editing.top && boxesShow($("kr-entries"), tallyEntry(editing.entry, own(), Date.now()), editing.entry)) return;
     const open = new Set([...$("kr-entries").querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.n));
     const now = Date.now();
     const done = run.entries.map((e, i) => ({ e, i })).filter(({ e }) => e.endedAt !== null).reverse();
@@ -384,10 +445,15 @@ export function setupKraken(host: KrakenHost) {
       const copy = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy entry ${i + 1}` });
       post.addEventListener("click", () => void postByHand(() => entryLines(run, i, own(), Date.now())));
       copy.addEventListener("click", () => void host.copy(entryLines(run, i, own(), Date.now()), `Entry ${i + 1}`));
+      const inEdit = isEditing(e, false);
+      const change = el("button", { type: "button", className: "link small", textContent: "Edit", ariaLabel: `Edit entry ${i + 1}`, hidden: inEdit });
+      change.addEventListener("click", () => edit({ entry: e, top: false }));
       const d = el("details", { open: open.has(String(i)) },
         el("summary", {}, el("span", {}, `Entry ${i + 1} `, el("span", { className: "quiet small", textContent: `${clock(e.startedAt)} to ${clock(e.endedAt!)}` })), el("span", { className: "small", textContent: lootText(t.total, " · ", "no treasure") })),
-        el("table", { className: "grid kr-loot" }, el("tbody", {}, el("tr", {}, el("th", { textContent: "Pirate" }), ...LOOTS.map((l) => el("th", { className: "num", textContent: NAMES[l] }))), ...lootTable(t, false))),
-        el("div", { className: "row" }, post, copy));
+        el("table", { className: "grid kr-loot" }, el("tbody", {}, el("tr", {}, el("th", { textContent: "Pirate" }), ...LOOTS.map((l) => el("th", { className: "num", textContent: NAMES[l] }))), ...lootTable(t, false, e, inEdit))),
+        ...(headsSunk(e).n && !inEdit ? [el("p", { className: "small", textContent: `Kraken sunk ${sunkText(headsSunk(e))}` })] : []),
+        ...(inEdit ? [editTools(e)] : []),
+        el("div", { className: "row" }, post, copy, change));
       d.dataset.n = String(i);
       return el("li", {}, d);
     }));
@@ -405,7 +471,7 @@ export function setupKraken(host: KrakenHost) {
     const best = (x: { pirates: string[]; n: number } | null) => (x ? `${x.pirates.join(", ")} (${x.n})` : "nobody");
     const lost = [total(s.lostSunk) ? `${lootText(s.lostSunk)} (sunk)` : "", total(s.lostTime) ? `${lootText(s.lostTime)} (time ran out)` : ""].filter(Boolean).join(", ");
     $("kr-over-list").replaceChildren(...line("Most eggs", best(s.topEggs)), ...line("Most pods", best(s.topPods)), ...line("You lost", lost || "nothing"),
-      ...(s.bombs ? line("Heads you bombed", String(s.bombs)) : []), ...line("Time in lairs", `${Math.floor(s.minutes / 60)} h ${String(s.minutes % 60).padStart(2, "0")} min`));
+      ...(s.sunk.n ? line("Kraken sunk", sunkText(s.sunk)) : []), ...line("Time in lairs", `${Math.floor(s.minutes / 60)} h ${String(s.minutes % 60).padStart(2, "0")} min`));
   }
 
   function renderToday() {
@@ -421,6 +487,9 @@ export function setupKraken(host: KrakenHost) {
   function render() {
     renderClock();
     renderBomb();
+    // The boxes are drawn again: the cursor stays in the same one, and so does a name being typed
+    const at = document.activeElement as HTMLInputElement | null;
+    const typing = at?.dataset?.box !== undefined ? { box: at.dataset.box, list: !!at.closest("#kr-entries"), value: at.value } : null;
     const now = Date.now();
     const entry = run.entries.at(-1);
     const n = run.entries.length;
@@ -428,8 +497,18 @@ export function setupKraken(host: KrakenHost) {
     $("kr-loot-title").textContent = view === "run" ? "Whole run" : openEntry(run) || !n ? "This entry" : `Entry ${n}`;
     $("kr-view-entry").classList.toggle("on", view === "entry");
     $("kr-view-run").classList.toggle("on", view === "run");
-    const rows = t ? lootTable(t, !!openEntry(run)) : [];
-    $("kr-rows").replaceChildren(...rows);
+    const inEdit = view === "entry" && isEditing(entry, true);
+    const rows = t ? lootTable(t, !!openEntry(run), view === "entry" ? entry : undefined, inEdit) : [];
+    const sunk = view === "run" ? runSunk(run) : entry ? headsSunk(entry) : null;
+    $("kr-sunk").hidden = !sunk?.n || inEdit;
+    if (sunk) $("kr-sunk").textContent = `Kraken sunk ${sunkText(sunk)}`;
+    $("kr-report").hidden = !t || (!total(t.total) && !sunk?.n);
+    $("kr-edit").hidden = view === "run" || !entry || inEdit;
+    const kept = inEdit && boxesShow($("kr-loot"), t!, entry!);
+    if (!kept) {
+      $("kr-rows").replaceChildren(...rows);
+      $("kr-edit-tools").replaceChildren(...(inEdit ? [editTools(entry!)] : []));
+    }
     $("kr-total").replaceChildren(...(t && rows.length ? [el("tr", {}, el("td", { textContent: "Total" }), ...LOOTS.map((l) => el("td", { className: "num", textContent: String(t.total[l]) })))] : []));
     $("kr-empty").hidden = !!t && total(t.total) > 0;
     const both = [...readers.values()].filter((r) => r.chat).length > 1;
@@ -439,6 +518,9 @@ export function setupKraken(host: KrakenHost) {
     renderEntries();
     renderOver();
     renderToday();
+    if (!typing) return;
+    const again = [...document.querySelectorAll<HTMLInputElement>("#tab-kraken [data-box]")].find((x) => x.dataset.box === typing.box && !!x.closest("#kr-entries") === typing.list);
+    if (again && again !== document.activeElement) { again.focus(); if (typing.box === "add") again.value = typing.value; }
   }
 
   // ---------- Buttons ----------
@@ -453,6 +535,7 @@ export function setupKraken(host: KrakenHost) {
   for (const [id, v] of [["kr-post", "post"], ["kr-copy", "copy"]] as const) $(id).addEventListener("click", () => { localStorage.setItem("ivt_kraken_warn", v); renderChat(); });
   $("kr-view-entry").addEventListener("click", () => { view = "entry"; render(); });
   $("kr-view-run").addEventListener("click", () => { view = "run"; render(); });
+  $("kr-edit").addEventListener("click", () => { const entry = run.entries.at(-1); if (entry) edit({ entry, top: true }); });
   $("kr-fix-open").addEventListener("click", () => { $("kr-fix").hidden = false; $("kr-fix-open").hidden = true; $("kr-fix-time").focus(); });
   const fixClock = () => {
     const e = openEntry(run);
@@ -478,7 +561,7 @@ export function setupKraken(host: KrakenHost) {
     const mine = mineFromTotals(entry, pirate, typed, own(), Date.now());
     for (const l of LOOTS) if (mine[l] !== undefined) fixLoot(entry, pirate, l, mine[l]!, own(), Date.now());
     $("kr-mine-status").textContent = Object.keys(mine).length ? `Yours is now: ${LOOTS.filter((l) => mine[l] !== undefined).map((l) => `${NAMES[l].toLowerCase()} ${mine[l]}`).join(", ")}.` : "Type at least one total.";
-    keep(); render();
+    fixed();
   });
   $("kr-end").addEventListener("click", async () => {
     if (await host.confirm("End this kraken run? It's added to History, and the next entry starts a new run.")) finishRun("You ended it");
@@ -492,6 +575,10 @@ export function setupKraken(host: KrakenHost) {
     run.over = null;
     keep(); render();
   });
+  // Whichever the table shows: this entry pirate by pirate, or the whole run
+  const report = () => (view === "run" ? runLines(run, own(), Date.now()) : entryLines(run, run.entries.length - 1, own(), Date.now()));
+  $("kr-loot-post").addEventListener("click", () => void postByHand(report));
+  $("kr-loot-copy").addEventListener("click", () => void host.copy(report(), view === "run" ? "Run report" : `Entry ${run.entries.length}`));
   $("kr-over-post").addEventListener("click", () => void postByHand(() => runLines(run, own(), Date.now())));
   $("kr-over-copy").addEventListener("click", () => void host.copy(runLines(run, own(), Date.now()), "Run summary"));
   $("kr-lines-hide").addEventListener("click", () => { $("kr-lines").hidden = true; $("kr-status").textContent = ""; });
