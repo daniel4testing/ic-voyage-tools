@@ -6,6 +6,9 @@
 //   scripts/front-page.mjs → /           (barnacle.here's front page, 1.6.0)
 //   docs/site/img/*       → /img/*      (its pictures)
 //   docs/help/<page>.md   → /<page>
+//   docs/guides/README.md → /guides      (guides about the game itself, 1.8)
+//   docs/guides/<page>.md → /guides/<page>
+//   docs/guides/img/*     → /img/guides/*
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
@@ -46,6 +49,8 @@ export const DESCRIPTIONS = {
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
   contact: "Report a bug, share an idea or ask a question about Barnacle, the free Puzzle Pirates app.",
+  guides: "Free guides for Puzzle Pirates (YPP), written for players. First up: how to bomb the kraken on a Kraken Hunt.",
+  "guides/kraken-bombing": "How to bomb the kraken in Puzzle Pirates: the five turns between kegs, the zone its wave hits, where to wait, and the calls your crew needs.",
   privacy: "What Barnacle, the free Puzzle Pirates helper app, does with your information.",
   security: "What Barnacle can and can't do on your PC and in Puzzle Pirates, what data goes where, and how to check it.",
 };
@@ -76,7 +81,7 @@ export const slug = (text) =>
 
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Where a link in a help file should point on the site. `from` is "help" or "root" (PRIVACY/SECURITY). */
+/** Where a link in a help file should point on the site. `from` is "help", "guides" or "root" (PRIVACY/SECURITY). */
 export function siteLink(href, from) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
   const [path, hash] = href.split("#");
@@ -84,8 +89,14 @@ export function siteLink(href, from) {
   const name = path.split("/").pop();
   if (/^(\.\.\/)?PRIVACY\.md$/.test(path) || (from === "root" && path === "PRIVACY.md")) return `/privacy${tail}`;
   if (/^(\.\.\/)?SECURITY\.md$/.test(path) || (from === "root" && path === "SECURITY.md")) return `/security${tail}`;
+  if (from === "guides") {
+    if (/^[\w-]+\.md$/.test(path)) return name === "README.md" ? `/guides${tail}` : `/guides/${name.replace(/\.md$/, "")}${tail}`;
+    if (path.startsWith("img/")) return `/img/guides/${name}`;
+    if (path.startsWith("../help/")) return siteLink(href.slice("../help/".length), "help");
+  }
   const helpPage = from === "help" ? /^[\w-]+\.md$/.test(path) : /^help\/[\w-]+\.md$/.test(path);
   if (helpPage) return name === "README.md" ? `/help${tail}` : `/${name.replace(/\.md$/, "")}${tail}`;
+  if (from === "help" && path.startsWith("../guides/")) return siteLink(href.slice("../guides/".length), "guides");
   if (from === "help" && path.startsWith("img/")) return `/${path}`;
   // Anything else (code files, folders) lives in the repository
   const repoPath = from === "help" ? `docs/help/${path}` : path.startsWith("../") ? path.slice(3) : `docs/${path}`;
@@ -134,7 +145,7 @@ const pictures = (html) => html.replace(/<!-- barney:(\w+) -->/g, (_, k) => {
 });
 
 function page(name, title, body) {
-  const isHome = name === "help", isDownload = name === "download"; // /download is a landing page: its own look, no "All help"
+  const isHome = name === "help", isDownload = name === "download", isGuide = name.startsWith("guides"); // /download is a landing page: its own look, no "All help"
   const head = isHome ? "Barnacle help: Puzzle Pirates voyage tools" : /Puzzle Pirates/.test(title) ? `${title} · Barnacle` : /Barnacle/.test(title) ? `${title} · Puzzle Pirates` : `${title} · Barnacle for Puzzle Pirates`;
   return `<!doctype html>
 <html lang="en">
@@ -146,12 +157,12 @@ ${searchTags(name, head, DESCRIPTIONS[name] ?? "")}
 <link rel="stylesheet" href="/help.css">${isDownload ? '\n<link rel="stylesheet" href="/download.css">' : ""}
 </head>
 <body${isDownload ? ' class="download"' : ""}>
-<header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
+<header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a>${isGuide ? '<a class="sub" href="/guides">Guides</a>' : ""}</header>
 <main>
-${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
+${isHome || isDownload || name === "guides" ? "" : isGuide ? '<p class="crumb"><a href="/guides">← All guides</a></p>\n' : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
 ${body}</article>
 </main>
-<footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
+<footer><a href="/help">Help</a> · <a href="/guides">Guides</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
 </body>
 </html>
 `;
@@ -180,6 +191,7 @@ strong, b { color: var(--parchment); }
 :target { scroll-margin-top: 1rem; animation: flash 2s ease-out; }
 @keyframes flash { from { background: rgba(209, 184, 42, 0.22); } to { background: transparent; } }
 img { display: block; max-width: 100%; height: auto; margin: 0.9rem 0; border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; }
+img[src^="/img/guides/"] { width: 24rem; }
 code { background: var(--deck-2); padding: 0.05em 0.35em; border-radius: 4px; font-size: 0.92em; }
 pre { background: var(--deck-2); padding: 0.7rem 0.9rem; border-radius: 8px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
@@ -226,6 +238,7 @@ export function buildSite() {
   const files = { "help.css": CSS, "front.css": FRONT_CSS, "download.css": DOWNLOAD_CSS };
   const sources = [
     ...readdirSync(join(DOCS, "help")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "help", f), from: "help", name: f === "README.md" ? "help" : f.replace(/\.md$/, "") })),
+    ...readdirSync(join(DOCS, "guides")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "guides", f), from: "guides", name: f === "README.md" ? "guides" : `guides/${f.replace(/\.md$/, "")}` })),
     { file: join(DOCS, "PRIVACY.md"), from: "root", name: "privacy" },
     { file: join(DOCS, "SECURITY.md"), from: "root", name: "security" },
   ];
@@ -235,6 +248,7 @@ export function buildSite() {
     files[`${s.name}.html`] = page(s.name, title, pictures(converter(s.from).parse(md)));
   }
   for (const img of readdirSync(join(DOCS, "help", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "help", "img", img));
+  for (const img of readdirSync(join(DOCS, "guides", "img"))) files[`img/guides/${img}`] = readFileSync(join(DOCS, "guides", "img", img));
   // 1.6.0: the front page and its pictures
   for (const img of readdirSync(join(DOCS, "site", "img"))) files[`img/${img}`] = readFileSync(join(DOCS, "site", "img", img));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));

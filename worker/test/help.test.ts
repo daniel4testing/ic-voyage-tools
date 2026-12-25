@@ -59,6 +59,32 @@ describe("help site build", () => {
   });
 });
 
+describe("guides (1.8)", () => {
+  it("/guides lists every guide, and each opens at its own address with its pictures", async () => {
+    const list = await (await get("https://barnacle.here/guides")).text();
+    const guides = Object.keys(files).filter((n) => /^guides\/.*\.html$/.test(n)).map((n) => n.replace(/\.html$/, ""));
+    expect(guides).toContain("guides/kraken-bombing");
+    for (const g of guides) {
+      expect(list, g).toContain(`href="/${g}"`);
+      const res = await get(`https://barnacle.here/${g}`);
+      expect(res.status, g).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('<a href="/guides">← All guides</a>');
+      expect(DESCRIPTIONS[g], g).toBeTruthy();
+      for (const [, path] of html.matchAll(/src="\/([^"]+)"/g)) expect(files[path], path).toBeTruthy();
+    }
+  });
+
+  it("turns a guide's links into site links", () => {
+    expect(siteLink("README.md", "guides")).toBe("/guides");
+    expect(siteLink("kraken-bombing.md#the-five-turns", "guides")).toBe("/guides/kraken-bombing#the-five-turns");
+    expect(siteLink("img/kraken-zone.svg", "guides")).toBe("/img/guides/kraken-zone.svg");
+    expect(siteLink("../help/smh.md#kraken-hunt", "guides")).toBe("/smh#kraken-hunt");
+    expect(siteLink("../guides/kraken-bombing.md", "help")).toBe("/guides/kraken-bombing");
+    expect(anchors(files).smh).toContain("kraken-hunt"); // the guide sends people there
+  });
+});
+
 describe("search engines", () => {
   const pages = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
   const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
