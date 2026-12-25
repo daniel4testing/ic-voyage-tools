@@ -28,7 +28,7 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 
 1. **Orders:** open **Manage Orders**, and scroll down if the list is long.
 2. **Wages:** open **Wages and Charged rates**.
-3. **Staff:** open **Staff** and click each pirate, so Barnacle can read what they earn.
+3. **Staff:** open **Staff**, and scroll down if the list is long. If a name couldn't be read, Barnacle says which pirate to click. Nobody else has to be clicked: they count as earning what the shoppe pays ([somebody who earns something else](shoppe-staff.md)).
 4. **Prices** and **Inventory:** double-click the tab of each page in the game, which copies it, and click **Paste** beside its name.
 5. **Building Records** (optional): select the lines, press **Ctrl+C** and click **Paste**.
 
