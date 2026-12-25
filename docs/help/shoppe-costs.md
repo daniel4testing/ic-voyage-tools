@@ -4,6 +4,10 @@ Costs shows what each thing costs you to make there: materials at what your shop
 
 ![What each thing costs you to make](img/shoppe-costs.png)
 
+## Finding a product
+
+Products are always listed by type: a shipyard starts with limited edition ships, then ships, then bludgeons, and an apothecary has potions, paints, enamels, dyes and so on. The buttons on top have one for each type. Click the ones you want to see, as many as you like, and **Everything** to see them all again. **Find a product** looks for a name.
+
 ## How it's worked out
 
 - **Materials:** Barnacle uses your **buying** price, unless you say you get it [another way](#how-you-get-it). **Use/Cost** in the game is something else: what you charge others for a material in an order. It only stands in for things you don't buy.
@@ -21,7 +25,7 @@ Ships, swords, bludgeons, mugs, potions, clothes and furniture aren't sold on th
 - the sales tax
 - your own **price adjustment**, from the game's **Products** table
 
-To paste that table, open the prices page in the game, double-click **Products**, and paste it in the shoppe here. Barnacle then also knows what the shoppe takes orders for, and **Show** can leave out the rest. When the game has something new that Barnacle doesn't know, its name shows under **New in the game**.
+To paste that table, open the prices page in the game, double-click **Products**, and paste it in the shoppe here. While Barnacle watches the game, it comes in by itself. Barnacle then also knows what the shoppe takes orders for, and **Show** can leave out the rest. When the game has something new that Barnacle doesn't know, its name shows under **New in the game**.
 
 When the buyer picks the colors, the cost starts with "from": it's the least it can be, with the cheapest colors you have a price for. **Open recipe** lets you [pick the colors](shoppe-recipes.md#colors). Some things also need a design. Barnacle says so, but doesn't count what the design costs.
 
