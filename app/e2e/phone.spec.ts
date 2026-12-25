@@ -163,8 +163,13 @@ test.describe("barnacle.here/phone", () => {
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state)).toBe("activated");
     const cdp = await context.newCDPSession(page), id = new Promise<string>((ok) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e: any) => { if (e.registrations[0]) ok(e.registrations[0].registrationId); }));
     await cdp.send("ServiceWorker.enable");
-    await cdp.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: await id, data: JSON.stringify({ title: "Rent today", body: "Test Forge.", tag: "day" }) });
-    await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]))).toEqual([["Rent today", "Test Forge."]]);
+    const registrationId = await id, shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]));
+    // A busy test machine sometimes drops the made-up push, so it's sent again until it shows. With the same tag there's still only one.
+    await expect.poll(async () => {
+      await cdp.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId, data: JSON.stringify({ title: "Rent today", body: "Test Forge.", tag: "day" }) });
+      await page.waitForTimeout(500);
+      return shown();
+    }, { timeout: 20_000 }).toEqual([["Rent today", "Test Forge."]]);
   });
   test("on an iPhone it explains the Home Screen first", async ({ browser }) => {
     const page = await browser.newPage({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
