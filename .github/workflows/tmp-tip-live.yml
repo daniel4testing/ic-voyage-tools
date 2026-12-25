@@ -1,0 +1,23 @@
+name: tmp tip live test
+on: { push: { branches: ["claude/project-thread-l9fzxh"] } }
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 22 }
+      - name: Build (opens the shoppe window and watches by itself)
+        shell: bash
+        working-directory: app
+        run: |
+          printf '\nsetTimeout(() => void invoke("open_business_window"), 3000);\n' >> src/main.ts
+          printf '\nimport { newShoppe as made } from "./biz-types";\nsetTimeout(() => void store({ shoppes: [{ ...made({ ocean: "emerald", name: "Test Forge", trade: "Iron monger" }), id: "t1" }] }).then(startWatch), 3000);\n' >> src/business-window.ts
+          npm ci --no-audit --no-fund
+          npm run tauri build -- --debug --no-bundle
+          mkdir /c/t; cp src-tauri/target/debug/ic-voyage-tools.exe /c/t/app.exe
+      - name: Live test
+        shell: pwsh
+        run: .github/livetest/live.ps1 -Exe C:\t\app.exe
