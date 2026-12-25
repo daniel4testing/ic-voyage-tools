@@ -29,6 +29,7 @@ import { copies } from "./biz-copies";
 import { barneyMayMove } from "./barney-react";
 import type { Shoppe } from "./biz-types";
 import { watcher } from "./biz-watch";
+import { pointer, tipsOn } from "./biz-pointer";
 import { BUSINESS_HELP } from "./help-pages";
 import { button } from "./history-look";
 import { helpBeside, qhelp, windowFoot } from "./window-help";
@@ -145,7 +146,7 @@ function pasteText(t: string, into: Shoppe | null = null): boolean {
   if (!into) copied.pasted(t);
   if (records) {
     // It isn't clear whose they are: the question is on the ledger page
-    void takeRecords(records, beside).then((s) => { if (s) side.pasted(s.shoppe, "records", s.shoppe.recordsAt === null ? null : s.added ? [`${s.added.toLocaleString("en-US")} new ${s.added === 1 ? "record" : "records"}`] : []); else if (small && state.form) side.stop(); }).catch((e) => say(`Those records couldn't be added (${String(e)}).`));
+    void takeRecords(records, beside).then((s) => { if (s) { tips.copied(s.shoppe, "records"); side.pasted(s.shoppe, "records", s.shoppe.recordsAt === null ? null : s.added ? [`${s.added.toLocaleString("en-US")} new ${s.added === 1 ? "record" : "records"}`] : []); } else if (small && state.form) side.stop(); }).catch((e) => say(`Those records couldn't be added (${String(e)}).`));
     return true;
   }
   const p = parsePaste(t);
@@ -153,7 +154,7 @@ function pasteText(t: string, into: Shoppe | null = null): boolean {
   const s = beside ?? (small ? null : shoppeById(state.page === "shoppes" ? state.shoppe : null)) ?? (shoppes().length === 1 ? shoppes()[0] : null);
   if (!s) { say(small && shoppes().length ? "Go into the shoppe in the game first, so I know which one this is for." : shoppes().length ? "Open the shoppe these are for, then paste again." : "Add your shoppe first, then paste again."); return true; }
   const change = applyPaste(p, s, Date.now()), first = p.kind === "products" ? !s.products?.length : p.kind === "inventory" ? s.coffers === null : !s.stock.some((l) => l.buy !== null || l.sell !== null || l.use !== null);
-  void keep(change, [s]).then(() => side.pasted(s, p.kind, first ? null : pasteNews(p.kind, s, change.shoppes[0])));
+  void keep(change, [s]).then(() => { tips.copied(shoppeById(s.id) ?? s, p.kind); side.pasted(s, p.kind, first ? null : pasteNews(p.kind, s, change.shoppes[0])); });
   return true;
 }
 
@@ -195,7 +196,7 @@ function at(p: PanelRead, page: boolean): string {
 }
 
 const watch = watcher({
-  reader, known, where: at, moving: () => side.at(null),
+  reader, picture: (p) => tips.picture(p), known, where: at, moving: () => side.at(null),
   page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
   same: (p, page) => { const s = shoppeCalled(p.name, p.trade, shoppes()); if (s) side.again(s, page); },
   status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
@@ -212,8 +213,10 @@ const copied = copies({
   lost: () => { if (side.on()) showSaid(); say("I couldn't see which shoppe you copied that in. Click Shoppe on the game's wheel, then copy it again."); },
 });
 const startWatch = () => { side.at(null); watch.start(); copied.start(); side.start(); showWatch(); }, stopWatch = () => { watch.stop(); side.stop(); showWatch(); };
+/** Barney points at the next thing to copy, over the game. */
+const tips = pointer({ reader, here: () => side.here() });
 /** Small, beside the game. It opens up again when you stop, or when you ask for the full window. */
-const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null), paste: () => clip.paste() });
+const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null), paste: () => clip.paste(), tips: { on: tipsOn, turn: (on) => tips.turn(on) } });
 setup.start = (s) => { if (watch.on()) { watch.recheck(); side.start(); } else startWatch(); side.at(s); };
 const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; document.body.classList.toggle("watching", watch.on()); if (!watch.on()) copied.stop(); };
 $("watch").addEventListener("click", () => { if (watch.on()) stopWatch(); else startWatch(); });

@@ -30,7 +30,7 @@ export interface Beside {
   /** Something of this shoppe was pasted. */ pasted: (s: Shoppe, what: StepKey, news: string[] | null) => void;
   /** The shoppe you're in, as far as Barnacle knows. */ here: () => Shoppe | null;
 }
-export function beside(o: { stop: () => void; again: () => void; found: () => HTMLElement | null; paste: () => void }): Beside {
+export function beside(o: { stop: () => void; again: () => void; found: () => HTMLElement | null; paste: () => void; /** Barney's pop-ups over the game. */ tips: { on: () => boolean; turn: (on: boolean) => void } }): Beside {
   let on = false, wanted = false, timer = 0, busy = false, text = "", reading = false, watching = false, here: string | null = null;
   /** The names of the staff are shown. */
   let names = false;
@@ -56,12 +56,15 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     box.className = `beside ${watching ? (reading ? "reading" : "on") : "off"}`;
     const words = el("p", { className: "beside-now", textContent: text });
     words.setAttribute("role", "status");
+    const pops = el("input", { type: "checkbox", checked: o.tips.on(), onchange: () => o.tips.turn(pops.checked) });
+    pops.dataset.k = "beside:tips";
     const at = (document.activeElement as HTMLElement | null)?.dataset?.k;
     box.replaceChildren(
       el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading" : "Watching") : "Not watching" }), words)),
       ...(found ? [found] : []),
       ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))), ...(watching ? [el("p", { className: "hint keep", textContent: "What you copy in the game comes in by itself. Paste does it by hand." })] : []))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
       ...(others.length ? [el("p", { className: "beside-others hint" }, "Also read: ", ...others.flatMap((x, i) => [...(i ? [", "] : []), button(x.name, "link", () => { here = x.id; draw(); }, `beside:at:${x.id}`)]))] : []),
+      el("label", { className: "beside-tips" }, pops, "Barney shows me what to copy, in the game", qhelp("shoppe-orders#barney-in-the-game", "Barney in the game")),
       el("div", { className: "bz-row" }, watching ? button("Stop watching", "primary small-btn", o.stop, "beside-stop") : button("Watch again", "primary small-btn", o.again, "beside-again"), button("Full window", "secondary small-btn", full, "beside-full")));
     if (at) box.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
   };

@@ -1,0 +1,17 @@
+/* Barney's pop-up over the game (tip.html). Everything around him is see-through. */
+html, body.tip-window { background: transparent !important; margin: 0; padding: 0; height: 100%; min-height: 0; overflow: hidden; }
+body.tip-window::before, body.tip-window::after { content: none !important; }
+#ring { position: absolute; box-sizing: border-box; border: 3px solid #ffd84a; border-radius: 7px; box-shadow: 0 0 0 1px #2a2208, inset 0 0 0 1px #2a2208; animation: tip-ring 1.6s ease-in-out infinite; }
+#barney { position: absolute; box-sizing: border-box; top: 0; height: 100%; display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 14px; }
+#barney .bz-face { width: 56px; height: 44px; order: 2; }
+.tip-says { position: relative; flex: 1; margin: 0; padding: 7px 10px; background: #fff6d6; color: #2a2208; border: 2px solid #2a2208; border-radius: 10px; font: 600 14px/1.25 "Segoe UI", system-ui, sans-serif; }
+/* The little tail, toward what he points at */
+.tip-right .tip-says::before, .tip-right .tip-says::after, .tip-left .tip-says::before, .tip-left .tip-says::after { content: ""; position: absolute; top: 50%; border: 9px solid transparent; transform: translateY(-50%); }
+.tip-right .tip-says::before { right: 100%; border-left: 0; border-right: 12px solid #2a2208; }
+.tip-right .tip-says::after { right: 100%; border-width: 6px; border-left: 0; border-right: 9px solid #fff6d6; }
+#barney.tip-left { padding: 3px 14px 3px 6px; } #barney.tip-left .bz-face { order: 0; }
+.tip-left .tip-says::before { left: 100%; border-right: 0; border-left: 12px solid #2a2208; }
+.tip-left .tip-says::after { left: 100%; border-width: 6px; border-right: 0; border-left: 9px solid #fff6d6; }
+#barney.tip-under { padding: 3px 8px; }
+@keyframes tip-ring { 50% { transform: scale(1.05); border-color: #fff1a8; } }
+body.barney-still #ring, body.barney-still .bz-face * { animation: none !important; }

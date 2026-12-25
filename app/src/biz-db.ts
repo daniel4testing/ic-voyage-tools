@@ -122,6 +122,12 @@ export const BUSINESS_WHO = "ivt_business_window";
 export const BUSINESS_SETUP = "ivt_business_setup";
 /** The side of the game the shoppe window takes while it watches: the one this window isn't on. The main window sets it. */
 export const BUSINESS_SIDE = "ivt_business_side";
+/** "off": Barney doesn't point at things in the game while it's watched. */
+export const BUSINESS_TIPS = "ivt_business_tips";
+/** When each thing was last copied in the game, per shoppe, so he only asks for what's old. */
+export const BUSINESS_COPIED = "ivt_business_copied";
+/** What Barney's pop-up over the game says right now, for its window (tip.html). */
+export const BUSINESS_TIP = "ivt_business_tip";
 /** In localStorage while the pirate being followed is in a puzzle: the main window knows it from the game's log. */
 export const PUZZLE_NOW = "ivt_in_puzzle";
 /** Where the main window wants Barnacle for Business to open: on a page, or watching the game. Used once, and only right away. */

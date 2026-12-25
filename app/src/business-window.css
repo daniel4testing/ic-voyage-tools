@@ -192,3 +192,4 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 body.business-window.is-beside { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; } .is-beside .beside { flex: 1; min-height: 0; overflow-y: auto; }
 .beside > .bz-row:last-child { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--harbor); z-index: 1; }
 .is-beside #undo { position: static; flex: none; margin: 0 10px 10px; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }
+.beside-tips { display: flex; align-items: center; gap: 8px; font-size: .88rem; }

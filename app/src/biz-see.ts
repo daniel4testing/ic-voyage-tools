@@ -7,7 +7,7 @@ export interface Box { x0: number; y0: number; x1: number; y1: number }
 const HEAD = 0x2c5f7a, LINE = 0x475a5e, ROW_LINE = 0x7d9094, THUMB = 0xb1c3c7, WHITE = 0xffffff, NAVY = 0x022158, TITLE = 0xb5b686;
 /** Exact in the game; a little room for pictures that were saved as JPEG. */
 const near = (p: Pixels, i: number, c: number) => Math.abs(p.data[i] - (c >> 16)) + Math.abs(p.data[i + 1] - ((c >> 8) & 255)) + Math.abs(p.data[i + 2] - (c & 255)) <= 18;
-const is = (p: Pixels, x: number, y: number, c: number) => x >= 0 && y >= 0 && x < p.width && y < p.height && near(p, (y * p.width + x) * 4, c);
+export const is = (p: Pixels, x: number, y: number, c: number) => x >= 0 && y >= 0 && x < p.width && y < p.height && near(p, (y * p.width + x) * 4, c);
 
 export interface Table { columns: Box[]; /** The names of the columns. */ head: Box; rowTop: number; rowHeight: number; bottom: number; /** All rows, with those scrolled out of sight; null without a scroll bar, 0 when there's nothing in it. */ total: number | null; /** Which row is at the top, counted from 0. */ first: number }
 

@@ -1,0 +1,81 @@
+// Barney's pop-ups over the game (2.0): where he finds the tabs and the buttons, what he asks for next, and where he stands.
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Pixels } from "../src/biz-see";
+import { findTabs, pageOpen, spots } from "../src/biz-spots";
+import { DONE, due, nextTip, placeTip, wasCopied, type TipStep } from "../src/biz-tips";
+
+const kept = new Map<string, string>();
+vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+beforeEach(() => kept.clear());
+
+const HOUR = 3_600_000, NOW = new Date(2026, 11, 25, 12).getTime(), W = 1200, H = 900;
+/** The game's window in its own colours: tabs of a page (or none), and the buttons under the panel. */
+function game(tabs: number, buttons: number): Pixels {
+  const p: Pixels = { width: W, height: H, data: new Uint8Array(W * H * 4) };
+  const box = (x: number, y: number, w: number, h: number, c: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) p.data.set([c >> 16, (c >> 8) & 255, c & 255, 255], (j * W + i) * 4); };
+  box(0, 0, W, H, 0x8a6a42);
+  if (tabs) { box(0, 0, 940, H, 0x2c5f7a); box(3, 75, 930, 700, 0xc5c7ae); }
+  for (let i = 0; i < tabs; i++) { box(12 + i * 100, 50, 95, 25, 0x475a5e); box(13 + i * 100, 51, 93, 24, i ? 0xb5b79e : 0xc5c7ae); }
+  box(940, 0, 260, H, 0xc5c7ae); box(945, 354, 250, 71, 0x022158); box(946, 355, 248, 69, 0xb5b686);
+  for (let i = 0; i < buttons; i++) { const y = 600 + i * 27; box(1000, y, 137, 23, 0x040000); box(1002, y + 2, 133, 18, 0x5b93bf); box(1008, y + 6, 120, 9, 0xd7c94f); }
+  return p;
+}
+const BUTTONS = ["Help wanted", "Arrange furniture", "Building Records", "Set as home"];
+const see = (tabs: string[], buttons = BUTTONS) => spots(game(tabs.length, buttons.length), async (b) => (b.length === tabs.length && b[0].y0 < 200 ? tabs : buttons));
+const ALL: TipStep[] = ["inventory", "prices", "products", "records"];
+
+describe("what he finds", () => {
+  test("the tabs of a page, the buttons, and nothing where there are none", async () => {
+    expect(findTabs(game(3, 0)).map((b) => [b.x0, b.x1, b.y0])).toEqual([[12, 107, 50], [112, 207, 50], [212, 307, 50]]);
+    expect(findTabs(game(0, 4))).toEqual([]);
+    expect([pageOpen(game(2, 0)), pageOpen(game(0, 4))]).toEqual([true, false]);
+    const s = await see(["Inventory", "Buy/Sell Commodities", "Market Bidding"]);
+    expect([s.page, s.inventory?.x0, s.prices, s.buttons.length, s.records?.y0]).toEqual(["inventory", 12, null, 4, 656]);
+    const q = await see(["Commodities", "Products", "Tax Rates"]);
+    expect([q.page, q.prices?.x0, q.products?.x0, q.inventory]).toEqual(["prices", 12, 112, null]);
+    expect((await see(["At This Shoppe", "For This Shoppe"])).page).toBe("other");
+    expect((await see([], ["Help wanted"])).records).toBeNull(); // somebody who can't open them
+  });
+});
+
+describe("what he asks for", () => {
+  test("what's missing or old, in Daniel's order", () => {
+    const s = { id: "1", productsAt: undefined, recordsAt: null };
+    expect(due(s, NOW)).toEqual(ALL);
+    wasCopied("1", "prices", NOW); wasCopied("2", "inventory", NOW);
+    expect(due(s, NOW)).toEqual(["inventory", "products", "records"]);
+    expect(due({ ...s, productsAt: NOW - 100 * HOUR, recordsAt: NOW - 2 * HOUR }, NOW)).toEqual(["inventory"]);
+    expect(due(s, NOW + 25 * HOUR)).toEqual(ALL);
+    kept.set("ivt_business_copied", "not json");
+    expect(due(s, NOW)).toEqual(ALL);
+  });
+  test("one thing at a time, on the page that's open", async () => {
+    const inventory = await see(["Inventory", "Buy/Sell Commodities"]), prices = await see(["Commodities", "Products"]), other = await see(["At This Shoppe", "For This Shoppe"]), scene = await see([]);
+    expect(nextTip(ALL, inventory)).toMatchObject({ mark: inventory.inventory, side: "right" });
+    expect(nextTip(["prices", "products", "records"], inventory)).toMatchObject({ mark: null, text: expect.stringContaining("Next, your prices") });
+    expect(nextTip(ALL, prices)!.mark).toEqual(prices.prices);
+    expect(nextTip(["products", "records"], prices)!.mark).toEqual(prices.products);
+    expect(nextTip(["records"], prices)).toMatchObject({ mark: null, side: "under" });
+    expect(nextTip(ALL, other)).toBeNull(); // the orders, staff and wages are read without him
+    expect(nextTip(ALL, scene)).toMatchObject({ mark: null, text: expect.stringContaining("Next, your inventory") });
+    expect(nextTip(["records"], scene)).toMatchObject({ mark: scene.records, side: "left", text: expect.stringContaining("Ctrl+C") });
+    expect(nextTip([], scene)).toBeNull();
+    expect(nextTip([], scene, true)!.text).toBe(DONE);
+    expect(nextTip(ALL, { ...scene, panel: null })).toBeNull();
+  });
+});
+
+test("he stays inside the game's window, beside what he points at", async () => {
+  const s = await see(["Inventory", "Buy/Sell Commodities"]);
+  for (const scale of [1, 1.25, 1.5, 2]) for (const [d, page] of [[ALL, s], [["records"], await see([])], [["prices"], s]] as const) {
+    const at = placeTip(nextTip([...d], page)!, page, scale);
+    if (!at) continue; // no room: he leaves it out
+    expect(at.x).toBeGreaterThanOrEqual(0); expect(at.y).toBeGreaterThanOrEqual(0); expect(at.x + at.w).toBeLessThanOrEqual(W); expect(at.y + at.h).toBeLessThanOrEqual(H);
+  }
+  const at = placeTip(nextTip(ALL, s)!, s, 1)!;
+  expect([at.x + at.mark![0] + 4, at.y + at.mark![1] + 3]).toEqual([s.inventory!.x0, s.inventory!.y0]);
+  expect(at.x + at.from).toBeGreaterThan(s.tabs!.x1); // he never covers a tab
+  // A small game window: no room under the buttons, so he stands left of the panel
+  const small = placeTip(nextTip(ALL, await see([]))!, { width: W, height: 720 }, 1)!;
+  expect(small.x + small.w).toBeLessThan(945); expect(small.y + small.h).toBeLessThanOrEqual(720);
+});

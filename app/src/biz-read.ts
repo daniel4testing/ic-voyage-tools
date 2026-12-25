@@ -70,7 +70,7 @@ export class ShoppeReader {
     await reader.setParameters({ tessedit_pageseg_mode: single ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
     const { data } = await reader.recognize(big, {}, { blocks: true, text: false });
     const out = (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
-    if (this.kept.size >= 60) this.kept.delete(this.kept.keys().next().value!);
+    if (this.kept.size >= 90) this.kept.delete(this.kept.keys().next().value!);
     this.kept.set(key, out);
     return out;
   }
@@ -94,6 +94,12 @@ export class ShoppeReader {
       out.push({ text: best?.text ?? "", sure: best?.sure ?? 0, open: w.open });
     }
     this.list = { page, rows, names: out };
+    return out;
+  }
+  /** What's written on tabs and buttons, one line in each box. */
+  async labels(p: Pixels, boxes: Box[]): Promise<string[]> {
+    const out: string[] = [];
+    for (const b of boxes) out.push((await this.lines(p, b, "", true))[0]?.text ?? "");
     return out;
   }
   /** Only which shoppe this is, by the panel on the right. */
