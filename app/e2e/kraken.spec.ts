@@ -116,15 +116,19 @@ test("Edit: a load the game never wrote down, a pirate it never named, and a run
   await expect(row(page, "Monlizzy")).toHaveText(["4", "0", "0", "0"]);
   await expect(page.locator("#kr-rows tr", { hasText: "Monlizzy" })).toContainText("edited");
   await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk 3 times");
+  // Someone else is bombing: picked from the list
+  await page.selectOption("#kr-bomber select", "Monlizzy");
+  await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk 3 times by Monlizzy");
+  await expect(page.locator("#kr-rows tr", { hasText: "Monlizzy" })).toContainText("bomber");
   // Later loads go on top
   await say(page, CHAT, "Monlizzy loaded 1 kraken's egg safely aboard the Imperial Barnacle");
   await page.clock.runFor(2_000);
   await expect(row(page, "Monlizzy")).toHaveText(["5", "0", "0", "0"]);
   const copied = () => page.evaluate(() => (window as any).__clipboard);
   await page.click("#kr-loot-copy");
-  expect(await copied()).toBe("Kraken entry 1: Monlizzy 5 eggs, Elerrina 1 egg 1 ink, kraken sunk 3 times");
+  expect(await copied()).toBe("Kraken entry 1: Monlizzy 5 eggs, Elerrina 1 egg 1 ink, kraken sunk 3 times by Monlizzy");
   await page.click("#kr-view-run"); await page.click("#kr-loot-copy");
-  expect(await copied()).toBe("Kraken run, 1 entry: 6 eggs, 1 ink, most eggs: Monlizzy with 5, kraken sunk 3 times");
+  expect(await copied()).toBe("Kraken run, 1 entry: 6 eggs, 1 ink, most eggs: Monlizzy with 5, kraken sunk 3 times by Monlizzy");
 
   await say(page, CHAT, "Imperial Barnacle disengaged from the battle.", "A displeased kraken dips into the dark depths and disappears.");
   await page.clock.runFor(8_000);
@@ -215,6 +219,20 @@ test("bombing: Down 1 to Down 4 tell the ship which move the head goes down on, 
   await page.clock.runFor(1_500);
   expect(await typed()).toEqual(["Down 1! The head goes down on move 1 of this turn."]);
   await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
+test("Purser Pete before an entry: the clock waits for him", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, START);
+  await page.clock.runFor(4_000);
+  await say(page, CHAT, "The purser is checking a manifest before we engage. Stand by.");
+  await page.clock.runFor(8_000);
+  await expect(page.locator("#kr-phase")).toHaveText("Purser Pete is checking: the clock waits for him");
+  await expect(page.locator("#kr-left")).toHaveText("30:00");
+  await say(page, CHAT, "Manifest checked. Back to it!");
+  await page.clock.runFor(10_000);
+  await expect(page.locator("#kr-phase")).toHaveText("left in this entry");
+  await expect(page.locator("#kr-left")).toHaveText(/^29:(49|50|51)$/);
 });
 
 test("the clock can be fixed, and the tab opens by itself from Atlantis only", async ({ page }) => {

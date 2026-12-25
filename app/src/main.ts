@@ -4719,6 +4719,7 @@ const kraken = setupKraken({
   followed: () => client,
   open: () => openClients,
   vessel: () => currentVessel,
+  crew: () => aboardNow(crew).map((m) => m.pirate),
   gameLogFolder: chosenLogFolder,
   chatLog: async (who) => {
     const known = logPaths[keyOf(who)];

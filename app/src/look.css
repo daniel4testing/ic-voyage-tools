@@ -896,9 +896,11 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .kr-edit { margin-left: auto; }
 input.kr-count { width: 100%; max-width: 3.2rem; min-width: 0; padding: 0.2rem 0.1rem; text-align: center; margin: 0; -moz-appearance: textfield; appearance: textfield; }
 input.kr-count::-webkit-inner-spin-button { display: none; }
+.kr-bomber { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
+.kr-bomber select, .kr-edit-tools select { width: auto; max-width: 100%; margin: 0; }
 .kr-edit-tools { margin: 0.4rem 0; }
 .kr-edit-tools .row { margin: 0.4rem 0 0; }
-.kr-edit-tools label input { width: 3.2rem; }
+.kr-bomber input { width: 3.2rem; }
 .kr-edit-tools .row input { flex: 1 1 6rem; min-width: 0; }
 #kr-totals .kr-four { margin: 0.5rem 0; }
 #kr-totals label { font-size: 0.78rem; color: var(--salt); min-width: 0; }

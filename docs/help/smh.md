@@ -62,7 +62,7 @@ The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboa
 
 ### The entry clock
 
-An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
+An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. If **Purser Pete** checks a manifest just after the boats go out, the clock waits for him: the 30 minutes run from when he's done. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
 
 ### Who brought what
 
@@ -91,7 +91,7 @@ The count starts by itself when a keg sinks the head, because the game's own log
 | 4 | The tentacles are back, and the guard tentacles come when it ends |
 | 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
 
-**Kraken sunk** under the loot table counts the kegs that hit the head in each entry, and names the bomber when it's one of your own pirates. The game doesn't say who the bomber is when it's someone else.
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 

@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { ownerFromLines } from "../src/clientlog";
 import {
-  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLines, fixLoot, fixSunk, headDown, headsSunk, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
-  parseBreakIn, runLines, runSummary, sunkText, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
+  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
+  parseBreakIn, runLines, runSummary, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
 } from "../src/kraken";
 
 const DAY = new Date(2026, 11, 19);
@@ -156,13 +156,40 @@ describe("entries and runs", () => {
     applyKraken(run, { kind: "start", t: t0, boats: 2 });
     const down = (t: number, pirate: string, mine: boolean) => applyKraken(run, { kind: "headdown", t: t0 + t, pirate, mine });
     down(60_000, "Pengybr", true); down(160_000, "Silvestras", false); down(160_000, "Pengybr", true);
-    expect(headsSunk(run.entries[0])).toEqual({ n: 2, by: ["Pengybr"], mine: 2 });
+    expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 2, by: ["Pengybr"], named: 2, mine: 2 });
     expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: no treasure, kraken sunk 2 times by Pengybr"]);
     fixSunk(run.entries[0], 5);
-    expect(headsSunk(run.entries[0]).n).toBe(5);
+    expect(headsSunk(run.entries[0], ["Pengybr"]).n).toBe(5);
     down(260_000, "Pengybr", false); // someone else's keg: no name
-    expect(headsSunk(run.entries[0])).toEqual({ n: 6, by: ["Pengybr"], mine: 2 });
-    expect(sunkText({ n: 3, by: ["Pengybr"], mine: 2 })).toBe("3 times (2 by Pengybr)");
+    expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 6, by: ["Pengybr"], named: 2, mine: 2 });
+    expect(sunkText({ n: 3, by: ["Pengybr"], named: 2, mine: 2 })).toBe("3 times (2 by Pengybr)");
+  });
+  it("counts for the bomber you picked, in the next entry too, until your own powder boat hits", () => {
+    const run = newRun(), t0 = at("01:00:00");
+    applyKraken(run, { kind: "start", t: t0, boats: 2 });
+    applyKraken(run, { kind: "headdown", t: t0 + 60_000, pirate: "Pengybr", mine: false });
+    setBomber(run.entries[0], "Elerrina");
+    expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 1, by: ["Elerrina"], named: 1, mine: 0 });
+    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ bombs: 0, sunk: { n: 1, by: ["Elerrina"] } });
+    applyKraken(run, { kind: "end", t: t0 + ENTRY_MS });
+    applyKraken(run, { kind: "start", t: t0 + ENTRY_MS + 240_000, boats: 2 });
+    expect(run.entries[1].bomber).toBe("Elerrina");
+    applyKraken(run, { kind: "headdown", t: t0 + ENTRY_MS + 300_000, pirate: "Pengybr", mine: true });
+    expect(headsSunk(run.entries[1], ["Pengybr"])).toEqual({ n: 1, by: ["Pengybr"], named: 1, mine: 1 });
+    setBomber(run.entries[0], null);
+    expect(headsSunk(run.entries[0], ["Pengybr"]).by).toEqual([]);
+  });
+  // Dec 19 2026: with Pete at the start, the entry ended 30:00 after he was done
+  it("waits for Purser Pete at the start of an entry", () => {
+    const chat = ["[01:34:32] 4 lifeboats have been removed from yer hold and provided to the crew.", "[01:34:35] The purser is checking a manifest before we engage. Stand by."];
+    const during = play([{ pirate: "Pengybr", chat }]).entries[0];
+    expect(entryLeft(during, at("01:34:45"))).toBe(ENTRY_MS);
+    expect(entryLeft(during, at("01:40:32"))).toBe(24 * 60_000); // his last line never came
+    const run = play([{ pirate: "Pengybr", chat: [...chat, "[01:34:49] Manifest checked. Back to it!"] }]);
+    expect(entryLeft(run.entries[0], at("02:04:19"))).toBe(30_000);
+    expect(timeOutEntry(run, at("02:04:50"))).toBe(false);
+    const later = play([{ pirate: "Pengybr", chat: [chat[0], "[01:50:00] The purser is checking a manifest before we engage. Stand by.", "[01:50:14] Manifest checked. Back to it!"] }]);
+    expect(later.entries[0].pete).toBeUndefined();
   });
   it("reads the game's counter", () => {
     expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);

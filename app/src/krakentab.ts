@@ -6,8 +6,8 @@ import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
-  mineFromTotals, newRun, openEntry, parseBreakIn, runLines, runSummary, runSunk, sunkText, tallyEntry, tallyRun, timeOutEntry,
+  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
+  mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry,
   type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
 } from "./kraken";
 import { cleanPirate } from "./lists";
@@ -26,6 +26,8 @@ export interface KrakenHost {
   gameLogFolder(): string | null;
   /** The ship the followed pirate is aboard, if known. */
   vessel(): string | null;
+  /** Who's aboard, as far as the chat log says. */
+  crew(): string[];
   /** Types lines into vessel chat. By hand it brings the game forward; by itself it only goes ahead if it's in front. */
   post(lines: string[], manual: boolean): Promise<string>;
   copy(lines: string[], what: string): Promise<void>;
@@ -173,7 +175,7 @@ export function setupKraken(host: KrakenHost) {
     const before = run.entries.length;
     if (e.t > run.since && (e.kind === "start" || (e.kind === "out" && !old))) {
       const last = run.entries.at(-1);
-      if (last && !run.over && e.t - (last.endedAt ?? last.startedAt + ENTRY_MS) > NEW_RUN_AFTER_MS) finishRun("The last entry was over two hours ago", last.endedAt ?? last.startedAt + ENTRY_MS);
+      if (last && !run.over && e.t - (last.endedAt ?? entryEnds(last)) > NEW_RUN_AFTER_MS) finishRun("The last entry was over two hours ago", last.endedAt ?? entryEnds(last));
       if (run.over) { run = newRun(run.since, run.lair); saved = null; editing = null; }
     }
     const count = run.entries.length;
@@ -188,7 +190,7 @@ export function setupKraken(host: KrakenHost) {
 
   function finishRun(why: string, at = Date.now()) {
     const open = openEntry(run);
-    if (open) open.endedAt = Math.min(at, open.startedAt + ENTRY_MS);
+    if (open) open.endedAt = Math.min(at, entryEnds(open));
     bomb = null;
     run.over = { at, why };
     run.since = at;
@@ -248,7 +250,7 @@ export function setupKraken(host: KrakenHost) {
     const pirate = me() ?? "";
     bomb = { ...headDown(turns.get(pirate) ?? [], now), warned: 0, pirate, auto: false, mine: true, up: false };
     const entry = openEntry(run);
-    if (entry) { entry.bombs++; if (pirate) entry.bomber = pirate; keep(); }
+    if (entry) { entry.bombs++; if (pirate) entry.pressedBy = pirate; keep(); }
     if (fromGame) host.show("bomb");
     $("kr-chat-status").textContent = "";
     renderBomb();
@@ -324,7 +326,7 @@ export function setupKraken(host: KrakenHost) {
     const left = entryLeft(e, now);
     $("kr-title").textContent = `Entry ${n}${e.lair ? ` · ${e.lair}` : ""}`;
     $("kr-left").textContent = mmss(left);
-    $("kr-phase").textContent = !left ? "The lair is closing" : e.approx ? "counted from the first boat: fix the clock below if it's off" : "left in this entry";
+    $("kr-phase").textContent = peteChecking(e, now) ? "Purser Pete is checking: the clock waits for him" : !left ? "The lair is closing" : e.approx ? "counted from the first boat: fix the clock below if it's off" : "left in this entry";
   }
 
   /** `entry`: its counts, when only one entry is shown. `edit`: with boxes to type them in. */
@@ -335,7 +337,7 @@ export function setupKraken(host: KrakenHost) {
       const name = el("td", {}, r.pirate);
       if (entry && LOOTS.some((l) => entry.fix[r.pirate]?.[l])) name.append(el("span", { className: "kr-tag", textContent: "edited" }));
       if (r.pirate === me()) name.append(el("span", { className: "kr-tag", textContent: "you" }));
-      if (tags && kits.get(r.pirate) === "powderboat") name.append(el("span", { className: "kr-tag", textContent: "bomber" }));
+      if (entry && bomberOf(entry) === r.pirate) name.append(el("span", { className: "kr-tag", textContent: "bomber" }));
       const boat = tags ? t.own[r.pirate]?.boat ?? [] : [];
       if (boat.length) name.append(el("span", { className: "kr-boat", textContent: `in ${r.pirate === me() ? "your" : "the"} boat: ${boat.map((l) => lootText({ eggs: 0, pods: 0, ink: 0, other: 0, [l]: 1 })).join(" and ")}` }));
       return el("tr", {}, name, ...LOOTS.map((l) => {
@@ -363,6 +365,20 @@ export function setupKraken(host: KrakenHost) {
     return box;
   }
 
+  /** Picked by hand, or your own pirate in the powder boat. */
+  const bomberOf = (entry: KrakenEntry) => entry.bomber ?? headsSunk(entry, own()).by[0] ?? (openEntry(run) === entry ? own().find((p) => kits.get(p) === "powderboat") : undefined);
+  /** The list to pick the bomber from: everyone aboard or in the table. */
+  function bomberList(entry: KrakenEntry) {
+    const now = bomberOf(entry) ?? "";
+    const names = new Set([...host.crew(), ...tallyEntry(entry, own(), Date.now()).rows.map((r) => r.pirate), ...own(), ...(now ? [now] : [])]);
+    const list = document.createElement("select");
+    list.ariaLabel = "The bomber in this entry";
+    list.append(new Option("Not picked", ""), ...[...names].sort((a, b) => a.localeCompare(b)).map((p) => new Option(p, p)));
+    list.value = now;
+    list.addEventListener("change", () => { setBomber(entry, list.value || null); fixed(); });
+    return list;
+  }
+
   /** "Add a pirate" and Done, under the table being edited: for someone the game never named. */
   function editTools(entry: KrakenEntry) {
     const input = Object.assign(document.createElement("input"), { type: "text", maxLength: 40, placeholder: "Add a pirate", autocomplete: "off", spellcheck: false, ariaLabel: "Add a pirate to this entry" });
@@ -381,14 +397,18 @@ export function setupKraken(host: KrakenHost) {
     add.addEventListener("click", go);
     input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") go(); });
     done.addEventListener("click", () => edit(null));
-    const sunk = numberBox("sunk", "Times the kraken was sunk", headsSunk(entry).n, (v) => fixSunk(entry, v));
-    return el("div", { className: "kr-edit-tools" }, el("label", { className: "small" }, "Kraken sunk ", sunk), el("div", { className: "row" }, input, add, done));
+    const sunk = numberBox("sunk", "Times the kraken was sunk", headsSunk(entry, own()).n, (v) => fixSunk(entry, v));
+    const line = el("p", { className: "small kr-bomber" }), names = el("div", { className: "row" }), box = el("div", { className: "kr-edit-tools" });
+    line.append("Kraken sunk", sunk, "times by", bomberList(entry));
+    names.append(input, add, done);
+    box.append(line, names);
+    return box;
   }
 
   /** The boxes already show these numbers: redrawing them would take the cursor, or the button being clicked, away. */
   function boxesShow(where: HTMLElement, t: Tally, entry: KrakenEntry) {
     const boxes = [...where.querySelectorAll<HTMLInputElement>(".kr-count")];
-    const want = new Map([...t.rows.flatMap((r) => LOOTS.map((l) => [`${r.pirate} ${l}`, r.counts[l]] as const)), ["sunk", headsSunk(entry).n]]);
+    const want = new Map([...t.rows.flatMap((r) => LOOTS.map((l) => [`${r.pirate} ${l}`, r.counts[l]] as const)), ["sunk", headsSunk(entry, own()).n]]);
     return boxes.length === want.size && boxes.every((b) => (b === document.activeElement && !b.value) || Number(b.value) === want.get(b.dataset.box!));
   }
 
@@ -451,7 +471,7 @@ export function setupKraken(host: KrakenHost) {
       const d = el("details", { open: open.has(String(i)) },
         el("summary", {}, el("span", {}, `Entry ${i + 1} `, el("span", { className: "quiet small", textContent: `${clock(e.startedAt)} to ${clock(e.endedAt!)}` })), el("span", { className: "small", textContent: lootText(t.total, " · ", "no treasure") })),
         el("table", { className: "grid kr-loot" }, el("tbody", {}, el("tr", {}, el("th", { textContent: "Pirate" }), ...LOOTS.map((l) => el("th", { className: "num", textContent: NAMES[l] }))), ...lootTable(t, false, e, inEdit))),
-        ...(headsSunk(e).n && !inEdit ? [el("p", { className: "small", textContent: `Kraken sunk ${sunkText(headsSunk(e))}` })] : []),
+        ...(headsSunk(e, own()).n && !inEdit ? [el("p", { className: "small", textContent: `Kraken sunk ${sunkText(headsSunk(e, own()))}` })] : []),
         ...(inEdit ? [editTools(e)] : []),
         el("div", { className: "row" }, post, copy, change));
       d.dataset.n = String(i);
@@ -484,9 +504,22 @@ export function setupKraken(host: KrakenHost) {
     $("kr-today").textContent = `Today: ${entries} ${entries === 1 ? "entry" : "entries"}, ${eggs} ${eggs === 1 ? "egg" : "eggs"}`;
   }
 
+  let bomberShown = "";
+  /** Drawn again only when the names change, or it would close while you're picking. */
+  function renderBomber() {
+    const entry = openEntry(run);
+    $("kr-bomber-row").hidden = !entry;
+    const list = entry && bomberList(entry);
+    const shown = list ? `${run.entries.length} ${[...list.options].map((o) => o.value).join()} ${list.value}` : "";
+    if (shown === bomberShown) return;
+    bomberShown = shown;
+    $("kr-bomber").replaceChildren(...(list ? [list] : []));
+  }
+
   function render() {
     renderClock();
     renderBomb();
+    renderBomber();
     // The boxes are drawn again: the cursor stays in the same one, and so does a name being typed
     const at = document.activeElement as HTMLInputElement | null;
     const typing = at?.dataset?.box !== undefined ? { box: at.dataset.box, list: !!at.closest("#kr-entries"), value: at.value } : null;
@@ -499,7 +532,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-view-run").classList.toggle("on", view === "run");
     const inEdit = view === "entry" && isEditing(entry, true);
     const rows = t ? lootTable(t, !!openEntry(run), view === "entry" ? entry : undefined, inEdit) : [];
-    const sunk = view === "run" ? runSunk(run) : entry ? headsSunk(entry) : null;
+    const sunk = view === "run" ? runSunk(run, own()) : entry ? headsSunk(entry, own()) : null;
     $("kr-sunk").hidden = !sunk?.n || inEdit;
     if (sunk) $("kr-sunk").textContent = `Kraken sunk ${sunkText(sunk)}`;
     $("kr-report").hidden = !t || (!total(t.total) && !sunk?.n);
@@ -543,6 +576,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-fix-error").textContent = left === null ? "Type it like the game shows it, for example 18:40." : "";
     if (!e || left === null) return;
     e.startedAt = Date.now() + left - ENTRY_MS;
+    delete e.pete;
     delete e.approx;
     $<HTMLInputElement>("kr-fix-time").value = "";
     $("kr-fix").hidden = true;
