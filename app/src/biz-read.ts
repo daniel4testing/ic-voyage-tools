@@ -45,8 +45,17 @@ export class ShoppeReader {
       return createWorker("eng", 1, { workerPath: `${files}worker.js`, corePath: `${files}core.js`, langPath: files.slice(0, -1), workerBlobURL: false, cacheMethod: "none", gzip: true });
     })());
   }
-  /** Ends the reader and frees its memory. It starts again by itself when it's needed. */
-  async end() { this.kept.clear(); this.list = null; const r = this.reader; this.reader = null; await (await r?.catch(() => null))?.terminate(); }
+  /** How many readings are going on, and whether it was asked to end meanwhile. */
+  private runs = 0;
+  private ending = false;
+  /** One reading. Taking the reader away in the middle would leave it waiting for ever, so it ends after the last one. */
+  private async run<T>(f: () => Promise<T>): Promise<T> {
+    this.runs++;
+    try { return await f(); } finally { if (!--this.runs && this.ending) this.close(); }
+  }
+  private close() { this.ending = false; this.kept.clear(); this.list = null; const r = this.reader; this.reader = null; void r?.then((x) => x.terminate()).catch(() => undefined); }
+  /** Ends the reader and frees its memory, once it's done with what it's reading. It starts again by itself when it's needed. */
+  end() { if (this.runs) this.ending = true; else this.close(); }
 
   /** The lines of writing in one part of the picture, with where they are. */
   private async lines(p: Pixels, box: Box, only = "", single = false): Promise<Line[]> {
@@ -97,42 +106,48 @@ export class ShoppeReader {
     return out;
   }
   /** What's written on tabs and buttons, one line in each box. */
-  async labels(p: Pixels, boxes: Box[]): Promise<string[]> {
-    const out: string[] = [];
-    for (const b of boxes) out.push((await this.lines(p, b, "", true))[0]?.text ?? "");
-    return out;
+  labels(p: Pixels, boxes: Box[]): Promise<string[]> {
+    return this.run(async () => {
+      const out: string[] = [];
+      for (const b of boxes) out.push((await this.lines(p, b, "", true))[0]?.text ?? "");
+      return out;
+    });
   }
   /** Only which shoppe this is, by the panel on the right. */
-  async where(p: Pixels, panel: NonNullable<Seen["panel"]>, known: Known, now = Date.now()): Promise<PanelRead | null> {
-    const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
-    return readPanel(await texts(panel.box), await texts(panel.below), now, known.names);
+  where(p: Pixels, panel: NonNullable<Seen["panel"]>, known: Known, now = Date.now()): Promise<PanelRead | null> {
+    return this.run(async () => {
+      const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
+      return readPanel(await texts(panel.box), await texts(panel.below), now, known.names);
+    });
   }
 
-  async read(p: Pixels, seen: Seen, known: Known, now = Date.now()): Promise<PageRead> {
-    const out: PageRead = { panel: null, orders: null, staff: null };
-    const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
-    if (seen.panel) out.panel = await this.where(p, seen.panel, known, now);
-    const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
-    if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
-    if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
-      const numbers = async (fields: Box[]) => {
-        const got: (number | null)[] = [];
-        for (const f of fields) got.push(readCount(digitsIn(p, f) || (await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
-        return got.some((x) => x !== null) ? (Object.fromEntries(LABORS.map((l, i) => [l, got[i]])) as PerLabor<number | null>) : null;
-      };
-      out.wages = await numbers(seen.wages.fields);
-      if (out.wages) out.charged = await numbers(seen.wages.charged);
-    }
-    if (seen.staff) {
-      const { list, detail, bottom } = seen.staff;
-      const page = await this.lines(p, detail), dark = ink(p, detail).dark;
-      const lines = await this.names(p, list, [seen.panel ? exact(p, seen.panel.box) : 0, exact(p, bottom), list.x0, list.x1, list.y0, list.y1].join());
-      out.staff = readStaff(lines, page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
-      // Their name was written large: that's the one to go by from now on
-      const open = lines.find((l) => l.open);
-      if (open && out.staff?.open) { open.text = out.staff.open.pirate; open.sure = 100; }
-    }
-    return out;
+  read(p: Pixels, seen: Seen, known: Known, now = Date.now()): Promise<PageRead> {
+    return this.run(async () => {
+      const out: PageRead = { panel: null, orders: null, staff: null };
+      const texts = async (b: Box) => (await this.lines(p, b)).map((l) => l.text);
+      if (seen.panel) out.panel = await this.where(p, seen.panel, known, now);
+      const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
+      if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
+      if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
+        const numbers = async (fields: Box[]) => {
+          const got: (number | null)[] = [];
+          for (const f of fields) got.push(readCount(digitsIn(p, f) || (await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
+          return got.some((x) => x !== null) ? (Object.fromEntries(LABORS.map((l, i) => [l, got[i]])) as PerLabor<number | null>) : null;
+        };
+        out.wages = await numbers(seen.wages.fields);
+        if (out.wages) out.charged = await numbers(seen.wages.charged);
+      }
+      if (seen.staff) {
+        const { list, detail, bottom } = seen.staff;
+        const page = await this.lines(p, detail), dark = ink(p, detail).dark;
+        const lines = await this.names(p, list, [seen.panel ? exact(p, seen.panel.box) : 0, exact(p, bottom), list.x0, list.x1, list.y0, list.y1].join());
+        out.staff = readStaff(lines, page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
+        // Their name was written large: that's the one to go by from now on
+        const open = lines.find((l) => l.open);
+        if (open && out.staff?.open) { open.text = out.staff.open.pirate; open.sure = 100; }
+      }
+      return out;
+    });
   }
 
   private async orders(p: Pixels, t: Table, known: Known): Promise<OrdersRead | null> {

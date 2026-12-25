@@ -30,7 +30,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     clearTimeout(timer);
     lastKey = ""; lastWas = null; emptyKey = ""; lastPanel = 0; place = ""; here = null; back = false; sure = 0; away = false; table = null;
     void o.picture(null);
-    void o.reader.end();
+    o.reader.end();
     o.status(why);
   };
   /** Which shoppe you're in, read before anything else. True: it's another one than before. */

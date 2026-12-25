@@ -135,7 +135,7 @@ async function readPicture(file: Blob) {
     await take(read, null, read.orders ? addsUp(read.orders.rows, read.orders.escrow) : null);
     if (!found) $("page").scrollIntoView({ block: "start" });
   } catch (e) { say(`Couldn't read that picture (${String(e)}).`); }
-  finally { reading = false; if (!watch.on()) void reader.end(); }
+  finally { reading = false; if (!watch.on()) reader.end(); }
 }
 
 /** `into`: the shoppe it was copied in. */
