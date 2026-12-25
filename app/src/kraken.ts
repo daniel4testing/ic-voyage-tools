@@ -30,6 +30,8 @@ export const TURN_MS = 20_000;
 /** No end line by now (the game was closed, or you were thrown out): the entry is over anyway. */
 const ENTRY_OVER_MS = 32 * 60_000;
 /** Two logs, or the two kinds of log, put the same moment this far apart at most. */
+/** The boats go out in the same second as the entry starts, or a moment before the game log says yours is out. */
+export const BOATS_OUT_MS = 10_000;
 const SAME_START_MS = 90_000;
 const SAME_LOAD_MS = 5_000;
 /** A trip that ends this close to the entry's end didn't dock: the lair closed. */
@@ -50,6 +52,8 @@ export type KrakenEvent =
   | { kind: "load"; t: number; pirate: string; loot: Loot; n: number; ship: string }
   | { kind: "pickup"; t: number; pirate: string; loot: Loot; n: number }
   | { kind: "lair"; t: number; name: string | null }
+  /** Someone left the ship: at the start of an entry, that's everyone going out in the boats. */
+  | { kind: "left"; t: number; pirate: string }
   | { kind: "over"; t: number; why: string }
   // From the game's own log, about one of your own boats:
   | { kind: "out"; t: number; pirate: string }
@@ -62,6 +66,7 @@ export type KrakenEvent =
   | { kind: "boat"; t: number; pirate: string; code: string };
 
 const NAME = "[A-Z][a-z]+(?:-(?:East|West))?";
+const LEFT = new RegExp(`^(${NAME}) has left the vessel\\.$`);
 const START = /^(\d+|An?|One) lifeboats? (?:has|have) been removed from yer hold\b/i;
 const END = /^(?:.+ disengaged from the battle\.|A displeased kraken dips into the dark depths and disappears\.)$/;
 const LOAD = new RegExp(`^(${NAME}) loaded (\\d+|an?|one) (.+?) safely aboard the (.+?)[.!]?$`);
@@ -93,6 +98,8 @@ export function krakenChat(text: string, t: number, pirate: string): KrakenEvent
   if (END.test(text)) return { kind: "end", t };
   if (text === "The purser is checking a manifest before we engage. Stand by.") return { kind: "pete", t, done: false };
   if (text === "Manifest checked. Back to it!") return { kind: "pete", t, done: true };
+  m = LEFT.exec(text);
+  if (m) return { kind: "left", t, pirate: m[1] };
   m = LOAD.exec(text);
   if (m) return { kind: "load", t, pirate: m[1], loot: lootOf(m[3]), n: amount(m[2]), ship: m[4] };
   m = PICKUP.exec(text);
@@ -193,6 +200,8 @@ export interface KrakenEntry {
   pressedBy?: string;
   /** Who was bombing, picked by hand: every keg of the entry counts for them. */
   bomber?: string;
+  /** Who went out in the boats, to pick the bomber from: a bomber brings no treasure, so may be nowhere else. */
+  crew?: string[];
   /** Taken over from the entry before, so it gives way if your own powder boat hits the head. */
   sameBomber?: boolean;
   /** Your correction by hand of how often the kraken was sunk, added to the count. */
@@ -205,6 +214,8 @@ export interface KrakenRun {
   /** Lines up to this moment belong to a run that's already finished. */
   since: number;
   over: { at: number; why: string } | null;
+  /** Who left the ship just now, for an entry that's about to start. */
+  leaving?: { pirate: string; t: number }[];
 }
 
 export const newRun = (since = 0, lair: string | null = null): KrakenRun => ({ entries: [], lair, since, over: null });
@@ -214,6 +225,9 @@ const covers = (e: KrakenEntry, t: number) => t >= e.startedAt - NEAR_END_MS && 
 const addEntry = (run: KrakenRun, startedAt: number, ship: string | null, approx?: boolean) => {
   const bomber = run.entries.at(-1)?.bomber;
   const e: KrakenEntry = { startedAt, endedAt: null, lair: run.lair, ship, events: [], fix: {}, bombs: 0, ...(approx ? { approx } : {}), ...(bomber ? { bomber, sameBomber: true } : {}) };
+  const out = (run.leaving ?? []).filter((x) => Math.abs(startedAt - x.t) <= BOATS_OUT_MS).map((x) => x.pirate);
+  if (out.length) e.crew = [...new Set(out)];
+  delete run.leaving;
   run.entries.push(e);
   run.over = null;
 };
@@ -249,6 +263,16 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
     last.endedAt = e.t;
     delete last.timedOut;
     return true;
+  }
+  if (e.kind === "left") {
+    // During the entry too: someone who came aboard late and rows out
+    if (last && last.endedAt === null && e.t >= last.startedAt - BOATS_OUT_MS) {
+      if (last.crew?.includes(e.pirate)) return false;
+      last.crew = [...(last.crew ?? []), e.pirate];
+      return true;
+    }
+    run.leaving = [...(run.leaving ?? []).filter((x) => e.t - x.t <= BOATS_OUT_MS), { pirate: e.pirate, t: e.t }];
+    return false;
   }
   if (e.kind === "pete") {
     // Pete comes in other battles too: only the check right after the boats go out is this one

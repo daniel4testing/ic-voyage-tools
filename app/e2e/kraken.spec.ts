@@ -221,6 +221,24 @@ test("bombing: Down 1 to Down 4 tell the ship which move the head goes down on, 
   await expect(page.locator("#kr-bomb-on")).toBeHidden();
 });
 
+test("the Bomber list has everyone who went out, also with no treasure and nobody else aboard", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, "Elerrina has come aboard.", "Zenzeus has come aboard.");
+  await page.clock.runFor(2_000);
+  await say(page, CHAT, "Elerrina has left the vessel.", "Zenzeus has left the vessel.");
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(3_000);
+  await expect(page.locator("#kr-bomber option")).toHaveText(["Not picked", "Elerrina", "Pengybr", "Zenzeus"]);
+  await page.selectOption("#kr-bomber select", "Zenzeus");
+  await log(page, GAME, "Kraken head sinking.");
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk once by Zenzeus");
+  await page.reload();
+  await page.clock.runFor(4_000);
+  await expect(page.locator("#kr-bomber select")).toHaveValue("Zenzeus");
+  await expect(page.locator("#kr-bomber option")).toHaveText(["Not picked", "Elerrina", "Pengybr", "Zenzeus"]);
+});
+
 test("Purser Pete before an entry: the clock waits for him", async ({ page }) => {
   await openKraken(page, one);
   await say(page, CHAT, START);

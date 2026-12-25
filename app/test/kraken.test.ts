@@ -191,6 +191,15 @@ describe("entries and runs", () => {
     const later = play([{ pirate: "Pengybr", chat: [chat[0], "[01:50:00] The purser is checking a manifest before we engage. Stand by.", "[01:50:14] Manifest checked. Back to it!"] }]);
     expect(later.entries[0].pete).toBeUndefined();
   });
+  // Dec 25 2026: once with the lifeboats line, once without it (the start came from the game log a second later)
+  it("knows who went out in the boats, treasure or not", () => {
+    const left = (t: string) => ["Elerrina", "Plinga", "Zenzeus"].map((p) => `[${t}] ${p} has left the vessel.`);
+    const swabbie = "[02:12:00] A swabbie has left the vessel.";
+    const first = play([{ pirate: "Pengybr", chat: ["[02:10:00] Bythestars has left the vessel.", swabbie, START.replace(/^\[[\d:]+\]/, "[02:13:18]"), ...left("02:13:18"), "[02:20:00] Catchase has left the vessel."] }]);
+    expect(first.entries[0].crew).toEqual(["Elerrina", "Plinga", "Zenzeus", "Catchase"]);
+    const second = play([{ pirate: "Pengybr", chat: left("01:00:14"), game: [g("01:00:15", "Enabling environment mod for skirmish [mod=kraken]", "048")] }]);
+    expect(second.entries[0]).toMatchObject({ approx: true, crew: ["Elerrina", "Plinga", "Zenzeus"] });
+  });
   it("reads the game's counter", () => {
     expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);
     expect([parseBreakIn("30:01"), parseBreakIn("5:75"), parseBreakIn("soon")]).toEqual([null, null, null]);
