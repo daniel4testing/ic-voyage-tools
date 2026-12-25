@@ -76,7 +76,7 @@ The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboa
 
 ### The entry clock
 
-An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
+An entry lasts **30 minutes**. The clock starts from the game's "lifeboats have been removed from yer hold" line and shows about the same as the game's **Break in** counter. If **Purser Pete** checks a manifest just after the boats go out, the clock waits for him: the 30 minutes run from when he's done. Going in with only swabbies, the game doesn't write that line, so the clock starts with your first boat. If it's off, click **Fix the clock** and type what the game shows, for example `18:40`.
 
 ### Who brought what
 
@@ -84,11 +84,15 @@ The table counts eggs, pods, ink and other treasure (cuttle boxes, chests and te
 
 With two games open on the same ocean, Barnacle reads both and counts each load once. With one, a load in the same second your own boat docks or sinks can be missed, because the game doesn't write it down. Compare with the ship totals in the game's left panel now and then.
 
+**Something missing?** The game doesn't always write a load down, for example one in the last second of an entry. Click **Edit** under the table and type the right numbers for anyone, or add a pirate who isn't listed, then click **Done**. A pirate you corrected is marked **edited**, and Barnacle keeps counting new loads on top. An entry that's over has its own **Edit** under **Entries this run**.
+
+**Post to vessel** and **Copy** under the table give a report for vessel chat: this entry pirate by pirate, or the whole run if the table shows **Whole run**.
+
 ### Your own loot
 
 The game never says when you load treasure yourself. Barnacle counts what you pick up, and checks what your boat did next: back at the ship, it's **delivered**; if you sink, or the lair closes while you're still out, it's **lost**.
 
-If a number is wrong, use **−** and **+**. Or open **Work mine out from the ship totals** and type the totals from the game's left panel: yours becomes the ship's total less what everyone else brought.
+If a number is wrong, click **Edit** under the table. There you can also open **Work mine out from the ship totals** and type the totals from the game's left panel: yours becomes the ship's total less what everyone else brought.
 
 ### Bombing
 
@@ -97,13 +101,17 @@ The count starts by itself when a keg sinks the head, because the game's own log
 | Turn | What happens |
 |---|---|
 | 1 and 2 | Safe: no tentacles |
-| 3 | Tentacles come back |
-| 4 | Guard tentacles come back: get out of the zone |
-| 5 | The head rises, and its wave sinks boats nearby |
+| 3 | The last safe turn: the tentacles come back when its moves have played out |
+| 4 | The tentacles are back, and the guard tentacles come when it ends |
+| 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
+
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 
 The count starts again with the next keg. If it ever doesn't start (the game's own log isn't linked, for example), press **Head down**, or Ctrl + Alt + B in the game once keyboard shortcuts are on in Settings. If your bomb boat sinks, the count stops by itself; **I sank** does the same by hand.
+
+Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4** for the move of the turn the head will likely be hit on. With **Post for me** on, Barnacle tells the ship; otherwise it copies the line for you to paste. It's only a call: the count still starts when the head really goes down.
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
