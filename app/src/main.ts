@@ -42,7 +42,8 @@ import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntP
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
-import { clearRuns, putRun, removeRun } from "./run-db";
+import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
@@ -354,6 +355,8 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
+    const before = extras.sailed(m.pirate);
+    if (before && m.pirate.toLowerCase() !== client?.pirate.toLowerCase()) name.append(el("span", { className: "sailed", textContent: before }));
     const isMe = m.pirate.toLowerCase() === client?.pirate.toLowerCase(); // a hand-off's crew list can include you
     const planking = plankTargetFor(m.pirate);
     if (planking?.plank?.state === "failed" || (planking && planking.id === HAND_PLANK && planking.plank?.state === "skipped")) {
@@ -384,6 +387,8 @@ function renderCrew() {
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(a.pirate);
     if (rates) name.append(rates);
+    const before = extras.sailed(a.pirate);
+    if (before) name.append(el("span", { className: "sailed", textContent: before }));
     return el("tr", { className: listed ? "listed" : "" }, name, el("td", { className: "since", textContent: hm(a.at), title: a.at }));
   }));
   $("crew-gone-wrap").hidden = left.length === 0;
@@ -1270,6 +1275,7 @@ function renderHuntClock() {
 
 function renderHunt() {
   renderHuntClock();
+  extras.renderBooty();
   $("hunt-sync").hidden = !!hunt.clock && !resyncOpen;
   $("hunt-resync").hidden = !hunt.clock || resyncOpen;
   $("hunt-started").hidden = !hunt.clock || resyncOpen;
@@ -1444,15 +1450,20 @@ const runBook = new RunBook({
   me: () => client?.pirate ?? null,
   vessel: () => currentVessel,
   ship: () => (clientState.vessel && clientState.vessel.name === currentVessel ? clientState.vessel.ship : currentVessel ? vesselTypes[currentVessel] : null) ?? null,
-  crew: () => ({ aboard: Object.keys(crew.members), jobbers: [...new Set([...crew.jobbers, ...Object.values(crew.members).filter((m) => m.role === "jobber").map((m) => m.pirate)])] }),
-  put: (run) => void putRun(run).catch((e) => noteError("run details", String(e))),
-  remove: (id) => void removeRun(id).catch((e) => noteError("run details", String(e))),
+  crew: () => { const here = aboardNow(crew); return { aboard: here.map((m) => m.pirate), jobbers: here.filter((m) => m.role === "jobber").map((m) => m.pirate) }; }, // who left during a pillage is in the pillage itself
+  put: (run) => void putRun(run).then(historyChanged).catch((e) => noteError("run details", String(e))),
+  remove: (id) => void removeRun(id).then(historyChanged).catch((e) => noteError("run details", String(e))),
   keep: (notes) => save(keyed("ivt_run_notes"), notes),
 }, loadRunNotes());
 /** Whatever goes wrong with the details, reading the chat log and paying carry on. */
 function details<T>(work: () => T): T | undefined {
   try { return work(); } catch (e) { noteError("run details", String(e)); return undefined; }
 }
+const extras = setupExtras({
+  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()),
+  logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
+  openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
+});
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -1465,7 +1476,7 @@ function recordPillage() {
   const sum = summarize(p, paid, rules.battles);
   addHistory({ kind: "pillage", endedAt: Date.now(), minutes: sum.minutes, battles: sum.battles, won: sum.won, lost: sum.lost,
     plunder: sum.plunder, greedies: sum.greedies, top: sum.top?.pirate ?? null, topGreedies: sum.top?.greedies ?? 0, paid: sum.paid,
-    counted: rules.battles });
+    counted: rules.battles, run: runBook.notes.pillageId });
 }
 
 let historyView = false;
@@ -1485,9 +1496,26 @@ function renderHistory() {
     stat(big(st.plunder), "PoE plunder and treasure"),
     stat(st.avgMinutes === null ? "–" : fmtMin(st.avgMinutes), "average length"),
   );
+  // From the saved runs, once there are any this week: your own cut instead of the plunder, and Kraken's blood
+  const saved = extras.summary(), week = saved?.week;
+  if (week?.pillages) $("history-stats").replaceChildren(
+    stat(week.typical === null ? "–" : poe(Math.round(week.typical)), "PoE per pirate, typical battle"),
+    stat(`${Math.round((100 * week.won) / Math.max(1, week.battles))}%`, "battles won"),
+    stat(String(week.kb), week.kbOf ? `Kraken's blood, ${week.kbOf} ${week.kbOf === 1 ? "battle" : "battles"} recorded` : "Kraken's blood, none recorded yet"),
+    stat(String(week.pillages), week.pillages === 1 ? "pillage this week" : "pillages this week"),
+  );
+  // Each entry's saved run. What was deleted in the full history, or was somebody else's, isn't listed here either.
+  const detail = (e: HistoryEntry) => {
+    const kind = e.kind === "hunt" ? "atlantis" : e.kind;
+    return saved?.runs.find((r) => (e.kind === "pillage" && e.run ? r.id === e.run : r.kind === kind && Math.abs(r.endedAt - e.endedAt) < 10 * 60_000));
+  };
+  const listed = historyEntries.filter((e) => !detail(e)?.hidden);
   $("history-best").textContent = st.best ? `Best this week: ${new Date(st.best.endedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${poe(st.best.plunder)} PoE.` : "";
   const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("history-list").replaceChildren(...historyEntries.slice(0, 50).map((e) => e.kind === "pillage"
+  const own = (e: HistoryEntry) => { const d = detail(e); return d && d.own ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small",
+    textContent: `${d.about ? `${d.about}. ` : ""}${e.kind === "pillage" ? `${e.won} of ${e.battles} won` : ""}` })), el("div", { className: "num" }, poe(d.own), el("span", { className: "quiet small", textContent: "your PoE" }))) : null; };
+  $("history-list").replaceChildren(...listed.slice(0, 50).map((e) => e.kind === "pillage" && own(e) ? own(e)!
+    : e.kind === "pillage"
     ? el("li", {}, el("div", {}, el("b", { textContent: when(e.endedAt) }), el("span", { className: "quiet small", textContent: `${e.battles} battles, ${e.won} won${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.plunder), el("span", { className: "quiet small", textContent: topText(e) })))
     : e.kind === "kraken"
@@ -1495,7 +1523,7 @@ function renderHistory() {
         el("div", { className: "num" }, `${e.eggs} ${e.eggs === 1 ? "egg" : "eggs"}`, el("span", { className: "quiet small", textContent: `${e.pods} ${e.pods === 1 ? "pod" : "pods"}, ${e.ink} ink, ${e.other} other` })))
     : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
-  $("history-empty").hidden = historyEntries.length > 0;
+  $("history-empty").hidden = listed.length > 0;
 }
 
 // ---------- While you were away ----------
@@ -1972,6 +2000,7 @@ function renderPillage() {
     summary = `Pillage since ${hm(p.startedAt ?? battles[0].startedAt)}: ${parts.join(", ")}.${p.ended ? " The booty has been divided." : ""}`;
   }
   $("pillage-summary").textContent = summary;
+  extras.render();
 
   const card = $("summary-card");
   card.hidden = !p.ended || battles.length === 0;
@@ -2686,6 +2715,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadHunt();
   loadHistory();
   runBook.load(loadRunNotes());
+  extras.switched();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
   if (!settings.logPath) {
     // A pirate we haven't seen: look for their log beside the last one used.
@@ -2946,7 +2976,7 @@ async function readLog() {
           break;
       }
       if (event.kind === "bootyDivided" && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
-      if (details(() => runBook.line(event, before, tracker.pillage))) runChanged = true;
+      if (details(() => runBook.line(event, before, tracker.pillage))) { runChanged = true; if (settings.mode === "smh") extras.renderBooty(); }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
       if (!catchingUp) forwardEvent(event);
@@ -4375,7 +4405,7 @@ $("history-clear").addEventListener("click", async () => {
   historyEntries = [];
   save(keyed("ivt_history"), historyEntries);
   runBook.forget();
-  void clearRuns(profileKey()).catch((e) => noteError("run details", String(e)));
+  void clearRuns(profileKey()).then(historyChanged).catch((e) => noteError("run details", String(e)));
   renderHistory();
 });
 $("away-ok").addEventListener("click", () => { $("away").hidden = true; });
@@ -4811,6 +4841,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+extras.refresh(4000);
 
 // ---------- Blocklist files, and /mute for a list (1.8): listpanel.ts ----------
 

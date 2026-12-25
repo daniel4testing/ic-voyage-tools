@@ -969,3 +969,28 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 #tro-ladders { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px 8px; margin: 0.6rem 0 0; align-items: baseline; }
 #tro-ladders dt { font-family: var(--head); font-size: 0.9rem; }
 #tro-ladders dd { margin: 0; color: var(--salt); font-size: 0.8rem; line-height: 1.45; }
+
+/* Suggestions under a text field (suggest.ts), in both windows */
+.ty { position: relative; display: block; }
+.dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--deck); border: 1px solid var(--yellow); border-radius: 8px; overflow: hidden; margin: 4px 0 0; padding: 0; list-style: none; box-shadow: 0 8px 20px #0008; }
+.dd li { padding: 8px 12px; font-size: .92rem; color: var(--parchment); cursor: pointer; }
+.dd li.on, .dd li:hover { background: #214a5f; }
+.dd mark { background: none; color: var(--yellow); font-weight: 700; }
+
+/* 1.9: Kraken's blood and the route on the Pillage tab, the Atlantis booty, and who sailed with you before */
+.extra-card .xline { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.extra-card .xline[hidden] { display: none; }
+.extra-card .xline:not([hidden]) + .xline { border-top: 1px solid var(--rule); margin-top: .45rem; padding-top: .45rem; }
+.extra-card .xline b, .extra-card .xline .small { display: block; }
+.extra-card .yn { width: 116px; flex: none; align-self: center; margin: 0; }
+.extra-card .xline .small-btn { flex: none; width: auto; }
+.route-form label { display: block; font-size: .85rem; color: var(--salt); margin: .35rem 0; }
+.extra-card .route-form input { width: 100%; }
+.extra-card .route-form .row, .booty-card .row { margin-top: .6rem; }
+.booty-card summary { cursor: pointer; font: 400 1rem var(--head); }
+.booty-card label { display: grid; grid-template-columns: 1fr 118px; align-items: center; gap: 8px; margin: .4rem 0; font-size: .9rem; }
+.booty-card input { width: 100%; text-align: right; }
+.booty-card .paste { margin: .5rem 0; }
+.booty-card .bad input { border-color: var(--yellow); }
+.booty-card .bad small { grid-column: 1 / -1; color: var(--yellow); text-align: right; }
+.sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }

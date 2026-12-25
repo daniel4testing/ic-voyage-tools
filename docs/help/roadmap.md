@@ -9,6 +9,12 @@ Barnacle covers pillages and SMH. Version 1.8 adds **Kraken Hunt**, and 2.0 adds
 | **Kraken Hunt** | A tab inside SMH mode, alongside Atlantis: the entry clock, who brought what, and the bombing timer | In testing |
 | **Move or mute a list** | Warnings tab: save a blocklist as a file for another PC, and mute everyone on it in the game | In testing |
 
+## Then: 1.9
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Full history** | A second window with every pillage, Atlantis run and kraken run: your own PoE, routes, Kraken's blood, booty and who sailed with you | In testing |
+
 ## Then: 2.0
 
 | What | Where in the app | Status |

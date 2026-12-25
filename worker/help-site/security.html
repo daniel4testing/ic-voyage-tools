@@ -117,6 +117,16 @@
 <td>Only you. Never sent anywhere. <strong>Clear history</strong> erases them for the pirate you&#39;re following.</td>
 </tr>
 <tr>
+<td>What you add to those runs (1.9): routes, Kraken&#39;s blood, who navigated, notes, corrections, the booty you typed or pasted, and which runs you deleted</td>
+<td>A second database beside the first (<code>barnacle-history-edits</code>), so the game&#39;s own numbers are never overwritten; your routes and the pillage in progress in the app&#39;s local storage</td>
+<td>Only you. Never sent anywhere. Deleted runs are erased after 30 days, and <strong>Clear history</strong> erases all of it.</td>
+</tr>
+<tr>
+<td>A screenshot of the booty you paste (1.9)</td>
+<td>Nowhere: it&#39;s read in the app&#39;s memory on your PC, only the numbers are kept, and the picture is dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
 <td>Diagnostics (Settings → Copy diagnostics)</td>
 <td>Copied to your clipboard only when you click</td>
 <td>Whoever you paste it to. It has versions, settings, whether things are working, and recent error messages: no chat log contents, blocklist names or sign-in details.</td>
@@ -151,7 +161,7 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (1.9): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
@@ -197,6 +207,11 @@
 <td><code>open_enemy_window</code>, <code>close_enemy_window</code></td>
 <td>Opens or closes the second window used by the Split damage layout</td>
 <td>It&#39;s the same app, with the same permissions. Never more than one at a time.</td>
+</tr>
+<tr>
+<td><code>open_history_window</code></td>
+<td>Opens the full history in a second window (1.9), or brings it to the front</td>
+<td>It&#39;s the same app, with the same permissions and the same content policy. Never more than one at a time.</td>
 </tr>
 <tr>
 <td><code>set_damage_state</code>, <code>get_damage_state</code>, <code>enemy_action</code></td>
@@ -260,8 +275,8 @@
 </tr>
 </tbody></table>
 </div>
-<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell, process or clipboard-reading access.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click <strong>Paste a screenshot</strong> (1.9), and then only for a picture.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 1.9 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -290,6 +305,10 @@
 <tr>
 <td>Entering chat commands from an allowed list, with no unattended use and normal chat rules</td>
 <td>Only <code>/plank</code>, <code>/pay</code>, <code>/mute</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
+</tr>
+<tr>
+<td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
+<td>Only the booty&#39;s numbers (1.9), from a screenshot you take and paste yourself. The app never takes one.</td>
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
@@ -540,7 +559,35 @@
 </tr>
 <tr>
 <td><code>src/run-db.ts</code></td>
-<td>Writes those details to the app&#39;s database on this PC, one run at a time. 1.8 only writes and deletes them; nothing reads them yet</td>
+<td>Writes those details to the app&#39;s database on this PC, one run at a time, and what you add to a run into a second one beside it</td>
+</tr>
+<tr>
+<td><code>history.html</code>, <code>src/history-window.ts</code>, <code>src/history-edit.ts</code>, <code>src/history-look.ts</code>, <code>src/history-window.css</code></td>
+<td>The full history window (1.9): the list, its filters and totals, the Edit form, and how it looks</td>
+</tr>
+<tr>
+<td><code>src/history-worker.ts</code>, <code>src/history-calc.ts</code>, <code>src/history-ask.ts</code></td>
+<td>All the adding up, in a background worker so the app never waits for it</td>
+</tr>
+<tr>
+<td><code>src/run-edits.ts</code></td>
+<td>What you add or correct, laid over the game&#39;s own numbers, and when a run is marked &quot;Manually edited&quot;</td>
+</tr>
+<tr>
+<td><code>src/run-extras.ts</code></td>
+<td>The history&#39;s parts in the main window (1.9): Kraken&#39;s blood and the route, the Atlantis booty, this week&#39;s numbers, who sailed with you before</td>
+</tr>
+<tr>
+<td><code>src/old-log.ts</code></td>
+<td>Finds past pillages and Atlantis runs in your old chat log, when you ask</td>
+</tr>
+<tr>
+<td><code>src/booty-read.ts</code></td>
+<td>Reads the booty&#39;s numbers from a picture you paste, with Tesseract (Apache-2.0; its files are built into the app and never downloaded). A chest count is only taken when its weight and volume match it exactly</td>
+</tr>
+<tr>
+<td><code>src/islands.ts</code>, <code>src/suggest.ts</code></td>
+<td>Every ocean&#39;s islands, and the list that offers them as you type</td>
 </tr>
 <tr>
 <td><code>src/skills.ts</code></td>
