@@ -1,7 +1,7 @@
 // Barney's pop-ups over the game (2.0): where he finds the tabs and the buttons, what he asks for next, and where he stands.
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Pixels } from "../src/biz-see";
-import { findTabs, pageOpen, spots } from "../src/biz-spots";
+import { findRecords, findTabs, pageOpen, spots } from "../src/biz-spots";
 import { DONE, due, nextTip, placeTip, wasCopied, type TipStep } from "../src/biz-tips";
 
 const kept = new Map<string, string>();
@@ -58,11 +58,27 @@ describe("what he asks for", () => {
     expect(nextTip(["records"], prices)).toMatchObject({ mark: null, side: "under" });
     expect(nextTip(ALL, other)).toBeNull(); // the orders, staff and wages are read without him
     expect(nextTip(ALL, scene)).toMatchObject({ mark: null, text: expect.stringContaining("Next, your inventory") });
-    expect(nextTip(["records"], scene)).toMatchObject({ mark: scene.records, side: "left", text: expect.stringContaining("Ctrl+C") });
+    expect(nextTip(["records"], scene)).toMatchObject({ mark: scene.records, side: "left", text: expect.stringContaining("Click here") });
     expect(nextTip([], scene)).toBeNull();
-    expect(nextTip([], scene, true)!.text).toBe(DONE);
+    expect(nextTip([], scene, { finished: true })!.text).toBe(DONE);
     expect(nextTip(ALL, { ...scene, panel: null })).toBeNull();
   });
+});
+
+test("the Building Records are told by their frame and their striped lines", async () => {
+  const p = game(0, 4), box = (x: number, y: number, w: number, h: number, c: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) p.data.set([c >> 16, (c >> 8) & 255, c & 255, 255], (j * W + i) * 4); };
+  box(0, 0, 940, H, 0x2c5f7a); box(3, 70, 930, 700, 0xc5c7ae); box(15, 76, 905, 1, 0x475a5e); box(15, 76, 1, 600, 0x475a5e);
+  expect(findRecords(p)).toBeNull(); // another page with a frame
+  expect(findRecords(p, true)).not.toBeNull(); // they were open: every line is selected now
+  box(24, 149, 880, 29, 0xb5b686);
+  const s = await spots(p, async () => []), t = nextTip(["records"], s)!, at = placeTip(t, s, 1)!;
+  expect([s.page, s.list]).toEqual(["records", { x0: 15, x1: 920, y0: 76, y1: 676 }]);
+  expect(t.text).toBe("Select a bit of the list, press Ctrl+A, then Ctrl+C.");
+  expect(nextTip(["records"], s, { older: true })!.text).toMatch(/^Click Download older entries until.*Ctrl\+A, then Ctrl\+C\.$/);
+  expect(at.x + at.w).toBeLessThan(920);
+  expect(nextTip(ALL, s)).toEqual(t); // the page that's open comes first
+  expect(nextTip(["prices"], s)!.text).toContain("Next, your prices");
+  expect(findRecords(game(3, 4))).toBeNull();
 });
 
 test("he stays inside the game's window, beside what he points at", async () => {

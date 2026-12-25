@@ -32,7 +32,7 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 2. **Wages:** open **Wages and Charged rates**.
 3. **Staff:** open **Staff**, and scroll down if the list is long. If a name couldn't be read, Barnacle says which pirate to click. Nobody else has to be clicked: they count as earning what the shoppe pays ([somebody who earns something else](shoppe-staff.md)).
 4. **Prices** and **Inventory:** double-click the tab of each page in the game. The game says it copied it, and it comes in by itself.
-5. **Products** and **Building Records** (optional): double-click **Products** the same way. For the records, select the lines and press **Ctrl+C** in the game.
+5. **Products** and **Building Records** (optional): double-click **Products** the same way. For the records, select a bit of the list in the game, then press **Ctrl+A** and **Ctrl+C**.
 
 **✓** is done, **…** means there's more to do on that page, and **○** wasn't opened yet. What you copy goes to the shoppe you're in. If something doesn't come in, click **Paste** beside its name. If it went to the wrong one, click **Undo**. The rent day comes from the panel on the right of the game.
 
@@ -45,7 +45,7 @@ While Barnacle watches and you're in a shoppe on your list, Barney shows up over
 1. **Inventory:** double-click its tab.
 2. **Prices:** double-click **Commodities** on Manage prices.
 3. **Products:** double-click that tab, on the same page.
-4. **Building Records:** click the button on the right, under Arrange furniture. Then select the lines and press **Ctrl+C**.
+4. **Building Records:** click the button on the right, under Arrange furniture. On the page that opens, click **Download older entries** until there are no more (the first time, or after a week or more). Then select a bit of the list and press **Ctrl+A** and **Ctrl+C**.
 
 When something came in, he goes on to the next. When he has it all, he leaves. He asks again for the inventory, the prices and the records after a day, and for the products after a week.
 

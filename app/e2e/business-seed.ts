@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The buttons under the panel. */ buttons?: string[] }
+export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -27,6 +27,11 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   const say = (t: string, x: number, y: number, f = "#000", font = "16px Arial, Liberation Sans, sans-serif", align: CanvasTextAlign = "left") => { g.fillStyle = f; g.font = font; g.textAlign = align; g.fillText(t, x, y); };
   box(0, 0, W, H, "#2c5f7a"); box(3, 50, 1142, 820, "#c5c7ae");
   if (d.scene) box(0, 0, 1160, H, "#8a6a42");
+  if (d.records) {
+    box(15, 76, 1118, 1, "#475a5e"); box(15, 76, 1, 700, "#475a5e"); box(15, 775, 1118, 1, "#475a5e"); box(1132, 76, 1, 700, "#475a5e");
+    say("Time", 30, 109, "#000", "bold 16px Arial, Liberation Sans, sans-serif"); say("Message", 726, 109, "#000", "bold 16px Arial, Liberation Sans, sans-serif");
+    d.records.forEach((t, i) => { if (i % 2) box(24, 118 + i * 31, 1100, 29, "#b5b686"); say(t, 30, 139 + i * 31); });
+  }
   if (d.tabs) {
     box(3, 50, 1142, 25, "#2c5f7a");
     let x = 12;

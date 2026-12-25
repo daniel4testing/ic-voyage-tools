@@ -2,7 +2,7 @@
 // picture of the game by the game's own colours. No reading here.
 import { findPanel, is, type Box, type Pixels } from "./biz-see";
 
-const HEAD = 0x2c5f7a, LINE = 0x475a5e, OPEN = 0xc5c7ae, SHUT = 0xb5b79e, BUTTON = 0x5b93bf;
+const HEAD = 0x2c5f7a, LINE = 0x475a5e, OPEN = 0xc5c7ae, SHUT = 0xb5b79e, BUTTON = 0x5b93bf, STRIPE = 0xb5b686;
 
 /** The tabs of the page that's open, from left to right. They hang from the page's blue bar, near its top left corner. */
 export function findTabs(p: Pixels): Box[] {
@@ -38,6 +38,24 @@ export function pageOpen(p: Pixels): boolean {
   return false;
 }
 
+/** Whether this colour goes on without a break along most of the page. */
+const across = (p: Pixels, y: number, c: number, from: number) => { const to = (p.width * 0.68) | 0; for (let x = from; x < to; x += 3) if (!is(p, x, y, c)) return false; return true; };
+/** The list of the Building Records: a thin frame straight on the page, and every other line darker. `was`: it was open a
+ * moment ago, so the lines may all be selected by now. */
+export function findRecords(p: Pixels, was = false): Box | null {
+  for (let y = 20; y < Math.min(160, p.height - 200); y++) {
+    if (!across(p, y, LINE, 30) || !is(p, 30, y - 2, OPEN) || !is(p, 30, y + 2, OPEN)) continue;
+    let x0 = 30, x1 = 30, y1 = y;
+    while (x0 > 0 && is(p, x0 - 1, y, LINE)) x0--;
+    while (x1 < p.width && is(p, x1, y, LINE)) x1++;
+    while (y1 < p.height && is(p, x0, y1, LINE)) y1++;
+    if (y1 - y < 150) return null;
+    for (let at = y + 10; !was && at < y1; at++) if (across(p, at, STRIPE, 30)) was = true;
+    return was ? { x0, x1, y0: y, y1 } : null;
+  }
+  return null;
+}
+
 /** The buttons under the panel, from the top. They all have the same size and stand under each other. */
 export function findButtons(p: Pixels, panel: NonNullable<ReturnType<typeof findPanel>>): Box[] {
   const { x0, x1, y1 } = panel.box, out: Box[] = [];
@@ -58,14 +76,14 @@ export function findButtons(p: Pixels, panel: NonNullable<ReturnType<typeof find
 
 /** What of it matters for a pointer: which page is open, its tabs, and the buttons on the right. */
 export interface Spots {
-  /** "other": a page without a pointer. Null: none is open. */ page: "inventory" | "prices" | "other" | null;
+  /** "other": a page without a pointer. Null: none is open. */ page: "inventory" | "prices" | "records" | "other" | null;
   inventory: Box | null; prices: Box | null; products: Box | null;
   /** All the tabs together. */ tabs: Box | null;
-  buttons: Box[]; records: Box | null; panel: Box | null; width: number; height: number; }
-/** `names`: reads what's written in each box, and remembers it while the box looks the same. */
-export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]>): Promise<Spots> {
+  buttons: Box[]; /** The button that opens them. */ records: Box | null; /** Their list, when it's open. */ list: Box | null; panel: Box | null; width: number; height: number; }
+/** `names`: reads what's written in each box, and remembers it while the box looks the same. `before`: what was seen last. */
+export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]>, before: Spots | null = null): Promise<Spots> {
   const panel = findPanel(p), tabs = findTabs(p), buttons = panel ? findButtons(p, panel) : [];
-  const out: Spots = { page: tabs.length || pageOpen(p) ? "other" : null, inventory: null, prices: null, products: null, tabs: null, buttons, records: null, panel: panel?.box ?? null, width: p.width, height: p.height };
+  const out: Spots = { page: tabs.length || pageOpen(p) ? "other" : null, inventory: null, prices: null, products: null, tabs: null, buttons, records: null, list: null, panel: panel?.box ?? null, width: p.width, height: p.height };
   if (!panel) return out;
   if (tabs.length) {
     // The slanted corner and the edges stay out of the reading
@@ -74,8 +92,12 @@ export async function spots(p: Pixels, names: (boxes: Box[]) => Promise<string[]
     const inventory = at(/^\W*inventory/i), products = at(/^\W*products/i), prices = at(/^\W*commodities/i);
     if (inventory) { out.page = "inventory"; out.inventory = inventory; } else if (prices) { out.page = "prices"; out.prices = prices; out.products = products; }
   }
+  else if (out.page === "other") {
+    out.list = findRecords(p, before?.page === "records");
+    if (out.list) out.page = "records";
+  }
   // On the pages without a pointer nothing more is read, so reading those stays quick
-  if (buttons.length && out.page !== "other") {
+  if (buttons.length && out.page !== "other" && out.page !== "records") {
     const read = await names(buttons.map((b) => ({ x0: b.x0 + 2, x1: b.x1 - 1, y0: b.y0, y1: b.y1 }))), i = read.findIndex((t) => /build|rec.rd/i.test(t));
     if (i >= 0) out.records = buttons[i];
   }

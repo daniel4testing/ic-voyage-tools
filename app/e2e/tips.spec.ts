@@ -45,8 +45,11 @@ test("Barney points at what to copy, one thing at a time, and goes when it's don
   await copy(page, 7, PRODUCTS);
   await expect(says).toContainText("click Building Records", slow);
   await drawGame(page, SCENE);
-  await expect(says).toContainText("Click here. Then select the lines", slow);
+  await expect(says).toContainText("Click here, and I'll show you how", slow);
   await expect(ring).toBeVisible();
+  await drawGame(page, { ...PANEL, records: ["December 25, 2026, 2:15 PM", "December 25, 2026, 11:26 AM", "December 24, 2026, 7:11 AM"] });
+  await expect(says).toContainText("Click Download older entries", slow);
+  await expect(ring).toBeHidden();
 
   // Switched off and on again
   const box = page.getByLabel("Barney shows me what to copy");

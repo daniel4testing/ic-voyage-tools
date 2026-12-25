@@ -85,7 +85,7 @@ function loading(): HTMLElement | null {
   return hint("Opening the ledger…");
 }
 const howTo = (title: string) => el("section", { className: "hp empty" }, talk("coin", SAYINGS.ledgerNone), el("h2", { textContent: title }),
-  el("ol", { className: "ph-steps" }, el("li", { textContent: "In the game, stand in your shoppe and click Building Records." }), el("li", { textContent: "Leave the filters off. To go further back, click Download older entries a few times." }), el("li", { textContent: "Select the lines with the mouse, as many as you want, and press Ctrl+C." }), el("li", { textContent: "Come back here and press Ctrl+V." })),
+  el("ol", { className: "ph-steps" }, el("li", { textContent: "In the game, stand in your shoppe and click Building Records." }), el("li", { textContent: "Leave the filters off. To go further back, click Download older entries until there are no more." }), el("li", { textContent: "Select a bit of the list with the mouse, then press Ctrl+A and Ctrl+C." }), el("li", { textContent: "Come back here and press Ctrl+V." })),
   hint("Do it again every week or so. Lines you already pasted aren't counted twice, so copy more than you need."));
 
 /** From when to when the picked time goes. */

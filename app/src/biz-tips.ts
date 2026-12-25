@@ -22,7 +22,7 @@ export function due(s: Pick<Shoppe, "id" | "productsAt" | "recordsAt">, now = Da
 }
 
 /** Everything in pixels of the game's window. */
-export interface Tip { text: string; /** What he points at. */ mark: Box | null; /** Where he stands. */ side: "right" | "left" | "under"; at: Box }
+export interface Tip { text: string; /** What he points at. */ mark: Box | null; /** Where he stands. */ side: "right" | "left" | "under" | "in"; at: Box }
 const GO: Record<TipStep, string> = {
   inventory: "Next, your inventory. Open its page and I'll show you the tab.",
   prices: "Next, your prices. Open Manage prices and I'll show you the tab.",
@@ -31,8 +31,8 @@ const GO: Record<TipStep, string> = {
 };
 export const DONE = "That's everything. Thank you, Cap!";
 
-/** What Barney shows. `finished`: the last thing was copied a moment ago. */
-export function nextTip(due: TipStep[], s: Spots, finished = false): Tip | null {
+/** What Barney shows. `finished`: the last thing was copied a moment ago. `older`: the records were never copied, or long ago, so the first page of them isn't enough. */
+export function nextTip(due: TipStep[], s: Spots, { finished = false, older = false } = {}): Tip | null {
   if (!s.panel) return null;
   const last = s.buttons[s.buttons.length - 1], free = last ? { x0: s.panel.x0, x1: s.panel.x1, y0: last.y1, y1: s.height } : null;
   const say = (text: string): Tip | null => (free ? { text, mark: null, side: "under", at: free } : null);
@@ -44,9 +44,10 @@ export function nextTip(due: TipStep[], s: Spots, finished = false): Tip | null 
     if (s.products && due.includes("products")) return point("Double-click “Products” to copy those.", s.products);
   }
   const next = due[0];
-  // Orders, staff and wages are read without him. How Building Records look once open isn't known, so he says it all at the button
+  if (s.page === "records" && s.list && due.includes("records")) return { text: `${older ? "Click Download older entries until there are no more. Then select" : "Select"} a bit of the list, press Ctrl+A, then Ctrl+C.`, mark: null, side: "in", at: s.list };
+  // Orders, staff and wages are read without him
   if (s.page === "other") return null;
-  if (next === "records" && !s.page && s.records) return { text: "Click here. Then select the lines and press Ctrl+C.", mark: s.records, side: "left", at: s.records };
+  if (next === "records" && !s.page && s.records) return { text: "Click here, and I'll show you how to copy them.", mark: s.records, side: "left", at: s.records };
   return say(GO[next]);
 }
 
@@ -59,6 +60,11 @@ export function placeTip(t: Tip, game: { width: number; height: number }, scale:
     // No room under the buttons: just left of them, over the shoppe
     if (h < px(70)) return t.at.x0 < px(260) ? null : { x: t.at.x0 - px(256), y: Math.max(0, t.at.y0 - px(100)), w: px(248), h: px(100), text: t.text, mark: null, side: t.side, from: 0, wide: px(248) };
     return { x: t.at.x0, y, w, h, text: t.text, mark: null, side: t.side, from: 0, wide: w };
+  }
+  // In the list's own first line, where the game leaves room on the right
+  if (t.side === "in") {
+    const w = px(t.text.length > 70 ? 400 : 310), y = Math.max(0, t.at.y0 + 22 - (tall >> 1));
+    return t.at.x1 - t.at.x0 < w * 1.5 ? null : { x: t.at.x1 - w - px(14), y, w, h: tall, text: t.text, mark: null, side: t.side, from: 0, wide: w };
   }
   const m = t.mark ?? t.at, wide = px(270), mid = (m.y0 + m.y1) >> 1;
   const left = t.side === "left" ? m.x0 - edge - wide : m.x0 - edge, right = t.side === "left" ? m.x1 + edge : t.at.x1 + edge + wide;

@@ -18,7 +18,7 @@ export function pointer(o: { reader: ShoppeReader; /** The shoppe you're in, if 
   function draw() {
     const s = o.here(), left = s ? due(s) : [], thanks = Date.now() - finished < THANKS_MS;
     if (now) asking = left.length;
-    const tip = now && s && tipsOn() ? nextTip(left, now, thanks) : null, at = tip && placeTip(tip, now!, devicePixelRatio || 1);
+    const tip = now && s && tipsOn() ? nextTip(left, now, { finished: thanks, older: !s.recordsAt || Date.now() - s.recordsAt > 7 * 86_400_000 }) : null, at = tip && placeTip(tip, now!, devicePixelRatio || 1);
     if (!at) return hide();
     const { x, y, w, h, ...says } = at, text = JSON.stringify(says);
     if (localStorage.getItem(BUSINESS_TIP) !== text) localStorage.setItem(BUSINESS_TIP, text);
@@ -33,7 +33,7 @@ export function pointer(o: { reader: ShoppeReader; /** The shoppe you're in, if 
       const s = o.here();
       // Nothing to ask for: nothing more has to be read
       if (!s || (!due(s).length && Date.now() - finished > THANKS_MS)) { now = null; asking = 0; return hide(); }
-      const next = await spots(p, (boxes) => o.reader.labels(p, boxes));
+      const next = await spots(p, (boxes) => o.reader.labels(p, boxes), now);
       if (mine === turn) { now = next; draw(); }
     },
     copied: (s, what) => {

@@ -19,7 +19,7 @@ export function setupSteps(s: Shoppe, everybody: Helper[] = staff()): SetupStep[
     { key: "prices", name: "Prices", done: priced > 0, at: s.stockAt, has: `${num(priced)} ${priced === 1 ? "thing" : "things"}`, how: "Open the prices page and double-click its tab", paste: true },
     { key: "inventory", name: "Inventory and coffers", done: s.coffers !== null, at: s.coffersAt ?? null, has: `${num(s.coffers ?? 0)} PoE in the coffers`, how: "Open the inventory and double-click its tab", paste: true },
     { key: "products", name: "Products", done: !!s.products?.length, at: s.productsAt ?? null, has: `${num(s.products?.length ?? 0)} things it can make`, how: "Open the prices page and double-click Products", paste: true, optional: true },
-    { key: "records", name: "Building Records", done: s.recordsAt !== null, at: s.recordsAt, has: "In the ledger", how: "Open them, select the lines and press Ctrl+C", paste: true, optional: true },
+    { key: "records", name: "Building Records", done: s.recordsAt !== null, at: s.recordsAt, has: "In the ledger", how: "Open them, select a bit of the list, then press Ctrl+A and Ctrl+C", paste: true, optional: true },
   ];
 }
 /** How much of it is done, without what's optional. */
