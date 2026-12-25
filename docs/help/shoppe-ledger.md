@@ -9,8 +9,8 @@ The ledger adds up what came into a shoppe's coffers, what went out, and what yo
 ## Getting the records in
 
 1. In the game, stand in your shoppe and click **Building Records**. The owner and the managers can.
-2. Leave the filters off. To go further back, click **Download older entries** a few times.
-3. Select the lines with the mouse and press **Ctrl+C**.
+2. Leave the filters off. To go further back, click **Download older entries** until there are no more.
+3. Select a bit of the list with the mouse, press **Ctrl+A** to select all of it, then **Ctrl+C**.
 4. Go to Barnacle for Business and press **Ctrl+V**, or click **Paste records**.
 
 Do it again every week or so. **Lines you already pasted aren't counted twice**, so copy more than you need rather than less.

@@ -2,7 +2,7 @@
 
 From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
 
-Click **Shoppes** at the top of the app. What needs you is listed there, and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
+Click **Shoppes** at the top of the app. What needs you is listed there. **Watch the game** puts Barnacle beside the game to [read the shoppe you're in](shoppe-orders.md#watching-the-game), and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
 
 ![Your shoppes in Barnacle for Business](img/shoppes.png)
 
@@ -18,6 +18,17 @@ The window starts with a **Getting started** list. Each step ticks itself off, a
 6. **Get it on your phone** (optional).
 
 You don't have to do them all. The list goes away when the first two are done or when you click **Hide this**, and **Getting started** at the bottom of the window brings it back.
+
+## Highlights
+
+While **Shoppes** is on, the main window has a **Highlights** tab where the Crew tab is on a pillage. It's for the good news:
+
+![Goals and highlights](img/shoppe-highlights.png)
+
+- **Goals**, the closest first, with what's still missing. From three quarters on, one says **Nearly there**.
+- **Highlights** of the last seven days: your profit, your best week, the biggest sale, what earned the most and the shoppe that leads. They come from [the ledger](shoppe-ledger.md), so copy the Building Records now and then.
+
+What needs you is on the **Shoppes** tab, never here.
 
 ## Every page explained
 

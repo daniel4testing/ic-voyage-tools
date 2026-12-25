@@ -9,7 +9,7 @@ The game copies these for you:
 1. Open the shoppe's prices page in the game and **double-click its tab**. That copies the whole table.
 2. Go to that shoppe in Barnacle for Business and press **Ctrl+V**.
 
-Barnacle's small window [beside the game](shoppe-orders.md#setting-up-a-shoppe) has a **Paste** button for each, so you can do it all while you're there.
+Barnacle's small window [beside the game](shoppe-orders.md#setting-up-a-shoppe) takes what you copy by itself, so while it watches you only double-click the tabs in the game. Its **Paste** buttons do the same by hand.
 
 Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
 
