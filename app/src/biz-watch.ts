@@ -22,13 +22,13 @@ export function unpack(b: ArrayBuffer): Pixels | null {
 
 export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void; /** Looks again at which shoppe you're in, even when nothing changed. */ recheck: () => void; /** When a picture last showed which shoppe you're in. */ place: () => Place }
 export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You went into another shoppe: which one isn't read yet. */ moving: () => void; /** You're in this shoppe. `page`: with one of its own pages open, which is read next. */ where: (panel: PanelRead, page: boolean) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; /** You opened a page again that still looks the way it was read. */ same: (panel: PanelRead, page: StepKey) => void; status: (text: string, reading?: boolean) => void }): Watcher {
-  let timer = 0, running = false, turn = 0, lastKey = "", emptyKey = "", lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false, sure = 0, away = false;
+  let timer = 0, running = false, turn = 0, lastKey = "", /** What that page was, when something on it could be read. */ lastWas: StepKey | null = null, emptyKey = "", lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false, sure = 0, away = false;
   let table: { shoppe: string; rows: (Order | null)[] } | null = null;
 
   const stop = (why = "") => {
     running = false; turn++;
     clearTimeout(timer);
-    lastKey = ""; emptyKey = ""; lastPanel = 0; place = ""; here = null; back = false; sure = 0; away = false; table = null;
+    lastKey = ""; lastWas = null; emptyKey = ""; lastPanel = 0; place = ""; here = null; back = false; sure = 0; away = false; table = null;
     void o.reader.end();
     o.status(why);
   };
@@ -71,7 +71,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You w
     if (mine !== turn) return;
     if (seen.panel) sure = began;
     away = false;
-    if (seen.key === lastKey && again && here) o.same(here, seen.table ? "orders" : seen.staff ? "staff" : "wages");
+    if (seen.key === lastKey && again && here && lastWas) o.same(here, lastWas);
     if (seen.key === lastKey) { if (other && place) o.status(place); return; }
     o.status("Reading…", true);
     const read = await o.reader.read(p, seen, o.known());
@@ -80,6 +80,7 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You w
     if (read.orders && !read.orders.rows.length && emptyKey !== seen.key) { emptyKey = seen.key; return; }
     emptyKey = "";
     lastKey = seen.key;
+    lastWas = read.orders ? "orders" : read.staff ? "staff" : read.wages ? "wages" : null; // null: another table that looks like the orders
     if (!read.orders && !read.staff && !read.wages) return o.status("Watching. Open a shoppe's orders, staff or wages in the game.");
     if (!read.panel) return o.status("Barnacle can't see which shoppe this is. Click Shoppe on the game's wheel, on the right.");
     let whole: boolean | null = null;

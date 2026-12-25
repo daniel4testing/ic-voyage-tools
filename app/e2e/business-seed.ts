@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] } }
+export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] } }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -27,7 +27,7 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   const say = (t: string, x: number, y: number, f = "#000", font = "16px Arial, Liberation Sans, sans-serif", align: CanvasTextAlign = "left") => { g.fillStyle = f; g.font = font; g.textAlign = align; g.fillText(t, x, y); };
   box(0, 0, W, H, "#2c5f7a"); box(3, 50, 1142, 820, "#c5c7ae");
   if (d.rows) {
-    const cols: [keyof Row, string, number, number][] = [["buyer", "Buyer", 10, 198], ["item", "Description", 198, 401], ["qty", "Quantity:", 401, 533], ["last", "Last worked on", 533, 725], ["ready", "Available", 725, 872], ["escrow", "Escrow", 872, 993]];
+    const cols: [keyof Row, string, number, number][] = d.forShoppe ? [["buyer", "Shoppe", 10, 210], ["item", "Description", 210, 446], ["qty", "Quantity:", 446, 611], ["last", "Last worked on", 611, 837], ["ready", "Available", 837, 993]] : [["buyer", "Buyer", 10, 198], ["item", "Description", 198, 401], ["qty", "Quantity:", 401, 533], ["last", "Last worked on", 533, 725], ["ready", "Available", 725, 872], ["escrow", "Escrow", 872, 993]];
     const top = 83, high = 22, view = 34, bottom = top + view * high + 1;
     box(10, 56, 995, 1, "#475a5e");
     for (const [, name, a, b] of cols) { box(a, 57, 1, 26, "#475a5e"); box(a + 1, 57, 1, 26, "#ffffff"); box(a + 2, 58, b - a - 2, 24, "#2c5f7a"); say(name, (a + b) / 2, 76, "#d7c94f", undefined, "center"); }

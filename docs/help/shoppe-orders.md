@@ -27,7 +27,7 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 
 ![The small window beside the game](img/shoppe-setup.png)
 
-1. **Orders:** open **Manage Orders**, and scroll down if the list is long.
+1. **Orders:** open **Manage Orders**, and scroll down if the list is long. It's the **At This Shoppe** tab that counts. **For This Shoppe**, with what the shoppe ordered elsewhere, isn't read.
 2. **Wages:** open **Wages and Charged rates**.
 3. **Staff:** open **Staff**, and scroll down if the list is long. If a name couldn't be read, Barnacle says which pirate to click. Nobody else has to be clicked: they count as earning what the shoppe pays ([somebody who earns something else](shoppe-staff.md)).
 4. **Prices** and **Inventory:** double-click the tab of each page in the game. The game says it copied it, and it comes in by itself.

@@ -46,6 +46,16 @@ test("what's copied in the game comes in by itself, and the small window says wh
   await drawGame(page, { ...PANEL, rows: [row("Large cannon balls", "20"), row("Small cannon balls", "30")], total: "200" });
   await expect(step("Orders").locator(".news")).toContainText("Updated just now: 2 new orders", slow);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/news.png` });
+
+  // "For This Shoppe" is another table: with rows or without, it's never taken for the orders, also when it's opened again
+  for (const rows of [[row("Large cannon balls", "500")], []]) for (let i = 0; i < 2; i++) {
+    await drawGame(page, { ...PANEL, rows, forShoppe: true });
+    await page.waitForTimeout(3500);
+    await drawGame(page, PANEL);
+    await page.waitForTimeout(2500);
+    await expect(step("Orders")).toContainText("2 read, and they add up");
+    await expect(step("Orders").locator(".news")).toContainText("Updated"); // not "nothing new"
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
