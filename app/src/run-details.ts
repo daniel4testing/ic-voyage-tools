@@ -261,6 +261,7 @@ export class RunBook {
     const kept = this.notes.runs.kraken;
     if (!kept || kept.kind !== "kraken" || kept.endedAt !== run.over?.at) return;
     kept.loot = Object.fromEntries(tallyRun(run, own, kept.endedAt).rows.map((r) => [r.pirate, { ...r.counts }]));
+    kept.bombs = runSummary(run, own, kept.endedAt).bombs;
     this.flush();
   }
 
