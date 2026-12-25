@@ -24,7 +24,7 @@ test("a new shoppe is set up beside the game: walked into, read, pasted, all in 
   await expect(side).toContainText("Is Test Forge yours?", slow);
   await side.getByRole("button", { name: "Add it" }).click();
   await expect(side.locator("h2", { hasText: "Test Forge" })).toBeVisible();
-  await expect(side.locator(".beside-steps > li")).toHaveCount(6);
+  await expect(side.locator(".beside-steps > li")).toHaveCount(7);
   await expect(step("Orders")).toContainText("Open Manage Orders");
 
   // Names that are nearly alike, like a player's alts: each one is somebody else

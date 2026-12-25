@@ -12,6 +12,10 @@ What you plundered counts as free. If one of your shoppes sells it, Barnacle sho
 
 **Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
 
+## Colors
+
+A sword, a shirt or a sofa takes other materials for every color. Pick the thing first: the tree shows its basic recipe, at the least it can cost. Then choose under **Pick the colors**, and the tree shows exactly what goes in and what it costs. **What an order costs others** has the price at each of your shoppes that makes it.
+
 ## Sending it to your shoppes
 
 **Send reminders** puts each order on the list of the shoppe that makes it, with what to restock first. Barnacle only reminds you: you place the orders in the game. When it reads the orders again and finds the new ones, the reminder goes away by itself.
@@ -20,6 +24,6 @@ What you plundered counts as free. If one of your shoppes sells it, Barnacle sho
 
 ## Which recipes it knows
 
-It knows rum, dyes, paints, enamels, cloth, cannon balls, ships and more. Swords, bludgeons, clothes and furniture aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+It knows everything a shoppe can make to sell or to order: rum, dyes, paints, enamels, cloth, cannon balls, ships, swords, bludgeons, mugs, potions, clothes and furniture. Limited edition ships and paints are in it too, also the ones that can't be ordered right now: Barnacle says so when you open them. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
 
 Back to [shoppes and stalls](shoppes.md).

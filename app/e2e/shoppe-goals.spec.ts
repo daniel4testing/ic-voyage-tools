@@ -186,6 +186,7 @@ test("shoppes by island and by type", async ({ page }) => {
 test("bid tickets count in the costs: written down, picked, or at a price you type", async ({ page }) => {
   const errors = await world(page);
   await openShoppe(page, "Stubborn", "Costs");
+  await page.getByRole("button", { name: /^Show all/ }).last().click();
   const iron = page.locator("tr", { has: page.getByLabel("How you get Iron") });
   await expect(iron).toContainText("What this shoppe buys it for");
   await button(page, "Write down a bid ticket").click();

@@ -2,8 +2,9 @@
 // people's changes become one. Nothing is sent, saved or drawn here (biz-share-sync.ts and biz-share-page.ts do that).
 import { addLines, joinSpans, type Choices, type Ledger, type Line } from "./biz-ledger";
 import type { Everything, Usual } from "./biz-db";
+import { optionsOf } from "./biz-colors";
 import { RECIPES } from "./biz-tree";
-import { SIZES, TRADES, newShoppe, type Goal, type Helper, type Job, type Shoppe } from "./biz-types";
+import { SIZES, TRADES, newShoppe, type Goal, type Helper, type Job, type Product, type Shoppe } from "./biz-types";
 
 // ---------- Locking ----------
 
@@ -58,7 +59,7 @@ export interface Told { at: number; who: string; what: string }
 /** A goal for this shoppe alone: which ocean and shoppe it is goes without saying. */
 export type Aim = Omit<Goal, "ocean" | "shoppes" | "changedAt">;
 /** 2 added the goals (2.0.0-beta.3); there are none in 1. */
-export interface Doc { v: 1 | 2; goals?: Rec<Aim>; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
+export interface Doc { v: 1 | 2; goals?: Rec<Aim>; /** The game's Products table (2.0.0-beta.4.1); an older Barnacle doesn't send it. */ products?: { products: Product[]; at: number }; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
   reminders: Rec; needs: Rec; staff: Rec<Mate>; usual: Rec<Usual>; choices: Choices; told: Told[] }
 export interface Records { lines: Line[]; spans: [number, number][] }
 export interface Person { id: string; name: string; owner: boolean; you: boolean; joinedAt: number }
@@ -66,7 +67,7 @@ export interface Person { id: string; name: string; owner: boolean; you: boolean
 export interface Link { id: string; shared: string; key: string; /** Which Discord account, without saying which. */ account: string; owner: boolean; people: Person[]; versions: Rec<number>; base: Doc | null; records: Records | null;
   checkedAt: number; /** Why it isn't up to date. */ trouble: "" | "account" | "signin" | "offline" | "big" | "newer" | "key"; /** It isn't shared any more; the shoppe is only yours again. */ ended?: true }
 
-const ABOUT = ["ocean", "name", "trade", "size", "island", "owner", "managers", "notes", "wages", "throughput", "rent", "rentDue", "recordsAt"] as const;
+const ABOUT = ["ocean", "name", "trade", "size", "island", "owner", "managers", "notes", "wages", "charged", "throughput", "rent", "rentDue", "recordsAt"] as const;
 const low = (s: string) => s.trim().toLowerCase();
 /** The same words for the same thing, whatever order it was put together in. */
 export function words(v: unknown): string {
@@ -83,7 +84,7 @@ function materials(trade: string): Set<string> {
   if (out) return out;
   inTrade.set(trade, (out = new Set()));
   const todo = [...RECIPES.values()].filter((r) => r.trade === trade).map((r) => r.item);
-  while (todo.length) { const item = todo.pop()!; if (out.has(item)) continue; out.add(item); for (const [m] of RECIPES.get(item)?.materials ?? []) todo.push(m); }
+  while (todo.length) { const item = todo.pop()!; if (out.has(item)) continue; out.add(item); for (const [m] of RECIPES.get(item)?.materials ?? []) todo.push(...(optionsOf(m) ?? [m])); }
   return out;
 }
 
@@ -97,7 +98,7 @@ export function docOf(s: Shoppe, all: Around, choices: Choices, told: Told[]): D
     const job = h.jobs.find((j) => j.shoppe === s.id);
     if (job && h.ocean === s.ocean) staff[low(h.pirate)] = strip({ pirate: h.pirate, badge: h.badge, deluxe: h.deluxe, notes: h.notes, crafts: h.crafts ?? {}, levelsAt: h.levelsAt, pay: job.pay });
   }
-  return { v: 2, goals: Object.fromEntries(only(all, s.id).map((g) => [g.id, { id: g.id, name: g.name, by: g.by, items: g.items, poe: g.poe }])), at: s.changedAt, about: Object.fromEntries(ABOUT.map((k) => [k, s[k]])),
+  return { v: 2, goals: Object.fromEntries(only(all, s.id).map((g) => [g.id, { id: g.id, name: g.name, by: g.by, items: g.items, poe: g.poe }])), at: s.changedAt, about: Object.fromEntries(ABOUT.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])), ...(s.products ? { products: { products: s.products, at: s.productsAt ?? 0 } } : {}),
     stock: { stock: s.stock, stockAt: s.stockAt }, coffers: { coffers: s.coffers, coffersAt: s.coffersAt }, orders: { orders: s.orders, ordersAt: s.ordersAt, ordersTotal: s.ordersTotal },
     reminders: Object.fromEntries(s.reminders.map((r) => [r.id, r])), needs: Object.fromEntries(s.needs.map((n) => [n.id, n])), staff,
     // Which of your shoppes makes it is only known here
@@ -131,8 +132,11 @@ const read = <T extends object>(base: T | undefined, mine: T, theirs: T, at: key
 export function mergeDocs(base: Doc | null, mine: Doc, theirs: Doc): Doc {
   const newer = base && mine.at > theirs.at ? "mine" : "theirs", b = base ?? undefined, about = each(b?.about, mine.about, theirs.about, newer);
   about.recordsAt = Math.max(Number(mine.about.recordsAt ?? 0), Number(theirs.about.recordsAt ?? 0)) || null;
+  // An older Barnacle leaves both of these out: that isn't deleting them
+  const products = mine.products && theirs.products ? read(b?.products, mine.products, theirs.products, "at") : theirs.products ?? mine.products;
+  if (!about.charged && mine.about.charged) about.charged = mine.about.charged;
   const told = [...theirs.told, ...mine.told.filter((m) => !theirs.told.some((t) => eq(m, t)))].sort((x, y) => y.at - x.at).slice(0, TOLD);
-  return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
+  return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, ...(products ? { products } : {}), at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
     reminders: each(b?.reminders, mine.reminders, theirs.reminders, newer), needs: each(b?.needs, mine.needs, theirs.needs, newer), staff: each(b?.staff, mine.staff, theirs.staff, newer, true),
     usual: each(b?.usual, mine.usual, theirs.usual, newer), choices: { ...theirs.choices, ...each(b?.choices, mine.choices, theirs.choices, newer) } as Choices, told };
 }
@@ -162,7 +166,7 @@ export function mergeRecords(base: Records | null, mine: Records, theirs: Record
 export interface Put { shoppe: Shoppe; staff: Helper[]; usual: Usual[]; forget: string[]; goals: Goal[]; noGoals: string[] }
 /** What changes on this PC for a shoppe to say what `d` says. `old` is what it said before, so what's gone from it goes here too. */
 export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
-  const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
+  const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, ...(d.products ? { products: d.products.products, productsAt: d.products.at } : {}), reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
   shoppe.reminders.sort((a, b) => a.at - b.at); shoppe.needs.sort((a, b) => a.at - b.at);
   const staff: Helper[] = [];
   for (const [key, m] of Object.entries(d.staff)) {
@@ -185,6 +189,8 @@ export function checkDoc(v: unknown): Doc | "newer" | null {
   const a = d.about as Rec & Partial<Shoppe>, str = (...k: string[]) => k.every((x) => typeof (a as Rec)[x] === "string" && String((a as Rec)[x]).length <= 2000);
   if (!rec(a) || !str("ocean", "name", "trade", "size", "island", "owner", "notes") || !a.name || !(TRADES as readonly string[]).includes(a.trade!) || !(a.size! in SIZES)) return null;
   if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return null;
+  if (a.charged !== undefined && (!rec(a.charged) || !Object.values(a.charged).every(num))) return null;
+  if (d.products !== undefined && (!rec(d.products) || typeof d.products.at !== "number" || !Array.isArray(d.products.products) || d.products.products.length > 5000 || !d.products.products.every((p) => rec(p) && typeof p.key === "string" && typeof p.name === "string" && p.name.length <= 80 && typeof p.on === "boolean" && typeof p.adjust === "number"))) return null;
   if (!rec(d.stock) || !rec(d.coffers) || !rec(d.orders) || !num(d.stock.stockAt) || !num(d.coffers.coffers) || !num(d.coffers.coffersAt) || !num(d.orders.ordersAt) || typeof d.orders.ordersTotal !== "number") return null;
   if (!Array.isArray(d.stock.stock) || !d.stock.stock.every((l) => rec(l) && typeof l.item === "string" && [l.have, l.min, l.max].every((n) => typeof n === "number") && [l.buy, l.sell, l.use].every(num))) return null;
   if (!Array.isArray(d.orders.orders) || !d.orders.orders.every((o) => rec(o) && [o.buyer, o.item, o.last, o.ready].every((t) => typeof t === "string") && typeof o.qty === "number" && num(o.escrow))) return null;
@@ -217,6 +223,8 @@ export function news(before: Doc, after: Doc): string[] {
   if (added.length) out.push(`added ${names(added)} to the staff`);
   if (gone.length) out.push(`took ${names(gone)} off the staff`);
   if (changed.length) out.push(`changed ${names(changed)} on the staff`);
+  if (!eq(before.products?.products, after.products?.products)) out.push("updated the products");
+  if (is("charged")) out.push("changed what labor is charged at");
   if (is("wages")) out.push("changed the wages");
   if (is("rent") || is("rentDue")) out.push("updated the rent");
   if (is("notes")) out.push("changed the notes");

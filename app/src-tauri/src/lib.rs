@@ -207,6 +207,26 @@ async fn fetch_tax_page(ocean: String) -> Result<String, String> {
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
 }
 
+/// 2.0: which limited edition ships and paints can be ordered now, with their recipes, from our own server
+/// (`/api/limited`), when Barnacle for Business opens. Without the sign-in, and nothing about you is sent.
+#[tauri::command]
+async fn fetch_limited() -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(format!("{SERVER}/api/limited")).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("The server answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    if body.len() > 400_000 {
+        return Err("That's too long for the list.".into());
+    }
+    Ok(body)
+}
+
 /// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
 /// trophies in the Crew tab. `group` is the number in the page's own "Show" link, for the trophies it folds away.
 #[tauri::command]
@@ -1485,6 +1505,7 @@ pub fn run() {
             find_client_logs,
             fetch_pirate_page,
             fetch_tax_page,
+            fetch_limited,
             fetch_trophy_page,
             show_app,
             fetch_blockades,

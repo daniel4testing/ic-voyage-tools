@@ -6,7 +6,7 @@ import { card, cardWith, check, date, dateOf, field, form, head, hint, link, mai
 import { showRecipe } from "./biz-recipe-page";
 import { SAYINGS } from "./biz-sayings";
 import { goals, open, reload, render, say, shoppes, state, store } from "./biz-state";
-import { ITEMS, RECIPES, makersOf } from "./biz-tree";
+import { ITEMS, recipeOf, makersOf } from "./biz-tree";
 import { daysTo, type Goal, type Shoppe } from "./biz-types";
 import { button, day, num } from "./history-look";
 import { suggest } from "./suggest";
@@ -43,7 +43,7 @@ function goalCard(g: Goal, p: Progress, now: number): HTMLElement {
     body.push(el("div", { className: "goal-item" }, el("div", { className: "goal-top" }, el("span", { className: "thing" }, goods(a.item), el("b", { textContent: a.item })), el("span", {}, el("b", { className: have >= a.qty ? "won" : "kb", textContent: num(have) }), ` of ${num(a.qty)}`)),
       bar(`${a.item}: ${num(have)} of ${num(a.qty)}${a.making ? `, ${num(a.making)} being made` : ""}`, a.qty, [[a.hold, "hold"], [a.ready, "ready"], [a.making, "making"]]),
       ...(said ? [el("small", { className: "quiet", textContent: said })] : []), ...(a.by.length > 1 ? [el("small", { className: "quiet", textContent: a.by.map((x) => `${x.shoppe.name} ${num(x.has)}`).join(", ") })] : []),
-      ...(a.left && RECIPES.has(a.item) && makersOf(a.item, shoppes()).length ? [small(`Plan the ${num(a.left)}`, () => { showRecipe(a.item, a.left); state.page = "recipes"; state.shoppe = null; state.form = null; render(); scrollTo(0, 0); }, `plan:${g.id}:${a.item}`)] : [])));
+      ...(a.left && recipeOf(a.item) && makersOf(a.item, shoppes()).length ? [small(`Plan the ${num(a.left)}`, () => { showRecipe(a.item, a.left); state.page = "recipes"; state.shoppe = null; state.form = null; render(); scrollTo(0, 0); }, `plan:${g.id}:${a.item}`)] : [])));
   }
   if (p.poe) {
     const { want, have, unknown } = p.poe, daily = aDay(want - have, g.by, now);

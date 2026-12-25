@@ -1,5 +1,5 @@
 // Turning the game's own words into numbers: what it copies (Inventory, Manage Prices) and what's read off a picture.
-import { TRADES, dayStart, type Order, type StockLine, type Trade } from "./biz-types";
+import { TRADES, dayStart, type Order, type Product, type StockLine, type Trade } from "./biz-types";
 
 // ---------- What the game copies ----------
 
@@ -20,11 +20,12 @@ export function csvCells(line: string): string[] {
 
 export type Pasted =
   | { kind: "prices"; lines: StockLine[] }
+  | { kind: "products"; products: Product[] }
   | { kind: "inventory"; have: Map<string, number>; coffers: number | null };
 
 const count = (v: unknown): number | null => { const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : NaN; return Number.isSafeInteger(n) && n >= 0 ? n : null; };
 
-/** Manage Prices (a table) or Inventory (JSON), as the game copies them when their tab is double-clicked. Null: neither. */
+/** Manage Prices (a table, one for its Commodities and one for its Products) or Inventory (JSON), as the game copies them when their tab is double-clicked. Null: neither. */
 export function parsePaste(text: string): Pasted | null {
   const t = text.trim();
   if (t.startsWith("{")) {
@@ -38,6 +39,11 @@ export function parsePaste(text: string): Pasted | null {
   }
   const rows = t.split(/\r?\n/);
   const head = csvCells(rows[0]);
+  if (head[0] === "key" && head[1] === "Product" && /^enabled$/i.test(head[2]?.trim() ?? "") && /adjust/i.test(head[3] ?? "")) {
+    const products = rows.slice(1).map(csvCells).filter((c) => c.length === 4 && c[0] && c[0].length <= 100 && c[1] && c[1].length <= 80 && /^(true|false|1|0)$/i.test(c[2].trim()) && /^-?\d{1,9}$/.test(c[3].trim()))
+      .map((c): Product => ({ key: c[0], name: c[1].trim(), on: /^(true|1)$/i.test(c[2].trim()), adjust: Number(c[3]) }));
+    return products.length ? { kind: "products", products } : null;
+  }
   if (head[0] !== "key" || head[1] !== "Commodity" || head.length < 11) return null;
   const lines: StockLine[] = [];
   for (const row of rows.slice(1)) {
@@ -51,6 +57,7 @@ export function parsePaste(text: string): Pasted | null {
 
 /** Puts pasted numbers into the shoppe's stock. Prices stay when only the inventory was pasted. */
 export function withPaste(stock: StockLine[], p: Pasted): StockLine[] {
+  if (p.kind === "products") return stock;
   if (p.kind === "prices") {
     const listed = new Set(p.lines.map((l) => l.item));
     return [...p.lines, ...stock.filter((l) => !listed.has(l.item) && l.have)]; // in the hold, but not something this shoppe trades

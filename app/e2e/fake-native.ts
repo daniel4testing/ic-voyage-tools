@@ -15,6 +15,7 @@ export interface World {
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
+  limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
   taxes?: Record<string, string>; // the Tax Rates page of each ocean
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
@@ -250,6 +251,10 @@ export async function fakeNative(page: Page, world: World) {
             const page = (w.taxes ?? {})[a.ocean];
             if (!page) throw new Error("Yoweb answered 404");
             return page;
+          }
+          case "fetch_limited": { // 2.0: the server's list of limited editions
+            if (!w.limited) throw new Error("The server answered 503");
+            return JSON.stringify(w.limited);
           }
           case "fetch_trophy_page": { // 1.8; a folded group's page is "ocean:Pirate:3"
             const page = (w.trophies ?? {})[`${a.ocean}:${a.pirate}${a.group === null ? "" : `:${a.group}`}`];

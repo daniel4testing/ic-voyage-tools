@@ -6,7 +6,7 @@ import { exact, findPanel, findStaff, findTable, findWages, ink, picked, print, 
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
 export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
-export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null; /** What the shoppe pays for an hour of each labor; null where a number couldn't be read. */ wages?: PerLabor<number | null> | null }
+export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null; /** What the shoppe pays for an hour of each labor; null where a number couldn't be read. */ wages?: PerLabor<number | null> | null; /** What it charges buyers for them. */ charged?: PerLabor<number | null> | null }
 /** Names that are already known, so a letter read wrong can be put right. */
 export interface Known { items: string[]; names: string[] }
 
@@ -16,7 +16,7 @@ export function look(p: Pixels): Seen | null {
   const table = findTable(p), staff = table ? null : findStaff(p), wages = table || staff ? null : findWages(p);
   if (!table && !staff && !wages) return null;
   const panel = findPanel(p);
-  const parts: Box[] = [...(panel ? [panel.box, panel.below] : []), ...(table ? [{ x0: table.head.x0, x1: Math.min(p.width, table.head.x1 + 14), y0: table.head.y0, y1: table.bottom }] : []), ...(staff ? [staff.list, staff.detail, staff.bottom] : []), ...(wages ? [wages.title, ...wages.fields] : [])];
+  const parts: Box[] = [...(panel ? [panel.box, panel.below] : []), ...(table ? [{ x0: table.head.x0, x1: Math.min(p.width, table.head.x1 + 14), y0: table.head.y0, y1: table.bottom }] : []), ...(staff ? [staff.list, staff.detail, staff.bottom] : []), ...(wages ? [wages.title, ...wages.fields, ...wages.charged] : [])];
   return { panel, table, staff, wages, key: parts.map((b) => print(p, b)).join() };
 }
 
@@ -108,9 +108,13 @@ export class ShoppeReader {
     const names = [...known.names, ...(out.panel ? [out.panel.name, ...out.panel.managers] : [])];
     if (seen.table) out.orders = await this.orders(p, seen.table, { items: known.items, names });
     if (seen.wages && /wages/i.test((await texts(seen.wages.title)).join(" "))) {
-      const paid: (number | null)[] = [];
-      for (const f of seen.wages.fields) paid.push(readCount((await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
-      if (paid.some((x) => x !== null)) out.wages = Object.fromEntries(LABORS.map((l, i) => [l, paid[i]])) as PerLabor<number | null>;
+      const numbers = async (fields: Box[]) => {
+        const got: (number | null)[] = [];
+        for (const f of fields) got.push(readCount((await this.lines(p, f, "0123456789,")).map((l) => l.text).join("")));
+        return got.some((x) => x !== null) ? (Object.fromEntries(LABORS.map((l, i) => [l, got[i]])) as PerLabor<number | null>) : null;
+      };
+      out.wages = await numbers(seen.wages.fields);
+      if (out.wages) out.charged = await numbers(seen.wages.charged);
     }
     if (seen.staff) {
       const { list, detail, bottom } = seen.staff;

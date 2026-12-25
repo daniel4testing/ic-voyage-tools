@@ -7,7 +7,7 @@ import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-appl
 import { dueNow, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
 import { addsUp, joinOrders } from "../src/biz-read";
-import { RECIPES, eachCost, onlyIn, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
+import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
 import { dayOf, tooMuch } from "../src/biz-labor";
 import { shoppesFrom } from "../src/biz-mine";
@@ -179,10 +179,7 @@ it("labor an hour by type and size, and the size from the labor", () => {
   expect(sizeWith("Iron monger", 7)).toBeNull();
 });
 
-it("some paints can only be ordered in their month", () => {
-  expect(onlyIn("Plum paint", new Date(2027, 6, 1))).toEqual({ month: "July", now: true });
-  expect([onlyIn("Plum paint", new Date(2027, 7, 1))!.now, onlyIn("Red paint")]).toEqual([false, null]);
-  for (const [name, r] of RECIPES) if (onlyIn(name)) expect(["Apothecary", "Shipyard"]).toContain(r.trade);
+it("a ship's recipe", () => {
   const junk = RECIPES.get("Junk")!;
   expect(junk).toMatchObject({ trade: "Shipyard", makes: 1, hours: { basic: 300, skilled: 175, expert: 70 } });
   expect(new Map(junk.materials)).toEqual(new Map([["Iron", 200], ["Sail cloth", 200], ["Wood", 400]]));

@@ -7,7 +7,7 @@ import { LABORS, type Shoppe } from "./biz-types";
 import { num, quiet } from "./history-look";
 import { el } from "./util";
 
-export type StepKey = "orders" | "wages" | "staff" | "prices" | "inventory" | "records";
+export type StepKey = "orders" | "wages" | "staff" | "prices" | "inventory" | "products" | "records";
 export interface SetupStep { key: StepKey; name: string; done: boolean; /** When it was last brought up to date, if that's known. */ at: number | null; /** What Barnacle has of it. */ has: string; /** What to do in the game. */ how: string; paste?: true; optional?: true }
 
 export function setupSteps(s: Shoppe): SetupStep[] {
@@ -18,6 +18,7 @@ export function setupSteps(s: Shoppe): SetupStep[] {
     { key: "staff", name: "Staff", done: people > 0, at: null, has: `${num(people)} ${people === 1 ? "pirate" : "pirates"}`, how: "Open Staff" },
     { key: "prices", name: "Prices", done: priced > 0, at: s.stockAt, has: `${num(priced)} ${priced === 1 ? "thing" : "things"}`, how: "Open the prices page and double-click its tab. Then paste it here", paste: true },
     { key: "inventory", name: "Inventory and coffers", done: s.coffers !== null, at: s.coffersAt ?? null, has: `${num(s.coffers ?? 0)} PoE in the coffers`, how: "Open the inventory and double-click its tab. Then paste it here", paste: true },
+    { key: "products", name: "Products", done: !!s.products?.length, at: s.productsAt ?? null, has: `${num(s.products?.length ?? 0)} things it can make`, how: "Open the prices page, double-click Products. Then paste it here", paste: true, optional: true },
     { key: "records", name: "Building Records", done: s.recordsAt !== null, at: s.recordsAt, has: "In the ledger", how: "Open them, select the lines and press Ctrl+C. Then paste them here", paste: true, optional: true },
   ];
 }

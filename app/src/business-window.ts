@@ -1,6 +1,6 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
-// Everything is kept on this PC (biz-db.ts). It asks the game's website for two
+// Everything is kept on this PC (biz-db.ts). When it opens it asks barnacle.here which limited editions can be ordered now (biz-limited.ts). It asks the game's website for two
 // things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
@@ -19,7 +19,8 @@ import { askSync } from "./biz-share-sync";
 import { setup } from "./biz-setup";
 import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
-import { ITEMS } from "./biz-tree";
+import { freshLimited } from "./biz-limited";
+import { ITEMS, takeNewRecipes } from "./biz-tree";
 import { face, light } from "./biz-art";
 import type { Mood } from "./biz-sayings";
 import { beside } from "./biz-beside";
@@ -44,6 +45,7 @@ function keepTaxes() {
   void freshTaxes(state.ocean).then((news) => { if ((news === "new" || news === "same") && !state.form) render(); });
 }
 setInterval(keepTaxes, 5 * 60_000);
+void freshLimited().then((news) => { if (news) { takeNewRecipes(); if (!state.form && document.body.dataset.ready) render(); } });
 
 const askFound = () => foundCard(found!.panel!, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); });
 function draw() {
@@ -153,7 +155,7 @@ const typing = () => document.activeElement instanceof HTMLElement && document.a
 document.addEventListener("paste", (e) => {
   const picture = pastedPicture(e), t = e.clipboardData?.getData("text/plain") ?? "";
   if (picture) { e.preventDefault(); void readPicture(picture); } else if (pasteText(t)) e.preventDefault();
-  else if (!typing() && t.trim()) { if (side.on()) showSaid(); say(`That isn't a prices or inventory table or the Building Records from the game, or a picture. What you copied starts with "${t.trim().replace(/\s+/g, " ").slice(0, 60)}".`); }
+  else if (!typing() && t.trim()) { if (side.on()) showSaid(); say(`That isn't a prices, products or inventory table or the Building Records from the game, or a picture. What you copied starts with "${t.trim().replace(/\s+/g, " ").slice(0, 60)}".`); }
 });
 clip.paste = () => { void (async () => {
   if (side.on()) showSaid();

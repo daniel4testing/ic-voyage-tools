@@ -55,6 +55,7 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
   if (read.wages) {
     const before = s;
     s = { ...s, wages: Object.fromEntries(LABORS.map((l) => [l, read.wages![l] ?? s.wages[l]])) as Shoppe["wages"] };
+    if (read.charged) s.charged = Object.fromEntries(LABORS.map((l) => [l, read.charged![l] ?? s.charged?.[l] ?? null])) as Shoppe["wages"];
     const kept = keepPay(before, s, staff);
     changed.push(...kept);
     said.push(LABORS.every((l) => read.wages![l] !== null) ? `Wages: ${LABORS.map((l) => `${s.wages[l]} ${l}`).join(", ")}` : "Some of the wages. Check them in About");
@@ -89,6 +90,7 @@ export function applyRecords(lines: Line[], old: Ledger, s: Shoppe): { ledger: L
 }
 
 export function applyPaste(p: Pasted, s: Shoppe, now: number): Change {
+  if (p.kind === "products") { const on = p.products.filter((x) => x.on).length; return { shoppes: [{ ...s, products: p.products, productsAt: now }], staff: [], said: `${p.products.length} products, ${on} of them for sale` }; }
   const next = { ...s, stock: withPaste(s.stock, p), stockAt: now, ...(p.kind === "inventory" && p.coffers !== null ? { coffers: p.coffers, coffersAt: now } : {}) };
   // What a reminder needed and is in the hold now isn't needed any more
   next.needs = s.needs.filter((n) => (next.stock.find((l) => l.item === n.item)?.have ?? 0) < (s.stock.find((l) => l.item === n.item)?.have ?? 0) + n.qty);

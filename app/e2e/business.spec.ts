@@ -47,7 +47,7 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   await expect(page.locator(".hk")).toContainText("120,500");
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await paste(page, "some words");
-  await expect(page.locator("#undo")).toContainText("isn't a prices or inventory table");
+  await expect(page.locator("#undo")).toContainText("isn't a prices, products or inventory table");
   expect(errors).toEqual([]);
 });
 
@@ -169,11 +169,15 @@ test("a paint of the month says when it can be ordered, and an estate agent is n
   await addShoppe(page, "Test Potions", "Apothecary", WAGES);
   await expect(page.locator(".hp", { hasText: "Most labor" })).toContainText("10 hours, every hour");
   await button(page, "Costs").click();
-  await expect(page.locator("#page")).toContainText("Banana paint");
+  await page.getByLabel("Find a product").fill("n paint");
+  await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toContainText("Brown paint");
+  await page.getByLabel("Find a product").fill("a paint");
+  await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toContainText("Aqua paint");
+  await expect(page.locator("#page")).not.toContainText("Banana paint"); // not in March
   await page.locator(".bz-nav [data-page=recipes]").click();
   await page.getByLabel("What to make").fill("Banana paint");
   await page.getByLabel("What to make").press("Enter");
-  await expect(page.locator("#page")).toContainText("Banana paint can only be ordered in May");
+  await expect(page.locator("#page")).toContainText("Banana paint is a limited edition, and it can't be ordered right now");
   await expect(page.locator("#page")).toContainText("sales tax isn't counted");
   await page.locator(".bz-nav [data-page=shoppes]").click();
   await button(page, "Add shoppe").click();
@@ -353,7 +357,12 @@ test("prices typed on the Costs tab, and a shoppe deleted from its card with a s
   for (const l of ["Basic", "Skilled", "Expert"]) { await page.getByLabel(`${l} labor at Test Forge, an hour`).fill("10"); await page.keyboard.press("Tab"); await expect(page.locator("#undo")).toContainText("saved"); if (l !== "Expert") await expect(page.getByLabel(`${l} labor at Test Forge, an hour`)).toHaveValue("10"); }
   await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toBeVisible();
   const prices = page.locator(".hp", { hasText: "What you pay for materials" }), left = prices.locator("input");
-  for (let n = await left.count(); n > 0; n--) { await left.first().fill("5"); await left.first().press("Enter"); await expect(prices.locator("tr", { hasText: "Not known yet" })).toHaveCount(n - 1); if (n > 1) await expect(left).toHaveCount(n - 1); }
+  // One color of a kind is enough, so some prices take several lines off the list
+  const waiting = page.locator(".hp", { hasText: "Waiting for a price" });
+  for (let n = await left.count(); await waiting.count(); n = await left.count()) {
+    await left.first().fill("5"); await left.first().press("Enter");
+    await expect.poll(async () => (await waiting.count()) === 0 || (await left.count()) < n).toBe(true);
+  }
   await expect(page.locator(".hp", { hasText: "Waiting for a price" })).toHaveCount(0);
   await expect(page.locator("tr", { hasText: "Large cannon balls" })).toBeVisible();
   // Emptied: it's missing again
@@ -474,10 +483,70 @@ test("a shipyard's costs have every ship, also the one of the month, without a s
   await business(page);
   await addShoppe(page, "Test Anchor", "Shipyard", WAGES);
   await button(page, "Costs").click();
-  for (const [item, own] of [["Iron", "14"], ["Wood", "19"], ["Sail cloth", "35"]]) { const i = page.getByLabel(`Your own price for ${item}`, { exact: true }); await i.fill(own); await i.dispatchEvent("change"); await expect(i).toHaveCount(0); }
+  for (const [item, own] of [["Iron", "14"], ["Wood", "19"], ["Sail cloth", "35"]]) { const i = page.getByLabel(`Your own price for ${item}`, { exact: true }); await expect(async () => { if (await i.count()) { await i.fill(own); await i.dispatchEvent("change"); } await expect(i).toHaveCount(0, { timeout: 1000 }); }).toPass(); }
   await expect(cell(page, "Junk").first()).toBeVisible();
   await expect(cell(page, "Grand Frigate").first()).toBeVisible();
   await expect(page.locator("#page")).toContainText("Limited Edition: Sloop (Yuletide Class)");
-  await expect(page.locator("#page")).toContainText("Ships aren't sold on the dock");
+  await expect(page.locator("#page")).toContainText("These aren't sold on the dock");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/shipyard.png`, fullPage: true });
+});
+
+test("made to order: the pasted Products list, an order's price, and picking colors", async ({ page }) => {
+  const errors = await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger", WAGES);
+  await paste(page, `key,Commodity,On hand,Enabled: Buy/price,Buy/price,Enabled: Sell/price,Sell/price,"Enabled: Use/""cost"" ","Use/""cost"" ",Min stock,Max stock
+iron,Iron,400,1,10,0,0,1,12,500,1000
+wood,Wood,900,1,5,0,0,1,6,100,1000
+masuyite,Masuyite,9,1,100,0,0,1,120,0,0
+enamel_red,Red enamel,9,1,20,0,0,1,25,0,0
+enamel_black,Black enamel,9,1,90,0,0,1,95,0,0
+large_cannon_balls,Large cannon balls,2000,0,0,1,60,0,0,0,5000`);
+  await expect(page.locator("#undo")).toContainText("Prices and stock");
+  await paste(page, `key,Product,Enabled,Price adjustment
+commodity.cannonballs.large,Large cannon balls,true,400
+product.sword.cutlass,Cutlass,true,1000
+product.sword.fencing,Foil,false,-20
+product.sword.new,Plasma cutter,true,0`);
+  await expect(page.locator("#undo")).toContainText("4 products, 3 of them for sale");
+  await drawGame(page, { shoppe: "Test Forge", trade: "Iron monger", owner: "Pengybr", managers: [], tax: [], wages: { pay: ["25", "30", "50"], charge: ["30", "40", "60"] } });
+  await page.click("#watch");
+  await button(page, "Costs").click();
+  const made = page.locator(".hp", { hasText: "Made to order" }), row = made.locator("tr", { hasText: "Cutlass" });
+  // Iron 3, Masuyite 2 and 4 enamel at Use/cost, 10 basic and 20 skilled hours at what's charged, and 1,000 on top
+  await expect(row).toContainText(String((36 + 240 + 100 + 300 + 800 + 1000).toLocaleString("en-US")), { timeout: 30_000 });
+  await expect(made.locator("tr", { hasText: "Foil" })).toContainText("Switched off in the game");
+  await expect(page.locator(".hp", { hasText: "New in the game" })).toContainText("Plasma cutter");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/forge.png`, fullPage: true });
+  await page.getByLabel("Show", { exact: true }).selectOption("on");
+  await expect(made.locator("tr", { hasText: "Foil" })).toHaveCount(0);
+  await page.getByLabel("Find a product").pressSequentially("cutl");
+  await expect(page.getByLabel("Find a product")).toBeFocused();
+  await expect(page.locator("#page")).toContainText("1 of ");
+  await row.getByRole("button", { name: "Open recipe" }).click();
+  await expect(page.locator(".tree")).toContainText("Sword enamel, first color");
+  await page.getByLabel("First color").selectOption("red");
+  await page.getByLabel("Second color").selectOption("black");
+  await expect(page.locator(".tree")).toContainText("Black enamel");
+  await expect(page.locator(".tree")).not.toContainText("Sword enamel");
+  await expect(page.locator(".hero h1, .hero-side h1").first()).toContainText("Cutlass (red, black)");
+  await expect(page.locator(".hp", { hasText: "What an order costs others" })).toContainText((36 + 240 + 50 + 190 + 300 + 800 + 1000).toLocaleString("en-US"));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cutlass.png`, fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test("the server's limited editions show in a shipyard's costs without an update, also one this version doesn't know", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 2, 10, 12));
+  await fakeNative(page, { limited: { on: ["Limited Edition: Sloop (Alice Class)", "Limited Edition: Dhow (Meteor Class)"], recipes: [["Limited Edition: Dhow (Meteor Class)", { Iron: 125, Wood: 150 }, 200, 125, 50]] }, settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await addShoppe(page, "Test Yard", "Shipyard", WAGES);
+  await button(page, "Costs").click();
+  const find = page.getByLabel("Find a product"), shown = page.locator("#page");
+  await find.fill("class)");
+  await expect(shown).toContainText("Alice Class");
+  await expect(shown).toContainText("Meteor Class");
+  await expect(shown).not.toContainText("Yuletide");
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await page.getByLabel("What to make").fill("Limited Edition: Dhow (Meteor Class)");
+  await page.getByLabel("What to make").press("Enter");
+  await expect(shown).toContainText("it can be ordered now, and not for long");
 });

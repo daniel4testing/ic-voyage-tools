@@ -23,6 +23,9 @@ export type PerLabor<T> = Record<Labor, T>;
 /** One line of the shoppe's Manage Prices table, with what's in the hold. A price is null when it's switched off. */
 export interface StockLine { item: string; have: number; buy: number | null; sell: number | null; use: number | null; min: number; max: number }
 
+/** One line of the game's Products table: everything the shoppe can make, whether it takes orders for it, and what it adds to the price of an order (or takes off). */
+export interface Product { key: string; name: string; on: boolean; adjust: number }
+
 /** One line of the orders table. `ready` is the game's own words: "Ready", "8 hours", "A long time", "Abandoned". */
 export interface Order { buyer: string; item: string; qty: number; last: string; ready: string; escrow: number | null; /** Barnacle isn't sure it read this line right. */ unsure?: true }
 
@@ -44,6 +47,10 @@ export interface Shoppe {
   notes: string;
   /** What an hour of each labor costs. */
   wages: PerLabor<number | null>;
+  /** What it charges a buyer for an hour of each labor. */
+  charged?: PerLabor<number | null>;
+  products?: Product[];
+  productsAt?: number;
   /** The most labor an hour, from the Staff page in the game. Null: what its type and size give (`limitOf`). */
   throughput: number | null;
   rent: number | null;

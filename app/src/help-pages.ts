@@ -9,11 +9,11 @@ export const BUSINESS_HELP: Pages = {
   "Orders": "shoppe-orders", "To order": "shoppe-orders#reminders-to-order",
   "Ready": "shoppe-orders#what-the-orders-tab-shows", "Being made": "shoppe-orders#what-the-orders-tab-shows", "Not started": "shoppe-orders#what-the-orders-tab-shows", "Abandoned": "shoppe-orders#what-the-orders-tab-shows",
   "Restock": "shoppe-stock", "Paste your stock and prices": "shoppe-stock#pasting-prices-and-stock", "To get": "shoppe-stock#what-to-get", "In the hold": "shoppe-stock#in-the-hold",
-  "Costs": "shoppe-costs", "What you pay for materials": "shoppe-costs#your-own-prices", "Your prices": "shoppe-stock#pasting-prices-and-stock", "Waiting for a price": "shoppe-costs#when-something-is-missing", "What this shoppe pays, an hour": "shoppe-staff#pay", "What your shoppes pay, an hour": "shoppe-staff#pay",
+  "Costs": "shoppe-costs", "Sold on the dock": "shoppe-costs#how-its-worked-out", "Made to order": "shoppe-costs#made-to-order", "New in the game": "shoppe-costs#made-to-order", "What you pay for materials": "shoppe-costs#your-own-prices", "Your prices": "shoppe-stock#pasting-prices-and-stock", "Waiting for a price": "shoppe-costs#when-something-is-missing", "What this shoppe pays, an hour": "shoppe-staff#pay", "What your shoppes pay, an hour": "shoppe-staff#pay",
   "Goals": "shoppe-goals", "Goals for this shoppe": "shoppe-goals", "No goals yet": "shoppe-goals#making-a-goal", "A new goal": "shoppe-goals#making-a-goal", "Change this goal": "shoppe-goals#making-a-goal",
   "Set up this shoppe": "shoppe-orders#setting-up-a-shoppe",
   "Edit the orders": "shoppe-orders#changing-them-by-hand", "Remind me to order": "shoppe-orders#reminders-to-order", "Edit stock and prices": "shoppe-stock#changing-them-by-hand", "Add a record": "shoppe-ledger#writing-or-changing-a-record",
-  "Recipes": "shoppe-recipes", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
+  "Recipes": "shoppe-recipes", "Pick the colors": "shoppe-recipes#colors", "Production tree": "shoppe-recipes#the-production-tree", "What to do": "shoppe-recipes#sending-it-to-your-shoppes", "Send to your shoppes": "shoppe-recipes#sending-it-to-your-shoppes",
   "Staff": "shoppe-staff", "No staff yet": "shoppe-staff", "Add staff": "shoppe-staff#basic-skilled-or-expert", "Everyone": "shoppe-staff#basic-skilled-or-expert", "More labor than it can use": "shoppe-staff#too-much-labor",
   "Ledger": "shoppe-ledger", "Paste your Building Records": "shoppe-ledger#getting-the-records-in", "Nothing here yet": "shoppe-ledger#getting-the-records-in", "Which shoppe are these from?": "shoppe-ledger#getting-the-records-in",
   "Some records may be missing": "shoppe-ledger#when-something-is-missing", "What are these?": "shoppe-ledger#lines-barnacle-doesnt-know", "Week by week": "shoppe-ledger#the-numbers-at-the-top", "By shoppe": "shoppe-ledger#the-numbers-at-the-top",
@@ -34,6 +34,6 @@ export const PAGE_HELP: Pages = {
 };
 /** Headings with a name in them: "Is Test Forge yours?" */
 export const NAMED: [RegExp, string][] = [
-  [/^Is .+ yours\?$/, "shoppe-orders#is-this-shoppe-yours"], [/^How (do you get|did you get the) /, "shoppe-recipes#the-production-tree"],
+  [/^Is .+ yours\?$/, "shoppe-orders#is-this-shoppe-yours"], [/^How (do you get|did you get the) /, "shoppe-recipes#the-production-tree"], [/^What an order .*costs others$/, "shoppe-costs#made-to-order"],
   [/^Is .+ your pirate\?$/, "pirate-page#making-it"], [/^A page for /, "pirate-page#making-it"], [/^Two people say /, "pirate-page#if-somebody-else-says-the-pirate-is-theirs"],
 ];

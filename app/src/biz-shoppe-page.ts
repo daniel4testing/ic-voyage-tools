@@ -3,7 +3,8 @@ import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./bi
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
-import { RECIPES, WAYS, onlyIn, paidFor, type Recipe, type Way } from "./biz-tree";
+import { orderable } from "./biz-limited";
+import { recipeOf, WAYS, paidFor, type MadeCost, type Recipe, type Way } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
 import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
@@ -15,6 +16,8 @@ import { shoppeStaff, wagesCard } from "./biz-staff-page";
 import { goalsTab } from "./biz-goals-page";
 import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
 import { showRecipe } from "./biz-recipe-page";
+import { optionsOf } from "./biz-colors";
+import { orderPrice, productOf, unknownProducts } from "./biz-products";
 import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
 import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
@@ -175,7 +178,7 @@ function orders(s: Shoppe): Node[] {
   if (state.form === "orders:edit") return [...out, ordersForm(s)];
   if (state.form === "reminder:new") out.push(reminderForm(s));
   if (s.reminders.length) out.push(cardWith("To order", quiet(`${s.reminders.length} ${s.reminders.length === 1 ? "reminder" : "reminders"}`), ...s.reminders.map((r) => {
-    const recipe = RECIPES.get(r.item), short = s.needs.filter((n) => n.id === r.id);
+    const recipe = recipeOf(r.item), short = s.needs.filter((n) => n.id === r.id);
     const drop = (said: string) => void patch(s, { reminders: s.reminders.filter((x) => x !== r), needs: s.needs.filter((n) => n.id !== r.id) }).then(() => say(said, () => void patch(s, { reminders: s.reminders, needs: s.needs })));
     return line(el("span", { className: "thing" }, goods(r.item), two(`Order ${num(r.qty)} ${r.item}`, [r.why, day(r.at), ...(recipe ? [`${num(Math.ceil(r.qty / recipe.makes))} orders`] : []), short.length ? `get ${short.map((n) => `${num(n.qty)} ${n.item}`).join(", ")} first` : "you have everything"].join(" · "))),
       row(small("Ordered", () => drop("Marked as ordered."), `ordered:${r.id}`), link("Remove", () => drop("Reminder removed."))));
@@ -233,23 +236,56 @@ function restock(s: Shoppe): Node[] {
 
 // ---------- Costs ----------
 
+/** Looking for one thing among hundreds, and only what the shoppe takes orders for. */
+let search = "", offered = false, allOrders = false;
+const MANY = 30;
 function costPage(s: Shoppe): Node[] {
   needRecords();
   const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", small("Write down a bid ticket", () => open("record:new"), "ticket"))];
   if (state.form === "record:new") out.push(recordForm(s, "bid"));
-  if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()} yet: what goes in changes with the colours picked.` }))];
+  if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()}.` }))];
   const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
   if (LABORS.some((l) => paid[l] === null)) out.push(wagesCard(s));
   if (!s.stock.length) out.push(card("Your prices", line("Paste them from the prices page in the game, all at once", small("Paste prices", () => clip.paste())), hint("Or type them one by one below.")));
-  const waiting = list.some((c) => c.missing.some((m) => !/ wage$/.test(m)));
-  if (waiting) out.push(pricesCard(s, list.map((c) => c.recipe)));
-  const done = list.filter((c) => !c.missing.length), rest = list.filter((c) => c.missing.length);
-  const profit = (c: (typeof list)[number]) => (c.sell === null ? -Infinity : c.sell - c.each);
-  if (done.length) out.push(card("", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), done.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item, `${c.recipe.item}${onlyIn(c.recipe.item) ? ` (${onlyIn(c.recipe.item)!.month} only)` : ""}`)), td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, el("b", { textContent: price(c.each) })), td(c.sell === null ? quiet("–") : poe(c.sell), "num"),
-    td(c.sell === null ? quiet("–") : `${c.sell >= c.each ? "+" : "−"}${price(Math.abs(c.sell - c.each))}`, c.sell === null ? "num" : c.sell >= c.each ? "num won" : "num lost"), td(small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.makes === 1 && s.trade === "Shipyard" ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); }))))),
-    taxNote(), hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.${s.trade === "Apothecary" ? " Paints with a month can only be ordered in it, and sold all year." : s.trade === "Shipyard" ? " Ships aren't sold on the dock, so they have no selling price here. The doubloons they cost aren't counted." : ""}`)));
-  if (rest.length) out.push(card("Waiting for a price", ...rest.map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`)))));
-  if (!waiting) out.push(pricesCard(s, list.map((c) => c.recipe)));
+  const recipes = list.map((c) => c.recipe), waiting = list.some((c) => c.missing.some((m) => !/ wage$/.test(m)));
+  // With nothing to show yet, the prices come first
+  const first = waiting && list.every((c) => c.missing.length);
+  if (first) out.push(pricesCard(s, recipes));
+  const unknown = unknownProducts(s);
+  if (unknown.length) out.push(card("New in the game", hint(`${unknown.map((p) => p.name).join(", ")}: Barnacle doesn't know yet what goes in. The game shows it under Recipes.`)));
+  const off = new Set(s.products ? list.filter((c) => !productOf(s, c.recipe.item)?.on).map((c) => c.recipe.item) : []);
+  if (!off.size) offered = false;
+  // What can only be ordered for a while comes first
+  const soon = (c: MadeCost) => Number(orderable(c.recipe.item) === true);
+  const typed = search.trim().toLowerCase(), shown = list.filter((c) => (!offered || !off.has(c.recipe.item)) && (!typed || c.recipe.item.toLowerCase().includes(typed))).sort((a, b) => soon(b) - soon(a));
+  if (list.length > MANY || off.size) {
+    const i = text(search, "Find a product", 40); i.placeholder = "Find a product"; i.dataset.k = "find";
+    i.addEventListener("input", () => { search = i.value; render(); });
+    const which = pick("Show", [["", "Everything"], ["on", "What it takes orders for"]], offered ? "on" : "");
+    which.dataset.k = "offered"; which.addEventListener("change", () => { offered = which.value === "on"; render(); });
+    out.push(row(i, ...(off.size ? [which] : []), quiet(shown.length === list.length ? `${num(list.length)} products` : `${num(shown.length)} of ${num(list.length)} products`)));
+  }
+  const done = shown.filter((c) => !c.missing.length), rest = shown.filter((c) => c.missing.length), dock = done.filter((c) => !c.recipe.toOrder), made = done.filter((c) => c.recipe.toOrder);
+  const limited = (item: string) => { const now = orderable(item); return now === null ? [] : [el("small", { className: "isl quiet", textContent: now ? "Limited edition, to order now" : "Limited edition, not to order now" })]; }, left = (n: number | null) => td(n === null ? quiet("–") : `${n >= 0 ? "+" : "−"}${price(Math.abs(n))}`, n === null ? "num" : n >= 0 ? "num won" : "num lost");
+  const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
+  const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }))];
+  const profit = (c: MadeCost) => (c.sell === null ? -Infinity : c.sell - c.each);
+  if (dock.length) out.push(card(made.length ? "Sold on the dock" : "", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), dock.sort((a, b) => profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)).map((c) => el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item)), ...parts(c), td(c.sell === null ? quiet("–") : poe(c.sell), "num"), left(c.sell === null ? null : c.sell - c.each), td(openIt(c))))),
+    hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.`)));
+  if (made.length) {
+    // In the game's own order when it's known, and what it takes orders for first
+    const priced = made.map((c) => ({ c, p: orderPrice(s, c.recipe, taxes)! })).sort((a, b) => Number(off.has(a.c.recipe.item)) - Number(off.has(b.c.recipe.item)));
+    const some = allOrders || priced.length <= MANY ? priced : priced.slice(0, MANY), any = priced.some(({ p }) => !p.missing.length), colors = made.some((c) => c.from);
+    out.push(cardWith("Made to order", priced.length > MANY ? small(allOrders ? "Show fewer" : `Show all ${num(priced.length)}`, () => { allOrders = !allOrders; render(); }, "all-orders") : el("span"),
+      table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost", "#Order price", taxes ? "#Profit" : "#Left, before tax", ""), some.map(({ c, p }) => { const total = p.missing.length ? null : p.total;
+        return el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item), ...(off.has(c.recipe.item) ? [el("small", { className: "isl quiet", textContent: "Switched off in the game" })] : [])), ...parts(c), td(total === null ? quiet("–") : poe(total), "num"), left(total === null ? null : total - c.each * c.recipe.makes), td(openIt(c))); })),
+      hint(`These aren't sold on the dock: the game makes them for whoever orders. ${any ? "The order price is what the game charges for one: the Use/cost of its materials, the labor you charge, the sales tax and your own price adjustment." : `For the order price, Barnacle needs ${[...(!s.stock.some((l) => l.use !== null) ? ["your Use/cost prices (paste Prices)"] : []), ...(!s.charged ? ["what you charge for labor (open Wages and Charged rates while Barnacle watches)"] : []), ...(s.stock.some((l) => l.use !== null) && s.charged ? ["a Use/cost price for each material in it"] : [])].join(" and ")}.`}${any && !s.products ? " Paste Products too, or your adjustments aren't in it." : ""}${colors ? " With colors to pick, it's the cheapest color you have a price for: open the recipe to pick others." : ""}${s.trade === "Shipyard" ? " The doubloons ships cost aren't counted." : ""}`)));
+  }
+  if (done.length) out.push(taxNote());
+  if (waiting && !first) out.push(pricesCard(s, recipes));
+  const most = typed ? MANY : 12;
+  if (rest.length) out.push(card("Waiting for a price", ...rest.slice(0, most).map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`))), ...(rest.length > most ? [hint(`And ${num(rest.length - most)} more.`)] : [])));
+  if (!waiting) out.push(pricesCard(s, recipes));
   if (here.length) out.push(hint(`Labor counts at what the staff here are paid, on average: ${LABORS.filter((l) => paid[l] !== null).map((l) => `${price(paid[l]!)} ${l}`).join(", ")}. Some have their own pay.`));
   return out;
 }
@@ -258,8 +294,11 @@ function costPage(s: Shoppe): Node[] {
 let allPrices = false;
 function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
   const stock = new Map(s.stock.map((l) => [l.item, l])), from = { own: "Your own price", plunder: "Plundered", bid: "", buy: "What this shoppe buys it for", use: "Its Use/cost price" };
-  const all = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))].sort().map((item) => ({ item, own: usual(item), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item), tickets(item, s)) }));
-  const none = all.filter((m) => m.price === null), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => m.price !== null) : [])];
+  // One color of a kind with a price is enough to work with: the others of that kind aren't missing
+  const names = [...new Set(recipes.flatMap((r) => r.materials.map(([m]) => m)))], cost = (item: string) => paidFor(stock.get(item), usual(item), tickets(item, s)).price, fixed = new Set(names.filter((m) => !optionsOf(m))), spare = new Set<string>();
+  for (const m of names) { const any = optionsOf(m); if (any && any.some((o) => cost(o) !== null)) for (const o of any) if (!fixed.has(o)) spare.add(o); }
+  const all = [...new Set(names.flatMap((m) => optionsOf(m) ?? [m]))].sort().map((item) => ({ item, own: usual(item), bids: tickets(item, s), ...paidFor(stock.get(item), usual(item), tickets(item, s)) }));
+  const none = all.filter((m) => m.price === null && !spare.has(m.item)), shown = [...none, ...(allPrices || !none.length ? all.filter((m) => !none.includes(m)) : [])];
   const b = small(allPrices ? "Only what's missing" : `Show all ${all.length}`, () => { allPrices = !allPrices; render(); }, "all-prices");
   return cardWith("What you pay for materials", none.length && none.length < all.length ? b : el("span"), ...(none.length ? [hint(`${none.length} ${none.length === 1 ? "material still needs" : "materials still need"} a price. Type it under Your own price.`)] : []), table(headRow("Material", "How you get it", "#Counts at", "Because", "#Your own price"), shown.map((m) => {
     const theirs = stock.get(m.item)?.buy ?? stock.get(m.item)?.use ?? null, i = number(m.own?.price ?? null, `Your own price for ${m.item}`, theirs === null ? "" : String(theirs));
