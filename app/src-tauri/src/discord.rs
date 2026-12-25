@@ -2,7 +2,7 @@
 //!
 //! It talks only to the Discord desktop app on this PC, through the named pipe Discord opens for this.
 //! No sign-in, no token, and nothing goes to our server. The app window can only choose two short lines of
-//! text, a start time, and whether Barney is the usual one or the blockade one; everything else is fixed here.
+//! text, a start time, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); everything else is fixed here.
 //! Discord loads Barney's picture from barnacle.here by itself; the app doesn't ask the site for anything.
 //! If Discord isn't running, nothing happens; it's tried again every 15 seconds.
 
@@ -49,6 +49,8 @@ const OP_PONG: u32 = 4;
 pub enum Slot {
     Usual,
     Blockade,
+    Kraken,
+    Shoppe,
 }
 
 #[derive(Deserialize, Clone, PartialEq, Debug)]
@@ -87,6 +89,8 @@ impl Activity {
         let slot = match self.slot {
             Slot::Usual => "usual",
             Slot::Blockade => "blockade",
+            Slot::Kraken => "kraken",
+            Slot::Shoppe => "shoppe",
         };
         let mut a = json!({
             "type": 0, // "Playing": Discord has no "Using"
@@ -233,6 +237,12 @@ mod tests {
         assert_eq!(asked(None, "2026-12-25-1405").checked(false).unwrap().stamp, "2026-12-25-14");
         assert_eq!(asked(None, "2026-12-25-1405").checked(true).unwrap().stamp, "2026-12-25-1405");
         assert!(is_beta("1.7.0-beta.2") && !is_beta("1.7.0"));
+        for (slot, name) in [("kraken", Slot::Kraken), ("shoppe", Slot::Shoppe)] {
+            assert_eq!(serde_json::from_value::<Slot>(json!(slot)).unwrap(), name);
+            let mut a = asked(None, "2026-12-25-1405").checked(false).unwrap();
+            a.slot = name;
+            assert!(a.to_json()["assets"]["large_image"].as_str().unwrap().ends_with(&format!("/{slot}/2026-12-25-14.gif")));
+        }
         let mut no_time = asked(None, "2026-12-25-1405");
         no_time.start = None;
         assert_eq!(no_time.checked(false).unwrap().start, Some(*OPENED));
