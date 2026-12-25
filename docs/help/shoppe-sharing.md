@@ -27,7 +27,8 @@ Up to ten people can share a shoppe. What you do in Barnacle doesn't change who 
 
 - Everything about that shoppe: its orders, stock, prices, coffers, rent, wages, notes, reminders and Building Records, and the [goals](shoppe-goals.md) that are only for that shoppe.
 - Its staff, with their badges, labor, pay there, and **your notes about them**. A pirate has one profile in Barnacle, so a change to it shows at every shoppe they work at.
-- The prices you typed for materials this shoppe can use, how you get them, and what you said about lines in the ledger. These count for all your shoppes, so a manager's change counts for yours too.
+- The prices you typed for materials this shoppe can use, and how you get them. These count at this shoppe only.
+- What you said about lines in the ledger. That counts for all your shoppes, so a manager's change counts for yours too.
 
 Your other shoppes stay yours. If a pirate also works at one the others can't see, their labor there isn't counted for them, so hours can differ a little. The same goes for a material that another shoppe of yours makes.
 

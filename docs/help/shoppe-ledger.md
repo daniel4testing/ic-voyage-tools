@@ -35,7 +35,7 @@ If you spend 50,000 on hemp today and sell the cloth next week, you didn't lose 
 - **Orders for other pirates:** what the order brought in, minus the materials. The game already took the wages out of it.
 - **Rent** comes off, and so do lines you marked as money out.
 - **Goods you still have** don't count yet. The PoE isn't lost: it's on your shelves.
-- **Things you plundered** cost nothing, if you said so [in Recipes](shoppe-recipes.md) with **Use this every time**.
+- **Things you plundered** cost nothing, if you said so under [How you get it](shoppe-costs.md#how-you-get-it), or [in Recipes](shoppe-recipes.md) with **Use this every time**.
 
 **Taken out for yourselves** lists what went from the shoppe to a ship or another hold, like dye for your own cloth. It shows what it cost you, but it's not a sale and not a loss.
 
