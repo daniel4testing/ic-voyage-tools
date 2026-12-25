@@ -616,7 +616,7 @@ select { max-width: 100%; min-width: 0; }
    still, wide-eyed face instead of the pop. */
 /* 9.18: the header also has the progress bars' .bar class (styles.css: 1.7rem high, overflow hidden), so it clipped
    Barney's eyes against the top of the window. He now starts 2px lower (same space in the layout) and may overhang the header. */
-header.bar { overflow: visible; height: auto; border-width: 0 0 1px; border-radius: 0; }
+header.bar { overflow: visible; box-sizing: border-box; height: 3.25rem; padding-top: 0; padding-bottom: 0; border-width: 0 0 1px; border-radius: 0; }
 header.bar .barney-wrap { position: relative; flex: none; display: block; width: 44px; height: 31px; margin: -3px -0.1rem -7px 0; }
 header.bar .barney { width: 44px; height: 31px; display: block; overflow: visible; }
 .barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }

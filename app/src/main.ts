@@ -4592,7 +4592,7 @@ function renderGuide() {
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
         })),
-        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }),
+        el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." }),
         el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
