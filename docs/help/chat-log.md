@@ -4,9 +4,9 @@ The app works by reading your **chat log**: a text file Puzzle Pirates writes ev
 
 ## The app finds it by itself
 
-Open Puzzle Pirates and log in. The app looks for that pirate's chat log in the usual places: your **user folder** (for example `C:\Users\YourName`), **Documents**, **Desktop**, **Downloads** (and their OneDrive versions), and the game's own folders. The game always starts the file's name with your pirate and ocean, like `Pengybr_emerald_…`, so the app knows which file is yours whatever you named it.
+Open Puzzle Pirates and log in. The app looks for that pirate's chat log in the usual places: your **user folder** (for example `C:\Users\YourName`), **Documents**, **Desktop**, **Downloads** (and their OneDrive versions), and the game's own folders. From 1.8 it also looks one folder down in Documents and Desktop, like `Documents\YPP`. The game always starts the file's name with your pirate and ocean, like `Pengybr_emerald_…`, so the app knows which file is yours whatever you named it.
 
-When it finds it, the setup guide shows **✓ Found**, and it's used straight away. To look again later: **Settings › Chat log › Find it for me**.
+When it finds it, the setup guide shows **✓ Found**, and it's used straight away. From 1.8, the guide can also find it before the game is open: it shows the pirates it found and asks which one is you. To look again later: **Settings › Chat log › Find it for me**.
 
 ## No chat log yet? Turn on chat logging
 

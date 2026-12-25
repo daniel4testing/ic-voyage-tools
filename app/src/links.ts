@@ -4,3 +4,5 @@
 export const HELP_SITE = "https://barnacle.here";
 /** A help page, optionally a section: help() → the help home (/help; "/" is the front page from 1.6.0), help("pillage#paying") → …/pillage#paying */
 export const help = (page = "") => `${HELP_SITE}/${page === "" || page === "README" ? "help" : page}`;
+/** The Barnacle Discord server's invitation (the same one the help pages use). */
+export const DISCORD_INVITE = "https://discord.gg/Ae5wU2MKzx";

@@ -28,7 +28,9 @@ import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
 import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
-import { help } from "./links";
+import { DISCORD_INVITE, help } from "./links";
+import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
+import { setupPractice } from "./practice";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
 import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Handoff } from "./handoff";
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
@@ -1695,7 +1697,8 @@ function renderChecklist() {
   const items = [
     { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
-    { done: !!getToken(), text: "Sign in with Discord (optional)", how: "To share your blocklist or join others', and for Discord DMs.", page: "sign-in" },
+    { done: !!getToken(), text: "Join us on Discord and sign in (optional)", how: "Meet the other players, share blocklists, and get your tells as Discord DMs.",
+      action: "Join", run: () => openGuide(GUIDE_STEPS.indexOf("community")), page: "sign-in" },
     { done: !!settings.logPath, text: client ? `Find ${client.pirate}'s chat log` : "Find your chat log",
       how: client ? "Found by itself once chat logging is on. Saved somewhere unusual? Choose it." : "Found by itself once the game is open and chat logging is on.",
       action: "Choose", run: () => void chooseLog(), page: "chat-log" },
@@ -3121,6 +3124,47 @@ async function findChatLog(): Promise<boolean> {
   return false;
 }
 
+// Before the game is open there's no pirate to look for, so the setup guide lists every pirate's chat log in the same
+// places and asks "Is this you?" (1.8).
+let whoAreYou: { state: "idle" | "searching" | "done"; found: Candidate[]; at: number; refused: boolean } = { state: "idle", found: [], at: 0, refused: false };
+
+async function findAnyChatLogs() {
+  if (whoAreYou.state === "searching") return;
+  whoAreYou = { ...whoAreYou, state: "searching" };
+  const found: Candidate[] = [];
+  for (const c of candidates(await invoke<FoundLog[] | null>("list_chat_logs").catch(() => null) ?? [])) {
+    if (found.length === 6) break;
+    if (!(await notAChatLog(c.path))) found.push(c);
+  }
+  whoAreYou = { ...whoAreYou, state: "done", found, at: Date.now() };
+  renderGuide();
+}
+
+/** "Yes, that's me": follows this pirate with the log that was found, as if their game had been open and is closed now. */
+async function thatsMe(c: Candidate) {
+  if (client) return; // the game was opened meanwhile, and says who's playing
+  logPaths[keyOf(c)] = c.path;
+  save("ivt_log_paths", logPaths);
+  localStorage.setItem("ivt_log_path", c.path);
+  await followClient({ pirate: c.pirate, ocean: c.ocean });
+  chatLogSearch = { state: "found", pirate: c.pirate, place: c.place };
+  renderGuide();
+}
+
+/** Their last pillage, read from the log once it's found. */
+let look: { path: string; seen: FirstLook | null } | null = null;
+function firstLookAt(path: string): FirstLook | null {
+  if (look?.path !== path) {
+    look = { path, seen: null };
+    void invoke<string>("read_log_tail", { path, maxBytes: FIRST_LOOK_BYTES }).catch(() => "").then((text) => {
+      if (look?.path !== path) return;
+      look.seen = firstLook(text ?? "");
+      renderGuide();
+    });
+  }
+  return look.seen;
+}
+
 // ---------- Game client log (yohoho_*.log) ----------
 // Battle turns, the puzzle you're in, and boarding/leaving a ship. Optional: everything works
 // without it, just less precisely.
@@ -3821,7 +3865,9 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
 const tabRow = setupTabOrder(document.querySelector<HTMLElement>(".tabs")!, () => { $("tab-order-msg").textContent = ""; });
 $("tab-order-reset").addEventListener("click", () => { tabRow.reset(); $("tab-order-msg").textContent = "Tabs are back in their usual order."; });
 
+let signInNote = ""; // how the last sign-in went, for the setup guide
 $("signin-btn").addEventListener("click", async () => {
+  signInNote = "";
   const btn = $<HTMLButtonElement>("signin-btn");
   btn.disabled = true;
   btn.textContent = "Waiting for Discord…";
@@ -3831,6 +3877,7 @@ $("signin-btn").addEventListener("click", async () => {
     const result = await signIn(join);
     if (result.ok) {
       localStorage.removeItem("ivt_banned"); listsError = null; await syncLists();
+      signInNote = result.joined === "failed" ? "Discord didn't let us add you to the server: use the button below." : "";
       if (result.joined === "joined") listsMsg("Signed in, and you've joined the Barnacle Discord server: Discord DMs can reach you now.");
       else if (result.joined === "failed") listsMsg("Signed in. Discord didn't let us add you to the Barnacle server, so Discord DMs may not reach you: join it from the help site instead.", true);
     }
@@ -3841,14 +3888,16 @@ $("signin-btn").addEventListener("click", async () => {
         timeout: "Sign-in took too long. Try again.",
         banned: BANNED_TEXT,
       }[result.error];
+      signInNote = $("signin-text").textContent ?? "";
     }
   } catch {
-    $("signin-text").textContent = "Couldn't open the browser for sign-in. Try again.";
+    $("signin-text").textContent = signInNote = "Couldn't open the browser for sign-in. Try again.";
   } finally {
     barneyWaiting(false);
     btn.disabled = false;
     btn.textContent = "Sign in with Discord";
     renderStatus();
+    renderGuide();
   }
 });
 
@@ -3858,7 +3907,7 @@ function signOut() {
   joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
   saveLists();
   rebuildBlocklist();
-  $("signin-text").textContent = "Sign in with Discord to share your list or join other people's. Your own list works without signing in.";
+  $("signin-text").textContent = "Sign in with Discord to meet the other players, share your list, or join other people's. Your own list works without signing in.";
   renderStatus();
   showTab("warnings");
 }
@@ -4463,12 +4512,15 @@ setInterval(() => void flushForward(), 8_000);
 renderForward();
 
 // ---------- First-run setup guide ----------
-// Walks a new officer through the setup, doing each step with the app's own controls.
+// Walks a new person through the setup, doing each step with the app's own controls. 1.8: the chat log is found even
+// before the game is open, their last pillage shows straight away, and the Discord invitation comes right after it.
 let guideStep = 0;
-const ALL_GUIDE_STEPS = ["welcome", "chatlog", "gamelog", "signin", "dock", "done"] as const;
+const ALL_GUIDE_STEPS = ["welcome", "chatlog", "community", "dock", "done"] as const;
 /** What Barnacle is for (2.0). Someone who only keeps shoppes doesn't need a chat log or lists. */
 let usedFor: "pillage" | "shoppes" | "both" = "pillage";
 let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
+const practice = setupPractice();
+$("practice-btn").addEventListener("click", () => practice.open());
 
 function guideState(ok: boolean, text: string) {
   return el("p", { className: `state ${ok ? "ok" : "bad"}`, textContent: `${ok ? "✓" : "–"} ${text}` });
@@ -4482,22 +4534,52 @@ function helpLink(page: string, label = "How?") {
   const url = help(page);
   return url ? guideButton(label, () => void openUrl(url)) : el("span");
 }
+const practiceButton = () => guideButton("Show me a pretend pillage", () => practice.open());
+
+/** What's in the log already: their last pillage, or at least that it can be read. */
+function firstLookCard(path: string): HTMLElement {
+  const seen = firstLookAt(path);
+  if (!seen) return el("p", { className: "hint", textContent: "Reading it…" });
+  const p = seen.pillage;
+  if (!p) {
+    return el("p", { textContent: seen.lines
+      ? `Barnacle can read it: ${poe(seen.lines)} lines${seen.lastDay ? `, the last ones from ${logDayText(seen.lastDay)}` : ""}. There's no pillage in it yet, so your next one will be the first.`
+      : "It's empty for now. It fills up as soon as someone talks in the game." });
+  }
+  const n = (count: number, one: string, many: string) => el("li", {}, el("b", { textContent: String(count) }), ` ${count === 1 ? one : many}`);
+  return el("div", { className: "first-look" },
+    el("h2", { textContent: "Your last pillage" }),
+    el("p", { className: "quiet small", textContent: [p.day && logDayText(p.day), p.vessel && `on the ${p.vessel}`].filter(Boolean).join(", ") }),
+    el("ul", { className: "look-numbers" }, n(p.battles, "battle", "battles"), n(p.won, "won", "won"), n(p.lost, "lost", "lost"), n(p.greedies, "greedy", "greedies")),
+    ...(p.top.length ? [el("p", { className: "small", textContent: `Most greedies: ${p.top.map((t) => `${t.pirate} ${t.greedies}`).join(", ")}` })] : []),
+    el("p", { className: "hint", textContent: "Next time, Barnacle counts all this live and helps you pay for it." }));
+}
+
+let guideDrawn = "";
+/** Fills the step, but only when something in it changed: it's checked every 2 seconds, and a button being used must stay put. */
+function guideFill(...nodes: HTMLElement[]) {
+  const html = nodes.map((node) => node.outerHTML).join("");
+  if (html === guideDrawn && $("guide-body").childElementCount) return;
+  guideDrawn = html;
+  $("guide-body").replaceChildren(...nodes);
+}
 
 function renderGuide() {
   if ($("guide").hidden) return;
   const step = GUIDE_STEPS[guideStep];
   $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}`;
   $<HTMLButtonElement>("guide-back").hidden = guideStep === 0;
-  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : "Next";
+  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : step === "community" && !getToken() ? "Not now" : "Next";
+  $("guide-next").className = step === "community" && !getToken() ? "secondary" : "primary"; // joining is the main button there
   $<HTMLButtonElement>("guide-skip").hidden = step === "done";
-  const body = $("guide-body");
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   switch (step) {
     case "welcome":
       $("guide-title").textContent = "Welcome aboard";
-      body.replaceChildren(
+      guideFill(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." }),
+        el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about a minute." }),
         el("h2", { textContent: "What do you want to use it for?" }),
         el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
           const b = guideButton(label, () => {
@@ -4509,7 +4591,9 @@ function renderGuide() {
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
         })),
-        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }));
+        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }),
+        el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
+        el("div", { className: "choices" }, practiceButton()));
       break;
     case "chatlog": {
       $("guide-title").textContent = "Your chat log";
@@ -4517,24 +4601,44 @@ function renderGuide() {
       const intro = el("p", { textContent: "The app works by reading your chat log: the file Puzzle Pirates writes your chat to." });
       const errorLine = $("log-error").hidden ? [] : [el("p", { className: "state bad", textContent: $("log-error").textContent ?? "" })];
       if (settings.logPath) {
-        body.replaceChildren(intro,
+        guideFill(
           guideState(true, `${chatLogSearch.state === "found" ? "Found" : "Using"}: ${fileName(settings.logPath)}${chatLogSearch.state === "found" && chatLogSearch.place ? ` (in ${chatLogSearch.place})` : ""}`),
+          firstLookCard(settings.logPath),
           ...errorLine,
           el("div", { className: "choices" }, choose("Not this one? Choose another")));
       } else if (!client) {
-        body.replaceChildren(intro,
-          el("p", { textContent: "Open Puzzle Pirates and log in with your pirate: the app then looks for the chat log by itself." }),
-          guideState(false, "Waiting for the game"),
-          ...errorLine,
-          el("div", { className: "choices" }, choose("Choose the file myself"), helpLink("chat-log")));
+        if (whoAreYou.state !== "searching" && Date.now() - whoAreYou.at > 10_000) void findAnyChatLogs();
+        const found = whoAreYou.refused ? [] : whoAreYou.found;
+        if (found.length) {
+          $("guide-title").textContent = "Is this you?";
+          const one = found.length === 1;
+          guideFill(
+            el("p", { textContent: one ? "Barnacle found a chat log on this PC:" : "Barnacle found these pirates' chat logs on this PC. Which one do you play most?" }),
+            el("ul", { className: "who-list" }, ...found.map((c) => {
+              const b = el("button", { className: one ? "primary" : "secondary", textContent: one ? "Yes, that's me" : "That's me" });
+              b.setAttribute("aria-label", `That's me: ${c.pirate} on ${c.ocean}`);
+              b.addEventListener("click", () => void thatsMe(c));
+              return el("li", { title: c.path }, el("span", {}, el("b", { textContent: c.pirate }),
+                el("small", { textContent: `${c.ocean}${c.modified_ms ? `, last used ${dayText(new Date(c.modified_ms))}` : ""}` })), b);
+            })),
+            ...errorLine,
+            el("div", { className: "choices" }, guideButton(one ? "That's not me" : "None of these", () => { whoAreYou.refused = true; renderGuide(); })),
+            el("p", { className: "hint", textContent: "Got more pirates? Barnacle switches by itself to the one you're playing." }));
+        } else {
+          guideFill(intro,
+            el("p", { textContent: "Open Puzzle Pirates and log in with your pirate: the app then looks for the chat log by itself." }),
+            guideState(false, "Waiting for the game"),
+            ...errorLine,
+            el("div", { className: "choices" }, choose("Choose the file myself"), helpLink("chat-log"), practiceButton()));
+        }
       } else if (chatLogSearch.state !== "none") {
-        body.replaceChildren(intro, guideState(false, `Looking for ${client.pirate}'s chat log…`), ...errorLine);
+        guideFill(intro, guideState(false, `Looking for ${client.pirate}'s chat log…`), ...errorLine);
       } else {
         const steps = el("ol", { className: "steps" },
           el("li", { textContent: "In Puzzle Pirates, open Ye › Options › Chat." }),
           el("li", { textContent: "Turn on chat logging and save the file in your user folder or Documents (the app looks there). Any name works: the game starts it with your pirate's name." }),
           el("li", { textContent: "Come back here: the app checks again every few seconds, or press Check again." }));
-        body.replaceChildren(intro,
+        guideFill(intro,
           guideState(false, `No chat log found for ${client.pirate} yet`),
           el("p", { textContent: "Chat logging is probably off. To turn it on:" }),
           steps,
@@ -4546,27 +4650,38 @@ function renderGuide() {
       }
       break;
     }
-    case "gamelog":
-      $("guide-title").textContent = "The game's own log";
-      body.replaceChildren(
-        el("p", { textContent: "The game also keeps its own log (battle turns, puzzles, leaving the ship). The app finds it by itself once the game is open, for the standard and Steam versions." }),
-        clientLogPath ? guideState(true, `Found: ${fileName(clientLogPath)}`) : guideState(false, client ? "Looking for it…" : "Open Puzzle Pirates, and it'll be found"),
-        el("div", { className: "choices" }, guideButton("Find again", () => void findClientLog(true).then(renderGuide))),
-        el("p", { className: "hint", textContent: "Optional: everything else works without it. Settings › Game log can also pick it by hand." }));
+    case "community": {
+      $("guide-title").textContent = "Join the crew on Discord";
+      const perks = el("ul", {},
+        el("li", { textContent: "Ask for help, and get it from other players." }),
+        el("li", { textContent: "Hear about new versions first, and say what Barnacle should do next." }),
+        el("li", { textContent: "Signed in, you can share a blocklist with your crew and get your tells as Discord DMs." }));
+      const visit = (label: string) => guideButton(label, () => void openUrl(DISCORD_INVITE));
+      const note = signInNote ? [el("p", { className: "state bad", textContent: signInNote })] : [];
+      const waiting = $<HTMLButtonElement>("signin-btn").disabled;
+      if (getToken()) {
+        guideFill(el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks,
+          guideState(true, "Signed in"), ...note, el("div", { className: "choices" }, visit("Open the Discord server")));
+      } else {
+        const tick = document.createElement("input");
+        tick.type = "checkbox";
+        tick.id = "guide-join";
+        tick.toggleAttribute("checked", $<HTMLInputElement>("signin-join").checked);
+        tick.addEventListener("change", () => { $<HTMLInputElement>("signin-join").checked = tick.checked; renderGuide(); });
+        const go = guideButton(waiting ? "Waiting for Discord…" : tick.checked ? "Join and sign in" : "Sign in with Discord", () => { $("signin-btn").click(); renderGuide(); }, true);
+        go.toggleAttribute("disabled", waiting);
+        guideFill(el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks, ...note,
+          labelWith("check", tick, " Join the Barnacle Discord server"),
+          el("div", { className: "choices" }, go, visit("Just look around")),
+          el("p", { className: "hint", textContent: "Optional. Your browser opens Discord; come back here afterwards. Barnacle only learns your Discord name and ID, and with the tick it adds you to its server, once." }));
+      }
       break;
-    case "signin":
-      $("guide-title").textContent = "Sign in with Discord";
-      body.replaceChildren(
-        el("p", { textContent: "Your own blocklist works without an account. Signing in lets you share it with people you invite, join lists others share with you, and get Discord DMs." }),
-        getToken() ? guideState(true, "Signed in") : guideState(false, "Not signed in (optional)"),
-        el("div", { className: "choices" }, ...(getToken() ? [] : [guideButton("Sign in with Discord", () => { $("signin-btn").click(); }, true)])),
-        el("p", { className: "hint", textContent: "Your browser opens Discord; come back here afterwards. You can skip this and sign in later on the Warnings tab." }));
-      break;
+    }
     case "dock": {
       $("guide-title").textContent = "Keep it beside the game?";
       const pick = (v: string) => { const sel = $<HTMLSelectElement>("dock"); sel.value = v; sel.dispatchEvent(new Event("change")); renderGuide(); };
       const current = settings.dock;
-      body.replaceChildren(
+      guideFill(
         el("p", { textContent: "The app can sit against the edge of the game window and move with it." }),
         el("div", { className: "choices" },
           guideButton("Left of the game", () => pick("left"), current === "left"),
@@ -4575,14 +4690,16 @@ function renderGuide() {
         el("p", { className: "hint", textContent: "You can change this any time in Settings." }));
       break;
     }
-    case "done":
+    case "done": {
       $("guide-title").textContent = "You're set";
       if (usedFor === "shoppes") {
-        body.replaceChildren(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
+        guideFill(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
           el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
         break;
       }
-      body.replaceChildren(
+      const coffeeLink = el("button", { className: "link", textContent: "buy Barney a coffee" });
+      coffeeLink.addEventListener("click", () => void openUrl(COFFEE_URL));
+      guideFill(
         el("ul", { className: "done" },
           el("li", { textContent: `${settings.logPath ? "✓" : "–"} Chat log ${settings.logPath ? "chosen" : "not chosen yet (Settings › Chat log)"}` }),
           el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
@@ -4590,13 +4707,17 @@ function renderGuide() {
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
         el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
         el("p", { textContent: "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." }),
-        el("div", { className: "choices" }, helpLink("README", "Open the help pages")));
+        el("div", { className: "choices" }, practiceButton(), helpLink("README", "Open the help pages")),
+        el("p", { className: "hint" }, "Barnacle is free. If it saves your pillages one day, you can ", coffeeLink, "."));
       break;
+    }
   }
 }
 
 function openGuide(start = 0) {
-  guideStep = start;
+  guideStep = Math.max(0, start);
+  whoAreYou.refused = false;
+  look = null; // read again: there may be a newer pillage
   $("guide").hidden = false;
   renderGuide();
   $<HTMLButtonElement>("guide-next").focus();
