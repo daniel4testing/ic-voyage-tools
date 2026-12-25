@@ -30,12 +30,15 @@ test("a new shoppe is set up beside the game: walked into, read, pasted, all in 
   // Names that are nearly alike, like a player's alts: each one is somebody else
   const names = ["Pengyb", "Pengybr", "Pengybra", "Pengybrr"];
   await drawGame(page, staffPage(names, "Pengyb", ["25", "30", "50"]));
-  await expect(step("Staff")).toContainText("4 read. Click each one in the game to add what they earn: 1 of 4", slow);
-  await expect(step("Staff").locator(".beside-staff li")).toHaveText(["Pengybbasic, 25 an hour", "PengybrNot clicked yet", "PengybraNot clicked yet", "PengybrrNot clicked yet"]);
+  await expect(step("Staff")).toContainText("4 read, and what 1 of them earns", slow);
+  await expect(step("Staff")).toHaveClass(/done/); // nobody else has to be clicked
+  await expect(side.locator(".beside-staff")).toHaveCount(0);
+  await step("Staff").getByRole("button", { name: "Names and pay" }).click();
+  await expect(side.locator(".beside-staff li")).toHaveText(["Pengybbasic, 25 an hour", "Pengybrthe shoppe's pay", "Pengybrathe shoppe's pay", "Pengybrrthe shoppe's pay"]);
   await expect(side).not.toContainText("Scroll");
   await drawGame(page, staffPage(names, "Pengybrr", ["26", "31", "51"], [true, true, false]));
-  await expect(step("Staff")).toContainText("2 of 4", slow);
-  await expect(step("Staff").locator(".beside-staff li").last()).toHaveText("Pengybrrskilled, 31 an hour");
+  await expect(step("Staff")).toContainText("what 2 of them earn", slow);
+  await expect(side.locator(".beside-staff li").last()).toHaveText("Pengybrrskilled, 31 an hour");
 
   // What the game copies goes to the shoppe you're in
   await expect(step("Prices")).toContainText("double-click its tab");
@@ -52,6 +55,17 @@ test("a new shoppe is set up beside the game: walked into, read, pasted, all in 
   await drawGame(page, { ...PANEL, wages: { pay: ["25", "30", "50"], charge: ["30", "40", "55"] } });
   await expect(step("Wages")).toContainText("25 / 30 / 50", slow);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // What was said never covers a button, in a low window either
+  await paste(page, INVENTORY);
+  await expect(page.locator("#undo")).toBeVisible();
+  for (const height of [860, 420]) {
+    await page.setViewportSize({ width: 340, height });
+    const [said, stop] = [await page.locator("#undo").boundingBox(), await side.getByRole("button", { name: "Stop watching" }).boundingBox()];
+    expect(stop!.y + stop!.height).toBeLessThanOrEqual(said!.y);
+    expect(said!.y + said!.height).toBeLessThanOrEqual(height);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/said-${height}.png` });
+  }
+  await page.setViewportSize({ width: 340, height: 860 });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/setup-beside.png`, fullPage: true });
 
   // Back in the whole window: what's left is on the shoppe's page, and everybody has their own pay
@@ -72,4 +86,42 @@ test("a new shoppe is set up beside the game: walked into, read, pasted, all in 
   await todo.getByRole("button", { name: "Hide this" }).click();
   await expect(todo).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("another shoppe: the one before goes away at once, and a click on a pirate is read quickly", async ({ page }) => {
+  test.setTimeout(150_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 860 });
+  const side = page.locator("#beside"), slow = { timeout: 40_000 }, NEXT: Drawn = { ...PANEL, shoppe: "Test Anchor", trade: "Shipyard" };
+  for (const at of [PANEL, NEXT]) {
+    await drawGame(page, at);
+    await expect(side).toContainText(`Is ${at.shoppe} yours?`, slow);
+    await side.getByRole("button", { name: "Add it" }).click();
+    await expect(side.locator("h2", { hasText: at.shoppe })).toBeVisible();
+  }
+  // Watching again: nothing about the last shoppe until it's known where you are
+  await side.getByRole("button", { name: "Stop watching" }).click();
+  await page.evaluate(() => { (window as any).__picture = new ArrayBuffer(0); });
+  await page.click("#watch");
+  await expect(side).toBeVisible();
+  await expect(side.locator(".beside-steps")).toHaveCount(0);
+  const names = Array.from({ length: 23 }, (_, i) => `Test${"abcdefghijklmnopqrstuvw"[i]}orin`);
+  await page.evaluate(() => { const seen = ((window as any).__heads = new Set<string>()); new MutationObserver(() => { for (const h of document.querySelectorAll("#beside h2")) seen.add(h.firstChild!.textContent!); }).observe(document.getElementById("beside")!, { childList: true, subtree: true }); });
+  // Straight to one of its pages
+  const page2 = (open: string) => drawGame(page, { ...PANEL, staff: { names, open, wages: ["25", "30", "50"], can: [true, true, false], throughput: 15 } });
+  await page2(names[0]);
+  await expect(side).toContainText("23 read", slow);
+  expect(await page.evaluate(() => [...(window as any).__heads])).toEqual(["Test Forge"]);
+  const took: number[] = [];
+  for (const [i, n] of [names[5], names[6], names[22]].entries()) {
+    const from = Date.now();
+    await page2(n);
+    await expect(side).toContainText(`what ${i + 2} of them earn`, slow);
+    took.push(Date.now() - from);
+  }
+  console.log(`a click on a pirate: ${took.join(", ")} ms`);
 });

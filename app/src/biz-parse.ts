@@ -150,6 +150,7 @@ export interface StaffRead {
   throughput: number | null;
   /** How many work there, as the page says. */ count: number | null;
   /** Lines that are in view but couldn't be read. */ unread: number;
+  /** Where the first of those is: the name above it, or null at the top of what's in view. */ under?: string | null;
 }
 /** A pirate's name has one capital, at the start (and after a hyphen), so a capital I further on is an l. */
 const asName = (s: string) => s.trim().replace(/^[|[\]]+(?=\S)|\s+[|[\]]+$/g, "").replace(/[|!1]/g, "l").replace(/0/g, "o").replace(/[^A-Za-z-]/g, "").replace(/^-+|-+$/g, "").split("-").map((p) => p.charAt(0).replace("l", "I").toUpperCase() + p.slice(1).replace(/I/g, "l").toLowerCase()).join("-");
@@ -181,6 +182,6 @@ export function readStaff(list: NameLine[], detail: { text: string; dark: boolea
     if (m) labor[m[1].toLowerCase() as "basic"] = { wage: Number(m[2]), can: l.dark };
   }
   // Without the line in view (it's scrolled away), only a name that's known for sure
-  const line = list.findIndex((l) => l.open), open = line >= 0 ? read[line] : [...names, ...known].find((n) => n === asName(title)) ?? null;
-  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null, unread: read.length - names.length };
+  const lost = read.indexOf(null), line = list.findIndex((l) => l.open), open = line >= 0 ? read[line] : [...names, ...known].find((n) => n === asName(title)) ?? null;
+  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null, unread: read.length - names.length, ...(lost >= 0 ? { under: read[lost - 1] ?? null } : {}) };
 }

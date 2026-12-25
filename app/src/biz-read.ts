@@ -2,7 +2,7 @@
 // The picture is never saved or sent. Only the orders table, the Staff page and the shoppe's own panel are looked at.
 import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
-import { findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
+import { exact, findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
 export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
@@ -23,8 +23,20 @@ export function look(p: Pixels): Seen | null {
 type Line = { text: string; y0: number; y1: number; /** 0 to 100. */ sure: number };
 const BY = 3; // the game's writing is small: the reader does better with it larger
 
+export interface ListRow { y0: number; y1: number; open: boolean; print: number }
+/** The same list, not scrolled: only the pirate who was picked and the one who is now look different. */
+export function sameList(before: ListRow[], now: ListRow[]): boolean {
+  if (!now.length || before.length !== now.length) return false;
+  const same = now.map((r, i) => r.print === before[i].print && r.y0 === before[i].y0);
+  return now.every((r, i) => same[i] || ((r.open || before[i].open) && Math.abs(r.y0 + r.y1 - before[i].y0 - before[i].y1) <= 4)) && (now.length <= 2 || same.some(Boolean));
+}
+
 export class ShoppeReader {
   private reader: Promise<Reader> | null = null;
+  /** What was read of a part that still looks exactly the same: a click on a pirate changes little of the page. */
+  private kept = new Map<string, Line[]>();
+  /** The Staff page's list as it was last read. */
+  private list: { page: string; rows: ListRow[]; names: NameLine[] } | null = null;
   private start(): Promise<Reader> {
     return (this.reader ??= (async () => {
       const files = new URL("ocr/", document.baseURI).href;
@@ -33,11 +45,13 @@ export class ShoppeReader {
     })());
   }
   /** Ends the reader and frees its memory. It starts again by itself when it's needed. */
-  async end() { const r = this.reader; this.reader = null; await (await r?.catch(() => null))?.terminate(); }
+  async end() { this.kept.clear(); this.list = null; const r = this.reader; this.reader = null; await (await r?.catch(() => null))?.terminate(); }
 
   /** The lines of writing in one part of the picture, with where they are. */
   private async lines(p: Pixels, box: Box, only = "", single = false): Promise<Line[]> {
     if (box.x1 - box.x0 < 8 || box.y1 - box.y0 < 8) return [];
+    const key = [box.x0, box.x1, box.y0, box.y1, only, single, exact(p, box)].join(), had = this.kept.get(key);
+    if (had) return had;
     const { PSM } = await import("tesseract.js");
     const i = ink(p, box), edge = 8;
     const small = document.createElement("canvas");
@@ -54,22 +68,31 @@ export class ShoppeReader {
     const reader = await this.start();
     await reader.setParameters({ tessedit_pageseg_mode: single ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
     const { data } = await reader.recognize(big, {}, { blocks: true, text: false });
-    return (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+    const out = (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+    if (this.kept.size >= 60) this.kept.delete(this.kept.keys().next().value!);
+    this.kept.set(key, out);
+    return out;
   }
 
   /** The names on the Staff page, one for each line that's there: what the reader leaves out or isn't sure of is read again by itself. */
-  private async names(p: Pixels, list: Box): Promise<NameLine[]> {
+  private async names(p: Pixels, list: Box, page: string): Promise<NameLine[]> {
+    // Cut off at the top or the bottom of the list: it's read when it's in full view
+    const rows: ListRow[] = writing(ink(p, list), list.y0).filter((w) => w.y0 > list.y0 + 1 && w.y1 < list.y1 - 1).map((w) => ({ ...w, open: picked(p, list, w), print: exact(p, { ...list, y0: w.y0, y1: w.y1 }) }));
+    const had = this.list;
+    if (had && had.page === page && sameList(had.rows, rows)) {
+      this.list = { page, rows, names: had.names.map((n, i) => ({ ...n, open: rows[i].open })) };
+      return this.list.names;
+    }
     const read = await this.lines(p, list), out: NameLine[] = [];
-    for (const w of writing(ink(p, list), list.y0)) {
-      // Cut off at the top or the bottom of the list: it's read when it's in full view
-      if (w.y0 <= list.y0 + 1 || w.y1 >= list.y1 - 1) continue;
+    for (const w of rows) {
       let best = read.find((l) => (l.y0 + l.y1) / 2 > w.y0 - 2 && (l.y0 + l.y1) / 2 < w.y1 + 2);
       if (!best || best.sure < 85) {
         const again = (await this.lines(p, { ...list, x1: list.x1 - 4, y0: Math.max(list.y0, w.y0 - 3), y1: Math.min(list.y1, w.y1 + 3) }, "", true))[0];
         if (again && again.sure > (best?.sure ?? 0)) best = again;
       }
-      out.push({ text: best?.text ?? "", sure: best?.sure ?? 0, open: picked(p, list, w) });
+      out.push({ text: best?.text ?? "", sure: best?.sure ?? 0, open: w.open });
     }
+    this.list = { page, rows, names: out };
     return out;
   }
   /** Only which shoppe this is, by the panel on the right. */
@@ -92,7 +115,11 @@ export class ShoppeReader {
     if (seen.staff) {
       const { list, detail, bottom } = seen.staff;
       const page = await this.lines(p, detail), dark = ink(p, detail).dark;
-      out.staff = readStaff(await this.names(p, list), page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
+      const lines = await this.names(p, list, [seen.panel ? exact(p, seen.panel.box) : 0, exact(p, bottom), list.x0, list.x1, list.y0, list.y1].join());
+      out.staff = readStaff(lines, page.map((l) => ({ text: l.text, dark: dark.slice(Math.max(0, Math.floor(l.y0 - detail.y0)), Math.ceil(l.y1 - detail.y0)).some(Boolean) })), (await texts(bottom)).join(" "), names);
+      // Their name was written large: that's the one to go by from now on
+      const open = lines.find((l) => l.open);
+      if (open && out.staff?.open) { open.text = out.staff.open.pirate; open.sure = 100; }
     }
     return out;
   }

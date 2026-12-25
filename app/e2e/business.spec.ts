@@ -468,3 +468,16 @@ test("a shoppe goes on the pirate page from its own page, with what it sells and
   await expect.poll(async () => Object.keys((await kept()).shoppes)).toEqual(["Better Forge|Iron monger"]);
   expect(errors).toEqual([]);
 });
+
+test("a shipyard's costs have every ship, also the one of the month, without a selling price", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 12));
+  await business(page);
+  await addShoppe(page, "Test Anchor", "Shipyard", WAGES);
+  await button(page, "Costs").click();
+  for (const [item, own] of [["Iron", "14"], ["Wood", "19"], ["Sail cloth", "35"]]) { const i = page.getByLabel(`Your own price for ${item}`, { exact: true }); await i.fill(own); await i.dispatchEvent("change"); await expect(i).toHaveCount(0); }
+  await expect(cell(page, "Junk").first()).toBeVisible();
+  await expect(cell(page, "Grand Frigate").first()).toBeVisible();
+  await expect(page.locator("#page")).toContainText("Limited Edition: Sloop (Yuletide Class)");
+  await expect(page.locator("#page")).toContainText("Ships aren't sold on the dock");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/shipyard.png`, fullPage: true });
+});

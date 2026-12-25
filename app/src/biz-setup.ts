@@ -15,7 +15,7 @@ export function setupSteps(s: Shoppe): SetupStep[] {
   return [
     { key: "orders", name: "Orders", done: s.ordersAt !== null, at: s.ordersAt, has: s.orders.length < s.ordersTotal ? `${num(s.orders.length)} of ${num(s.ordersTotal)}` : `${num(s.orders.length)} ${s.orders.length === 1 ? "order" : "orders"}`, how: "Open Manage Orders" },
     { key: "wages", name: "Wages", done: LABORS.every((l) => s.wages[l] !== null), at: null, has: LABORS.map((l) => s.wages[l] ?? "?").join(" / "), how: "Open Wages and Charged rates" },
-    { key: "staff", name: "Staff", done: people > 0, at: null, has: `${num(people)} ${people === 1 ? "pirate" : "pirates"}`, how: "Open Staff, then click each pirate" },
+    { key: "staff", name: "Staff", done: people > 0, at: null, has: `${num(people)} ${people === 1 ? "pirate" : "pirates"}`, how: "Open Staff" },
     { key: "prices", name: "Prices", done: priced > 0, at: s.stockAt, has: `${num(priced)} ${priced === 1 ? "thing" : "things"}`, how: "Open the prices page and double-click its tab. Then paste it here", paste: true },
     { key: "inventory", name: "Inventory and coffers", done: s.coffers !== null, at: s.coffersAt ?? null, has: `${num(s.coffers ?? 0)} PoE in the coffers`, how: "Open the inventory and double-click its tab. Then paste it here", paste: true },
     { key: "records", name: "Building Records", done: s.recordsAt !== null, at: s.recordsAt, has: "In the ledger", how: "Open them, select the lines and press Ctrl+C. Then paste them here", paste: true, optional: true },

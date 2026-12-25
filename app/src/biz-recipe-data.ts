@@ -1,7 +1,7 @@
 // What each shoppe makes, how many one order gives, what goes in, and the hours of basic, skilled and expert labor.
-// From YPPedia, the game's wiki (yppedia.puzzlepirates.com), under CC BY 2.5. Read on Dec 23, 2026. Names are written as
+// From YPPedia, the game's wiki (yppedia.puzzlepirates.com), under CC BY 2.5. Read on Dec 23, 2026 (the ships on Dec 25). Names are written as
 // the game writes them on the dock.
-// Swords, mugs, clothes, furniture and ships aren't here: their materials change with the colours picked.
+// Swords, bludgeons, mugs, clothes and furniture aren't here: their materials change with the colours picked.
 import type { Trade } from "./biz-types";
 
 type Row = [item: string, makes: number, materials: Record<string, number>, basic: number, skilled: number, expert: number];
@@ -145,5 +145,22 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
   ],
   "Shipyard": [
     ["Lifeboats", 10, { "Iron": 30, "Wood": 85, "Grog": 15 }, 50, 5, 0],
+    ["Sloop", 1, { "Iron": 50, "Sail cloth": 75, "Wood": 66 }, 160, 60, 0],
+    ["Sloop Mark II", 1, { "Iron": 50, "Sail cloth": 75, "Wood": 66 }, 160, 60, 30],
+    ["Cutter", 1, { "Iron": 100, "Sail cloth": 150, "Wood": 150 }, 250, 100, 0],
+    ["Dhow", 1, { "Iron": 125, "Sail cloth": 150, "Wood": 150, "Lacquer": 3, "Tan cloth": 25 }, 200, 125, 50],
+    ["Fanchuan", 1, { "Iron": 150, "Sail cloth": 150, "Wood": 175 }, 200, 125, 50],
+    ["Longship", 1, { "Iron": 250, "Sail cloth": 175, "Wood": 350, "Tan cloth": 75 }, 250, 150, 50],
+    ["Baghlah", 1, { "Iron": 150, "Sail cloth": 200, "Wood": 350, "Lacquer": 6, "Tan cloth": 50 }, 300, 175, 50],
+    ["Merchant Brig", 1, { "Iron": 125, "Sail cloth": 200, "Wood": 400 }, 400, 150, 50],
+    ["Junk", 1, { "Iron": 200, "Sail cloth": 200, "Wood": 400 }, 300, 175, 70],
+    ["War Brig", 1, { "Iron": 150, "Sail cloth": 200, "Wood": 450 }, 400, 200, 90],
+    ["Merchant Galleon", 1, { "Iron": 225, "Sail cloth": 325, "Wood": 600 }, 650, 375, 125],
+    ["Xebec", 1, { "Iron": 210, "Sail cloth": 300, "Wood": 560, "Lacquer": 15, "Tan cloth": 180 }, 525, 350, 115],
+    ["War Galleon", 1, { "Iron": 210, "Sail cloth": 300, "Wood": 550, "Lacquer": 15, "Tan cloth": 180 }, 525, 350, 115],
+    ["War Frigate", 1, { "Iron": 250, "Sail cloth": 400, "Wood": 650 }, 700, 450, 175],
+    ["Grand Frigate", 1, { "Iron": 500, "Sail cloth": 600, "Wood": 1200 }, 1200, 850, 350],
+    // The ship of the month. Its page on the wiki gives what goes in; the game writes its name like this
+    ["Limited Edition: Sloop (Yuletide Class)", 1, { "Iron": 50, "Sail cloth": 75, "Wood": 66, "White paint": 40, "Green paint": 40, "Red paint": 40, "Lorandite": 3, "Tellurium": 3, "Sincosite": 3, "Gold nuggets": 4 }, 160, 60, 50],
   ],
 };

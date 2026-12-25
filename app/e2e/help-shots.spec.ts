@@ -259,7 +259,7 @@ test("shoppe-setup", async ({ page }) => {
   await page.setViewportSize({ width: 340, height: 690 });
   const at = { shoppe: "The Loose Thread", trade: "Weavery", owner: "Pengybr", managers: [], tax: ["Weekly tax:", "4,000", "Due in 3 days."] };
   await drawGame(page, { ...at, staff: { names: ["Gullwing", "Kettledrum", "Seaspray"], open: "Seaspray", wages: ["12", "18", "30"], can: [true, true, false], throughput: 12 } });
-  await page.locator(".beside-staff").waitFor({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Names and pay" }).waitFor({ timeout: 40_000 });
   await page.waitForTimeout(500);
   await shot(page, "shoppe-setup");
 });

@@ -172,14 +172,14 @@ function showSaid() { clearTimeout(saidTimer); document.body.classList.add("said
 
 // ---------- Watching ----------
 
-/** You're in a shoppe in the game, with none of its pages open. */
-function at(p: PanelRead): string {
+/** You're in a shoppe in the game. `page`: one of its pages is open, and read next: a new shoppe is only asked about then. */
+function at(p: PanelRead, page: boolean): string {
   const s = shoppeCalled(p.name, p.trade, shoppes()), only = { panel: p, orders: null, staff: null };
   if (found && !found.orders && !found.staff && !found.wages) { found = null; if (!state.form) render(); } // you left without adding it
   if (s) {
     const next = applyPage(only, s, staff(), Date.now()).shoppes[0];
     if (JSON.stringify(next) !== JSON.stringify(s)) void store({ shoppes: [next] });
-  } else if (!found && !notMine.has(p.name) && state.me && [p.owner, ...p.managers].some((n) => n?.toLowerCase() === state.me.toLowerCase())) { found = only; foundWhole = null; if (!state.form) render(); }
+  } else if (!page && !found && !notMine.has(p.name) && state.me && [p.owner, ...p.managers].some((n) => n?.toLowerCase() === state.me.toLowerCase())) { found = only; foundWhole = null; if (!state.form) render(); }
   side.at(s);
   const said = found ? "New shoppe found. See below." : s ? `You're at ${s.name}.` : `You're at ${p.name}, which isn't on your list.`;
   side.draw();
@@ -187,14 +187,14 @@ function at(p: PanelRead): string {
 }
 
 const watch = watcher({
-  reader, known, where: at,
+  reader, known, where: at, moving: () => side.at(null),
   page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
   status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
-const startWatch = () => { watch.start(); side.start(); showWatch(); }, stopWatch = () => { watch.stop(); side.stop(); showWatch(); };
+const startWatch = () => { side.at(null); watch.start(); side.start(); showWatch(); }, stopWatch = () => { watch.stop(); side.stop(); showWatch(); };
 /** Small, beside the game. It opens up again when you stop, or when you ask for the full window. */
 const side = beside({ stop: () => stopWatch(), again: () => startWatch(), found: () => (found?.panel ? askFound() : null), paste: () => clip.paste() });
-setup.start = (s) => { if (watch.on()) side.start(); else startWatch(); side.at(s); };
+setup.start = (s) => { if (watch.on()) { watch.recheck(); side.start(); } else startWatch(); side.at(s); };
 const showWatch = () => { $("watch").setAttribute("aria-pressed", String(watch.on())); $("watch").textContent = watch.on() ? "Stop watching" : "Watch the game"; document.body.classList.toggle("watching", watch.on()); };
 $("watch").addEventListener("click", () => { if (watch.on()) stopWatch(); else startWatch(); });
 

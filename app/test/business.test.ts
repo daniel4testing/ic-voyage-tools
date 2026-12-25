@@ -182,7 +182,10 @@ it("labor an hour by type and size, and the size from the labor", () => {
 it("some paints can only be ordered in their month", () => {
   expect(onlyIn("Plum paint", new Date(2027, 6, 1))).toEqual({ month: "July", now: true });
   expect([onlyIn("Plum paint", new Date(2027, 7, 1))!.now, onlyIn("Red paint")]).toEqual([false, null]);
-  for (const [name, r] of RECIPES) if (onlyIn(name)) expect(r.trade).toBe("Apothecary");
+  for (const [name, r] of RECIPES) if (onlyIn(name)) expect(["Apothecary", "Shipyard"]).toContain(r.trade);
+  const junk = RECIPES.get("Junk")!;
+  expect(junk).toMatchObject({ trade: "Shipyard", makes: 1, hours: { basic: 300, skilled: 175, expert: 70 } });
+  expect(new Map(junk.materials)).toEqual(new Map([["Iron", 200], ["Sail cloth", 200], ["Wood", 400]]));
 });
 
 it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {

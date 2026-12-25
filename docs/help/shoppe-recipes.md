@@ -20,6 +20,6 @@ What you plundered counts as free. If one of your shoppes sells it, Barnacle sho
 
 ## Which recipes it knows
 
-It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+It knows rum, dyes, paints, enamels, cloth, cannon balls, ships and more. Swords, bludgeons, clothes and furniture aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
 
 Back to [shoppes and stalls](shoppes.md).

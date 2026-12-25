@@ -18,18 +18,30 @@ export function unpack(b: ArrayBuffer): Pixels | null {
   return width * height * 4 === b.byteLength - 8 ? { data: new Uint8Array(b, 8), width, height } : null;
 }
 
-export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void }
-export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You're in a shoppe, with none of its own pages open. */ where: (panel: PanelRead) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; status: (text: string, reading?: boolean) => void }): Watcher {
-  let timer = 0, running = false, turn = 0, lastKey = "", lastPanel = 0, place = "", lastPage = 0;
+export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void; /** Looks again at which shoppe you're in, even when nothing changed. */ recheck: () => void }
+export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You went into another shoppe: which one isn't read yet. */ moving: () => void; /** You're in this shoppe. `page`: with one of its own pages open, which is read next. */ where: (panel: PanelRead, page: boolean) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; status: (text: string, reading?: boolean) => void }): Watcher {
+  let timer = 0, running = false, turn = 0, lastKey = "", lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false;
   let table: { shoppe: string; rows: (Order | null)[] } | null = null;
 
   const stop = (why = "") => {
     running = false; turn++;
     clearTimeout(timer);
-    lastKey = ""; lastPanel = 0; table = null;
+    lastKey = ""; lastPanel = 0; place = ""; here = null; back = false; table = null;
     void o.reader.end();
     o.status(why);
   };
+  /** Which shoppe you're in, read before anything else. True: it's another one than before. */
+  async function settle(p: Pixels, panel: NonNullable<ReturnType<typeof findPanel>>, mine: number, page: boolean): Promise<boolean> {
+    const at = print(p, panel.box);
+    if (at === lastPanel) return false;
+    o.moving();
+    o.status("Reading which shoppe this is…", true);
+    const read = await o.reader.where(p, panel, o.known());
+    if (mine !== turn) return true;
+    lastPanel = at; here = read; back = false;
+    place = here ? o.where(here, page) : "";
+    return true;
+  }
   async function once(mine: number): Promise<void> {
     if (localStorage.getItem(PUZZLE_NOW)) { lastPage = Date.now(); return o.status("Paused while you're in a puzzle."); }
     const raw = await invoke<ArrayBuffer>("game_picture");
@@ -38,19 +50,22 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You'r
     if (!p || !seen) {
       if (Date.now() - lastPage > STOP_AFTER_MS) return stop("Stopped watching: no shoppe page for 15 minutes.");
       // Which shoppe you're in, so what you copy there goes to the right one
-      const panel = p && findPanel(p), at = p && panel ? print(p, panel.box) : 0;
-      if (p && panel && at !== lastPanel) {
-        const here = await o.reader.where(p, panel, o.known());
+      const panel = p && findPanel(p);
+      if (p && panel) {
+        if (await settle(p, panel, mine, false)) lastPage = Date.now();
         if (mine !== turn) return;
-        lastPanel = at; lastPage = Date.now();
-        place = here ? o.where(here) : "";
+        // Back from one of its pages: it may have been added to your list there
+        if (back && here) place = o.where(here, false);
+        back = false;
       }
       if (panel && place) return o.status(place);
       return o.status(p ? "Watching. Open a shoppe's orders, staff or wages in the game." : "Watching. Click on the game to go on.");
     }
     lastPage = Date.now();
-    lastPanel = 0;
-    if (seen.key === lastKey) return;
+    back = true;
+    const other = !!seen.panel && await settle(p, seen.panel, mine, true);
+    if (mine !== turn) return;
+    if (seen.key === lastKey) { if (other && place) o.status(place); return; }
     o.status("Reading…", true);
     const read = await o.reader.read(p, seen, o.known());
     if (mine !== turn) return;
@@ -74,5 +89,6 @@ export function watcher(o: { reader: ShoppeReader; known: () => Known; /** You'r
     on: () => running,
     start: () => { if (running) return; running = true; lastPage = Date.now(); o.status("Watching. Open a shoppe's orders, staff or wages in the game."); void loop(++turn); },
     stop,
+    recheck: () => { lastPanel = 0; },
   };
 }

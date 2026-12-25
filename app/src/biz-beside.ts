@@ -26,12 +26,14 @@ export interface Beside {
 }
 export function beside(o: { stop: () => void; again: () => void; found: () => HTMLElement | null; paste: () => void }): Beside {
   let on = false, wanted = false, timer = 0, busy = false, text = "", reading = false, watching = false, here: string | null = null;
+  /** The names of the staff are shown. */
+  let names = false;
   const seen = new Map<string, Seen>();
   const of = (id: string) => { const g: Seen = seen.get(id) ?? { at: 0, fresh: {}, staff: new Map() }; seen.set(id, g); g.at = Date.now(); return g; };
 
   function step(x: SetupStep, g: Seen | undefined): HTMLElement {
     const f = g?.fresh[x.key], state = f?.more ? "more" : f ? "done" : x.done ? "old" : "", when = f?.at ?? x.at;
-    const people = x.key === "staff" && g?.staff.size ? [el("ul", { className: "beside-staff" }, ...[...g.staff].map(([n, pay]) => el("li", { className: pay ? "done" : "" }, el("span", { textContent: n }), el("small", { textContent: pay ?? "Not clicked yet" }))))] : [];
+    const people = x.key !== "staff" || !g?.staff.size ? [] : [button(names ? "Hide names and pay" : "Names and pay", "link", () => { names = !names; draw(); }, "beside:names"), ...(!names ? [] : [el("small", { textContent: "Somebody earns something else? Click them in the game, or change it on the Staff page here." }), el("ul", { className: "beside-staff" }, ...[...g.staff].map(([n, pay]) => el("li", { className: pay ? "done" : "" }, el("span", { textContent: n }), el("small", { textContent: pay ?? "the shoppe's pay" }))))])];
     return el("li", { className: state }, el("span", { className: "tick", textContent: f?.more ? "…" : f || x.done ? "✓" : "○", ariaLabel: f?.more ? "Partly read" : f || x.done ? "Done" : "Not done yet" }),
       el("div", {}, el("b", { textContent: x.optional ? `${x.name} (optional)` : x.name }), el("small", { textContent: f?.text ?? (x.done ? x.has : `${x.how}.`) }), ...people),
       x.paste ? button("Paste", f || x.done ? "link" : "secondary small-btn", o.paste, `beside:${x.key}`) : el("small", { className: "quiet", textContent: x.done && when ? (new Date(when).toDateString() === new Date().toDateString() ? clock(when) : shortDay.format(when)) : "" }));
@@ -49,7 +51,7 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     box.replaceChildren(
       el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading" : "Watching") : "Not watching" }), words)),
       ...(found ? [found] : []),
-      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))))] : watching && !found ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
+      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
       ...(others.length ? [el("p", { className: "beside-others hint" }, "Also read: ", ...others.flatMap((x, i) => [...(i ? [", "] : []), button(x.name, "link", () => { here = x.id; draw(); }, `beside:at:${x.id}`)]))] : []),
       el("div", { className: "bz-row" }, watching ? button("Stop watching", "primary small-btn", o.stop, "beside-stop") : button("Watch again", "primary small-btn", o.again, "beside-again"), button("Full window", "secondary small-btn", full, "beside-full")));
     if (at) box.querySelector<HTMLElement>(`[data-k="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
@@ -97,6 +99,9 @@ export function staffSaid(list: Map<string, string | null>, r: NonNullable<PageR
     list.set(r.open.pirate, best ? `${best}, ${num(r.open.labor[best]!.wage)} an hour` : "no labor here");
   }
   const n = list.size, paid = [...list.values()].filter(Boolean).length;
-  if (n < all) return { more: true, text: inView < all ? `${num(n)} of ${num(all)} read. Scroll the list for the rest` : `${num(n)} of ${num(all)} read. Click ${all - n === 1 ? "the pirate" : "the pirates"} missing here, so I can read the name larger` };
-  return { more: false, text: paid < n ? `${num(n)} read. Click each one in the game to add what they earn: ${num(paid)} of ${num(n)}` : `${num(n)} read, and what each one earns` };
+  if (n < all) {
+    const lost = r.under === undefined ? "the pirate missing here" : r.under === null ? "the first pirate on the list" : `the pirate under ${r.under}`;
+    return { more: true, text: r.unread || inView >= all ? `${num(n)} of ${num(all)} read. Click ${lost}, so I can read the name larger` : `${num(n)} of ${num(all)} read. Scroll the list for the rest` };
+  }
+  return { more: false, text: paid === n ? `${num(n)} read, and what each one earns` : paid ? `${num(n)} read, and what ${num(paid)} of them ${paid === 1 ? "earns" : "earn"}` : `${num(n)} read` };
 }

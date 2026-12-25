@@ -7,8 +7,8 @@ import { LABORS, type PerLabor, type Shoppe, type StockLine, type Trade } from "
 export interface Recipe { item: string; trade: Trade; /** How many one order gives. */ makes: number; materials: [string, number][]; hours: PerLabor<number> }
 export const RECIPES = new Map<string, Recipe>(Object.entries(RECIPE_ROWS).flatMap(([trade, rows]) => rows.map(([item, makes, m, basic, skilled, expert]) =>
   [item, { item, trade: trade as Trade, makes, materials: Object.entries(m), hours: { basic, skilled, expert } }] as [string, Recipe])));
-/** Paints that can only be ordered in one month of the year (1 is January). They can be sold all year. */
-const MONTHLY: Record<string, number> = { "Banana paint": 5, "Periwinkle paint": 6, "Plum paint": 7, "Sea green paint": 8, "Chocolate paint": 9 };
+/** Paints, and the limited edition ship, that can only be ordered in one month of the year (1 is January). */
+const MONTHLY: Record<string, number> = { "Banana paint": 5, "Periwinkle paint": 6, "Plum paint": 7, "Sea green paint": 8, "Chocolate paint": 9, "Limited Edition: Sloop (Yuletide Class)": 12 };
 /** The name of the only month it can be ordered in, and whether that's now. */
 export const onlyIn = (item: string, now = new Date()) => (MONTHLY[item] ? { month: new Date(2026, MONTHLY[item] - 1, 1).toLocaleString("en-US", { month: "long" }), now: now.getMonth() + 1 === MONTHLY[item] } : null);
 /** Every material and product Barnacle knows. */

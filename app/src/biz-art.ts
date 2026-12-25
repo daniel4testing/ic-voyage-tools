@@ -94,7 +94,7 @@ const KNOWN: Record<string, [Shape, string]> = {
 };
 /** The shape and colour of a thing. A crate for what Barnacle has no picture of. */
 export function looks(item: string): { shape: Shape; colour: string } {
-  const known = KNOWN[item];
+  const known = KNOWN[item] ?? (/^(limited edition: )?(sloop|cutter|dhow|fanchuan|longship|baghlah|junk|xebec|(merchant|war) (brig|galleon)|(war|grand) frigate)\b/i.test(item) ? KNOWN.Lifeboats : undefined);
   if (known) return { shape: known[0], colour: known[1] };
   const m = /^(?:fine )?(.+) (cloth|dye|paint|enamel)$/i.exec(item), c = m && COLOURS[m[1].toLowerCase()];
   return m && c ? { shape: m[2].toLowerCase() as Shape, colour: c } : { shape: "crate", colour: "#000000" };

@@ -182,4 +182,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }
 .beside-steps { list-style: none; margin: 0; padding: 0; } .beside-steps > li.old .tick { color: var(--good); } .beside-steps > li.old b { color: var(--parchment); } .beside-steps > li > button { align-self: start; }
 .beside-shoppe .beside-staff { margin-top: 5px; } .beside-shoppe .beside-staff li { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; font-size: .88rem; } .beside-staff li.done { color: var(--parchment); } .beside-staff li span { overflow-wrap: anywhere; } .beside-others { margin: 0; }
-.is-beside #undo { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }
+/* What was said has a place of its own under the list, so it never covers a button */
+body.business-window.is-beside { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; } .is-beside .beside { flex: 1; min-height: 0; overflow-y: auto; }
+.beside > .bz-row:last-child { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--harbor); z-index: 1; }
+.is-beside #undo { position: static; flex: none; margin: 0 10px 10px; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }

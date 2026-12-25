@@ -157,6 +157,13 @@ export function print(p: Pixels, b: Box): number {
   return h;
 }
 
+/** The same, of every pixel: for what isn't read again while it looks exactly the same. */
+export function exact(p: Pixels, b: Box): number {
+  let h = 17;
+  for (let y = b.y0; y < b.y1; y++) for (let i = (y * p.width + b.x0) * 4, end = i + (b.x1 - b.x0) * 4; i < end; i += 4) h = (Math.imul(h, 31) + ((p.data[i] << 16) | (p.data[i + 1] << 8) | p.data[i + 2])) | 0;
+  return h;
+}
+
 /** Where each line of writing is in a part of the picture, from the top down. */
 export function writing(i: { grey: Uint8ClampedArray; width: number; height: number }, top: number): { y0: number; y1: number }[] {
   const out: { y0: number; y1: number }[] = [];
