@@ -24,6 +24,8 @@ export type Counts = Record<Loot, number>;
 export const noLoot = (): Counts => ({ eggs: 0, pods: 0, ink: 0, other: 0 });
 
 export const ENTRY_MS = 30 * 60_000;
+/** Purser Pete comes 3 or 4 s after the boats go out and takes about 14 s; answers can take longer. */
+const PETE_MS = 90_000;
 export const TURN_MS = 20_000;
 /** No end line by now (the game was closed, or you were thrown out): the entry is over anyway. */
 const ENTRY_OVER_MS = 32 * 60_000;
@@ -43,6 +45,8 @@ export const HEAD_TURNS = 5;
 export type KrakenEvent =
   | { kind: "start"; t: number; boats: number }
   | { kind: "end"; t: number }
+  /** Purser Pete checks a manifest before the entry really begins. `done`: he's finished. */
+  | { kind: "pete"; t: number; done: boolean }
   | { kind: "load"; t: number; pirate: string; loot: Loot; n: number; ship: string }
   | { kind: "pickup"; t: number; pirate: string; loot: Loot; n: number }
   | { kind: "lair"; t: number; name: string | null }
@@ -87,6 +91,8 @@ export function krakenChat(text: string, t: number, pirate: string): KrakenEvent
   let m = START.exec(text);
   if (m) return { kind: "start", t, boats: amount(m[1]) };
   if (END.test(text)) return { kind: "end", t };
+  if (text === "The purser is checking a manifest before we engage. Stand by.") return { kind: "pete", t, done: false };
+  if (text === "Manifest checked. Back to it!") return { kind: "pete", t, done: true };
   m = LOAD.exec(text);
   if (m) return { kind: "load", t, pirate: m[1], loot: lootOf(m[3]), n: amount(m[2]), ship: m[4] };
   m = PICKUP.exec(text);
@@ -174,6 +180,8 @@ export interface KrakenEntry {
   approx?: boolean;
   /** No end line came: closed by the clock. */
   timedOut?: boolean;
+  /** Purser Pete held the start: the 30 minutes run from when he's done (null: still checking). */
+  pete?: { from: number; to: number | null };
   lair: string | null;
   ship: string | null;
   events: EntryEvent[];
@@ -181,6 +189,14 @@ export interface KrakenEntry {
   fix: Record<string, Counts>;
   /** Heads you sank that only your press of Head down told about; the game log's are in `events`. */
   bombs: number;
+  /** Who pressed, for those. */
+  pressedBy?: string;
+  /** Who was bombing, picked by hand: every keg of the entry counts for them. */
+  bomber?: string;
+  /** Taken over from the entry before, so it gives way if your own powder boat hits the head. */
+  sameBomber?: boolean;
+  /** Your correction by hand of how often the kraken was sunk, added to the count. */
+  sunkFix?: number;
 }
 
 export interface KrakenRun {
@@ -196,7 +212,8 @@ export const openEntry = (run: KrakenRun): KrakenEntry | null => { const e = run
 
 const covers = (e: KrakenEntry, t: number) => t >= e.startedAt - NEAR_END_MS && t <= (e.endedAt ?? Infinity) + NEAR_END_MS;
 const addEntry = (run: KrakenRun, startedAt: number, ship: string | null, approx?: boolean) => {
-  const e: KrakenEntry = { startedAt, endedAt: null, lair: run.lair, ship, events: [], fix: {}, bombs: 0, ...(approx ? { approx } : {}) };
+  const bomber = run.entries.at(-1)?.bomber;
+  const e: KrakenEntry = { startedAt, endedAt: null, lair: run.lair, ship, events: [], fix: {}, bombs: 0, ...(approx ? { approx } : {}), ...(bomber ? { bomber, sameBomber: true } : {}) };
   run.entries.push(e);
   run.over = null;
 };
@@ -223,14 +240,22 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
       return true;
     }
     if (last && e.t < last.startedAt) return false; // an older entry, read again
-    if (last && last.endedAt === null) last.endedAt = Math.min(e.t, last.startedAt + ENTRY_MS);
+    if (last && last.endedAt === null) last.endedAt = Math.min(e.t, entryEnds(last));
     addEntry(run, e.t, ship);
     return true;
   }
   if (e.kind === "end") {
-    if (!last || e.t < last.startedAt || (last.endedAt !== null && !last.timedOut) || e.t > last.startedAt + ENTRY_OVER_MS) return false;
+    if (!last || e.t < last.startedAt || (last.endedAt !== null && !last.timedOut) || e.t > entryEnds(last) + ENTRY_OVER_MS - ENTRY_MS) return false;
     last.endedAt = e.t;
     delete last.timedOut;
+    return true;
+  }
+  if (e.kind === "pete") {
+    // Pete comes in other battles too: only the check right after the boats go out is this one
+    if (!last || last.endedAt !== null || e.t < last.startedAt - PETE_MS || e.t > last.startedAt + PETE_MS) return false;
+    if (!e.done) { if (last.pete) return false; last.pete = { from: e.t, to: null }; return true; }
+    if (!last.pete || last.pete.to !== null) return false;
+    last.pete.to = e.t;
     return true;
   }
   let entry = run.entries.filter((x) => covers(x, e.t)).at(-1);
@@ -245,11 +270,13 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
     entry.ship ??= e.ship;
     if (entry.events.some((x) => x.kind === "load" && x.pirate === e.pirate && x.loot === e.loot && Math.abs(x.t - e.t) <= SAME_LOAD_MS)) return false;
   } else if (e.kind === "headdown") {
+    if (e.mine && entry.sameBomber) { delete entry.bomber; delete entry.sameBomber; }
     // Every open game logs it: once is enough, and it's yours if either pirate is the bomber
     const same = entry.events.find((x) => x.kind === "headdown" && Math.abs(x.t - e.t) <= SAME_LOAD_MS);
     if (same?.kind === "headdown") {
       if (same.mine || !e.mine) return false;
       same.mine = true;
+      same.pirate = e.pirate;
       return true;
     }
   } else if (entry.events.some((x) => x.kind === e.kind && x.t === e.t && x.pirate === e.pirate)) return false;
@@ -261,13 +288,17 @@ export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null 
 /** Closes an entry whose end line never came. Returns whether it did. */
 export function timeOutEntry(run: KrakenRun, now: number): boolean {
   const e = openEntry(run);
-  if (!e || now - e.startedAt < ENTRY_OVER_MS) return false;
-  e.endedAt = e.startedAt + ENTRY_MS;
+  if (!e || now - entryEnds(e) < ENTRY_OVER_MS - ENTRY_MS) return false;
+  e.endedAt = entryEnds(e);
   e.timedOut = true;
   return true;
 }
 
-export const entryLeft = (e: KrakenEntry, now: number) => Math.max(0, e.startedAt + ENTRY_MS - now);
+/** With Pete, the entry of Dec 19 2026 ended 30:00 to the second after "Manifest checked", 30:17 after the boats went out. */
+export const entryEnds = (e: KrakenEntry) => (e.pete?.to ?? e.startedAt) + ENTRY_MS;
+/** Pete is checking: the clock waits. If his last line never comes (the log was cut off), it goes on without him. */
+export const peteChecking = (e: KrakenEntry, now: number) => !!e.pete && e.pete.to === null && now - e.pete.from < PETE_MS;
+export const entryLeft = (e: KrakenEntry, now: number) => (peteChecking(e, now) ? ENTRY_MS : Math.min(ENTRY_MS, Math.max(0, entryEnds(e) - now)));
 
 // ---------- Counting ----------
 
@@ -401,6 +432,43 @@ const LABEL: Record<Loot, [string, string]> = { eggs: ["egg", "eggs"], pods: ["p
 export const lootText = (c: Counts, sep = ", ", none = "nothing yet") =>
   LOOTS.filter((l) => c[l] > 0).map((l) => `${c[l]} ${LABEL[l][c[l] === 1 ? 0 : 1]}`).join(sep) || none;
 
+/**
+ * How often the kraken was sunk. `named`: how many of those `by` hit; the game's log doesn't say who threw a keg, only
+ * whether you were in the powder boat, unless the bomber was picked by hand. `mine`: how many were your own pirates'.
+ */
+export interface Sunk { n: number; by: string[]; named: number; mine: number }
+
+export function headsSunk(entry: KrakenEntry, own: string[]): Sunk {
+  const heads = entry.events.filter((x) => x.kind === "headdown");
+  const yours = heads.filter((x) => x.mine);
+  const seen = heads.length + entry.bombs;
+  const n = Math.max(0, seen + (entry.sunkFix ?? 0));
+  if (entry.bomber) return { n, by: n ? [entry.bomber] : [], named: n, mine: own.includes(entry.bomber) ? n : 0 };
+  const hit = yours.length + entry.bombs;
+  const mine = hit === seen && hit ? n : Math.min(n, hit);
+  return { n, by: mine ? [...new Set([...yours.map((x) => x.pirate), ...(entry.bombs && entry.pressedBy ? [entry.pressedBy] : [])])] : [], named: mine, mine };
+}
+/** Picks who was bombing; null: whoever the log says. */
+export function setBomber(entry: KrakenEntry, pirate: string | null) {
+  delete entry.sameBomber;
+  if (pirate) entry.bomber = pirate; else delete entry.bomber;
+}
+export function fixSunk(entry: KrakenEntry, to: number) {
+  entry.sunkFix = (entry.sunkFix ?? 0) + Math.max(0, Math.round(to)) - headsSunk(entry, []).n;
+}
+export function runSunk(run: KrakenRun, own: string[]): Sunk {
+  const all = run.entries.map((e) => headsSunk(e, own)).filter((s) => s.n);
+  const sum = (k: "n" | "named" | "mine") => all.reduce((t, s) => t + s[k], 0);
+  return { n: sum("n"), by: [...new Set(all.flatMap((s) => s.by))], named: sum("named"), mine: sum("mine") };
+}
+/** "17 times by Pengybr", "once", "3 times (2 by Pengybr)" when an unknown bomber's keg hit too */
+export function sunkText(s: Sunk) {
+  const n = s.n === 1 ? "once" : `${s.n} times`;
+  if (!s.by.length) return n;
+  const by = `by ${s.by.join(" and ")}`;
+  return s.named === s.n ? `${n} ${by}` : `${n} (${s.named} ${by})`;
+}
+
 export function runSummary(run: KrakenRun, own: string[], now: number) {
   const t = tallyRun(run, own, now);
   const top = (l: Loot) => {
@@ -411,7 +479,7 @@ export function runSummary(run: KrakenRun, own: string[], now: number) {
   for (const b of Object.values(t.own)) for (const l of LOOTS) { lostSunk[l] += b.lostSunk[l]; lostTime[l] += b.lostTime[l]; }
   return {
     entries: run.entries.length, total: t.total, topEggs: top("eggs"), topPods: top("pods"), lostSunk, lostTime,
-    bombs: run.entries.reduce((s, e) => s + e.bombs + e.events.filter((x) => x.kind === "headdown" && x.mine).length, 0),
+    bombs: runSunk(run, own).mine, sunk: runSunk(run, own),
     minutes: Math.round(run.entries.reduce((s, e) => s + ((e.endedAt ?? now) - e.startedAt), 0) / 60_000),
   };
 }
@@ -421,14 +489,16 @@ export function runLines(run: KrakenRun, own: string[], now: number, max = 120):
   const s = runSummary(run, own, now);
   const best = (l: string, x: { pirates: string[]; n: number } | null) => (x ? [`most ${l}: ${x.pirates.join(" and ")} with ${x.n}`] : []);
   return chunk(`Kraken run, ${s.entries} ${s.entries === 1 ? "entry" : "entries"}`,
-    [...lootText(s.total, "|", "no treasure").split("|"), ...best("eggs", s.topEggs), ...best("pods", s.topPods)], max);
+    [...lootText(s.total, "|", "no treasure").split("|"), ...best("eggs", s.topEggs), ...best("pods", s.topPods), ...(s.sunk.n ? [`kraken sunk ${sunkText(s.sunk)}`] : [])], max);
 }
 
 /** One entry, pirate by pirate, for vessel chat. */
 export function entryLines(run: KrakenRun, index: number, own: string[], now: number, max = 120): string[] {
   const rows = tallyEntry(run.entries[index], own, now).rows.filter((r) => sum(r.counts));
   const label = `Kraken entry ${index + 1}`;
-  return rows.length ? chunk(label, rows.map((r) => `${r.pirate} ${lootText(r.counts, " ")}`), max) : [`${label}: no treasure`];
+  const sunk = headsSunk(run.entries[index], own);
+  const parts = [...(rows.length ? rows.map((r) => `${r.pirate} ${lootText(r.counts, " ")}`) : ["no treasure"]), ...(sunk.n ? [`kraken sunk ${sunkText(sunk)}`] : [])];
+  return chunk(label, parts, max);
 }
 
 /** The game's "Break in" counter as typed: "18:40", "1840" or "18.40", up to 30:00. */
@@ -441,12 +511,21 @@ export function parseBreakIn(text: string): number | null {
 
 // ---------- Bombing: five turns from head down to the wave ----------
 
+/**
+ * Turn N here is the 20 seconds before the Nth set of moves after the keg's is played. The tentacles come back once the
+ * third set has played out, so they're there from turn 4, and the guards from turn 5; the head rises with the fifth.
+ * It was the same on every head of two runs (Dec 22 and 25 2026).
+ */
 export const BOMB_TEXT = {
-  down: "Kraken down! Tentacles back in 2 turns.",
-  3: "Tentacles are back. Head up in 2 turns.",
-  4: "Out of zone!",
+  down: "Kraken down! Tentacles back in 3 turns.",
+  4: "Tentacles are back. Head up in 2 turns.",
+  5: "Out of zone!",
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
+
+/** Said just before the keg lands: which of the turn's four moves the head is likely to be hit on. */
+export const CALL_MOVES = [1, 2, 3, 4] as const;
+export const callText = (move: number) => `Down ${move}! The head goes down on move ${move} of this turn.`;
 
 /** `from`: when turn 1 began, the game turn that was played just before the head went down. */
 export interface Bomb { downAt: number; from: number }

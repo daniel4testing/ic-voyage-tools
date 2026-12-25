@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parseLine } from "../src/logparse";
 import { PillageTracker } from "../src/pillage";
 import { RunBook, pastTime, type RunNotes, type RunRecord } from "../src/run-details";
-import type { KrakenRun } from "../src/kraken";
+import { fixLoot, fixSunk, type KrakenRun } from "../src/kraken";
 
 const NOW = new Date(2026, 11, 23, 23, 0, 0).getTime();
 let db: Map<string, RunRecord>;
@@ -164,5 +164,15 @@ describe("a kraken run", () => {
     expect(runs()[0]).toMatchObject({ kind: "kraken", lair: "the Fiend", lairMinutes: 20, bombs: 2, runBy: "Pengybr", chestPoe: 800, loot: { Blindbob: { eggs: 2 } } });
     book.drop("kraken");
     expect(runs()).toHaveLength(0);
+  });
+  it("takes counts corrected after the run", () => {
+    const at = NOW - 3_600_000;
+    const run: KrakenRun = { entries: [entry(at)], lair: "the Fiend", since: 0, over: { at: at + 700_000, why: "You ended it" } };
+    book.kraken(run, ["Pengybr"], at + 700_000);
+    fixLoot(run.entries[0], "Elerrina", "eggs", 1, ["Pengybr"], NOW);
+    fixSunk(run.entries[0], 3);
+    book.krakenFixed(run, ["Pengybr"]);
+    expect(runs()).toHaveLength(1);
+    expect(runs()[0]).toMatchObject({ bombs: 3, loot: { Blindbob: { eggs: 1 }, Elerrina: { eggs: 1 } } });
   });
 });
