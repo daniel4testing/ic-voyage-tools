@@ -195,8 +195,17 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   await page.click("#kr-down"); // again
   await page.clock.runFor(1_500);
   expect(await typed()).toEqual(["Kraken down! Tentacles back in 3 turns."]);
-  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
-  expect((await typed()).slice(1)).toEqual(["OOZ!", "Head up next!"]);
+  await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn();
+  // Turn 4: nothing while the last moves are still playing (Dec 26 2026: said then, it sounded a turn early)
+  await page.clock.runFor(7_000);
+  expect((await typed()).slice(1)).toEqual([]);
+  await log(page, GAME, "Hand execution finished."); await page.clock.runFor(2_000);
+  expect((await typed()).slice(1)).toEqual(["OOZ next!"]);
+  // Turn 5, with nothing in the log about the moves: after 12 seconds
+  await page.clock.runFor(11_000); await turn(); await page.clock.runFor(8_000);
+  expect((await typed()).slice(1)).toEqual(["OOZ next!"]);
+  await page.clock.runFor(6_000);
+  expect((await typed()).slice(1)).toEqual(["OOZ next!", "Head up next!"]);
   await log(page, GAME, "Player sinking.");
   await page.clock.runFor(3_000);
   expect((await typed()).at(-1)).toBe("Bomber sunk! No bombing for now.");
@@ -291,7 +300,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await expect(page.locator("#kr-title")).toHaveText("Entry 1");
   await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
   await fiveTurns();
-  const said = ["Kraken down! Tentacles back in 3 turns.", "OOZ!", "Head up next!"];
+  const said = ["Kraken down! Tentacles back in 3 turns.", "OOZ next!", "Head up next!"];
   expect(await typed()).toEqual(said);
   // Pressed as well, a moment before the log says so: still one count and one warning
   await page.clock.runFor(18_000);

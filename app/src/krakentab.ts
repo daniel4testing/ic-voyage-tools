@@ -52,8 +52,12 @@ const LOOK_BACK_MS = 35 * 60_000;
 /** The next entry usually begins within a few minutes. */
 const BETWEEN_ENTRIES_MS = 15 * 60_000;
 const NEW_RUN_AFTER_MS = 2 * 60 * 60_000;
-/** A warning is only typed this soon after its turn begins: a late one would mislead. */
+/** A keg's or a sinking's warning is only typed this soon after it: a late one would mislead. */
 const WARN_WITHIN_MS = 8_000;
+/** A turn's warning waits until the last moves have played, or this long if the log doesn't say (they take 6 to 12 s): said before that, it sounds like the turn still on screen. */
+const PLAYED_BY_MS = 12_000;
+/** With less than this left in the turn, its warning comes too late. */
+const WARN_LEFT_MS = 3_000;
 /** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
 const POST_AFTER_PRESS_MS = 800;
 const CALL_AGAIN_MS = 2_000;
@@ -71,6 +75,7 @@ export function setupKraken(host: KrakenHost) {
   let view: "entry" | "run" = "entry";
   const readers = new Map<string, Reader>();
   const turns = new Map<string, number[]>();
+  const playedAt = new Map<string, number>();
   const kits = new Map<string, string>();
   /**
    * The count that's going on. `pirate`: whose game log it follows. `auto`: that log said the head went down, rather
@@ -167,6 +172,7 @@ export function setupKraken(host: KrakenHost) {
 
   function take(e: KrakenEvent, old: boolean) {
     if (e.kind === "turn") { turns.set(e.pirate, [...(turns.get(e.pirate) ?? []), e.t].slice(-12)); return; }
+    if (e.kind === "played") { playedAt.set(e.pirate, e.t); return; }
     if (e.kind === "boat") { kits.set(e.pirate, e.code); return; }
     if (e.kind === "over") {
       const last = run.entries.at(-1);
@@ -287,9 +293,10 @@ export function setupKraken(host: KrakenHost) {
       li.className = v.late || n < v.turn ? "done" : n === v.turn ? "now" : "";
       if (n === v.turn && !v.late) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
     }
-    if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn) {
+    const into = TURN_MS - v.leftMs, played = (playedAt.get(bomb.pirate) ?? 0) > Date.now() - into;
+    if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn && (played || into >= PLAYED_BY_MS)) {
       bomb.warned = v.turn;
-      if (bomb.mine && TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
+      if (bomb.mine && v.leftMs >= WARN_LEFT_MS) warn(BOMB_TEXT[v.turn]);
     }
   }
 
@@ -300,7 +307,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-post").setAttribute("aria-pressed", String(auto));
     $("kr-copy").setAttribute("aria-pressed", String(!auto));
     $("kr-chat-how").textContent = auto
-      ? "Barnacle types each of these with /vessel at its turn, only while the game or Barnacle is in front."
+      ? "Barnacle types each of these with /vessel at its turn, once the last moves have played, and only while the game or Barnacle is in front."
       : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
     $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });

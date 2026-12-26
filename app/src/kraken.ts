@@ -62,6 +62,8 @@ export type KrakenEvent =
   | { kind: "home"; t: number; pirate: string }
   | { kind: "sunk"; t: number; pirate: string }
   | { kind: "turn"; t: number; pirate: string }
+  /** That turn's moves have finished playing: everyone is setting the next ones. */
+  | { kind: "played"; t: number; pirate: string }
   /** The head goes down. `mine`: that pirate is in a powder boat, so it's most likely their keg. */
   | { kind: "headdown"; t: number; pirate: string; mine: boolean }
   | { kind: "headup"; t: number; pirate: string }
@@ -171,6 +173,7 @@ export class GameLogReader {
     }
     if (!this.inLair) return null;
     if (text === "Executing skirmish hands...") return { kind: "turn", t, pirate };
+    if (text === "Hand execution finished.") return { kind: "played", t, pirate };
     if (text === "Kraken head sinking.") { this.headDownAt = t; return { kind: "headdown", t, pirate, mine: this.bomber }; }
     if (text === "Kraken head surfacing.") { this.headDownAt = -Infinity; return { kind: "headup", t, pirate }; }
     if (text === "Player sinking.") return { kind: "sunk", t, pirate };
@@ -241,7 +244,7 @@ const addEntry = (run: KrakenRun, startedAt: number, ship: string | null, approx
  * a lone boat trip says too little to start an entry from. Returns whether anything changed.
  */
 export function applyKraken(run: KrakenRun, e: KrakenEvent, ship: string | null = null, old = false): boolean {
-  if (e.t <= run.since || e.kind === "turn" || e.kind === "boat" || e.kind === "headup") return false;
+  if (e.t <= run.since || e.kind === "turn" || e.kind === "played" || e.kind === "boat" || e.kind === "headup") return false;
   const last = run.entries.at(-1);
   if (e.kind === "lair") {
     if (run.lair === e.name) return false;
@@ -547,7 +550,7 @@ export function parseBreakIn(text: string): number | null {
  */
 export const BOMB_TEXT = {
   down: "Kraken down! Tentacles back in 3 turns.",
-  4: "OOZ!",
+  4: "OOZ next!",
   5: "Head up next!",
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
