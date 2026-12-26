@@ -102,7 +102,7 @@ The count starts by itself when a keg sinks the head, because the game's own log
 |---|---|
 | 1 and 2 | Safe: no tentacles |
 | 3 | The last safe turn: the tentacles come back when its moves have played out |
-| 4 | The tentacles are back. This is the turn to get out of the zone (**OOZ** in vessel chat): the moves you set now are the last ones played before the head is up |
+| 4 | The tentacles are back. This is the turn to get out of the zone (**OOZ next!** in vessel chat): the moves you set now are the last ones played before the head is up |
 | 5 | The guard tentacles are back. The head rises when this turn ends, before your moves are played, and its wave sinks boats still in the zone |
 
 **Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list, which has everyone who went out in the boats: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
@@ -116,7 +116,7 @@ Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
 - **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
-- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+- **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
 
 ### The run summary
 
