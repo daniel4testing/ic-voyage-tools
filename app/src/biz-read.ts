@@ -5,9 +5,10 @@ import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
 import { digitsIn } from "./biz-digits";
 import { exact, findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
+import type { View } from "./biz-scroll";
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
-export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null }
+export interface OrdersRead { /** One place for each row of the whole table; null where it was scrolled out of sight. */ rows: (Order | null)[]; escrow: number | null; /** Only what's in view, to put a long table together while it's scrolled. */ view?: View }
 export interface PageRead { panel: PanelRead | null; orders: OrdersRead | null; staff: StaffRead | null; /** What the shoppe pays for an hour of each labor; null where a number couldn't be read. */ wages?: PerLabor<number | null> | null; /** What it charges buyers for them. */ charged?: PerLabor<number | null> | null }
 /** Names that are already known, so a letter read wrong can be put right. */
 export interface Known { items: string[]; names: string[] }
@@ -172,7 +173,7 @@ export class ShoppeReader {
       else if (!at.size) return null; // the first column isn't the buyer: some other table
     }
     if (at.size < 6) return null;
-    if (t.total === 0) return { rows: [], escrow: null };
+    if (t.total === 0) return { rows: [], escrow: null, view: { at: 0, rows: [], total: 0, top: true, end: true } };
     const first = Math.floor(t.first + 1e-6), cells = new Map<number, Partial<Record<Col, string>>>();
     const put = (row: number, col: Col, text: string) => { const c = cells.get(row) ?? {}; c[col] = c[col] ? `${c[col]} ${text}` : text; cells.set(row, c); };
     /** The rows in full view, with where they are. */
@@ -215,16 +216,13 @@ export class ShoppeReader {
     }
     const under = await this.lines(p, { x0: t.head.x0 + (t.head.x1 - t.head.x0 >> 1), x1: Math.min(p.width, t.head.x1 + 2), y0: t.bottom + 2, y1: Math.min(p.height, t.bottom + 34) });
     const sum = /escrow\s*[:;.]?\s*([\d.,]+)/i.exec(under.map((l) => l.text).join(" "));
-    return { rows, escrow: sum ? readCount(sum[1].replace(/[.,]$/, "")) : null };
+    // Without a scroll bar the empty lines under the orders are in view too
+    const from = inView[0]?.row ?? first, to = Math.min((inView.at(-1)?.row ?? first) + 1, t.total === null ? last + 1 : Infinity);
+    const view: View = { at: from, rows: Array.from({ length: Math.max(0, to - from) }, (_, i) => rows[from + i] ?? null), total, top: t.first < 0.01, end: t.end };
+    return { rows, view, escrow: sum ? readCount(sum[1].replace(/[.,]$/, "")) : null };
   }
 }
 
-/** Puts together what was read before and after scrolling. Starts again when the table isn't the same one any more. */
-export function joinOrders(before: (Order | null)[] | null, now: (Order | null)[]): (Order | null)[] {
-  if (!before || before.length !== now.length) return now;
-  const other = now.some((o, i) => o && before[i] && (o.item !== before[i]!.item || o.qty !== before[i]!.qty || o.buyer !== before[i]!.buyer));
-  return other ? now : now.map((o, i) => o ?? before[i]);
-}
 /** The orders' escrow adds up to the game's own total, so none is missing or read wrong. Null: can't tell. */
 export function addsUp(rows: (Order | null)[], total: number | null): boolean | null {
   if (total === null || rows.some((o) => !o || o.escrow === null)) return null;

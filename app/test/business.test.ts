@@ -6,7 +6,7 @@ import { levelOf, levelsFrom, withLevels } from "../src/biz-levels";
 import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
 import { dueNow, rentOf, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
-import { addsUp, joinOrders } from "../src/biz-read";
+import { addsUp } from "../src/biz-read";
 import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
 import { dayOf, tooMuch } from "../src/biz-labor";
@@ -66,11 +66,8 @@ describe("what's read off the game", () => {
     expect(readPanel(["The Very Long", "Test Forge", "Iron Monger", "Since April 2023"], [], NOW)).toMatchObject({ name: "The Very Long Test Forge", trade: "Iron monger" });
     expect(readPanel(["Weavery", "Weavery", "Since April 2023"], [], NOW)).toMatchObject({ name: "Weavery", trade: "Weavery" });
   });
-  it("a scrolled table is put together, unless the table changed", () => {
-    const a = order("Iron", 1), b = order("Wood", 2), c = order("Hemp", 3);
-    expect(joinOrders([a, b, null], [null, b, c])).toEqual([a, b, c]);
-    expect(joinOrders([a, b, null], [null, c, b])).toEqual([null, c, b]);
-    expect(joinOrders([a, b], [null, b, c])).toEqual([null, b, c]);
+  it("a table adds up to the game's own total, or it can't be told", () => {
+    const a = order("Iron", 1), b = order("Wood", 2);
     expect([addsUp([a, b], 200), addsUp([a, b], 300), addsUp([a, null], 100), addsUp([a], null)]).toEqual([true, false, null, null]);
   });
 });

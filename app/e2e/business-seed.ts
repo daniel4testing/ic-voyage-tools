@@ -58,7 +58,7 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
     if (d.rows.length) for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
     box(10, bottom, 995, 1, "#475a5e"); box(993, top, 1, bottom - top, "#475a5e"); box(994, top, 11, bottom - top, "#c5c7ae");
     if (d.rows.length > view) {
-      const start = top + 10, track = bottom - 1 - 10 - start, handle = Math.round((track * view) / d.rows.length), at = start + Math.round((track * first) / d.rows.length);
+      const start = top + 10, track = bottom - 1 - 10 - start, at = start + Math.round((track * first) / d.rows.length), handle = start + Math.round((track * (first + view)) / d.rows.length) - at;
       box(994, top, 11, 10, "#ffffff"); box(994, start, 11, track, "#7d9094"); box(995, at + 1, 10, handle - 2, "#b1c3c7"); box(995, at, 10, 1, "#475a5e"); box(995, at + handle - 1, 10, 1, "#475a5e"); box(994, bottom - 10, 11, 9, "#ffffff"); box(993, top, 1, bottom - top, "#475a5e");
     }
     if (d.total) { say("Total funds in escrow:", 750, bottom + 24); say(d.total, 916, bottom + 24, "#000", "bold 16px Arial, Liberation Sans, sans-serif"); }

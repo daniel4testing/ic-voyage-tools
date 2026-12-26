@@ -3,7 +3,8 @@
 // shoppe it reads only the panel that says which shoppe it is. Anything else is dropped unread, and while
 // you're in a puzzle it takes no picture at all. It's off every time the window opens, and stops by itself.
 import { invoke } from "@tauri-apps/api/core";
-import { addsUp, joinOrders, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
+import { allRows, scrolled, type Scrolled } from "./biz-scroll";
+import { addsUp, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
 import { findPanel, print, type Pixels } from "./biz-see";
 import type { PanelRead } from "./biz-parse";
 import type { Order } from "./biz-types";
@@ -24,7 +25,7 @@ export function unpack(b: ArrayBuffer): Pixels | null {
 export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void; /** Looks again at which shoppe you're in, even when nothing changed. */ recheck: () => void; /** When a picture last showed which shoppe you're in. */ place: () => Place }
 export function watcher(o: { reader: ShoppeReader; /** What was seen, before it's read. Null: nothing, because the game isn't in front, you're in a puzzle or it stopped. */ picture: (p: Pixels | null) => Promise<boolean>; known: () => Known; /** You went into another shoppe: which one isn't read yet. */ moving: () => void; /** You're in this shoppe. `page`: with one of its own pages open, which is read next. */ where: (panel: PanelRead, page: boolean) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; /** You opened a page again that still looks the way it was read. */ same: (panel: PanelRead, page: StepKey) => void; status: (text: string, reading?: boolean) => void }): Watcher {
   let timer = 0, running = false, turn = 0, lastKey = "", /** What that page was, when something on it could be read. */ lastWas: StepKey | null = null, emptyKey = "", emptySince = 0, lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false, sure = 0, away = false;
-  let table: { shoppe: string; rows: (Order | null)[] } | null = null;
+  let table: { shoppe: string; seen: Scrolled } | null = null;
 
   const stop = (why = "") => {
     running = false; turn++;
@@ -94,8 +95,10 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     let whole: boolean | null = null;
     if (read.orders) {
       const shoppe = `${read.panel.name}|${read.panel.trade}`;
-      read.orders.rows = joinOrders(table?.shoppe === shoppe ? table.rows : null, read.orders.rows);
-      table = { shoppe, rows: read.orders.rows };
+      if (read.orders.view) {
+        table = { shoppe, seen: scrolled(table?.shoppe === shoppe ? table.seen : null, read.orders.view) };
+        read.orders.rows = allRows(table.seen);
+      }
       whole = addsUp(read.orders.rows, read.orders.escrow);
     }
     await o.page(read, whole);

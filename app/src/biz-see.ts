@@ -9,7 +9,7 @@ const HEAD = 0x2c5f7a, LINE = 0x475a5e, ROW_LINE = 0x7d9094, THUMB = 0xb1c3c7, W
 const near = (p: Pixels, i: number, c: number) => Math.abs(p.data[i] - (c >> 16)) + Math.abs(p.data[i + 1] - ((c >> 8) & 255)) + Math.abs(p.data[i + 2] - (c & 255)) <= 18;
 export const is = (p: Pixels, x: number, y: number, c: number) => x >= 0 && y >= 0 && x < p.width && y < p.height && near(p, (y * p.width + x) * 4, c);
 
-export interface Table { columns: Box[]; /** The names of the columns. */ head: Box; rowTop: number; rowHeight: number; bottom: number; /** All rows, with those scrolled out of sight; null without a scroll bar, 0 when there's nothing in it. */ total: number | null; /** Which row is at the top, counted from 0. */ first: number }
+export interface Table { columns: Box[]; /** The names of the columns. */ head: Box; rowTop: number; rowHeight: number; bottom: number; /** All rows, with those scrolled out of sight; null without a scroll bar, 0 when there's nothing in it. */ total: number | null; /** Scrolled all the way down. */ end: boolean; /** Which row is at the top, counted from 0. */ first: number }
 
 /** The game's table with the most columns, at least five of them. The orders have six. */
 export function findTable(p: Pixels): Table | null {
@@ -48,7 +48,7 @@ export function findTable(p: Pixels): Table | null {
   // With nothing in it, the game draws no rows at all: only the names of the columns
   const empty = !lines.length && bottom - rowTop >= 40 && !writing(ink(p, { x0: found.cols[0][0], x1: right, y0: rowTop, y1: bottom }), rowTop).length;
   if (rowHeight < 8 && !empty) return null;
-  const t: Table = { columns: found.cols.map(([x0, x1]) => ({ x0, x1, y0: rowTop, y1: bottom })), head: { x0: found.cols[0][0], x1: right, y0: top, y1: under }, rowTop, rowHeight, bottom, total: empty ? 0 : null, first: 0 };
+  const t: Table = { columns: found.cols.map(([x0, x1]) => ({ x0, x1, y0: rowTop, y1: bottom })), head: { x0: found.cols[0][0], x1: right, y0: top, y1: under }, rowTop, rowHeight, bottom, total: empty ? 0 : null, end: true, first: 0 };
   if (empty) return t;
   // The scroll bar's first line of pixels: light where the handle is
   const bar = right + 2;
@@ -65,6 +65,8 @@ export function findTable(p: Pixels): Table | null {
     // The lines say how far a row is cut off at the top, which is more exact than the scroll bar
     const cut = lines.length ? (rowHeight - ((lines[0] - rowTop + 1) % rowHeight)) % rowHeight / rowHeight : 0;
     t.first = Math.max(0, Math.round(t.first - cut) + cut);
+    // The bar moves by less than an order for each pixel, so the last one also has to be there whole
+    t.end = to >= end - 2 && bottom - (lines.at(-1) ?? 0) <= 6;
   }
   return t;
 }

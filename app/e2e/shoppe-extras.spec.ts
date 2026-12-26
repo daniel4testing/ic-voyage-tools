@@ -26,6 +26,27 @@ test("a small game window: the panel is narrow and a long name is on two lines",
   await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
 });
 
+test("over a hundred orders: scrolling down reads them all, without starting again", async ({ page }) => {
+  test.setTimeout(150_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 860 });
+  const rows = Array.from({ length: 122 }, (_, i) => ({ buyer: ["Testbuyer", "Pengybr", "Testmate"][i % 3], item: ["Iron", "Wood", "Hemp", "Rum spice"][i % 4], qty: String(100 + i), last: `Dec ${1 + (i % 28)}`, ready: "Ready", escrow: "10" }));
+  const side = page.locator("#beside"), step = side.locator(".beside-steps > li").first();
+  let had = 0;
+  for (const first of [0, 23, 47, 66, 88]) {
+    await drawGame(page, { ...PANEL, rows, first, total: "1,220" });
+    if (!first) await side.getByRole("button", { name: "Add it" }).click(slow);
+    const n = Math.min(122, first + 34);
+    await expect(step).toContainText(n < 122 ? `${n} of` : "122 read, and they add up", slow);
+    expect(n).toBeGreaterThan(had);
+    had = n;
+  }
+});
+
 test("wages are read when the island's picture is as big as their boxes", async ({ page }) => {
   test.setTimeout(100_000);
   await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
