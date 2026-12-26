@@ -129,8 +129,9 @@ export interface PanelRead { name: string; trade: Trade; owner: string | null; m
 const PIRATE = /^[A-Z][a-z]+(?:-(?:East|West))?$/;
 /** The panel on the right of the game, while you're in a shoppe: `box` is its framed top, `below` what's under it. */
 export function readPanel(box: string[], below: string[], now: number, names: Iterable<string> = []): PanelRead | null {
-  const trade = box.map((l) => closest(l, TRADES)).find((t): t is Trade => TRADES.includes(t as Trade));
-  const name = box[0]?.trim();
+  // In a small game window the panel is narrow, and a long name goes on two lines
+  const kinds = box.map((l) => closest(l, TRADES) as Trade | null), i = kinds.findIndex((t, n) => t && n > 0), at = i < 0 ? kinds.findIndex(Boolean) : i, trade = kinds[at];
+  const name = box.slice(0, Math.max(1, at)).map((l) => l.trim()).join(" ");
   if (!trade || !name || closest(name, TRADES) === trade && box.length < 2) return null;
   const pirate = (s: string) => { const n = s.trim().replace(/[^A-Za-z-]/g, ""); return closest(n, names) ?? (PIRATE.test(n) ? n : null); };
   const out: PanelRead = { name, trade, owner: null, managers: [], rent: null, rentDue: null };

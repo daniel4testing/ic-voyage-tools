@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
+export interface Drawn { /** A small game window: its panel is this wide, and a long name goes on two lines. */ narrow?: number; shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -81,8 +81,12 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
     }
   }
   // The panel on the right
-  box(1160, 0, 270, H, "#c5c7ae"); box(1170, 354, 252, 71, "#022158"); box(1171, 355, 250, 69, "#b5b686");
-  say(d.shoppe, 1296, 374, "#000", "bold 16px Arial, Liberation Sans, sans-serif", "center"); say(d.trade, 1296, 396, "#000", "14px Arial, Liberation Sans, sans-serif", "center"); say("Since April 2023", 1296, 417, "#000", "14px Arial, Liberation Sans, sans-serif", "center");
+  const wide = d.narrow ?? 252, mid = 1170 + wide / 2, bold = "bold 16px Arial, Liberation Sans, sans-serif", name = [""];
+  g.font = bold;
+  for (const w of d.shoppe.split(" ")) { const last = name[name.length - 1], next = last ? `${last} ${w}` : w; if (last && g.measureText(next).width > wide - 8) name.push(w); else name[name.length - 1] = next; }
+  const more = (name.length - 1) * 20;
+  box(1160, 0, 270, H, "#c5c7ae"); box(1170, 354 - more, wide, 71 + more, "#022158"); box(1171, 355 - more, wide - 2, 69 + more, "#b5b686");
+  name.forEach((l, i) => say(l, mid, 374 - more + i * 20, "#000", bold, "center")); say(d.trade, mid, 396, "#000", "14px Arial, Liberation Sans, sans-serif", "center"); say("Since April 2023", mid, 417, "#000", "14px Arial, Liberation Sans, sans-serif", "center");
   say(`Owner: ${d.owner}`, 1171, 445); say("Managers:", 1171, 468);
   d.managers.forEach((m, i) => { say(m, 1171, 491 + i * 23); box(1171, 493 + i * 23, g.measureText(m).width, 1, "#000"); });
   d.tax.forEach((t, i) => say(t, 1296, 637 + i * 27, "#000", undefined, "center"));

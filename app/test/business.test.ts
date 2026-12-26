@@ -62,6 +62,9 @@ describe("what's read off the game", () => {
   it("the panel names the shoppe, and nothing else is taken for one", () => {
     expect(readPanel(["Test Forge", "Iron Monger", "Since April 2023"], ["Owner: Testmate", "Managers:", "Pengybr", "Weekly tax:", "7,250", "Due in 5 days."], NOW)).toMatchObject({ name: "Test Forge", trade: "Iron monger", owner: "Testmate", managers: ["Pengybr"], rent: 7250, rentDue: dayStart(NOW, 5) });
     expect(readPanel(["Nice Sloop", "Moored"], [], NOW)).toBeNull();
+    // A long name on two lines, and one that's called what it is
+    expect(readPanel(["The Very Long", "Test Forge", "Iron Monger", "Since April 2023"], [], NOW)).toMatchObject({ name: "The Very Long Test Forge", trade: "Iron monger" });
+    expect(readPanel(["Weavery", "Weavery", "Since April 2023"], [], NOW)).toMatchObject({ name: "Weavery", trade: "Weavery" });
   });
   it("a scrolled table is put together, unless the table changed", () => {
     const a = order("Iron", 1), b = order("Wood", 2), c = order("Hemp", 3);

@@ -79,7 +79,7 @@ export function findPanel(p: Pixels): { box: Box; below: Box } | null {
     for (let x = p.width >> 1; x <= p.width; x++) {
       if (x < p.width && is(p, x, y, NAVY)) { run++; continue; }
       // Selected lines in a list can look like its frame, so only the whole frame counts
-      if (run >= 150 && run <= 600 && is(p, x - (run >> 1), y + 3, TITLE) && is(p, x - run + 2, y + 3, TITLE) && is(p, x - run, y + 12, NAVY)) {
+      if (run >= 110 && run <= 600 && is(p, x - (run >> 1), y + 3, TITLE) && is(p, x - run + 2, y + 3, TITLE) && is(p, x - run, y + 12, NAVY)) {
         const x0 = x - run, x1 = x;
         let y1 = y + 4;
         while (y1 < p.height && !is(p, x0 + 2, y1, NAVY)) y1++;

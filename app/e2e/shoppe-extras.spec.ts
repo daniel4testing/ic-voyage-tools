@@ -10,6 +10,22 @@ const row = (item: string, qty: string) => ({ buyer: "Testbuyer", item, qty, las
 const copy = (page: Page, mark: number, text: string | null) => page.evaluate(([mark, text]) => { (window as any).__copy = { mark, text }; }, [mark, text] as const);
 const slow = { timeout: 40_000 };
 
+test("a small game window: the panel is narrow and a long name is on two lines", async ({ page }) => {
+  test.setTimeout(100_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 860 });
+  await drawGame(page, { ...PANEL, shoppe: "The Good Old Test Forge", narrow: 143, rows: [row("Iron", "10")], total: "100" });
+  const side = page.locator("#beside");
+  await expect(side).toContainText("The Good Old Test Forge", slow);
+  await side.getByRole("button", { name: "Add it" }).click();
+  await expect(side).not.toContainText("can't see which shoppe");
+  await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
+});
+
 test("what's copied in the game comes in by itself, and the small window says what's new", async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
