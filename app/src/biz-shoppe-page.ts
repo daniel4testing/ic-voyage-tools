@@ -233,23 +233,25 @@ function ignoreBox(s: Shoppe, item: string, word = ""): HTMLElement {
   return box;
 }
 function restock(s: Shoppe): Node[] {
-  const short = shortOf(s), ignored = shortOf({ ...s, ignored: [], needs: [] }).filter((x) => s.ignored?.includes(x.item));
+  const short = shortOf(s), low = shortOf({ ...s, ignored: [], needs: [] }), ignored = (s.ignored ?? []).map((item) => ({ item, have: s.stock.find((l) => l.item === item)?.have ?? 0, get: low.find((x) => x.item === item)?.get ?? null })), held = ignored.some((x) => x.get !== null);
   const out: Node[] = [head("Restock", s.stockAt ? `Up to date ${when(s.stockAt)}` : "", small("Edit", () => open("stock:edit"), "stock:edit"), small("Paste stock and prices", () => clip.paste()))];
   if (state.form === "stock:edit") return [...out, stockForm(s)];
   if (!s.stock.length) out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "Paste your stock and prices" }), el("p", { textContent: "In the game, open the shoppe's prices page and double-click its tab: the game copies the whole table. Then press Ctrl+V here. Double-click the inventory tab the same way for the hold and the coffers. Or click Edit and type them in." })));
   const skipped = ignored.length ? [row(link(showIgnored ? "Hide what's ignored" : `Show ${ignored.length} ignored`, () => { showIgnored = !showIgnored; render(); }, "ignored"))] : [];
-  if (ignored.length && showIgnored) skipped.push(table(headRow("Ignored", "#In the hold", "#Would get", ""), ignored.map((x) => el("tr", {}, td(thing(x.item)), td(num(x.have), "num"), td(num(x.get), "num quiet"), td(ignoreBox(s, x.item, "Ignore"))))));
+  if (ignored.length && showIgnored) skipped.push(table(headRow("Ignored", "#In the hold", "#Would get", ""), ignored.map((x) => el("tr", {}, td(thing(x.item)), td(num(x.have), "num"), td(x.get === null ? quiet("–") : num(x.get), "num quiet"), td(ignoreBox(s, x.item, "Ignore"))))));
   if (short.length) out.push(card("To get", table(headRow("What", "#In the hold", "#Get", "Why", ""), short.map((x) => {
     const needs = s.needs.filter((n) => n.item === x.item);
     return el("tr", {}, el("td", {}, thing(x.item)), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ignoreBox(s, x.item, "Ignore")));
   })), hint("Tick Ignore for what you don't want to keep in stock. It stops asking, here and everywhere else."), ...skipped));
-  else if (s.stock.length) out.push(card("To get", hint(`${ignored.length ? "Nothing else" : "Nothing"} is down to its minimum. Minimums come from the prices page in the game, so set them there and paste it again.`), ...skipped));
+  else if (s.stock.length) out.push(card("To get", hint(`${held ? "Nothing else" : "Nothing"} is down to its minimum. Minimums come from the prices page in the game, so set them there and paste it again.`), ...skipped));
   if (s.stock.length) {
-    const list = every ? s.stock : s.stock.filter((l) => l.have || l.min);
+    const list = every ? s.stock : s.stock.filter((l) => l.have || l.min || s.ignored?.includes(l.item));
     const b = small(every ? "Only what's in the hold" : `Show all ${s.stock.length}`, () => { every = !every; render(); }, "every");
     const p = (v: number | null) => (v === null ? quiet("–") : poe(v));
-    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost", "Ignore"), list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.min && l.have <= l.min && !s.ignored?.includes(l.item) ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"), td(l.min || s.ignored?.includes(l.item) ? ignoreBox(s, l.item) : ""))))),
-      hint("At the minimum, the game stops selling a thing on the dock, but orders can still use it up. At the maximum it stops buying, but you can still deliver more. Use/cost is what an order is charged for it."));
+    const top = headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost", "Ignore");
+    top.querySelector("th:last-child")!.className = "ignore";
+    out.push(cardWith("In the hold", b, table(top, list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.min && l.have <= l.min && !s.ignored?.includes(l.item) ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"), td(ignoreBox(s, l.item), "ignore"))))),
+      hint("At the minimum, the game stops selling a thing on the dock, but orders can still use it up. At the maximum it stops buying, but you can still deliver more. Use/cost is what an order is charged for it. Barnacle only asks to restock what has a minimum and isn't ignored."));
   }
   return out;
 }

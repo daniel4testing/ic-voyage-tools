@@ -25,7 +25,7 @@ Nothing listed? The minimums come from the prices page in the game. Set them the
 
 ## Ignoring things
 
-Don't want to keep something in stock? Tick **Ignore** beside it, under **To get** or **In the hold**. It stops asking to be restocked, also in the main window and on the Overview. **Show ignored** under **To get** lists them, and unticking one brings it back.
+Don't want to keep something in stock? Tick **Ignore** beside it, under **To get** or **In the hold**. It stops asking to be restocked, also in the main window and on the Overview. You can tick anything, also what has no minimum yet: then it stays quiet if you set one later. **Show ignored** under **To get** lists what you ticked, and unticking one brings it back.
 
 If you plan an order that needs it, it still shows, because then you do need it. On a shared shoppe, it's ignored for the other managers too.
 

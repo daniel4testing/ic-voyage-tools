@@ -98,6 +98,16 @@ test("what's ignored never asks to be restocked, until it's unticked", async ({ 
   await shot(page, "restock");
   await card(page, "In the hold").getByLabel("Ignore Large cannon balls").check();
   await expect(card(page, "To get")).toContainText("Nothing else is down to its minimum");
+  // Anything can be ticked, also what has no minimum, and the box stands clear of the prices
+  const hold = card(page, "In the hold");
+  await expect(hold.getByRole("checkbox")).toHaveCount(await hold.locator("tr:has(td)").count());
+  await hold.getByLabel("Ignore Masuyite").check();
+  await expect(card(page, "To get")).toContainText("Hide what's ignored");
+  await expect(card(page, "To get").getByLabel("Ignore Masuyite")).toBeChecked();
+  const use = (await hold.locator("tr", { hasText: "Masuyite" }).locator("td").nth(6).boundingBox())!, box = (await hold.getByLabel("Ignore Masuyite").boundingBox())!;
+  expect(box.x - use.x - use.width).toBeGreaterThanOrEqual(16);
+  await shot(page, "restock-all");
+  await hold.getByLabel("Ignore Masuyite").uncheck();
   await tab(page, "Overview");
   await expect(card(page, "Needs you")).not.toContainText("to restock");
   await expect(card(page, "To restock")).toContainText("Nothing to restock");
