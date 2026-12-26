@@ -4,7 +4,7 @@ export type Pages = Record<string, string>;
 export const BUSINESS_HELP: Pages = {
   "Your shoppes and stalls, in one place": "shoppes", "All shoppes": "shoppes", "Getting started": "shoppes#your-first-time",
   "Add a shoppe": "shoppes#adding-a-shoppe", "Add my shoppes": "shoppes#adding-a-shoppe",
-  "Needs you": "shoppes#inside-a-shoppe", "Notes": "shoppes#inside-a-shoppe", "About": "shoppes#inside-a-shoppe", "About this shoppe": "shoppes#inside-a-shoppe",
+  "Needs you": "shoppes#inside-a-shoppe", "Profit": "shoppe-ledger#how-profit-is-worked-out", "Best sellers": "shoppe-ledger#how-profit-is-worked-out", "To restock": "shoppe-stock#what-to-get", "Closest goal": "shoppe-goals", "Settings": "shoppes#settings", "Notes": "shoppes#inside-a-shoppe", "About": "shoppes#settings", "About this shoppe": "shoppes#settings",
   "On your pirate page": "pirate-page#your-shoppes-on-it",
   "Orders": "shoppe-orders", "To order": "shoppe-orders#reminders-to-order",
   "Ready": "shoppe-orders#what-the-orders-tab-shows", "Being made": "shoppe-orders#what-the-orders-tab-shows", "Not started": "shoppe-orders#what-the-orders-tab-shows", "Abandoned": "shoppe-orders#what-the-orders-tab-shows",

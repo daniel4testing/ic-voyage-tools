@@ -1,5 +1,5 @@
 // Barnacle for Business: the list of shoppes, and each shoppe's own pages.
-import { dueNow, isAbandoned, isReady, rentShort, shortOf, type Due } from "./biz-due";
+import { dueNow, isAbandoned, isReady, rentOf, shortOf, type Due } from "./biz-due";
 import { hoursLeft } from "./biz-parse";
 import { fromPanel } from "./biz-apply";
 import type { PanelRead } from "./biz-parse";
@@ -23,7 +23,8 @@ import { taxesOf } from "./biz-tax";
 import { followShoppe, showCard } from "./biz-show";
 import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
-import { needsSetup, setupCard, setupLeft } from "./biz-setup";
+import { needsSetup, setupLeft } from "./biz-setup";
+import { overview, overviewLinks } from "./biz-overview";
 import { startCard } from "./biz-start";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
@@ -38,6 +39,8 @@ export const go = (id: string | null, tab: Tab = "overview") => { state.page = "
 export const clip = { paste: () => {} };
 ledgerLinks.paste = () => clip.paste();
 ledgerLinks.go = (id, tab) => go(id, tab);
+overviewLinks.paste = () => clip.paste();
+overviewLinks.go = (id, tab) => go(id, tab);
 const when = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? `today, ${clock(t)}` : day(t));
 
 // ---------- All shoppes ----------
@@ -46,7 +49,7 @@ export function listPage(): Node[] {
   const now = Date.now(), all = shoppes(), due = dueNow(all, staff(), now);
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
-      el("p", { textContent: "See when rent is due, what's ready, who has to renew their labor and what everything costs you to make." }),
+      el("p", { textContent: "See what you earn, what's ready, who has to renew their labor and what everything costs you to make." }),
       el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then click Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", openJoin, "join"))), ...startCard()]),
       ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : state.form === "shoppe:join" ? [joinCard()] : [])];
   }
@@ -72,10 +75,15 @@ export function listPage(): Node[] {
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same
     return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
-      el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : [])),
+      el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : []), ...rentLine(s, now)),
       ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;
+}
+/** The game takes it by itself, so it's only said. When the coffers are too low it's among what needs you. */
+function rentLine(s: Shoppe, now: number): HTMLElement[] {
+  const r = rentOf(s, now);
+  return r && !r.missed ? [el("li", {}, quiet(`Rent ${dueDay(r.day, now).replace(/^To/, "to")}${s.rent === null ? "" : `, ${poe(s.rent)}`}`))] : [];
 }
 /** Deletes a shoppe, its records and the jobs there, and offers to take it back. */
 function erase(s: Shoppe) {
@@ -102,29 +110,26 @@ export function shoppePage(s: Shoppe): Node[] {
   const others = pick("Switch shoppe", shoppes().map((x): [string, string] => [x.id, x.name]), s.id);
   others.addEventListener("change", () => go(others.value, state.tab));
   const due = dueNow([s], staff(), Date.now(), shoppes()), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
+  const gear = small("Settings", () => go(s.id, "settings"), "settings");
+  gear.classList.add("gear"); gear.setAttribute("aria-pressed", String(state.tab === "settings"));
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
-    head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : [])), talk(said.mood, said.words)));
+    head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : []), gear), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
-  const page = { overview, orders, staff: shoppeStaff, restock, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
+  const page = { overview: first, settings, orders, staff: shoppeStaff, restock, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
 }
 
-function overview(s: Shoppe): Node[] {
-  const now = Date.now(), due = dueNow([s], staff(), now, shoppes()), ready = s.orders.filter(isReady).length, todo = s.orders.filter((o) => !isReady(o) && !isAbandoned(o)).length;
-  const late = s.rentDue !== null && s.rentDue < now - 86_400_000, near = s.rentDue !== null && s.rentDue <= now + 3 * 86_400_000, most = limitOf(s.trade, s.size), total = s.throughput ?? most.basic;
-  const out: Node[] = [el("div", { className: "hk" },
-    kpi(s.rentDue === null ? "–" : dueDay(s.rentDue, now).replace(", passed", ""), s.rentDue === null ? "Rent day not set" : late ? "Rent was due" : `Rent${s.rent !== null ? `, ${poe(s.rent)}` : ""}`, late ? "bad" : "", "hourglass"),
-    kpi(s.coffers === null ? "–" : poe(s.coffers), s.coffers === null ? "Coffers. Paste the inventory to fill this in" : `Coffers${s.coffersAt ?? s.stockAt ? `, ${when((s.coffersAt ?? s.stockAt)!)}` : ""}`, "", "chest"),
-    kpi(s.ordersAt === null ? "–" : num(ready), s.ordersAt === null ? "Orders not read yet" : ready === 1 ? "order ready" : "orders ready", ready ? "good" : "", "bell"), kpi(s.ordersAt === null ? "–" : num(todo), "being made or waiting", "", "gear"))];
-  if (state.form === "shoppe:edit") return [...out, details(s)];
-  out.unshift(...setupCard(s));
-  const notes = state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." }));
-  out.push(el("div", { className: "two" }, el("div", { className: "stack" }, card("Needs you", ...(due.length ? due.map((d) => line(dueLine(d), small("Look", () => go(s.id, d.page)))) : [hint("Nothing right now.")]),
-    ...(near ? [hint(`On rent day the game takes it from the coffers.${rentShort(s) === 0 ? " They had enough when Barnacle last read them." : ""} If they can't cover it, ${isStall(s) ? "the stall closes until it's paid, and it's lost after two weeks" : "the shoppe closes until it's paid, and it's lost after four weeks"}, with everything in it.`), row(small("Rent is paid", () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); }))] : [])), showCard(s)),
-    el("div", { className: "stack" }, notes, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
-      line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
-      line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set")), row(deleteLink(s, `Delete this ${kindOf(s)}`))))));
-  return out;
+const first = (s: Shoppe) => overview(s, state.form === "notes" ? card("Notes", notesForm(s)) : cardWith("Notes", small(s.notes ? "Edit" : "Add", () => open("notes"), "notes"), el("p", { className: "note", textContent: s.notes || "Nothing yet." })));
+
+/** What the shoppe is, who runs it, and its place on your pirate page. */
+function settings(s: Shoppe): Node[] {
+  const top = head("Settings", "", link("‹ Overview", () => go(s.id), "settings-back"));
+  if (state.form === "shoppe:edit") return [top, details(s)];
+  const most = limitOf(s.trade, s.size), total = s.throughput ?? most.basic;
+  return [top, el("div", { className: "two" }, cardWith("About", small("Edit", () => open("shoppe:edit"), "about"),
+    line("Owner", s.owner || (s.role === "owner" ? "You" : quiet("Not set"))), line("Managers", s.managers.length ? s.managers.join(", ") : quiet("None")),
+    line("Weekly rent", s.rent === null ? quiet("Not set") : poe(s.rent)), line("Rent due on", s.rentDue === null ? quiet("Not set") : dueDay(rentOf(s, Date.now())!.day, Date.now())),
+    line("Labor, an hour", LABORS.some((l) => s.wages[l] !== null) ? LABORS.map((l) => `${s.wages[l] ?? "–"} ${l}`).join(", ") : quiet("Not set")), line("Most labor", total ? `${total} hours, every hour${isStall(s) && total === most.basic ? `, up to ${most.skilled} skilled and ${most.expert} expert` : ""}` : quiet("Not set")), row(deleteLink(s, `Delete this ${kindOf(s)}`))), showCard(s))];
 }
 
 function notesForm(s: Shoppe): HTMLElement {

@@ -81,7 +81,7 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await join(bob, `Come run it with me: ${invite}`);
   await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
   await expect(bob.page.locator(".bz-title h1")).toContainText("you manage it");
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
   // Bob adds a pirate and a note; Ann sees both, with who did it
   await bob.button("notes").or(bob.page.locator("[data-k=notes]")).first().click();
   await bob.page.locator("textarea").fill("Buy iron on Mondays");
@@ -119,7 +119,7 @@ test("the copy somebody had becomes one with it, leaving keeps it, and a removed
   await bob.button("‹ All shoppes").click();
   await join(bob, invite);
   await expect(bob.page.locator("#undo")).toContainText("the copy you had are one now");
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
   await expect(bob.page.locator(".note")).toHaveText("Written by Bob");
   await bob.button("‹ All shoppes").click();
   await expect(bob.page.locator(".shop")).toHaveCount(1);
@@ -156,15 +156,15 @@ test("without a connection nothing is lost: both people's changes meet afterward
   s.set(true);
   await ann.tab("Overview"); await ann.page.locator("[data-k=notes]").click(); await ann.page.locator("textarea").fill("From Ann"); await ann.button("Save").click();
   await bob.tab("Overview"); await bob.paste(INVENTORY);
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
   await ann.look();
   await expect(ann.page.locator("#page")).toContainText("couldn't reach the server", { timeout: 15_000 });
   s.set(false);
   await ann.button("Look now").click(); await expect(ann.page.locator("#page")).not.toContainText("couldn't reach the server", { timeout: 15_000 });
   await bob.look(); await expect(bob.page.locator(".hp", { hasText: "Latest changes" })).toContainText("changed the notes", { timeout: 15_000 });
-  await bob.tab("Overview"); await expect(bob.page.locator(".note")).toHaveText("From Ann"); await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await bob.tab("Overview"); await expect(bob.page.locator(".note")).toHaveText("From Ann"); await expect(bob.page.locator(".ov")).toContainText("120,500");
   await ann.look(); await expect(ann.page.locator(".hp", { hasText: "Latest changes" })).toContainText("updated the stock and prices", { timeout: 15_000 });
-  await ann.tab("Overview"); await expect(ann.page.locator(".hk")).toContainText("120,500"); await expect(ann.page.locator(".note")).toHaveText("From Ann");
+  await ann.tab("Overview"); await expect(ann.page.locator(".ov")).toContainText("120,500"); await expect(ann.page.locator(".note")).toHaveText("From Ann");
   await ann.close(); await bob.close();
 });
 

@@ -4,7 +4,7 @@ import { paidFor } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { levelOf, levelsFrom, withLevels } from "../src/biz-levels";
 import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
-import { dueNow, shortOf } from "../src/biz-due";
+import { dueNow, rentOf, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
 import { addsUp, joinOrders } from "../src/biz-read";
 import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
@@ -148,13 +148,17 @@ describe("what needs you", () => {
   const job = (s: Shoppe) => ({ shoppe: s.id });
   const mate = (more: Partial<Helper>): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: null, jobs: [], crafts: {}, changedAt: 0, ...more });
   const said = (s: Shoppe, staff: Helper[] = []) => dueNow([s], staff, NOW).map((d) => d.text);
-  it("rent, close by or late", () => {
-    const at = (n: number | null) => said(shoppe("Forge", "Iron monger", { rentDue: n === null ? null : dayStart(NOW, n) }));
-    expect([at(0), at(1), at(3), at(4), at(-1), at(null)]).toEqual([["Rent due today"], ["Rent due tomorrow"], ["Rent due in 3 days"], [], ["Rent was due yesterday: check it was paid"], []]);
+  it("the game takes the rent from the coffers, so it's only news when they can't cover it", () => {
+    const at = (coffers: number | null, n: number | null, read: number | null = NOW) => said(shoppe("Forge", "Iron monger", { rent: 5000, coffers, coffersAt: read, rentDue: n === null ? null : dayStart(NOW, n) }));
+    expect([at(5000, 0), at(9000, 1), at(null, 1), at(3800, null), at(3800, 4), at(5000, -2), at(null, -1)]).toEqual([[], [], [], [], [], [], []]);
+    expect([at(3800, 0), at(3800, 3), at(3800, 3, null)]).toEqual([["Rent due today, coffers 1,200 short when read today"], ["Rent due in 3 days, coffers 1,200 short when read today"], ["Rent due in 3 days, coffers 1,200 short"]]);
   });
-  it("the game takes the rent from the coffers, so it says when they're short", () => {
-    const at = (coffers: number, n: number) => said(shoppe("Forge", "Iron monger", { rent: 5000, coffers, rentDue: dayStart(NOW, n) }));
-    expect([at(3800, 3), at(5000, 3), at(3800, -2)]).toEqual([["Rent due in 3 days, coffers 1,200 short"], ["Rent due in 3 days"], ["Rent was due 2 days ago, coffers 1,200 short"]]);
+  it("a rent day that passed: missed when the coffers were too low before it, and otherwise the next one counts", () => {
+    const s = (coffers: number, n: number, read: number) => shoppe("Forge", "Iron monger", { rent: 5000, coffers, coffersAt: dayStart(NOW, read), rentDue: dayStart(NOW, n) });
+    expect(said(s(3800, -2, -4))[0]).toMatch(/^Rent was due 2 days ago, coffers 1,200 short when read /);
+    expect(rentOf(s(3800, -2, -1), NOW)).toMatchObject({ day: dayStart(NOW, 5), missed: false, short: 1200 });
+    expect(rentOf(s(9000, -9, -12), NOW)).toMatchObject({ day: dayStart(NOW, 5), missed: false, short: 0 });
+    expect(said(s(3800, -5, -1))[0]).toMatch(/^Rent due in 2 days/);
   });
   it("no badges on Cerulean, which has subscriptions", () => {
     const s = shoppe("Forge", "Iron monger", { ocean: "cerulean" });

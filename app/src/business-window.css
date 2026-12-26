@@ -193,3 +193,24 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 .beside > .bz-row:last-child { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--harbor); z-index: 1; }
 .is-beside #undo { position: static; flex: none; margin: 0 10px 10px; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }
 .beside-tips { display: flex; align-items: center; gap: 8px; font-size: .88rem; }
+
+/* A shoppe's Overview: what needs you and what it earns side by side, then the best of the other tabs */
+.ov { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.ov > .half { grid-column: span 3; } .ov > .third { grid-column: span 2; } .ov > .whole { grid-column: 1 / -1; }
+.ov .bz-row + .bz-line { margin-top: 10px; }
+.ov .hp h2 .link { font: 400 .88rem Tahoma, sans-serif; white-space: nowrap; }
+.ov .goal-bar + .hint, .ov .bz-line + .hint, .ov .hint + .bz-line { margin-top: 8px; }
+.ov-money { display: flex; align-items: end; justify-content: space-between; gap: 22px; margin-bottom: 10px; }
+.ov-money small { display: block; margin-top: 3px; font-size: .85rem; }
+.ov-big { display: block; font: 400 2.3rem/1.1 var(--head); color: var(--yellow); } .ov-big.lost { color: var(--alarm); }
+.ov-bars { display: flex; gap: 8px; flex: none; }
+.ov-bars > div { width: 40px; text-align: center; } .ov-bars small { font-size: .72rem; color: var(--salt); white-space: nowrap; }
+.ov-bar { display: block; position: relative; height: 74px; border-bottom: 1px solid var(--rule); }
+.ov-bar i { position: absolute; left: 8px; right: 8px; background: var(--good); opacity: .55; border-radius: 3px 3px 0 0; } .ov-bar i.loss { background: var(--alarm); border-radius: 0 0 3px 3px; }
+.ov-bars .now i { opacity: 1; } .ov-bars .now small { color: var(--parchment); }
+.ov-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.ov-three b { display: block; font: 400 1.6rem var(--head); } .ov-three small { font-size: .82rem; }
+.gear::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; background: var(--icon-gear) center / contain no-repeat; image-rendering: pixelated; }
+.gear[aria-pressed="true"] { border-color: var(--yellow); }
+@media (max-width: 960px) { .ov > .third { grid-column: span 3; } .ov > .third:nth-last-child(3) { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .ov > .half, .ov > .third { grid-column: 1 / -1; } .ov-money { flex-wrap: wrap; gap: 12px; } }

@@ -31,6 +31,6 @@ Everything the shoppe has, with its minimum, maximum and prices. At its minimum,
 
 The rent is due every week. If you haven't paid it by hand by then, the game takes it from the coffers. If they can't cover it, the shoppe goes dark until it's paid, and orders nobody started are cancelled. After four weeks a shoppe is lost, and after two weeks a stall, with everything in it.
 
-So Barnacle warns you when the coffers it last read don't cover a rent that's due within 3 days. Orders in escrow don't count: that PoE isn't in the coffers yet.
+So the rent is only a warning when the coffers don't cover it and it's due within 3 days. The warning says when the coffers were read, because they may have more by now. Copying the inventory or the Building Records brings them up to date. Otherwise the rent day is just shown with the shoppe. Orders in escrow don't count: that PoE isn't in the coffers yet.
 
 Back to [shoppes and stalls](shoppes.md).

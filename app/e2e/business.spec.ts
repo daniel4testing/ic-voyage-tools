@@ -29,8 +29,8 @@ const cell = (page: Page, row: string) => page.locator("tr, .shop", { hasText: r
 test("a shoppe is added, pasted prices give its costs, and it's all there after a restart", async ({ page }) => {
   const errors = await business(page);
   await expect(page.locator(".empty")).toContainText("in one place");
-  await addShoppe(page, "Test Forge", "Iron monger", { ...WAGES, "Weekly rent": "5,000", "Rent due on": day(2) });
-  await expect(page.locator(".hp", { hasText: "Needs you" })).toContainText("Rent due in 2 days");
+  await addShoppe(page, "Test Forge", "Iron monger", { ...WAGES, "Weekly rent": "5,000", "Rent due on": day(2), "PoE in the coffers": "3,800" });
+  await expect(page.locator(".hp", { hasText: "Needs you" })).toContainText("Rent due in 2 days, coffers 1,200 short when read today");
   await paste(page, PRICES);
   await expect(page.locator("#undo")).toContainText("Prices and stock for 3 things");
   await button(page, "Costs").click();
@@ -44,7 +44,7 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   await expect(cell(page, "Kraken's blood")).toBeVisible();
   await page.reload();
   await button(page, "Open").click();
-  await expect(page.locator(".hk")).toContainText("120,500");
+  await expect(page.locator(".ov")).toContainText("120,500");
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await paste(page, "some words");
   await expect(page.locator("#undo")).toContainText("isn't a prices, products or inventory table");
@@ -142,6 +142,7 @@ test("staff: badges, labor and never more than three jobs", async ({ page }) => 
   await expect(cell(page, "First Shoppe")).toContainText("Testmate's badge has dusted");
   await expect(cell(page, "Fourth Shoppe")).toContainText("Not set up yet");
   await cell(page, "First Shoppe").getByRole("button", { name: "Open" }).click();
+  await button(page, "Settings").click();
   await button(page, "Edit").click();
   await button(page, "Delete this shoppe").click();
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
@@ -167,6 +168,7 @@ test("a paint of the month says when it can be ordered, and an estate agent is n
   await page.clock.setFixedTime(new Date(2027, 2, 10, 12));
   await business(page);
   await addShoppe(page, "Test Potions", "Apothecary", WAGES);
+  await button(page, "Settings").click();
   await expect(page.locator(".hp", { hasText: "Most labor" })).toContainText("10 hours, every hour");
   await button(page, "Costs").click();
   await page.getByLabel("Find a product").fill("n paint");
@@ -206,7 +208,7 @@ test("somebody with two jobs: the better-paying shoppe gets their hours first", 
   await expect(cell(page, "Testmate")).toContainText("after High Loom, which pays more");
   await expect(page.locator("#page")).toContainText("You can count on 0 hours");
   // A second deluxe badge at a small stall is more than it can use
-  await button(page, "Overview").click();
+  await button(page, "Settings").click();
   await button(page, "Edit").last().click();
   await page.getByLabel("Size").selectOption("small");
   await button(page, "Save").click();
@@ -262,9 +264,9 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   await expect(page.locator("#undo")).toContainText("50 orders. They add up to the game's own total", { timeout: 40_000 });
   await expect(page.locator(".hk div").first()).toContainText("10");
   await expect(cell(page, "Large cannon balls").first()).toBeVisible();
-  await button(page, "Overview").click();
+  await button(page, "Settings").click();
   await expect(page.locator("#page")).toContainText("Marrowind");
-  await expect(page.locator("#page")).toContainText("Rent, 7,250");
+  await expect(page.locator(".hp", { hasText: "Weekly rent" })).toContainText("7,250");
   // In a puzzle it doesn't even take a picture
   const asked = () => page.evaluate(() => (window as any).__calls.filter(([c]: [string]) => c === "game_picture").length);
   await page.evaluate(() => localStorage.setItem("ivt_in_puzzle", "1"));
@@ -314,6 +316,7 @@ test("a pasted picture of the Wages page: what the shoppe pays, not what it char
   const url = await drawGame(page, { ...FORGE, wages: { pay: ["21", "34", "8"], charge: ["35", "45", "60"] } });
   await page.evaluate(async (u) => { const d = new DataTransfer(); d.items.add(new File([await (await fetch(u)).blob()], "x.png", { type: "image/png" })); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, url);
   await expect(page.locator("#undo")).toContainText("Wages: 21 basic, 34 skilled, 8 expert", { timeout: 40_000 });
+  await button(page, "Settings").click();
   await expect(page.locator("#page")).toContainText("21 basic, 34 skilled, 8 expert");
 });
 
@@ -430,7 +433,7 @@ test("the main window: Shoppes beside Pillage and SMH, with what needs you", asy
   const other = await context.newPage();
   await other.addInitScript(() => sessionStorage.setItem("__seeded", "1")); // keeps what the first window saved
   await business(other);
-  await addShoppe(other, "Test Forge", "Iron monger", { "Rent due on": day(1) });
+  await addShoppe(other, "Test Forge", "Iron monger", { "Weekly rent": "5,000", "Rent due on": day(1), "PoE in the coffers": "100" });
   await expect(page.locator("#shoppes-due")).toContainText("Rent due tomorrow");
   await expect(page.locator("#shoppes-badge")).toHaveText("1");
   await toMode(page, "pillage");
@@ -457,6 +460,7 @@ test("setup asks what Barnacle is for, and shoppes alone need no chat log", asyn
 test("a shoppe goes on the pirate page from its own page, with what it sells and that it's hiring", async ({ page }) => {
   const errors = await business(page);
   await addShoppe(page, "Test Forge", "Iron monger");
+  await button(page, "Settings").click();
   const card = page.locator(".hp", { hasText: "On your pirate page" }), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("ivt_pages") ?? "{}")["pengybr@emerald"]);
   await button(page, "Make my page").click();
   expect(await calls(page, "open_page_window")).toHaveLength(1);
@@ -472,7 +476,7 @@ test("a shoppe goes on the pirate page from its own page, with what it sells and
   await button(page, "Edit").first().click();
   await page.getByLabel("Name", { exact: true }).fill("Better Forge");
   await button(page, "Save").click();
-  await expect(page.locator(".bz-title h1")).toContainText("Better Forge");
+  await expect(page.locator(".hero h1")).toContainText("Better Forge");
   expect(Object.keys((await kept()).shoppes)).toEqual(["Better Forge|Iron monger"]);
   await button(page, "Edit").first().click();
   await button(page, "Delete this shoppe").click();

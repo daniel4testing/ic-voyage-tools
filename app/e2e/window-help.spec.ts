@@ -20,7 +20,7 @@ test("every heading in the three windows has a ?", async ({ page }) => {
   const nav = (p: string) => page.click(`.bz-nav [data-page=${p}]`);
   expect(await bare(page)).toEqual([]);
   await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
-  for (const t of ["overview", "orders", "staff", "restock", "costs"]) { await page.click(`[data-k="tab:${t}"]`); await page.waitForTimeout(50); expect(await bare(page), t).toEqual([]); }
+  for (const t of ["overview", "orders", "staff", "restock", "costs", "settings"]) { await page.click(t === "settings" ? `[data-k="settings"]` : `[data-k="tab:${t}"]`); await page.waitForTimeout(50); expect(await bare(page), t).toEqual([]); }
   await nav("recipes");
   expect(await bare(page)).toEqual([]);
   await page.locator("button.chip", { hasText: "Large cannon balls" }).first().click();

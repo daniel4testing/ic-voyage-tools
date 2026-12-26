@@ -1,6 +1,6 @@
 # Shoppes and stalls (Barnacle for Business)
 
-From 2.0, Barnacle looks after your shoppes and stalls too: when rent is due, what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
+From 2.0, Barnacle looks after your shoppes and stalls too: what's ready, who has to renew their labor, what to restock, what everything costs you to make and what you earn. You don't need to pillage to use it.
 
 Click the button at the top of the app and pick **Shoppes**. What needs you is listed there. **Watch the game** puts Barnacle beside the game to [read the shoppe you're in](shoppe-orders.md#watching-the-game), and **Open Barnacle for Business** opens the rest in its own window. Everything you put in stays on your computer, unless you switch on [phone notifications](shoppe-phone.md), [share a shoppe with its managers](shoppe-sharing.md) or put one on [your pirate page](pirate-page.md).
 
@@ -57,13 +57,21 @@ Everything Barnacle fills in by itself can also be typed: look for **Edit**, or 
 
 ## Inside a shoppe
 
-Click **Open** on a shoppe. Its **Overview** starts with the rent day, the coffers and the orders, as Barnacle last read them. The other tabs are **Orders**, **Staff**, **Restock**, **Costs**, **Goals**, **Ledger** and **Sharing**.
+Click **Open** on a shoppe. Its **Overview** shows what matters first, and every block has a link to the tab with the rest:
 
-**Needs you** lists what to do next, the most urgent first: rent, orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
+- **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
+- **Profit:** what the shoppe earned in the last 7 days, next to the 7 days before and up to six weeks back, with what's in the coffers and when the rent comes out of them. It needs the [Building Records](shoppe-ledger.md). If you last copied them days ago, it counts up to that day and says so.
+- **Best sellers:** the three things that earned the most in 4 weeks, on the dock and in orders together.
+- **Orders**, **To restock** and **Closest goal:** the short version of those tabs.
+- **Notes:** your own words about the shoppe. If you [share it](shoppe-sharing.md), its managers read them too.
 
-**Notes** are only for you.
+The game takes the rent from the coffers by itself, so it's only among what needs you when the coffers were too low for it. See [rent](shoppe-stock.md#rent).
 
-**About** has what the shoppe is: its type, size, island, owner, managers, rent, coffers and wages. Click **Edit** to change them. **Delete this shoppe** is under them, and **Delete** is on each card in **All shoppes** too. It takes a second click, and you can undo it for a few seconds. Barnacle fills in most of it when it reads the shoppe in the game. **Delete this shoppe** is there too, which also deletes its orders and records, with an **Undo** right after.
+## Settings
+
+**Settings**, beside the shoppe's name, has what the shoppe is: its type, size, island, owner, managers, rent, coffers and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. The switch that puts it on [your pirate page](pirate-page.md) is there too.
+
+**Delete this shoppe** also deletes its orders and records. It takes a second click, and you can undo it for a few seconds. **Delete** is on each card in **All shoppes** too.
 
 ## More than one ocean
 

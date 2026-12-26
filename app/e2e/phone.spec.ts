@@ -13,7 +13,7 @@ const seed = (page: Page, more: object = {}) => page.evaluate(async (more) => {
   const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onupgradeneeded = () => { r.result.createObjectStore("shared", { keyPath: "id" }); r.result.createObjectStore("goals", { keyPath: "id" }); r.result.createObjectStore("ledger", { keyPath: "id" }); r.result.createObjectStore("shoppes", { keyPath: "id" }); r.result.createObjectStore("staff", { keyPath: "id" }); r.result.createObjectStore("usual", { keyPath: "item" }); }; r.onsuccess = () => ok(r.result); });
   const soon = new Date(); soon.setHours(0, 0, 0, 0); soon.setDate(soon.getDate() + 2);
   const line = (item: string, sell: number | null) => ({ item, have: 500, sell, buy: 3, use: null, min: 0, max: 0 }), t = db.transaction(["shoppes", "staff"], "readwrite");
-  t.objectStore("shoppes").put({ id: "1", ocean: "emerald", name: "Test Forge", trade: "Iron monger", size: "shoppe", island: "Admiral Island", role: "owner", owner: "", managers: [], notes: "my secret note", wages: { basic: 10, skilled: 20, expert: 30 }, throughput: null, rent: 7654, rentDue: soon.getTime(), stock: [line("Large cannon balls", 4321), line("Iron", null)], stockAt: Date.now(), coffers: 98765, orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, ...more });
+  t.objectStore("shoppes").put({ id: "1", ocean: "emerald", name: "Test Forge", trade: "Iron monger", size: "shoppe", island: "Admiral Island", role: "owner", owner: "", managers: [], notes: "my secret note", wages: { basic: 10, skilled: 20, expert: 30 }, throughput: null, rent: 7654, rentDue: soon.getTime(), stock: [line("Large cannon balls", 4321), line("Iron", null)], stockAt: Date.now(), coffers: 1234, orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: 1, ...more });
   t.objectStore("staff").put({ id: "h", ocean: "emerald", pirate: "Goodmate", badge: { dusts: soon.getTime() }, jobs: [{ shoppe: "1" }], crafts: { "Iron monger": { level: "expert", renewBy: soon.getTime() } }, changedAt: 1 });
   await new Promise((ok) => { t.oncomplete = ok; });
   db.close();
@@ -38,7 +38,7 @@ test("switched on, only names and dates are sent; a phone is linked with a code,
   await expect.poll(async () => (await server(page)).saved.data.watch).toEqual([{ ocean: "emerald", island: "Admiral Island", shoppe: "Test Forge", items: ["Large cannon balls"] }]);
   await page.getByLabel("Time").selectOption("18");
   await expect.poll(async () => (await server(page)).saved.hour).toBe(18);
-  expect(JSON.stringify((await server(page)).saved)).not.toMatch(/98765|4321|7654|secret/);
+  expect(JSON.stringify((await server(page)).saved)).not.toMatch(/1234|4321|7654|secret/);
   await button("Link a phone").click();
   await expect(page.locator(".ph-code")).toHaveText("K7Q2-M9XD");
   await page.evaluate(() => { const f = JSON.parse(sessionStorage.getItem("__phone")!); f.phones = [{ id: "p", label: "iPhone", addedAt: 1_766_500_000 }]; sessionStorage.setItem("__phone", JSON.stringify(f)); });
@@ -58,7 +58,7 @@ test("the main window tells what's new once, and stops when it was switched off 
   await page.evaluate(() => sessionStorage.setItem("__phone", JSON.stringify({ on: true, phones: [], saved: null, told: [] })));
   await seed(page, { coffers: 100_000, ordersAt: 0 });
   await page.clock.runFor(31_000);
-  await expect.poll(async () => (await server(page)).saved?.data.rent).toHaveLength(1);
+  await expect.poll(async () => (await server(page)).saved?.data.staff).toHaveLength(2);
   // Orders read now, one of them ready in an hour
   await seed(page, { coffers: 100_000, ordersAt: await page.evaluate(() => Date.now()), orders: [{ buyer: "A", item: "Iron", qty: 1, last: "", ready: "1 hour", escrow: 1 }, { buyer: "A", item: "Iron", qty: 1, last: "", ready: "A long time", escrow: 1 }] });
   await page.clock.runFor(11 * 60_000);
@@ -85,7 +85,7 @@ test("a shoppe that's being set up tells nothing, and nothing comes when it's do
   const orders = (n: number) => Array.from({ length: n }, () => ({ buyer: "A", item: "Iron", qty: 1, last: "", ready: "Ready", escrow: 1 })), now = () => page.evaluate(() => Date.now());
   await seed(page, { coffers: 100_000, ordersAt: await now(), changedAt: await now(), orders: orders(2) });
   await page.clock.runFor(11 * 60_000);
-  await expect.poll(async () => (await server(page)).saved.data.rent).toHaveLength(1);
+  await expect.poll(async () => (await server(page)).saved.data.staff).toHaveLength(2);
   await page.clock.runFor(2 * HOUR);
   expect((await server(page)).told).toEqual([]);
   // From then on there's news again

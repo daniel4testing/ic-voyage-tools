@@ -1,5 +1,5 @@
 // Putting what was read or pasted into the shoppes and staff. Nothing is saved here: it says what would change.
-import { addLines, lastRent, type Ledger, type Line } from "./biz-ledger";
+import { coffersNow, addLines, lastRent, type Ledger, type Line } from "./biz-ledger";
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import { keepPay, ownPay, withPay } from "./biz-labor";
 import type { PageRead } from "./biz-read";
@@ -82,10 +82,10 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
   return { shoppes: [s], staff: changed, said: said.join(". ") };
 }
 
-/** Building Records put into a shoppe's ledger. The rent in them says when the next one is due. */
+/** Building Records put into a shoppe's ledger. The rent in them says when the next one is due, and what came in and went out since the coffers were read brings those up to date. */
 export function applyRecords(lines: Line[], old: Ledger, s: Shoppe): { ledger: Ledger; shoppe: Shoppe; said: string; added: number } {
-  const { ledger, added } = addLines(old, lines), rent = lastRent(ledger.lines), next = rent && dayStart(rent.at, 7), had = lines.length - added;
-  const shoppe = { ...s, recordsAt: ledger.lines[ledger.lines.length - 1]?.at ?? null, ...(next && next > (s.rentDue ?? 0) ? { rent: rent.poe, rentDue: next } : {}) };
+  const { ledger, added } = addLines(old, lines), rent = lastRent(ledger.lines), next = rent && dayStart(rent.at, 7), had = lines.length - added, held = coffersNow(ledger, s.coffers, s.coffersAt);
+  const shoppe = { ...s, recordsAt: ledger.lines[ledger.lines.length - 1]?.at ?? null, ...(next && next > (s.rentDue ?? 0) ? { rent: rent.poe, rentDue: next } : {}), ...(held !== null && held >= 0 ? { coffers: held, coffersAt: ledger.spans[ledger.spans.length - 1][1] } : {}) };
   return { ledger, shoppe, added, said: added ? `${added.toLocaleString("en-US")} new ${added === 1 ? "record" : "records"}${had ? `, and ${had.toLocaleString("en-US")} you already had` : ""}` : "Nothing new: you already had all of these records" };
 }
 

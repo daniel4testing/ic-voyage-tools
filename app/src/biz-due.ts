@@ -2,6 +2,7 @@
 import { craftOf, daysTo, hasBadges, type Helper, type Order, type Shoppe } from "./biz-types";
 
 import { tooMuch } from "./biz-labor";
+import { shortDay } from "./history-look";
 
 export type Level = "bad" | "soon" | "good" | "info";
 export interface Due { shoppe: string; /** Which page of the shoppe it's about. */ page: "overview" | "orders" | "staff" | "restock"; level: Level; text: string; /** The most urgent first. */ rank: number }
@@ -26,18 +27,27 @@ export function shortOf(s: Shoppe): { item: string; have: number; get: number; w
   return [...out.values()];
 }
 
-/** How far the coffers are from paying the rent, as last seen: 0 is enough, null isn't known. The game takes the rent from them on the day. */
-export const rentShort = (s: Shoppe) => (s.rent === null || s.coffers === null ? null : Math.max(0, s.rent - s.coffers));
+export interface Rent { /** The day it's taken next, or was, when the coffers were too low for it. */ day: number; missed: boolean; /** What the coffers lacked when they were last read: 0 is enough, null isn't known. */ short: number | null; readAt: number | null }
+/** The game takes the rent from the coffers by itself every week, so it only needs you when they can't cover it. Null: no day known. */
+export function rentOf(s: Shoppe, now: number): Rent | null {
+  if (s.rentDue === null) return null;
+  const readAt = s.coffersAt ?? s.stockAt, short = s.rent === null || s.coffers === null ? null : Math.max(0, s.rent - s.coffers), d = new Date(s.rentDue);
+  // Read after that day: what's in the coffers is what was left, and it's for the next one
+  if (short && daysTo(s.rentDue, now) < 0 && (readAt === null || readAt < s.rentDue)) return { day: s.rentDue, missed: true, short, readAt };
+  while (daysTo(d.getTime(), now) < 0) d.setDate(d.getDate() + 7);
+  return { day: d.getTime(), missed: false, short, readAt };
+}
 
 /** `all`: every shoppe of the ocean, when only some of them are asked about; staff share their hours between them. */
 export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number, all = shoppes): Due[] {
   const out: Due[] = [], extra = tooMuch(all, staff, now);
   for (const s of shoppes) {
     const add = (page: Due["page"], level: Level, text: string, rank: number) => out.push({ shoppe: s.id, page, level, text, rank });
-    if (s.rentDue !== null) {
-      const d = daysTo(s.rentDue, now), short = rentShort(s), lacks = short ? `, coffers ${short.toLocaleString("en-US")} short` : "";
-      if (d < 0) add("overview", "bad", `Rent was due ${ago(-d)}${lacks || ": check it was paid"}`, 0);
-      else if (d <= 3) add("overview", d <= 1 || short ? "bad" : "soon", `Rent due ${days(d)}${lacks}`, 1 + d);
+    const rent = rentOf(s, now);
+    if (rent?.short) {
+      const d = daysTo(rent.day, now), lacks = `coffers ${rent.short.toLocaleString("en-US")} short${rent.readAt === null ? "" : ` when read ${daysTo(rent.readAt, now) === 0 ? "today" : shortDay.format(rent.readAt)}`}`;
+      if (rent.missed) add("overview", "bad", `Rent was due ${ago(-d)}, ${lacks}`, 0);
+      else if (d <= 3) add("overview", "bad", `Rent due ${days(d)}, ${lacks}`, 1 + d);
     }
     const ready = s.orders.filter(isReady).length;
     if (ready) add("orders", "good", `${ready} ${ready === 1 ? "order" : "orders"} ready`, 20);

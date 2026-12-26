@@ -32,7 +32,7 @@ To keep one run off the page, open it in the full history and click **Hide from 
 
 ## Your shoppes on it
 
-Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its Overview.
+Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its **Settings**.
 
 The things you can pick are the ones it sells on the dock, from the prices you last pasted. If one runs out or is taken off sale, the page leaves it off after you paste the prices or the inventory again. With prices, the page says from which day they are.
 

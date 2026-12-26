@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { PhoneData } from "../../worker/src/phone-news";
 import { getToken } from "./auth";
-import { rentShort } from "./biz-due";
+import { rentOf } from "./biz-due";
 import { tooMuch } from "./biz-labor";
 import { hoursLeft } from "./biz-parse";
 import { setupLeft } from "./biz-setup";
@@ -30,7 +30,7 @@ export async function phoneApi<T>(method: "GET" | "POST", path: string, body?: u
 /** The day it is here, as the server wants it. */
 const dayOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-export function phoneData(shoppes: Shoppe[], staff: Helper[], v: PhoneSettings): PhoneData {
+export function phoneData(shoppes: Shoppe[], staff: Helper[], v: PhoneSettings, now = Date.now()): PhoneData {
   const people: PhoneData["staff"] = [];
   if (v.staff) for (const h of staff) {
     const at = shoppes.filter((s) => h.jobs.some((j) => j.shoppe === s.id));
@@ -42,7 +42,8 @@ export function phoneData(shoppes: Shoppe[], staff: Helper[], v: PhoneSettings):
     }
   }
   return {
-    rent: v.rent ? shoppes.filter((s) => s.rentDue !== null).map((s) => ({ shoppe: s.name, day: dayOf(s.rentDue!) })) : [], staff: people,
+    // The game takes the rent by itself: only where the coffers looked too low for it
+    rent: v.rent ? shoppes.flatMap((s) => { const r = rentOf(s, now); return r?.short ? [{ shoppe: s.name, day: dayOf(r.day) }] : []; }) : [], staff: people,
     watch: v.sold || v.cheaper ? watched(shoppes).map((s) => ({ ocean: s.ocean, island: s.island, shoppe: s.name, items: s.stock.filter((l) => onSale(s, l.item)).map((l) => l.item) })) : [],
     sold: v.sold, cheaper: v.cheaper,
   };
@@ -58,7 +59,8 @@ export function knocks(shoppes: Shoppe[], staff: Helper[], now: number): Knock[]
     // "8 hours" when the orders were read: ready 8 hours after that
     const ready = s.orders.filter((o) => { const h = hoursLeft(o.ready); return h !== null && s.ordersAt !== null && s.ordersAt + h * 3_600_000 <= now; }).length;
     if (ready) out.push({ key: `ready|${s.id}`, shoppe: s.id, n: ready, title: `${ready} ${ready === 1 ? "order" : "orders"} ready`, body: `At ${s.name}, going by when Barnacle last read them.` });
-    if (s.rentDue !== null && rentShort(s) && daysTo(s.rentDue, now) >= 0 && daysTo(s.rentDue, now) <= 3) out.push({ key: `short|${s.id}|${s.rentDue}`, shoppe: s.id, n: 1, title: "The coffers are too low for the rent", body: `At ${s.name}. Top them up before rent day.` });
+    const rent = rentOf(s, now);
+    if (rent?.short && !rent.missed && daysTo(rent.day, now) <= 3) out.push({ key: `short|${s.id}|${rent.day}`, shoppe: s.id, n: 1, title: "The coffers are too low for the rent", body: `At ${s.name}, going by when Barnacle last read them. Top them up before rent day.` });
   }
   for (const ocean of new Set(shoppes.map((s) => s.ocean))) {
     const all = shoppes.filter((s) => s.ocean === ocean);

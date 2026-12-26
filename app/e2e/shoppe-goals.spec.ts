@@ -109,11 +109,13 @@ test("orders, reminders, stock, prices and coffers can be changed by hand", asyn
   await expect(card(page, "In the hold").locator("tr", { hasText: "Large cannon balls" })).toContainText("5,000");
   await expect(card(page, "In the hold").locator("tr", { hasText: "Hemp" })).toContainText("12");
   await page.locator(".bz-tabs").getByRole("button", { name: "Overview" }).click();
-  await expect(page.locator(".hk")).toContainText("1,234");
+  await expect(page.locator(".ov")).toContainText("1,234");
+  await button(page, "Settings").click();
   await button(page, "Edit").last().click();
   await page.getByLabel("PoE in the coffers").fill("9,876");
   await button(page, "Save").click();
-  await expect(page.locator(".hk")).toContainText("9,876");
+  await page.locator(".bz-tabs").getByRole("button", { name: "Overview" }).click();
+  await expect(page.locator(".ov")).toContainText("9,876");
   expect(errors).toEqual([]);
 });
 

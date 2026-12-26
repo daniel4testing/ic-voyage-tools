@@ -80,9 +80,9 @@ test("the rent in the records sets the next rent day, undo takes a paste back, a
   await paste(page, copied(LIST));
   await expect(page.locator("#undo")).toContainText("8 new records");
   await button(page, "Overview").click();
-  await expect(page.locator(".hk")).toContainText("Rent, 5,000");
+  await expect(page.locator("#page")).toContainText("5,000 rent comes out of them");
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".hk")).toContainText("Rent day not set");
+  await expect(page.locator("#page")).not.toContainText("rent comes out of them");
   await button(page, "Ledger").click();
   await expect(page.locator("#page")).toContainText("Paste your Building Records");
   await paste(page, copied(LIST));
@@ -91,7 +91,7 @@ test("the rent in the records sets the next rent day, undo takes a paste back, a
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
   await expect(tile(page, 1)).toHaveText("6,000");
   // Deleting the shoppe takes them along, and undo brings both back
-  await button(page, "Overview").click();
+  await button(page, "Settings").click();
   await button(page, "Edit").click();
   await button(page, "Delete this shoppe").click();
   const records = () => page.evaluate(() => new Promise<number>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => { const c = r.result.transaction("ledger").objectStore("ledger").count(); c.onsuccess = () => { r.result.close(); ok(c.result); }; }; }));

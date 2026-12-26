@@ -39,7 +39,7 @@ export async function takeRecords(lines: Line[], inside: Shoppe | null = null): 
 async function put(lines: Line[], s: Shoppe, moved = false): Promise<number> {
   const old = ledgerOf(s.id), change = applyRecords(lines, old, s);
   await storeLedger(change.ledger, change.shoppe);
-  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue }) : undefined);
+  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue, coffers: s.coffers, coffersAt: s.coffersAt }) : undefined);
   return change.added;
 }
 function whereCard(): HTMLElement {
@@ -98,7 +98,7 @@ const sign = (v: number) => (Math.round(v) < 0 ? "−" : "") + poe(Math.abs(v));
 function summary(books: Book[], list: boolean): Node[] {
   const now = Date.now(), { from, to } = range(books, now), each = books.map((b) => ({ b, s: sum(b.all, from, to, b.known) })), all = together(each.map((x) => x.s));
   const said = all.totalIn + all.totalOut === 0 ? SAYINGS.ledgerQuiet : all.profit > 0 ? SAYINGS.ledgerUp : SAYINGS.ledgerDown;
-  const one = books.length === 1 ? books[0] : null, coffers = one ? coffersNow(one.ledger, one.s.coffers, one.s.coffersAt) : null;
+  const one = books.length === 1 ? books[0] : null, last = one?.ledger.spans[one.ledger.spans.length - 1]?.[1], coffers = !one ? null : coffersNow(one.ledger, one.s.coffers, one.s.coffersAt) ?? (last !== undefined && (one.s.coffersAt ?? 0) >= last ? one.s.coffers : null);
   const some = all.unknown.length > 0;
   const out: Node[] = [
     talk(said.mood, said.words, quiet(`${day(from)} to ${day(Math.max(...books.map((b) => b.all[b.all.length - 1]?.at ?? now)))}`)),
