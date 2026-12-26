@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { /** A small game window: its panel is this wide, and a long name goes on two lines. */ narrow?: number; shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
+export interface Drawn { /** A small game window: its panel is this wide, and a long name goes on two lines. */ narrow?: number; /** The black frame of the island's picture at the top of the panel, as big as it is in a middle-sized window. */ island?: boolean; shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -87,6 +87,7 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   const more = (name.length - 1) * 20;
   box(1160, 0, 270, H, "#c5c7ae"); box(1170, 354 - more, wide, 71 + more, "#022158"); box(1171, 355 - more, wide - 2, 69 + more, "#b5b686");
   name.forEach((l, i) => say(l, mid, 374 - more + i * 20, "#000", bold, "center")); say(d.trade, mid, 396, "#000", "14px Arial, Liberation Sans, sans-serif", "center"); say("Since April 2023", mid, 417, "#000", "14px Arial, Liberation Sans, sans-serif", "center");
+  if (d.island) { box(1172, 60, 209, 226, "#000000"); box(1173, 61, 207, 224, "#3a6f8f"); }
   say(`Owner: ${d.owner}`, 1171, 445); say("Managers:", 1171, 468);
   d.managers.forEach((m, i) => { say(m, 1171, 491 + i * 23); box(1171, 493 + i * 23, g.measureText(m).width, 1, "#000"); });
   d.tax.forEach((t, i) => say(t, 1296, 637 + i * 27, "#000", undefined, "center"));

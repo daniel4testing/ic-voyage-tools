@@ -140,24 +140,26 @@ function fieldsIn(p: Pixels, f: Box): Box[] {
  *  buyers are charged in the right one (`charged`, empty when it can't be made out). */
 export function findWages(p: Pixels): { title: Box; fields: Box[]; charged: Box[] } | null {
   const frames: Box[] = [];
-  for (let y = 40; y < p.height - 60 && frames.length < 2; y++) {
+  for (let y = 40; y < p.height - 60 && frames.length < 8; y++) {
     for (let x = 0; x < p.width; x += 60) {
       if (!is(p, x, y, BLACK)) continue;
       let x0 = x, x1 = x;
       while (is(p, x0 - 1, y, BLACK)) x0--;
       while (is(p, x1 + 1, y, BLACK)) x1++;
-      if (x1 - x0 < 180 || x1 - x0 > 460 || frames.some((f) => x0 < f.x1 && x1 > f.x0)) { x = Math.max(x, x1); continue; }
+      if (x1 - x0 < 180 || x1 - x0 > 460 || frames.some((f) => x0 < f.x1 && x1 > f.x0 && y <= f.y1)) { x = Math.max(x, x1); continue; }
       let y1 = y;
       while (is(p, x0, y1 + 1, BLACK) && is(p, x1, y1 + 1, BLACK)) y1++;
       if (y1 - y >= 60 && y1 - y <= 240) frames.push({ x0, x1, y0: y, y1 });
       x = Math.max(x, x1);
     }
   }
-  if (frames.length < 2) return null;
-  const [pay, charge] = frames.sort((a, b) => a.x0 - b.x0);
-  if (charge.x0 - pay.x1 > 120 || Math.abs(charge.y0 - pay.y0) > 40) return null;
-  const fields = fieldsIn(p, pay);
-  return fields.length ? { title: { x0: Math.max(0, pay.x0 - 10), x1: Math.min(p.width, (pay.x1 + charge.x0) >> 1), y0: Math.max(0, pay.y0 - 110), y1: pay.y0 - 34 }, fields, charged: fieldsIn(p, charge) } : null;
+  // The picture of the island on the right has a black frame too, and in some window sizes it's as big as these
+  for (const pay of frames) for (const charge of frames) {
+    if (charge.x0 <= pay.x1 || charge.x0 - pay.x1 > 120 || Math.abs(charge.y0 - pay.y0) > 40) continue;
+    const fields = fieldsIn(p, pay);
+    if (fields.length) return { title: { x0: Math.max(0, pay.x0 - 10), x1: Math.min(p.width, (pay.x1 + charge.x0) >> 1), y0: Math.max(0, pay.y0 - 110), y1: pay.y0 - 34 }, fields, charged: fieldsIn(p, charge) };
+  }
+  return null;
 }
 
 /** A number that changes when anything in the box does: the page is only read again when it's another picture. */

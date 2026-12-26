@@ -26,6 +26,21 @@ test("a small game window: the panel is narrow and a long name is on two lines",
   await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
 });
 
+test("wages are read when the island's picture is as big as their boxes", async ({ page }) => {
+  test.setTimeout(100_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 860 });
+  await drawGame(page, { ...PANEL, narrow: 199, island: true, wages: { pay: ["25", "30", "50"], charge: ["35", "45", "75"] } });
+  const side = page.locator("#beside");
+  await side.getByRole("button", { name: "Add it" }).click(slow);
+  await expect(side.locator(".beside-steps > li").nth(1)).toHaveClass(/done/, slow);
+  await expect(side.locator(".beside-steps > li").nth(1)).toContainText("25");
+});
+
 test("what's copied in the game comes in by itself, and the small window says what's new", async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
