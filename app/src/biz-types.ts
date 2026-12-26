@@ -73,6 +73,8 @@ export interface Shoppe {
   ordersTotal: number;
   reminders: Reminder[];
   needs: Need[];
+  /** What isn't kept in stock on purpose, whatever its minimum says. */
+  ignored?: string[];
   changedAt: number;
 }
 

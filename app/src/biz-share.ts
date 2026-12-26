@@ -67,7 +67,7 @@ export interface Person { id: string; name: string; owner: boolean; you: boolean
 export interface Link { id: string; shared: string; key: string; /** Which Discord account, without saying which. */ account: string; owner: boolean; people: Person[]; versions: Rec<number>; base: Doc | null; records: Records | null;
   checkedAt: number; /** Why it isn't up to date. */ trouble: "" | "account" | "signin" | "offline" | "big" | "newer" | "key"; /** It isn't shared any more; the shoppe is only yours again. */ ended?: true }
 
-const ABOUT = ["ocean", "name", "trade", "size", "island", "owner", "managers", "notes", "wages", "charged", "throughput", "rent", "rentDue", "recordsAt"] as const;
+const ABOUT = ["ocean", "name", "trade", "size", "island", "owner", "managers", "notes", "wages", "charged", "throughput", "rent", "rentDue", "recordsAt", "ignored"] as const;
 const low = (s: string) => s.trim().toLowerCase();
 /** The same words for the same thing, whatever order it was put together in. */
 export function words(v: unknown): string {
@@ -132,9 +132,9 @@ const read = <T extends object>(base: T | undefined, mine: T, theirs: T, at: key
 export function mergeDocs(base: Doc | null, mine: Doc, theirs: Doc): Doc {
   const newer = base && mine.at > theirs.at ? "mine" : "theirs", b = base ?? undefined, about = each(b?.about, mine.about, theirs.about, newer);
   about.recordsAt = Math.max(Number(mine.about.recordsAt ?? 0), Number(theirs.about.recordsAt ?? 0)) || null;
-  // An older Barnacle leaves both of these out: that isn't deleting them
+  // An older Barnacle leaves these out: that isn't deleting them
   const products = mine.products && theirs.products ? read(b?.products, mine.products, theirs.products, "at") : theirs.products ?? mine.products;
-  if (!about.charged && mine.about.charged) about.charged = mine.about.charged;
+  for (const k of ["charged", "ignored"]) if (!about[k] && mine.about[k]) about[k] = mine.about[k];
   const told = [...theirs.told, ...mine.told.filter((m) => !theirs.told.some((t) => eq(m, t)))].sort((x, y) => y.at - x.at).slice(0, TOLD);
   return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, ...(products ? { products } : {}), at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
     reminders: each(b?.reminders, mine.reminders, theirs.reminders, newer), needs: each(b?.needs, mine.needs, theirs.needs, newer), staff: each(b?.staff, mine.staff, theirs.staff, newer, true),
@@ -191,6 +191,7 @@ export function checkDoc(v: unknown): Doc | "newer" | null {
   if (!rec(a) || !str("ocean", "name", "trade", "size", "island", "owner", "notes") || !a.name || !(TRADES as readonly string[]).includes(a.trade!) || !(a.size! in SIZES)) return null;
   if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return null;
   if (a.charged !== undefined && (!rec(a.charged) || !Object.values(a.charged).every(num))) return null;
+  if (a.ignored !== undefined && (!Array.isArray(a.ignored) || a.ignored.length > 5000 || !a.ignored.every((i) => typeof i === "string" && i.length <= 80))) return null;
   if (d.products !== undefined && (!rec(d.products) || typeof d.products.at !== "number" || !Array.isArray(d.products.products) || d.products.products.length > 5000 || !d.products.products.every((p) => rec(p) && typeof p.key === "string" && typeof p.name === "string" && p.name.length <= 80 && typeof p.on === "boolean" && typeof p.adjust === "number"))) return null;
   if (!rec(d.stock) || !rec(d.coffers) || !rec(d.orders) || !num(d.stock.stockAt) || !num(d.coffers.coffers) || !num(d.coffers.coffersAt) || !num(d.orders.ordersAt) || typeof d.orders.ordersTotal !== "number") return null;
   if (!Array.isArray(d.stock.stock) || !d.stock.stock.every((l) => rec(l) && typeof l.item === "string" && [l.have, l.min, l.max].every((n) => typeof n === "number") && [l.buy, l.sell, l.use].every(num))) return null;
@@ -227,6 +228,7 @@ export function news(before: Doc, after: Doc): string[] {
   if (!eq(before.products?.products, after.products?.products)) out.push("updated the products");
   if (is("charged")) out.push("changed what labor is charged at");
   if (is("wages")) out.push("changed the wages");
+  if (is("ignored")) out.push("changed what isn't kept in stock");
   if (is("rent") || is("rentDue")) out.push("updated the rent");
   if (is("notes")) out.push("changed the notes");
   if (["name", "trade", "size", "island", "owner", "managers", "throughput"].some(is)) out.push("changed what the shoppe is");

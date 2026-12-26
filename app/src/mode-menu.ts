@@ -6,7 +6,6 @@ import { $ } from "./util";
 export function show(id: string) {
   for (const b of $("mode-menu").querySelectorAll("button")) { b.classList.toggle("on", b.id === id); b.setAttribute("aria-checked", String(b.id === id)); }
   $("mode-name").textContent = $(id).querySelector("b")!.textContent;
-  $("mode-btn").dataset.icon = $(id).dataset.icon;
   $("mode-btn").setAttribute("aria-label", `Mode: ${$("mode-name").textContent}`);
 }
 /** A button and the list it opens. */

@@ -122,7 +122,7 @@ function restock(s: Shoppe, fresh: boolean): HTMLElement | null {
   const part = (...body: Node[]) => block(s, "restock", "To restock", "All stock", "third", ...body);
   if (!s.stock.length) return fresh ? null : part(hint("Copy the prices and the inventory in the game: double-click their tabs. Then this says what's running low."), row(small("Paste stock and prices", () => overviewLinks.paste(), "ov-stock")));
   const short = shortOf(s);
-  return part(...(short.length ? [...short.slice(0, MOST).map((x) => line(thing(x.item), el("span", {}, "get ", el("b", { className: "kb", textContent: num(x.get) })))), ...(short.length > MOST ? [hint(`And ${short.length - MOST} more.`)] : [])] : [hint("Nothing is down to its minimum.")]));
+  return part(...(short.length ? [...short.slice(0, MOST).map((x) => line(thing(x.item), el("span", {}, "get ", el("b", { className: "kb", textContent: num(x.get) })))), ...(short.length > MOST ? [hint(`And ${short.length - MOST} more.`)] : [])] : [hint(s.ignored?.length ? "Nothing to restock. What you ignore isn't counted." : "Nothing is down to its minimum.")]));
 }
 
 function goal(s: Shoppe, now: number): HTMLElement {

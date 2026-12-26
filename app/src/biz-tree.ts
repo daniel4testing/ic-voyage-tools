@@ -65,11 +65,13 @@ export interface Part {
   /** Something in here has no price yet, so the cost is too low. */
   missing: boolean;
   /** When it's made: orders, what they give, and the labor. */
-  orders: number; made: number; hours: PerLabor<number>; labor: number; /** Sales tax on those orders, when the ocean's tax values are known. */ tax: number; shoppe: Shoppe | null;
+  orders: number; made: number; hours: PerLabor<number>; labor: number; /** Sales tax on those orders, when the ocean's tax values are known. */ tax: number; /** Doubloons to deliver those orders, and what they cost, when they're counted. */ doubloons: number; delivery: number; shoppe: Shoppe | null;
   materials: TreeNode[];
 }
 export interface TreeNode { path: string; item: string; need: number; /** The shoppe that makes something out of it. */ at: Shoppe | null; parts: Part[]; cost: number; missing: boolean }
 
+/** What delivering one order takes. `qty` null: not known; `poe` null: you didn't say yet what a doubloon costs. */
+export interface Doubs { qty: number | null; more: boolean; poe: number | null }
 export interface Context {
   shoppes: Shoppe[];
   /** Your own way for an item at the shoppe it's for, when you've set one to use every time. No shoppe: it's for none of yours. */
@@ -79,6 +81,8 @@ export interface Context {
   /** What bid tickets cost lately, from that shoppe's records. */
   tickets?: (item: string, at: Shoppe | null) => Tickets | null;
   taxes?: Taxes | null;
+  /** The doubloons an order takes and what they cost you, when they're counted. */
+  delivery?: (item: string) => Doubs | null;
   /** What an hour costs at a shoppe, when some staff have their own pay. */
   paid?: (s: Shoppe) => PerLabor<number | null>;
 }
@@ -110,7 +114,7 @@ export function shares(need: number, sources: Source[]): { source: Source; qty: 
 export function tree(item: string, need: number, chosen: Record<string, Source[]>, c: Context, path = item, above: string[] = [], at: Shoppe | null = null): TreeNode {
   const recipe = recipeOf(item);
   const parts = shares(need, chosen[path] ?? [guess(item, !above.length, c, at)]).map(({ source, qty }): Part => {
-    const part: Part = { source, qty, cost: 0, missing: false, orders: 0, made: 0, hours: NO_HOURS, labor: 0, tax: 0, shoppe: null, materials: [] };
+    const part: Part = { source, qty, cost: 0, missing: false, orders: 0, made: 0, hours: NO_HOURS, labor: 0, tax: 0, doubloons: 0, delivery: 0, shoppe: null, materials: [] };
     if (source.way !== "make" || !recipe || above.includes(item)) {
       const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? (optionsOf(item) ? cheapest(item, (o) => c.usual(o, at)?.price ?? c.price(o))?.price ?? null : c.price(item)) : source.way === "bid" ? ticketPrice(c.tickets?.(item, at)) : null);
       return { ...part, cost: qty * (price ?? 0), missing: price === null && qty > 0 };
@@ -119,10 +123,11 @@ export function tree(item: string, need: number, chosen: Record<string, Source[]
     const orders = Math.ceil(qty / recipe.makes), hours = { basic: orders * recipe.hours.basic, skilled: orders * recipe.hours.skilled, expert: orders * recipe.hours.expert };
     const materials = recipe.materials.map(([m, n]) => tree(m, n * orders, chosen, c, `${path}/${m}`, [...above, item], shoppe));
     const tax = c.taxes ? orders * orderTax(recipe, c.taxes) : 0;
+    const d = c.delivery?.(item), doubloons = orders * (d?.qty ?? 0), delivery = orders * (d?.poe ?? 0);
     const wages = shoppe && (c.paid?.(shoppe) ?? shoppe.wages);
     let labor = 0, missing = materials.some((m) => m.missing);
     if (qty > 0) for (const l of LABORS) { const wage = wages?.[l] ?? null; if (hours[l] && wage === null) missing = true; labor += hours[l] * (wage ?? 0); }
-    return { ...part, shoppe, orders, made: orders * recipe.makes, hours, labor, tax, materials, missing, cost: labor + tax + materials.reduce((s, m) => s + m.cost, 0) };
+    return { ...part, shoppe, orders, made: orders * recipe.makes, hours, labor, tax, doubloons, delivery, materials, missing, cost: labor + tax + delivery + materials.reduce((s, m) => s + m.cost, 0) };
   });
   return { path, item, need, at, parts, cost: parts.reduce((s, p) => s + p.cost, 0), missing: parts.some((p) => p.missing) };
 }
@@ -163,10 +168,11 @@ export function paidFor(l: StockLine | undefined, own: Source | null, t: Tickets
 /** A limited edition that's in the shoppe's own Products table, pasted this month: it can be ordered, whatever the list says. */
 const hasNow = (s: Shoppe, item: string, now = new Date()) => { const at = new Date(s.productsAt ?? 0); return at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && !!s.products?.some((p) => p.name.toLowerCase() === item.toLowerCase()); };
 
-export interface MadeCost { recipe: Recipe; /** Some colors aren't picked: this is with the cheapest ones. */ from: boolean; materials: number; labor: number; tax: number; each: number; sell: number | null; /** A price or a wage that isn't known yet. */ missing: string[] }
+export interface MadeCost { recipe: Recipe; /** Some colors aren't picked: this is with the cheapest ones. */ from: boolean; materials: number; labor: number; tax: number; /** The doubloons for one order, when they're counted. */ doubloons: Doubs | null;
+  /** All of it for one. The doubloons are in here for what's sold on the dock: you deliver that yourself. Who ordered something pays them for the rest. */ each: number; sell: number | null; /** A price or a wage that isn't known yet. */ missing: string[] }
 /** What each thing this shoppe can make costs it: materials at what it pays for them, and its wages. Use/Cost is what
  *  it charges others for a material in an order, so that only stands in when it doesn't buy the material. */
-export function shoppeCosts(s: Shoppe, usual: (item: string) => Source | null = () => null, taxes: Taxes | null = null, wages: PerLabor<number | null> = s.wages, tickets: (item: string) => Tickets | null = () => null): MadeCost[] {
+export function shoppeCosts(s: Shoppe, usual: (item: string) => Source | null = () => null, taxes: Taxes | null = null, wages: PerLabor<number | null> = s.wages, tickets: (item: string) => Tickets | null = () => null, delivery: (item: string) => Doubs | null = () => null): MadeCost[] {
   const line = new Map(s.stock.map((l) => [l.item, l])), pays = (m: string) => paidFor(line.get(m), usual(m), tickets(m)).price;
   // The same few open lines are in hundreds of recipes
   const known = new Map<string, number | null>(), priceOf = (m: string) => { let p = known.get(m); if (p === undefined) known.set(m, (p = optionsOf(m) ? cheapest(m, pays)?.price ?? null : pays(m))); return p; };
@@ -181,7 +187,7 @@ export function shoppeCosts(s: Shoppe, usual: (item: string) => Source | null = 
       if (recipe.hours[l] && wages[l] === null) missing.push(`${l} wage`);
       return sum + recipe.hours[l] * (wages[l] ?? 0);
     }, 0);
-    const tax = taxes ? orderTax(recipe, taxes) : 0;
-    return { recipe, from: isOpen(recipe), materials: materials / recipe.makes, labor: labor / recipe.makes, tax: tax / recipe.makes, each: (materials + labor + tax) / recipe.makes, sell: line.get(recipe.item)?.sell ?? null, missing };
+    const tax = taxes ? orderTax(recipe, taxes) : 0, doubloons = delivery(recipe.item), mine = recipe.toOrder ? 0 : doubloons?.poe ?? 0;
+    return { recipe, from: isOpen(recipe), materials: materials / recipe.makes, labor: labor / recipe.makes, tax: tax / recipe.makes, doubloons, each: (materials + labor + tax + mine) / recipe.makes, sell: line.get(recipe.item)?.sell ?? null, missing };
   });
 }

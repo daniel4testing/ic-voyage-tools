@@ -23,6 +23,12 @@ Click **Edit** on the Restock tab to change what's in the hold, the minimums and
 
 Nothing listed? The minimums come from the prices page in the game. Set them there, then paste it again.
 
+## Ignoring things
+
+Don't want to keep something in stock? Tick **Ignore** beside it, under **To get** or **In the hold**. It stops asking to be restocked, also in the main window and on the Overview. **Show ignored** under **To get** lists them, and unticking one brings it back.
+
+If you plan an order that needs it, it still shows, because then you do need it. On a shared shoppe, it's ignored for the other managers too.
+
 ## In the hold
 
 Everything the shoppe has, with its minimum, maximum and prices. At its minimum, a thing isn't sold on the dock any more, but orders can still use it up. At its maximum the shoppe stops buying, but you can still deliver more.

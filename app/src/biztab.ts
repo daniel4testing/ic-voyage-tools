@@ -49,11 +49,11 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   const high = highlightsTab({ open });
   $("shoppes-open").addEventListener("click", () => open(null));
   $("shoppes-watch").addEventListener("click", () => open(null, true));
-  // The pirate's name always fits: its picture goes first, and then the mode button's word
+  // The pirate's name comes first: Barney makes room for it, and then the buttons get smaller
   const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
   const fit = () => {
-    bar.classList.remove("snug", "tight");
-    for (const less of ["snug", "tight"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
+    bar.classList.remove("tight", "tighter");
+    for (const less of ["tight", "tighter"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
   };
   new ResizeObserver(fit).observe(bar);
   const words = new MutationObserver(fit);

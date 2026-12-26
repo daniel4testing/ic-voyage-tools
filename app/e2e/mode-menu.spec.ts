@@ -10,6 +10,10 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
   await page.reload();
   const btn = page.locator("#mode-btn"), menu = page.locator("#mode-menu");
   await expect(btn).toContainText("Pillage");
+  // Pictures are for the list, not for the two buttons
+  const drawn = (sel: string) => page.locator(sel).evaluate((e) => getComputedStyle(e, "::before").content);
+  expect([await drawn("#mode-btn"), await drawn("#you-btn")]).toEqual(["none", "none"]);
+  expect(await drawn("#mode-smh")).not.toBe("none");
   await expect(menu).toBeHidden();
   await expect(page.locator("#mode-dot")).toBeVisible(); // a shoppe needs something, also while the list is closed
   await btn.click();

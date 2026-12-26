@@ -7,7 +7,7 @@ import { kindIn, kindsOf } from "./biz-kinds";
 import { orderable } from "./biz-limited";
 import { recipeOf, WAYS, paidFor, type MadeCost, type Recipe, type Way } from "./biz-tree";
 import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
-import { card, cardWith, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
+import { card, cardWith, check, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
 import { costs, goals, open, patch, paySaid, reload, needRecords, reloadLedgers, render, say, setPrice, setWay, tickets, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, usual, type Tab } from "./biz-state";
 import { loadLedgers, removeShoppe } from "./biz-db";
@@ -17,6 +17,7 @@ import { shoppeStaff, wagesCard } from "./biz-staff-page";
 import { goalsTab } from "./biz-goals-page";
 import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
 import { showRecipe } from "./biz-recipe-page";
+import { doubloonCard, doubloonCell } from "./biz-doubloon-card";
 import { optionsOf } from "./biz-colors";
 import { orderPrice, productOf, unknownProducts } from "./biz-products";
 import { taxesOf } from "./biz-tax";
@@ -219,22 +220,35 @@ function readyBy(o: Order, at: number, now: number): string {
 
 // ---------- Restock ----------
 
-let every = false;
+let every = false, showIgnored = false;
+/** Ticked: this one isn't kept in stock, so it never asks to be restocked. */
+function ignoreBox(s: Shoppe, item: string, word = ""): HTMLElement {
+  const on = !!s.ignored?.includes(item), { input, box } = check(word, on);
+  input.setAttribute("aria-label", `Ignore ${item}`);
+  input.dataset.k = `ignore:${word}:${item}`;
+  input.addEventListener("change", () => {
+    const was = shoppeById(s.id)?.ignored ?? [], next = was.filter((x) => x !== item);
+    void patch(s, { ignored: input.checked ? [...next, item] : next }).then(() => say(input.checked ? `${item} is ignored: it won't ask to be restocked.` : `${item} counts again.`, () => void patch(s, { ignored: was })));
+  });
+  return box;
+}
 function restock(s: Shoppe): Node[] {
-  const short = shortOf(s);
+  const short = shortOf(s), ignored = shortOf({ ...s, ignored: [], needs: [] }).filter((x) => s.ignored?.includes(x.item));
   const out: Node[] = [head("Restock", s.stockAt ? `Up to date ${when(s.stockAt)}` : "", small("Edit", () => open("stock:edit"), "stock:edit"), small("Paste stock and prices", () => clip.paste()))];
   if (state.form === "stock:edit") return [...out, stockForm(s)];
   if (!s.stock.length) out.push(el("section", { className: "hp empty" }, el("h2", { textContent: "Paste your stock and prices" }), el("p", { textContent: "In the game, open the shoppe's prices page and double-click its tab: the game copies the whole table. Then press Ctrl+V here. Double-click the inventory tab the same way for the hold and the coffers. Or click Edit and type them in." })));
+  const skipped = ignored.length ? [row(link(showIgnored ? "Hide what's ignored" : `Show ${ignored.length} ignored`, () => { showIgnored = !showIgnored; render(); }, "ignored"))] : [];
+  if (ignored.length && showIgnored) skipped.push(table(headRow("Ignored", "#In the hold", "#Would get", ""), ignored.map((x) => el("tr", {}, td(thing(x.item)), td(num(x.have), "num"), td(num(x.get), "num quiet"), td(ignoreBox(s, x.item, "Ignore"))))));
   if (short.length) out.push(card("To get", table(headRow("What", "#In the hold", "#Get", "Why", ""), short.map((x) => {
     const needs = s.needs.filter((n) => n.item === x.item);
-    return el("tr", {}, el("td", {}, thing(x.item)), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ""));
-  }))));
-  else if (s.stock.length) out.push(card("To get", hint("Nothing is down to its minimum. Minimums come from the prices page in the game, so set them there and paste it again.")));
+    return el("tr", {}, el("td", {}, thing(x.item)), td(num(x.have), "num"), el("td", { className: "num" }, el("b", { className: "kb", textContent: num(x.get) })), td(x.why, "quiet wrap"), td(needs.length ? small("Got it", () => void patch(s, { needs: s.needs.filter((n) => n.item !== x.item) }).then(() => say(`${x.item} is off the list.`, () => void patch(s, { needs: s.needs }))), `got:${x.item}`) : ignoreBox(s, x.item, "Ignore")));
+  })), hint("Tick Ignore for what you don't want to keep in stock. It stops asking, here and everywhere else."), ...skipped));
+  else if (s.stock.length) out.push(card("To get", hint(`${ignored.length ? "Nothing else" : "Nothing"} is down to its minimum. Minimums come from the prices page in the game, so set them there and paste it again.`), ...skipped));
   if (s.stock.length) {
     const list = every ? s.stock : s.stock.filter((l) => l.have || l.min);
     const b = small(every ? "Only what's in the hold" : `Show all ${s.stock.length}`, () => { every = !every; render(); }, "every");
     const p = (v: number | null) => (v === null ? quiet("–") : poe(v));
-    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost"), list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.min && l.have <= l.min ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"))))),
+    out.push(cardWith("In the hold", b, table(headRow("What", "#Have", "#Min", "#Max", "#Buying at", "#Selling at", "#Use/cost", "Ignore"), list.map((l) => el("tr", {}, td(thing(l.item)), td(num(l.have), l.min && l.have <= l.min && !s.ignored?.includes(l.item) ? "num lost" : "num"), td(l.min ? num(l.min) : quiet("–"), "num"), td(l.max ? num(l.max) : quiet("–"), "num"), td(p(l.buy), "num"), td(p(l.sell), "num"), td(p(l.use), "num"), td(l.min || s.ignored?.includes(l.item) ? ignoreBox(s, l.item) : ""))))),
       hint("At the minimum, the game stops selling a thing on the dock, but orders can still use it up. At the maximum it stops buying, but you can still deliver more. Use/cost is what an order is charged for it."));
   }
   return out;
@@ -265,6 +279,7 @@ function costPage(s: Shoppe): Node[] {
   const first = waiting && list.every((c) => c.missing.length);
   if (first) out.push(pricesCard(s, recipes));
   const unknown = unknownProducts(s);
+  out.push(...doubloonCard());
   if (unknown.length) out.push(card("New in the game", hint(`${unknown.map((p) => p.name).join(", ")}: Barnacle doesn't know yet what goes in. The game shows it under Recipes.`)));
   const off = new Set(s.products ? list.filter((c) => !productOf(s, c.recipe.item)?.on).map((c) => c.recipe.item) : []);
   if (!off.size) offered = false;
@@ -289,18 +304,20 @@ function costPage(s: Shoppe): Node[] {
   const done = shown.filter((c) => !c.missing.length), rest = shown.filter((c) => c.missing.length), dock = done.filter((c) => !c.recipe.toOrder), made = done.filter((c) => c.recipe.toOrder);
   const limited = (item: string) => { const now = orderable(item); return now === null ? [] : [el("small", { className: "isl quiet", textContent: now ? "Limited edition, to order now" : "Limited edition, not to order now" })]; }, left = (n: number | null) => td(n === null ? quiet("–") : `${n >= 0 ? "+" : "−"}${price(Math.abs(n))}`, n === null ? "num" : n >= 0 ? "num won" : "num lost");
   const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
-  const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }))];
+  const withThem = (v: number, d: MadeCost["doubloons"]) => (d?.poe ? [el("small", { className: "isl kb", textContent: `${poe(v + d.poe)} with doubloons` })] : []);
+  const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), ...(c.doubloons ? [doubloonCell(c.doubloons, c.recipe.makes)] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }), ...(c.recipe.toOrder ? withThem(c.each, c.doubloons) : []))];
+  const doubs = list.some((c) => c.doubloons), wide = 7 + Number(!!taxes) + Number(doubs);
   const profit = (c: MadeCost) => (c.sell === null ? -Infinity : c.sell - c.each);
-  if (dock.length) out.push(card(made.length ? "Sold on the dock" : "", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), byKind(dock.sort((a, b) => at(a) - at(b) || soon(b) - soon(a) || profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)), kind, taxes ? 8 : 7, (c) => el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item)), ...parts(c), td(c.sell === null ? quiet("–") : poe(c.sell), "num"), left(c.sell === null ? null : c.sell - c.each), td(openIt(c))))),
-    hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.`)));
+  if (dock.length) out.push(card(made.length ? "Sold on the dock" : "", table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), ...(doubs ? ["#Doubloons"] : []), "#Cost each", "#You sell at", taxes ? "#Profit each" : "#Left, before tax", ""), byKind(dock.sort((a, b) => at(a) - at(b) || soon(b) - soon(a) || profit(b) - profit(a) || a.recipe.item.localeCompare(b.recipe.item)), kind, wide, (c) => el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item)), ...parts(c), td(c.sell === null ? quiet("–") : poe(c.sell), "num"), left(c.sell === null ? null : c.sell - c.each), td(openIt(c))))),
+    hint(`Materials count at what you pay for them, on the dock or with bid tickets, or at your Use/cost price for what you don't buy.${dock.some((c) => c.doubloons?.poe) ? " The doubloons are in the cost: you pay them to deliver your own orders." : ""}`)));
   if (made.length) {
     // Within a kind, what it takes orders for comes first
     const priced = made.map((c) => ({ c, p: orderPrice(s, c.recipe, taxes)! })).sort((a, b) => at(a.c) - at(b.c) || Number(off.has(a.c.recipe.item)) - Number(off.has(b.c.recipe.item)));
     const some = allOrders || priced.length <= MANY ? priced : priced.slice(0, MANY), any = priced.some(({ p }) => !p.missing.length), colors = made.some((c) => c.from);
     out.push(cardWith("Made to order", priced.length > MANY ? small(allOrders ? "Show fewer" : `Show all ${num(priced.length)}`, () => { allOrders = !allOrders; render(); }, "all-orders") : el("span"),
-      table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), "#Cost", "#Order price", taxes ? "#Profit" : "#Left, before tax", ""), byKind(some, ({ c }) => kind(c), taxes ? 8 : 7, ({ c, p }) => { const total = p.missing.length ? null : p.total;
-        return el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item), ...(off.has(c.recipe.item) ? [el("small", { className: "isl quiet", textContent: "Switched off in the game" })] : [])), ...parts(c), td(total === null ? quiet("–") : poe(total), "num"), left(total === null ? null : total - c.each * c.recipe.makes), td(openIt(c))); })),
-      hint(`These aren't sold on the dock: the game makes them for whoever orders. ${any ? "The order price is what the game charges for one: the Use/cost of its materials, the labor you charge, the sales tax and your own price adjustment." : `For the order price, Barnacle needs ${[...(!s.stock.some((l) => l.use !== null) ? ["your Use/cost prices (paste Prices)"] : []), ...(!s.charged ? ["what you charge for labor (open Wages and Charged rates while Barnacle watches)"] : []), ...(s.stock.some((l) => l.use !== null) && s.charged ? ["a Use/cost price for each material in it"] : [])].join(" and ")}.`}${any && !s.products ? " Paste Products too, or your adjustments aren't in it." : ""}${colors ? " With colors to pick, it's the cheapest color you have a price for: open the recipe to pick others." : ""}${s.trade === "Shipyard" ? " The doubloons ships cost aren't counted." : ""}`)));
+      table(headRow("Product", "#Materials", "#Labor", ...(taxes ? ["#Tax"] : []), ...(doubs ? ["#Doubloons"] : []), "#Cost", "#Order price", taxes ? "#Profit" : "#Left, before tax", ""), byKind(some, ({ c }) => kind(c), wide, ({ c, p }) => { const total = p.missing.length ? null : p.total;
+        return el("tr", {}, el("td", {}, thing(c.recipe.item), ...limited(c.recipe.item), ...(off.has(c.recipe.item) ? [el("small", { className: "isl quiet", textContent: "Switched off in the game" })] : [])), ...parts(c), el("td", { className: "num" }, total === null ? quiet("–") : poe(total), ...(total === null ? [] : withThem(total, c.doubloons))), left(total === null ? null : total - c.each * c.recipe.makes), td(openIt(c))); })),
+      hint(`These aren't sold on the dock: the game makes them for whoever orders. ${any ? "The order price is what the game charges for one: the Use/cost of its materials, the labor you charge, the sales tax and your own price adjustment." : `For the order price, Barnacle needs ${[...(!s.stock.some((l) => l.use !== null) ? ["your Use/cost prices (paste Prices)"] : []), ...(!s.charged ? ["what you charge for labor (open Wages and Charged rates while Barnacle watches)"] : []), ...(s.stock.some((l) => l.use !== null) && s.charged ? ["a Use/cost price for each material in it"] : [])].join(" and ")}.`}${any && !s.products ? " Paste Products too, or your adjustments aren't in it." : ""}${colors ? " With colors to pick, it's the cheapest color you have a price for: open the recipe to pick others." : ""}${doubs ? " Whoever ordered it pays the doubloons to deliver it, so they aren't in your profit." : ""}`)));
   }
   if (done.length) out.push(taxNote());
   if (waiting && !first) out.push(pricesCard(s, recipes));

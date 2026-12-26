@@ -7,7 +7,8 @@ import { hint, row, small } from "./biz-look";
 import { clock, day } from "./history-look";
 import { load, save } from "./util";
 import { freshTaxes, taxesOf } from "./biz-tax";
-import { makersOf, shoppeCosts, type Context, type Source, type Way } from "./biz-tree";
+import { makersOf, shoppeCosts, type Context, type Source, type Doubs, type Way } from "./biz-tree";
+import { counted, deliveryOf, doubloonPrice } from "./biz-doubloons";
 import { keepPay, paidAt } from "./biz-labor";
 
 export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "goals" | "ledger" | "sharing" | /** Behind its own button, not among the tabs. */ "settings";
@@ -108,8 +109,14 @@ export function tickets(item: string, s: Shoppe | null): Tickets | null {
 let asked = false;
 /** The records say what the tickets cost, so the pages with costs need them too. */
 export function needRecords() { if (state.ledgers || asked) return; asked = true; void reloadLedgers(true).catch(() => { state.ledgers = new Map(); }).then(() => { if (!state.form) draw(); }); }
-export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, tickets, taxes: taxesOf(state.ocean), paid: (s) => paidAt(s, staff()) });
-export const costs = (s: Shoppe) => shoppeCosts(s, (item) => usual(item, s), taxesOf(s.ocean), paidAt(s, state.all.staff), (item) => tickets(item, s));
+/** What the doubloons for one order cost on an ocean, when you count them. */
+export const delivery = (ocean: string) => (item: string): Doubs | null => {
+  if (!counted(ocean)) return null;
+  const { qty, more } = deliveryOf(item, ocean), each = doubloonPrice(ocean);
+  return { qty, more, poe: qty === null || each === null ? null : qty * each };
+};
+export const context = (): Context => ({ shoppes: shoppes(), usual, price: dockPrice, tickets, taxes: taxesOf(state.ocean), delivery: delivery(state.ocean), paid: (s) => paidAt(s, staff()) });
+export const costs = (s: Shoppe) => shoppeCosts(s, (item) => usual(item, s), taxesOf(s.ocean), paidAt(s, state.all.staff), (item) => tickets(item, s), delivery(s.ocean));
 
 /** Under the costs: from when the tax values are, and a way to read them again. */
 export function taxNote(): HTMLElement {

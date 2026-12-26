@@ -11,10 +11,11 @@ const days = (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n}
 const ago = (n: number) => (n === 1 ? "yesterday" : `${n} days ago`);
 export const isReady = (o: Order) => /^ready/i.test(o.ready);
 export const isAbandoned = (o: Order) => /^abandoned/i.test(o.ready);
-/** What the hold is short of: down to its minimum, where the game stops selling it on the dock, or needed for a reminder. */
+/** What the hold is short of: down to its minimum, where the game stops selling it on the dock, or needed for a reminder. What you ignore only counts when it's needed for one. */
 export function shortOf(s: Shoppe): { item: string; have: number; get: number; why: string }[] {
   const out = new Map<string, { item: string; have: number; get: number; why: string }>();
   for (const l of s.stock) {
+    if (s.ignored?.includes(l.item)) continue;
     const get = Math.max(l.min, l.max) - l.have;
     if (l.min && l.have <= l.min && get > 0) out.set(l.item, { item: l.item, have: l.have, get, why: `${l.have < l.min ? "Under" : "Down to"} your minimum of ${l.min.toLocaleString("en-US")}${l.sell !== null ? ", so the game stopped selling it" : ""}` });
   }

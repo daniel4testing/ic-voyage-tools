@@ -13,7 +13,7 @@ Products are always listed by type: a shipyard starts with limited edition ships
 - **Materials:** Barnacle uses your **buying** price, unless you say you get it [another way](#how-you-get-it). **Use/Cost** in the game is something else: what you charge others for a material in an order. It only stands in for things you don't buy.
 - **Wages:** what you **pay** for an hour, not what you charge customers for it. Fill them in right there or on **Staff**, or open **Wages and Charged rates** or **Staff** there while Barnacle watches the game. The game keeps paying staff what you offered on the day they took the job. So when some staff have [their own pay](shoppe-staff.md#pay), Barnacle counts what the ones who can do that labor are paid, on average.
 - **Sales tax:** you pay it on every order, also your own ones to sell on the dock: the tax values of all the materials and of the hours of labor. The game can change those values without notice, so Barnacle reads your ocean's public Tax Rates page again every hour while you look at costs, and says from when they are. **Check again** reads them right away. If it couldn't yet, it says so and calls what's left "before tax".
-- **Doubloons aren't counted either.** On the doubloon oceans, some orders cost doubloons to deliver, like most paints: 1 for each order of 12, 2 for black, gold and purple, none for tan. Whoever delivers them pays. Ships cost doubloons too.
+- **Doubloons:** some orders take doubloons to deliver. They only count when you [switch them on](#doubloons).
 - **Limited editions:** some ships and paints can only be ordered for a month or so. Costs shows the ones that can be ordered now, and any others you still have. Barnacle asks barnacle.here which ones those are when this window opens, so a new month doesn't need an update.
 
 ## Made to order
@@ -28,6 +28,21 @@ Ships, swords, bludgeons, mugs, potions, clothes and furniture aren't sold on th
 To paste that table, open the prices page in the game, double-click **Products**, and paste it in the shoppe here. While Barnacle watches the game, it comes in by itself. Barnacle then also knows what the shoppe takes orders for, and **Show** can leave out the rest. When the game has something new that Barnacle doesn't know, its name shows under **New in the game**.
 
 When the buyer picks the colors, the cost starts with "from": it's the least it can be, with the cheapest colors you have a price for. **Open recipe** lets you [pick the colors](shoppe-recipes.md#colors). Some things also need a design. Barnacle says so, but doesn't count what the design costs.
+
+## Doubloons
+
+On the doubloon oceans, paints, ships, swords, clothes and many other things take doubloons to deliver, on top of the PoE. Whoever delivers the order pays them.
+
+1. Open **Costs** in a shoppe, or a recipe, and tick **Count doubloons**.
+2. Type what one doubloon costs you. That counts for everything on that ocean, until you change it.
+
+Now each product says how many doubloons an order takes. A paint's doubloons are for an order of 12.
+
+- **Sold on the dock:** the doubloons are part of the cost, because you deliver your own orders. The profit counts them too, also in the ledger.
+- **Made to order:** you see the price as it was, and under it the price **with doubloons**. The one who ordered it pays them, so they don't lower your profit.
+- **In a recipe:** the doubloons of every order in it count, also those for its parts.
+
+The numbers come from YPPedia, the game's wiki. A **?** means it has no number, and a **+** means that color takes more, but the wiki doesn't say how much. To put a number right, open the recipe and type it under **Doubloons for one order**. Nothing costs doubloons on Cerulean, so the switch isn't there.
 
 ## When something is missing
 

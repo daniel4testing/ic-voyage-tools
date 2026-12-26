@@ -1013,10 +1013,11 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }
 
 /* ---- 2.0: the Shoppes tab ---- */
-/* The pirate's name wouldn't fit: its picture goes, and then the mode button keeps only its own (biztab.ts) */
-.bar.snug .you-btn::before { display: none; }
-.bar.tight .mode-word { display: none; }
-.bar.tight .mode-btn::before { margin-right: 0; }
+/* The pirate's name wouldn't fit: Barnacle's own name and Barney make room (biztab.ts) */
+.bar.tight .brand, .bar.tight .barney-wrap { display: none; }
+.bar.tighter { gap: 0.3rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.bar.tighter .mode-btn { padding: 0.25rem 0.4rem; font-size: 0.84rem; }
+.bar.tighter .mode-btn::after { margin-left: 0.3rem; }
 .shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }
 .shoppes-due:empty { display: none; }
 .shoppes-due li { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }

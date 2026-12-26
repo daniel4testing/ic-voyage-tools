@@ -262,6 +262,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/biz-mine.ts` | **Add my shoppes** (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page |
 | `src/biz-ledger.ts`, `src/biz-ledger-page.ts` | The ledger (2.0): reads the Building Records you paste, adds up what came in and went out, and works out the profit |
 | `src/biz-tax.ts` | The game's sales tax (2.0): reads the values from the ocean's public Tax Rates page and works out the tax on an order |
+| `src/biz-doubloons.ts`, `src/biz-doubloon-data.ts` | How many doubloons an order takes to deliver (2.0): a list from YPPedia that comes with the app, your own price for a doubloon and your own numbers, kept on this PC. Nothing is downloaded |
 | `src/biz-limited.ts` | Limited edition ships and paints (2.0): asks the server which can be ordered now, and goes by the month without it |
 | `src/biz-levels.ts` | Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page |
 | `src/biz-art.ts`, `src/biz-art.css`, `src/biz-sayings.ts`, `src/shoppe-pics/`, `scripts/shoppe-scenes.py` | How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet |

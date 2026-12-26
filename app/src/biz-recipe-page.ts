@@ -1,14 +1,16 @@
 // Barnacle for Business: the production tree of one thing, how each part is got, and sending the work to your shoppes.
 import { orderable } from "./biz-limited";
-import { RECIPES, recipeOf, WAYS, eachCost, makersOf, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
+import { RECIPES, recipeOf, WAYS, eachCost, makersOf, steps, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
 import type { Need, Reminder } from "./biz-types";
 import { card, cardWith, field, head, hint, kpi, line, link, main, number, numberOf, poe, price, priceOf, row, small, text, two, pick } from "./biz-look";
 import { headRow, num, quiet, table, td } from "./history-look";
-import { context, needRecords, render, say, sellPrice, setUsual, shoppeById, store, taxNote, usual } from "./biz-state";
+import { context, needRecords, render, say, sellPrice, setUsual, shoppeById, state, store, taxNote, usual } from "./biz-state";
 import { reload } from "./biz-state";
 import { colored, goodsIn, optionsOf, picksIn } from "./biz-colors";
 import { orderPrice } from "./biz-products";
 import { taxesOf } from "./biz-tax";
+import { doubloonCard, howMany } from "./biz-doubloon-card";
+import { delivery } from "./biz-state";
 import { load, save, el } from "./util";
 import { suggest } from "./suggest";
 import { goods, room, talk } from "./biz-art";
@@ -52,9 +54,9 @@ function orderCard(): HTMLElement[] {
   const makers = makersOf(plans.item, context().shoppes);
   const lines = makers.map((s) => ({ s, p: orderPrice(s, plans.item, taxesOf(s.ocean))! }));
   if (!lines.length) return [];
-  const makes = recipeOf(plans.item)!.makes;
+  const makes = recipeOf(plans.item)!.makes, d = delivery(state.ocean)(plans.item);
   return [card(makes > 1 ? `What an order of ${makes} costs others` : "What an order costs others", ...lines.map(({ s, p }) => (p.missing.length ? line(two(s.name, "No price yet"), quiet(`Needs: ${p.missing.map((m) => (/ labor$/.test(m) ? m : `Use/cost of ${m}`)).slice(0, 4).join(", ")}${p.missing.length > 4 ? ` and ${p.missing.length - 4} more` : ""}`))
-    : line(two(s.name, [`${poe(p.materials)} materials`, `${poe(p.labor)} labor`, ...(p.tax ? [`${poe(p.tax)} tax`] : []), ...(p.adjust ? [`${poe(Math.abs(p.adjust))} ${p.adjust > 0 ? "added" : "taken off"} by the shoppe`] : [])].join(", ")), el("b", { textContent: `${optionsLeft() ? "from " : ""}${poe(p.total)}` })))),
+    : line(two(s.name, [`${poe(p.materials)} materials`, `${poe(p.labor)} labor`, ...(p.tax ? [`${poe(p.tax)} tax`] : []), ...(p.adjust ? [`${poe(Math.abs(p.adjust))} ${p.adjust > 0 ? "added" : "taken off"} by the shoppe`] : []), ...(d && d.qty !== 0 ? [d.qty === null ? "doubloons not known" : `${howMany(d)} to deliver`] : [])].join(", ")), el("span", {}, el("b", { textContent: `${optionsLeft() ? "from " : ""}${poe(p.total)}` }), ...(d?.poe ? [el("small", { className: "isl kb", textContent: `${poe(p.total + d.poe)} with doubloons` })] : []))))),
     hint("The game adds up the Use/cost of the materials, the labor it charges, the sales tax and the shoppe's own price adjustment. Paste Prices and Products, and open Wages and Charged rates while Barnacle watches, to keep this right."))];
 }
 const optionsLeft = () => recipeOf(plans.item)!.materials.some(([m]) => optionsOf(m));
@@ -90,17 +92,18 @@ export function recipePage(): Node[] {
       el("div", {}, ...(some.length ? some.slice(0, 24) : ["Fine rum", "Black cloth", "Large cannon balls", "Rum Spice"].map((i) => recipeOf(i)!)).map((r) => { const b = small(r.item, () => { showRecipe(r.item, r.toOrder ? 1 : r.makes * 10); render(); }); b.className = "chip pick-item"; b.prepend(goods(r.item)); return b; })))];
   }
   const c = context(), t = tree(plans.item, plans.qty, chosen(), c), each = eachCost(t), sell = sellPrice(plans.item);
+  const dubs = steps(t).some((x) => x.part.delivery);
   const made = t.parts.reduce((s, p) => s + p.made, 0);
   const needs = recipe.materials.map(([m, n]) => `${num(n)} ${m}`).join(", ");
   const out: Node[] = [el("section", { className: "hero small" }, room(recipe.trade, "card"), el("div", { className: "hero-side" }, head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${needs}`, chooser())))];
-  out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : `${optionsLeft() ? "from " : ""}${poe(t.cost)}`, t.missing ? "PoE so far. Some prices or wages aren't set" : c.taxes ? "PoE in all, with tax" : "PoE in all, before tax", "", "coin"), kpi(t.missing ? `${price(each)}+` : `${optionsLeft() ? "from " : ""}${price(each)}`, made > plans.qty ? `each. The orders make ${num(made)}` : "each", "", "scroll"),
+  out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : `${optionsLeft() ? "from " : ""}${poe(t.cost)}`, t.missing ? "PoE so far. Some prices or wages aren't set" : `PoE in all, ${c.taxes ? "with" : "before"} tax${dubs ? `${c.taxes ? " and" : ", with"} doubloons` : ""}`, "", "coin"), kpi(t.missing ? `${price(each)}+` : `${optionsLeft() ? "from " : ""}${price(each)}`, made > plans.qty ? `each. The orders make ${num(made)}` : "each", "", "scroll"),
     ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each${c.taxes ? "" : " before tax"}, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
   out.push(...colorCard());
   if (recipe.design) out.push(hint(`Whoever orders ${picked().base} needs a design for it. The design isn't counted here.`));
   const now = orderable(plans.item);
   if (now !== null) out.push(hint(now ? `${plans.item} is a limited edition: it can be ordered now, and not for long.` : `${plans.item} is a limited edition, and it can't be ordered right now.${recipe.toOrder ? "" : " What's left of it can still be sold."}`, now ? "" : "warn"));
   out.push(cardWith("Production tree", Object.keys(chosen()).length ? small("Clear my changes", resetChoices, "recipe-reset") : el("span"), el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
-  out.push(taxNote());
+  out.push(taxNote(), ...doubloonCard(plans.item));
   const at = editing ? search(t, editing) : null;
   out.push(el("div", { className: "two" }, at ? ways(at) : howTo(t), send(t)));
   out.push(...orderCard());
@@ -114,7 +117,7 @@ function node(n: TreeNode, root = false): HTMLElement {
   const parts = n.parts.filter((p) => p.qty > 0 || n.parts.length === 1);
   const info = parts.map((p) => {
     const many = parts.length > 1 ? `${num(p.qty)}: ` : "";
-    if (p.source.way === "make" && p.orders) return `${many}${num(p.orders)} ${p.orders === 1 ? "order" : "orders"}${p.shoppe ? ` at ${p.shoppe.name}` : ""}, labor ${poe(p.labor)}${p.tax ? `, tax ${poe(p.tax)}` : ""}`;
+    if (p.source.way === "make" && p.orders) return `${many}${num(p.orders)} ${p.orders === 1 ? "order" : "orders"}${p.shoppe ? ` at ${p.shoppe.name}` : ""}, labor ${poe(p.labor)}${p.tax ? `, tax ${poe(p.tax)}` : ""}${p.doubloons ? `, ${howMany({ qty: p.doubloons, more: false })}${p.delivery ? ` (${poe(p.delivery)})` : ""}` : ""}`;
     const known = p.qty ? p.cost / p.qty : 0;
     if (optionsOf(n.item)) return `${many}${p.missing ? "pick the color" : `from ${price(known)} each`}`;
     return `${many}${p.missing ? "price not set" : p.source.way === "plunder" && !known ? "paid 0" : `${price(known)} each`}`;
