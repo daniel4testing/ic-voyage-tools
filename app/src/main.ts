@@ -316,7 +316,7 @@ function renderStatus() {
   if (!signedIn) $("signout-msg").hidden = true;
   $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
   $("who").textContent = client?.pirate ?? "";
-  $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
+  $("you-btn").setAttribute("aria-label", client ? `${client.pirate}: your page and full history` : "Your page and full history"); // pirate names only, and none when no game is open
 
   const clientEl = $("client");
   clientEl.textContent = client

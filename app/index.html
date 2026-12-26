@@ -19,7 +19,13 @@
         <button id="mode-shoppes" role="menuitemradio" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span id="shoppes-badge" class="badge" hidden></span></button>
       </span>
     </span>
-    <span id="who" class="who"></span>
+    <span class="you-pick">
+      <button id="you-btn" class="mode-btn you-btn" data-icon="pirate" aria-haspopup="menu" aria-expanded="false" aria-controls="you-menu" title="Your page and your full history"><span id="who" class="who"></span><span class="you-word">You</span></button>
+      <span id="you-menu" class="mode-menu you-menu" role="menu" aria-label="Yours" hidden>
+        <button id="you-page" role="menuitem" data-icon="star" data-my-page><span><b>My page</b><small>What you show on the web</small></span></button>
+        <button id="you-history" role="menuitem" data-icon="book" data-full-history=""><span><b>Full history</b><small>Every run, PoE and route</small></span></button>
+      </span>
+    </span>
     <button id="status-dot" class="status-dot warn" aria-label="Status" title="Status"></button>
     <button id="top-help" class="top-help" aria-label="Help" title="Help: opens the help pages in your browser">?</button>
   </header>

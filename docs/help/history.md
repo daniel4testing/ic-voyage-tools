@@ -1,6 +1,6 @@
 # The full history
 
-**Open full history** (in **Pillage › History**) opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
+Click your pirate's name at the top of Barnacle, then **Full history**. **Open full history** in **Pillage › History** does the same. It opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
 
 ![The full history](img/full-history.png)
 
@@ -45,4 +45,4 @@ At the bottom of the window, **Save to a file** puts this pirate's history in yo
 
 ## Your pirate page
 
-**My page on the web** (in History) makes [a page about your pirate](pirate-page.md), with what you choose to show.
+**My page**, behind your pirate's name at the top, makes [a page about your pirate](pirate-page.md), with what you choose to show.

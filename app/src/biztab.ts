@@ -49,11 +49,11 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   const high = highlightsTab({ open });
   $("shoppes-open").addEventListener("click", () => open(null));
   $("shoppes-watch").addEventListener("click", () => open(null, true));
-  // The pirate's name always fits: the mode button drops its word for that when it has to
+  // The pirate's name always fits: its picture goes first, and then the mode button's word
   const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
   const fit = () => {
-    bar.classList.remove("tight");
-    if (name.scrollWidth > name.clientWidth) bar.classList.add("tight");
+    bar.classList.remove("snug", "tight");
+    for (const less of ["snug", "tight"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
   };
   new ResizeObserver(fit).observe(bar);
   new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });

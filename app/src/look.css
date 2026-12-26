@@ -63,6 +63,12 @@ header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .mode-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--alarm); border: 2px solid var(--deck-2); }
 .mode-menu { position: absolute; z-index: 60; left: 0; top: calc(100% + 6px); width: 236px; display: grid; gap: 2px; padding: 5px; background: var(--deck-2); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 0 0 1px var(--edge), 0 10px 26px rgba(0, 0, 0, .6); }
 .mode-menu[hidden] { display: none; }
+/* Your own pages, behind your pirate's name: the same button, a little quieter */
+.you-pick { position: relative; display: flex; flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+.you-btn { min-width: 0; max-width: 100%; color: var(--parchment); border-color: var(--steel); }
+.you-btn .who { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; } .who:not(:empty) + .you-word, .you-btn .who:empty { display: none; }
+.you-menu { left: auto; right: 0; }
+@media (max-width: 460px) { .you-pick { position: static; } .you-menu { right: 0.5rem; top: calc(100% - 2px); } } /* from the edge of the window, not of a short name */
 .mode-menu button { display: flex; align-items: center; gap: 0.3rem; width: 100%; padding: 0.5rem 0.55rem; background: none; border: 0; border-radius: 7px; color: var(--parchment); text-align: left; }
 .mode-menu button::before { width: 28px; height: 28px; }
 .mode-menu button > span:first-child { flex: 1; min-width: 0; }
@@ -1007,7 +1013,8 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }
 
 /* ---- 2.0: the Shoppes tab ---- */
-/* The pirate's name wouldn't fit: the mode button keeps only its picture (biztab.ts) */
+/* The pirate's name wouldn't fit: its picture goes, and then the mode button keeps only its own (biztab.ts) */
+.bar.snug .you-btn::before { display: none; }
 .bar.tight .mode-word { display: none; }
 .bar.tight .mode-btn::before { margin-right: 0; }
 .shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }

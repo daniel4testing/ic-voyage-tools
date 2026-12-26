@@ -5,7 +5,7 @@ From 2.0 you can have a page on the web about your pirate, at an address like **
 ## Making it
 
 1. Play the pirate the page is for, with Barnacle open.
-2. In **Pillage › History**, click **My page on the web**.
+2. Click your pirate's name at the top of Barnacle, then **My page**. It's there in every mode.
 3. Sign in with Discord, if you haven't. Your Discord name never shows on the page.
 4. Barnacle gives you a phrase about Barney. **Say it in normal chat** in the game, word for word, within five minutes. That's how it knows the pirate is yours.
 5. Choose what shows, then switch on **Page is online**.

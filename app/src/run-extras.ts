@@ -185,7 +185,7 @@ export function setupExtras(host: ExtrasHost) {
   new BroadcastChannel(HISTORY_CHANNEL).onmessage = () => refresh();
 
   for (const b of document.querySelectorAll<HTMLElement>("[data-full-history]")) b.addEventListener("click", () => {
-    localStorage.setItem(HISTORY_KIND, b.dataset.fullHistory!);
+    if (b.dataset.fullHistory) localStorage.setItem(HISTORY_KIND, b.dataset.fullHistory); // without one: all of them
     localStorage.setItem(HISTORY_WHO, host.who());
     historyChanged(); // already open, perhaps for another pirate
     void host.openWindow().catch((e) => host.error("history window", String(e)));

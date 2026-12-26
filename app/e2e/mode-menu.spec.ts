@@ -46,3 +46,42 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
     await page.keyboard.press("Escape");
   }
 });
+
+test("your page and your full history open from the pirate's name, in every mode", async ({ page }) => {
+  await fakeNative(page, { windows: [PENGYBR], settings: { ivt_checklist_hidden: "1" } });
+  await page.goto("/");
+  const btn = page.locator("#you-btn"), menu = page.locator("#you-menu"), opened = (cmd: string) => page.evaluate((c) => (window as any).__calls.filter(([x]: [string]) => x === c).length, cmd);
+  await expect(btn).toHaveText("PengybrYou"); // "You" is only shown without a name
+  await expect(btn.locator(".you-word")).toBeHidden();
+  let n = 0;
+  for (const mode of ["pillage", "smh", "shoppes"] as const) {
+    await toMode(page, mode);
+    n++;
+    await btn.click(); await menu.getByRole("menuitem", { name: "My page" }).click();
+    await expect.poll(() => opened("open_page_window")).toBe(n);
+    await btn.click(); await menu.getByRole("menuitem", { name: "Full history" }).click();
+    await expect.poll(() => opened("open_history_window")).toBe(n);
+    await expect(menu).toBeHidden();
+  }
+  for (const width of [280, 360, 900]) {
+    await page.setViewportSize({ width, height: 520 });
+    await btn.click();
+    const list = (await menu.boundingBox())!;
+    expect(list.x).toBeGreaterThanOrEqual(0);
+    expect(list.x + list.width).toBeLessThanOrEqual(width);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/you-${width}.png` });
+    await page.locator("#mode-btn").click(); // one list at a time
+    await expect(menu).toBeHidden();
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("without a game open the button says You", async ({ page }) => {
+  await fakeNative(page, { windows: [], settings: { ivt_checklist_hidden: "1" } });
+  await page.goto("/");
+  const btn = page.locator("#you-btn"), menu = page.locator("#you-menu");
+  await expect(btn.locator(".you-word")).toBeVisible();
+  await btn.click();
+  await expect(menu).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/you-none.png` });
+});
