@@ -189,14 +189,14 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   expect(await typed()).toEqual([]);
   await page.click("#kr-chat summary");
   await page.click("#kr-msgs li:nth-child(3) button");
-  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Guards are back. The head comes up when this turn ends!");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Head up next!");
 
   await page.click("#kr-post");
   await page.click("#kr-down"); // again
   await page.clock.runFor(1_500);
   expect(await typed()).toEqual(["Kraken down! Tentacles back in 3 turns."]);
   await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
-  expect((await typed()).slice(1)).toEqual(["Tentacles are back. Out of zone by the end of this turn!", "Guards are back. The head comes up when this turn ends!"]);
+  expect((await typed()).slice(1)).toEqual(["Tentacles are back. Out of zone by the end of this turn!", "Head up next!"]);
   await log(page, GAME, "Player sinking.");
   await page.clock.runFor(3_000);
   expect((await typed()).at(-1)).toBe("Bomber sunk! No bombing for now.");
@@ -291,7 +291,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await expect(page.locator("#kr-title")).toHaveText("Entry 1");
   await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
   await fiveTurns();
-  const said = ["Kraken down! Tentacles back in 3 turns.", "Tentacles are back. Out of zone by the end of this turn!", "Guards are back. The head comes up when this turn ends!"];
+  const said = ["Kraken down! Tentacles back in 3 turns.", "Tentacles are back. Out of zone by the end of this turn!", "Head up next!"];
   expect(await typed()).toEqual(said);
   // Pressed as well, a moment before the log says so: still one count and one warning
   await page.clock.runFor(18_000);

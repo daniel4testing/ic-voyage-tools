@@ -40,6 +40,8 @@ const NEAR_END_MS = 4_000;
 const SETTLE_MS = 5_000;
 /** This many sinking in the same instant is the head being hit again, not a keg among the tentacles. */
 const SWEEP = 4;
+/** As many as this is always the head: 8 to 12 went down each time in the runs of Dec 22 and 25 2026, and never 4 to 7. */
+const SURE_SWEEP = 8;
 export const HEAD_TURNS = 5;
 
 // ---------- Reading the logs ----------
@@ -159,16 +161,18 @@ export class GameLogReader {
       this.bomber = r[3] === "powderboat";
       return { kind: "boat", t, pirate, code: r[3] };
     }
+    // Read between two boat trips as well: someone else's keg can land while your boat is docked
+    if (text.startsWith("Starting sink animation.")) {
+      this.sinks = { t, n: this.sinks.t === t ? this.sinks.n + 1 : 1 };
+      const recent = t - this.headDownAt <= (HEAD_TURNS + 1) * TURN_MS;
+      if (this.headDownAt === -Infinity || this.sinks.n !== (recent ? SWEEP : SURE_SWEEP)) return null;
+      this.headDownAt = t;
+      return { kind: "headdown", t, pirate, mine: this.bomber };
+    }
     if (!this.inLair) return null;
     if (text === "Executing skirmish hands...") return { kind: "turn", t, pirate };
     if (text === "Kraken head sinking.") { this.headDownAt = t; return { kind: "headdown", t, pirate, mine: this.bomber }; }
     if (text === "Kraken head surfacing.") { this.headDownAt = -Infinity; return { kind: "headup", t, pirate }; }
-    if (text.startsWith("Starting sink animation.")) {
-      this.sinks = { t, n: this.sinks.t === t ? this.sinks.n + 1 : 1 };
-      if (this.sinks.n !== SWEEP || t - this.headDownAt > (HEAD_TURNS + 1) * TURN_MS) return null;
-      this.headDownAt = t;
-      return { kind: "headdown", t, pirate, mine: this.bomber };
-    }
     if (text === "Player sinking.") return { kind: "sunk", t, pirate };
     if (/^Skirmish should finish\b/.test(text)) { this.inLair = false; return { kind: "home", t, pirate }; }
     return null;
@@ -544,7 +548,7 @@ export function parseBreakIn(text: string): number | null {
 export const BOMB_TEXT = {
   down: "Kraken down! Tentacles back in 3 turns.",
   4: "Tentacles are back. Out of zone by the end of this turn!",
-  5: "Guards are back. The head comes up when this turn ends!",
+  5: "Head up next!",
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
 

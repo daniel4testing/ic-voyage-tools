@@ -284,8 +284,20 @@ describe("a real bombing run", () => {
     expect(BOMB_TEXT.down).toContain("back in 3 turns");
     expect(BOMB_TEXT[4]).toContain("Tentacles are back");
     expect(BOMB_TEXT[4]).toContain("Out of zone"); // turn 5's moves are played with the head already up
-    expect(BOMB_TEXT[5]).toContain("Guards are back");
-    expect(BOMB_TEXT[5]).not.toContain("Out of zone");
+    expect(BOMB_TEXT[5]).toBe("Head up next!");
+  });
+  it("someone else's kegs count too, also one that lands while your own boat is docked (Dec 25 2026)", () => {
+    const G = (t: string, text: string) => `2026/12/25 ${t} INFO rp.doLog: ${text}`;
+    const sweep = (t: string, n: number) => Array.from({ length: n }, (_, i) => G(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));
+    const run = newRun(), r = new GameLogReader("Pengybr");
+    const lines = [G("17:43:21:400", "Got vessel object [vobj=Pengybr (5883380, Midnight Aurora, speedboat)]"), G("17:43:21:503", "Enabling environment mod for skirmish [mod=kraken]"),
+      G("17:47:18:870", "Kraken head sinking."), ...sweep("17:48:59:523", 12),
+      G("17:50:34:900", "Skirmish should finish. [executing=true, sinkings=0]"), ...sweep("17:50:35:589", 9), // docked
+      G("17:50:37:049", "Enabling environment mod for skirmish [mod=kraken]"), ...sweep("17:52:19:391", 11), ...sweep("17:55:38:980", 12), ...sweep("17:57:59:000", 5)];
+    const downs = lines.map((l) => r.read(l)).filter((e): e is KrakenEvent => !!e).map((e) => (applyKraken(run, e), e)).filter((e) => e.kind === "headdown");
+    expect(downs).toHaveLength(5); // one was missed between the last two: still counted. Five boats at once, long after, aren't the head
+    expect(downs.every((e) => e.kind === "headdown" && !e.mine)).toBe(true);
+    expect(run.entries.at(-1)!.events.filter((e) => e.kind === "headdown")).toHaveLength(5);
   });
   it("a second keg while the head is down starts the five turns over", () => {
     const sinking = (t: string, n: number) => Array.from({ length: n }, (_, i) => L(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));
