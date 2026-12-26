@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lastTimeAt, pictureStamp, presenceFor, presenceLevel, type PresenceNow } from "../src/presence";
 
 const at = new Date(2026, 11, 21, 20, 47, 27).getTime();
-const quiet: PresenceNow = { ocean: "Emerald", pillage: null, hunt: null, blockade: null };
+const quiet: PresenceNow = { ocean: "Emerald", pillage: null, hunt: null, kraken: null, shoppes: null, blockade: null };
 const stamp = "2026-12-21-2045", usual = { slot: "usual", stamp } as const;
 const pillage = { startedAt: "20:05:10", won: 3, lost: 1 };
 
@@ -14,7 +14,7 @@ describe("Barnacle on Discord", () => {
   });
 
   it("only the name: nothing about what you're doing, not even through the picture", () => {
-    const busy = { ...quiet, pillage, hunt: { startedAt: at, segment: 2 }, blockade: { start: at, count: 1 } };
+    const busy = { ...quiet, pillage, hunt: { startedAt: at, segment: 2 }, blockade: { start: at, count: 1 }, kraken: { startedAt: at, sunk: 3 }, shoppes: { since: at, count: 6 } };
     expect(presenceFor("name", busy, at)).toEqual({ details: null, state: null, start: null, ...usual });
   });
 
@@ -35,6 +35,23 @@ describe("Barnacle on Discord", () => {
 
   it("a pillage you're on comes before a blockade", () => {
     expect(presenceFor("doing", { ...quiet, pillage, blockade: { start: at, count: 1 } }, at)).toMatchObject({ details: "Pillaging", ...usual });
+  });
+
+  it("a Kraken Hunt: how often it was sunk only with everything, and it comes before the rest", () => {
+    const kraken = { startedAt: at - 60_000, sunk: 17 }, slot = "kraken" as const;
+    expect(presenceFor("doing", { ...quiet, kraken }, at)).toEqual({ details: "Kraken Hunt", state: null, start: null, slot, stamp });
+    expect(presenceFor("all", { ...quiet, kraken, hunt: { startedAt: at, segment: 2 }, shoppes: { since: at, count: 6 } }, at))
+      .toEqual({ details: "Kraken Hunt: 17 sunk", state: "Emerald", start: Math.floor((at - 60_000) / 1000), slot, stamp });
+    expect(presenceFor("all", { ...quiet, kraken: { ...kraken, sunk: 0 } }, at).details).toBe("Kraken Hunt");
+  });
+
+  it("shoppes: how many only with everything; after a pillage, before a blockade", () => {
+    const shoppes = { since: at - 60_000, count: 6 }, blockade = { start: at, count: 1 }, slot = "shoppe" as const;
+    expect(presenceFor("doing", { ...quiet, shoppes, blockade }, at)).toEqual({ details: "Minding shoppes", state: null, start: null, slot, stamp });
+    expect(presenceFor("all", { ...quiet, shoppes }, at)).toEqual({ details: "Minding 6 shoppes", state: "Emerald", start: Math.floor((at - 60_000) / 1000), slot, stamp });
+    expect(presenceFor("all", { ...quiet, shoppes: { ...shoppes, count: 1 } }, at).details).toBe("Minding 1 shoppe");
+    expect(presenceFor("all", { ...quiet, shoppes, pillage }, at)).toMatchObject({ details: "Pillaging on Emerald", ...usual });
+    expect(presenceFor("all", { ...quiet, shoppes: { ...shoppes, count: 0 } }, at)).toEqual({ details: null, state: null, start: null, ...usual });
   });
 
   it("the picture's address follows this PC's clock, every 5 minutes", () => {

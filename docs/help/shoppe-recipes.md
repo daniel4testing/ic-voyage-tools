@@ -6,11 +6,15 @@ Pick something to make, and how many. **Recipes** draws everything that goes int
 
 ## The production tree
 
-Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places: say how many came from each. **Use this every time** remembers it for every recipe.
+Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places: say how many came from each. **Use this every time** remembers it for everything the same shoppe makes. Your other shoppes keep their own.
 
 What you plundered counts as free. If one of your shoppes sells it, Barnacle shows for how much, so you know what you're using up.
 
 **Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
+
+## Colors
+
+A sword, a shirt or a sofa takes other materials for every color. Pick the thing first: the tree shows its basic recipe, at the least it can cost. Then choose under **Pick the colors**, and the tree shows exactly what goes in and what it costs. **What an order costs others** has the price at each of your shoppes that makes it.
 
 ## Sending it to your shoppes
 
@@ -20,6 +24,6 @@ What you plundered counts as free. If one of your shoppes sells it, Barnacle sho
 
 ## Which recipes it knows
 
-It knows rum, dyes, paints, enamels, cloth, cannon balls and more. Swords, clothes, furniture and ships aren't in it yet, and neither are the paints of the other seven months: nobody has put their recipes on the game's wiki. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
+It knows everything a shoppe can make to sell or to order: rum, dyes, paints, enamels, cloth, cannon balls, ships, swords, bludgeons, mugs, potions, clothes and furniture. Limited edition ships and paints are in it too, also the ones that can't be ordered right now: Barnacle says so when you open them. The recipes come from [YPPedia](https://yppedia.puzzlepirates.com), under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
 
 Back to [shoppes and stalls](shoppes.md).

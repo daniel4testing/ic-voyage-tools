@@ -5,7 +5,7 @@ From 2.0 you can have a page on the web about your pirate, at an address like **
 ## Making it
 
 1. Play the pirate the page is for, with Barnacle open.
-2. In **Pillage › History**, click **My page on the web**.
+2. Click your pirate's name at the top of Barnacle, then **My page**. It's there in every mode.
 3. Sign in with Discord, if you haven't. Your Discord name never shows on the page.
 4. Barnacle gives you a phrase about Barney. **Say it in normal chat** in the game, word for word, within five minutes. That's how it knows the pirate is yours.
 5. Choose what shows, then switch on **Page is online**.
@@ -32,7 +32,7 @@ To keep one run off the page, open it in the full history and click **Hide from 
 
 ## Your shoppes on it
 
-Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its Overview.
+Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its **Settings**.
 
 The things you can pick are the ones it sells on the dock, from the prices you last pasted. If one runs out or is taken off sale, the page leaves it off after you paste the prices or the inventory again. With prices, the page says from which day they are.
 

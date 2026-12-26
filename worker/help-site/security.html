@@ -132,13 +132,18 @@
 <td>The people who were invited. The Worker and the maintainer see only which Discord accounts share something, when, and how big it is. Deleted when the one who shares it stops, or after a year without use.</td>
 </tr>
 <tr>
-<td>Phone notifications (2.0, off unless switched on): shoppe names and rent days; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
+<td>Phone notifications (2.0, off unless switched on): names and rent days of shoppes whose coffers look too low for the rent; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
 <td>The Worker&#39;s database (<code>phone_people</code>, <code>phones</code>, <code>phone_codes</code>, <code>0014_phones.sql</code>), under your Discord ID</td>
 <td>Only you, on your phones. The maintainer&#39;s admin page shows how many people use it, not their data. Never coffers, prices, orders, stock or notes. Deleted when you switch it off, or after 180 days without the app being in touch.</td>
 </tr>
 <tr>
 <td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
 <td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>What you copy in the game (2.0), while <strong>Watch the game</strong> is on</td>
+<td>Nowhere: a table or records go into that shoppe on your PC, anything else is dropped</td>
 <td>Only you</td>
 </tr>
 <tr>
@@ -166,7 +171,7 @@
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
 <li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
-<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all. From 2.0 it also switches limited edition ships and paints on and off.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
 <h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
@@ -255,6 +260,16 @@
 <td>Only the game&#39;s own window, never the screen or what lies over it, and only while the game is in front and the keyboard or mouse was used in the last 2 minutes. Only the Barnacle for Business window gets it, and only while you have Watch the game switched on. It goes straight to that window&#39;s memory: nothing is written to disk.</td>
 </tr>
 <tr>
+<td><code>game_copy</code></td>
+<td>Reads the text the game last copied, for <strong>Watch the game</strong> (2.0)</td>
+<td>Windows names the window that made a copy. It&#39;s opened only when that window belongs to the game&#39;s own program, while the game or Barnacle itself is in front, and only when it was copied after you started watching. Copies made in any other program are never opened. Only the Barnacle for Business window gets it, which uses it only when it&#39;s a prices, products or inventory table or Building Records. Nothing else is kept.</td>
+</tr>
+<tr>
+<td><code>game_tip</code></td>
+<td>Shows Barney&#39;s pop-up over the game, or takes it away, while <strong>Watch the game</strong> is on (2.0)</td>
+<td>A small see-through window of the app&#39;s own that says what to copy next. It lies over the game&#39;s window and is never part of it: Windows passes every click through it to the game, it can&#39;t take the keyboard, and the game&#39;s window isn&#39;t moved or changed. It&#39;s hidden whenever the game isn&#39;t in front, and goes away by itself after 15 seconds without news. Only the Barnacle for Business window can ask for it, and gives only a place and a size. The pop-up&#39;s page has none of the permissions listed below the table.</td>
+</tr>
+<tr>
 <td><code>set_damage_state</code>, <code>get_damage_state</code>, <code>enemy_action</code></td>
 <td>Pass the damage counter between the main window and the enemy window</td>
 <td>Held in the app&#39;s memory only (not saved, not sent anywhere). The enemy window holds no data of its own; its clicks are applied by the main window.</td>
@@ -275,6 +290,11 @@
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/taxrates.wm</code>, for the four oceans, at most once an hour while you look at costs or recipes, or when you click <strong>Check again</strong> (not twice in a minute). Nothing about you is sent.</td>
 </tr>
 <tr>
+<td><code>fetch_limited</code></td>
+<td>Asks which limited edition ships and paints can be ordered now, with their recipes (from 2.0)</td>
+<td>Only <code>https://lists.barnacle.here/api/limited</code>, once each time Barnacle for Business opens. No sign-in and nothing about you is sent. The answer is checked: only names, amounts and hours are used.</td>
+</tr>
+<tr>
 <td><code>fetch_trophy_page</code></td>
 <td>Downloads one pirate&#39;s public Yoweb trophy page (from 1.8), for the kraken trophies in the Crew tab</td>
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/trophy/</code>, with a valid pirate name and, for the trophies the page folds away under Hidden, the number in its own <strong>Show</strong> link. Only in SMH mode: for a pirate you typed in, or for job applicants and jobbers aboard if you&#39;ve ticked <strong>Kraken</strong>. Each page at most once a day, and never less than 6 seconds after any other pirate page. Nothing about you is sent.</td>
@@ -292,7 +312,7 @@
 <tr>
 <td><code>set_discord_activity</code></td>
 <td>Shows Barnacle on your Discord profile (from 1.7, <code>src/discord.rs</code>), through the pipe the Discord app opens on your PC (<code>\\.\pipe\discord-ipc-0</code> to <code>9</code>)</td>
-<td>The window can only choose two lines of up to 128 characters, a start time, the date and hour, and whether Barney is the usual one or the blockade one; the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship or crew name. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
+<td>The window can only choose two lines of up to 128 characters, a start time, the date and hour, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship, crew or shoppe name, and never money or stock. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
 </tr>
 <tr>
 <td><code>find_chat_log</code></td>
@@ -354,7 +374,7 @@
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
-<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff and panel (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
+<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
 </tr>
 <tr>
 <td>Automating the selection and copying of text, and scroll bars, to read tables</td>
@@ -370,6 +390,7 @@
 </tr>
 </tbody></table>
 </div>
+<p>The list says nothing about a window that lies over the game, like Barney&#39;s pop-up in a shoppe (2.0). It only tells you where to click yourself, it isn&#39;t shown in a puzzle, and it can be switched off.</p>
 <p>Grey Havens doesn&#39;t approve specific programs, so, as with any tool, each player is responsible for how they use it.</p>
 <h2 id="building-and-trusting-the-installer">Building and trusting the installer</h2>
 <ul>
@@ -494,6 +515,10 @@
 <tr>
 <td><code>migrations/0015_shared_shoppes.sql</code></td>
 <td>Shared shoppes: the encrypted parts, who&#39;s in them, and open invites (2.0)</td>
+</tr>
+<tr>
+<td><code>migrations/0016_limited.sql</code></td>
+<td>Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players</td>
 </tr>
 <tr>
 <td><code>src/shared-shoppes.ts</code></td>
@@ -666,6 +691,18 @@
 <td>Watch the game (2.0): when it asks for a picture, how it tells a shoppe page from anything else by its colours, reading it, and the tables you paste</td>
 </tr>
 <tr>
+<td><code>src/biz-copies.ts</code>, <code>src/biz-news.ts</code></td>
+<td>What you copy in the game while it&#39;s watched (2.0): when it&#39;s asked for, which shoppe it goes to, and what&#39;s different from before</td>
+</tr>
+<tr>
+<td><code>tip.html</code>, <code>src/tip-window.ts</code>, <code>src/tip-window.css</code>, <code>src/biz-pointer.ts</code>, <code>src/biz-tips.ts</code>, <code>src/biz-spots.ts</code></td>
+<td>Barney&#39;s pop-up over the game (2.0): its page, when it shows, what it asks for next, and finding the tabs and buttons it points at by their colours</td>
+</tr>
+<tr>
+<td><code>src/biz-digits.ts</code></td>
+<td>Tells the numbers in the orders and the wages apart by their pixels, without the text reader (2.0)</td>
+</tr>
+<tr>
 <td><code>src/biz-tree.ts</code>, <code>src/biz-recipe-data.ts</code>, <code>src/biz-due.ts</code>, <code>src/biz-apply.ts</code>, <code>src/biz-types.ts</code>, <code>src/biz-db.ts</code></td>
 <td>Recipes and costs, what needs you, putting what was read into a shoppe, and saving it</td>
 </tr>
@@ -704,6 +741,14 @@
 <tr>
 <td><code>src/biz-tax.ts</code></td>
 <td>The game&#39;s sales tax (2.0): reads the values from the ocean&#39;s public Tax Rates page and works out the tax on an order</td>
+</tr>
+<tr>
+<td><code>src/biz-doubloons.ts</code>, <code>src/biz-doubloon-data.ts</code></td>
+<td>How many doubloons an order takes to deliver (2.0): a list from YPPedia that comes with the app, your own price for a doubloon and your own numbers, kept on this PC. Nothing is downloaded</td>
+</tr>
+<tr>
+<td><code>src/biz-limited.ts</code></td>
+<td>Limited edition ships and paints (2.0): asks the server which can be ordered now, and goes by the month without it</td>
 </tr>
 <tr>
 <td><code>src/biz-levels.ts</code></td>

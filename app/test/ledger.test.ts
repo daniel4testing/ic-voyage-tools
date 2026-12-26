@@ -192,6 +192,12 @@ describe("the shoppe", () => {
     expect(coffersNow(l, 10_000, at(17))).toBeNull();
     expect(coffersNow(l, 10_000, at(23))).toBeNull();
   });
+  it("pasting records brings the coffers up to date too, so the rent isn't called short when sales covered it", () => {
+    const read = { coffers: 10_000, coffersAt: at(20, 12, 54) + 30_000 }, c = applyRecords(parseRecords(copied(WEEK))!, empty, { ...s, ...read });
+    expect(c.shoppe).toMatchObject({ coffers: 10_000 + 4000 - 900 - 5000, coffersAt: c.ledger.spans[0][1] });
+    expect(applyRecords(parseRecords(copied(WEEK))!, c.ledger, c.shoppe).shoppe.coffers).toBe(c.shoppe.coffers); // the same lines again don't count twice
+    expect(applyRecords(parseRecords(copied(WEEK))!, empty, { ...s, coffers: 7, coffersAt: at(23) }).shoppe.coffers).toBe(7);
+  });
   it("weeks start on Monday", () => {
     const w = weeksOf(at(24), 4); // a Thursday
     expect(w).toHaveLength(5);

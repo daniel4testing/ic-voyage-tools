@@ -207,6 +207,26 @@ async fn fetch_tax_page(ocean: String) -> Result<String, String> {
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
 }
 
+/// 2.0: which limited edition ships and paints can be ordered now, with their recipes, from our own server
+/// (`/api/limited`), when Barnacle for Business opens. Without the sign-in, and nothing about you is sent.
+#[tauri::command]
+async fn fetch_limited() -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(format!("{SERVER}/api/limited")).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("The server answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    if body.len() > 400_000 {
+        return Err("That's too long for the list.".into());
+    }
+    Ok(body)
+}
+
 /// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
 /// trophies in the Crew tab. `group` is the number in the page's own "Show" link, for the trophies it folds away.
 #[tauri::command]
@@ -907,6 +927,139 @@ fn game_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, St
     Ok(tauri::ipc::Response::new(win::front_picture()?.unwrap_or_default()))
 }
 
+/// What was copied, and Windows' own number for that copy: a higher one next time means something new was copied.
+#[derive(serde::Serialize)]
+struct Copied {
+    mark: u32,
+    text: Option<String>,
+}
+
+/// The table or the records the player just copied in the game, while "Watch the game" is on in the business window.
+/// Windows says which program made a copy. Only the game's own copies are opened, and only while the game or
+/// Barnacle is in front: anything copied anywhere else, like a password, is never looked at. `after` is the last copy that was seen;
+/// without it, nothing is read and the answer only says which one is newest.
+#[tauri::command(async)]
+fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied, String> {
+    if window.label() != "business" {
+        return Ok(Copied { mark: 0, text: None });
+    }
+    let (mark, text) = win::front_copy(after)?;
+    Ok(Copied { mark, text })
+}
+
+/// Where Barney's pop-up goes, in pixels from the top left corner of the game's window.
+#[derive(serde::Deserialize, Clone, Copy)]
+struct TipPlace {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+impl TipPlace {
+    fn is_sane(&self) -> bool {
+        (0..=8000).contains(&self.x) && (0..=8000).contains(&self.y) && (40..=2000).contains(&self.w) && (30..=600).contains(&self.h)
+    }
+}
+
+/// The pop-up that's showing: over which game window, where, and when the business window last asked for it.
+struct TipNow {
+    client: isize,
+    place: TipPlace,
+    asked: std::time::Instant,
+}
+
+/// The pop-up, and whether something is keeping it in its place.
+#[derive(Default)]
+struct TipState {
+    now: Option<TipNow>,
+    kept: bool,
+}
+static TIP: Mutex<TipState> = Mutex::new(TipState { now: None, kept: false });
+/// Without news from the business window for this long, the pop-up goes away by itself.
+const TIP_FOR: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Barney's pop-up over the game (2.0), while the business window watches it: a small window of our own that says what to
+/// copy next. It lies over the game but isn't part of it: it takes no clicks and no keys, both go to the game, and it's
+/// hidden whenever the game isn't the window in front. `place` null takes it away. What it says comes from tip.html.
+/// Async for the same reason as the enemy window.
+#[tauri::command]
+async fn game_tip(window: tauri::WebviewWindow, place: Option<TipPlace>) -> Result<(), String> {
+    if window.label() != "business" {
+        return Ok(());
+    }
+    let app = window.app_handle().clone();
+    let Some(place) = place.filter(TipPlace::is_sane) else {
+        TIP.lock().unwrap_or_else(|e| e.into_inner()).now = None;
+        hide_tip(&app);
+        return Ok(());
+    };
+    if app.get_webview_window("tip").is_none() {
+        build_tip_window(&app)?;
+    }
+    let keep = {
+        let mut tip = TIP.lock().unwrap_or_else(|e| e.into_inner());
+        // The game in front is the one that was looked at. Clicked away meanwhile: the one from before
+        let Some(client) = win::front_game().or(tip.now.as_ref().map(|t| t.client)) else { return Ok(()) };
+        tip.now = Some(TipNow { client, place, asked: std::time::Instant::now() });
+        !std::mem::replace(&mut tip.kept, true)
+    };
+    if keep {
+        std::thread::spawn(move || keep_tip(&app));
+    }
+    Ok(())
+}
+
+/// Keeps the pop-up in its place while the game is moved, and hides it when you go to another program.
+fn keep_tip(app: &AppHandle) {
+    loop {
+        let now = {
+            let mut tip = TIP.lock().unwrap_or_else(|e| e.into_inner());
+            if tip.now.as_ref().is_some_and(|t| t.asked.elapsed() > TIP_FOR) {
+                tip.now = None;
+            }
+            let Some(t) = &tip.now else {
+                tip.kept = false;
+                break;
+            };
+            (t.client, t.place)
+        };
+        let Some(own) = app.get_webview_window("tip").and_then(|w| w.hwnd().ok()) else {
+            TIP.lock().unwrap_or_else(|e| e.into_inner()).kept = false;
+            return;
+        };
+        win::lay_over(own.0 as isize, now.0, (now.1.x, now.1.y, now.1.w, now.1.h));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    hide_tip(app);
+}
+
+fn hide_tip(app: &AppHandle) {
+    if let Some(own) = app.get_webview_window("tip").and_then(|w| w.hwnd().ok()) {
+        win::hide(own.0 as isize);
+    }
+}
+
+/// See-through, without a frame or a place on the taskbar, and never the window being used. Like the other page windows it
+/// isn't in capabilities/default.json.
+fn build_tip_window(app: &AppHandle) -> Result<(), String> {
+    let w = tauri::WebviewWindowBuilder::new(app, "tip", tauri::WebviewUrl::App("tip.html".into()))
+        .title("Barnacle - Barney")
+        .inner_size(300.0, 84.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .focusable(false)
+        .visible(false) // shown by lay_over, without taking the keyboard from the game
+        .additional_browser_args(BROWSER_ARGS)
+        .build()
+        .map_err(|e| e.to_string())?;
+    w.set_ignore_cursor_events(true).map_err(|e| e.to_string())
+}
+
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -917,7 +1070,7 @@ fn is_pirate_name(name: &str) -> bool {
 mod win {
     use std::thread::sleep;
     use std::time::Duration;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+    use windows::Win32::Foundation::{BOOL, HGLOBAL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
@@ -925,6 +1078,8 @@ mod win {
     };
     use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
@@ -935,7 +1090,7 @@ mod win {
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
         GWL_EXSTYLE, GW_HWNDPREV, PW_RENDERFULLCONTENT, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SWP_NOZORDER, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
+        SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
     };
 
     const PREFIX: &str = "Puzzle Pirates - ";
@@ -993,6 +1148,38 @@ mod win {
         unsafe { title_of(GetForegroundWindow()).filter(|t| t.starts_with(PREFIX)) }
     }
 
+    /// The game's window, if it's the one in front.
+    pub fn front_game() -> Option<isize> {
+        client_in_front().then(|| unsafe { GetForegroundWindow() }.0 as isize)
+    }
+
+    pub fn hide(own_raw: isize) {
+        let own = HWND(own_raw as *mut _);
+        unsafe {
+            if IsWindowVisible(own).as_bool() {
+                let _ = ShowWindow(own, SW_HIDE);
+            }
+        }
+    }
+
+    /// Puts a window of ours over a part of the game's window, or hides it when the game isn't in front. The active
+    /// window and the game's own window never change.
+    pub fn lay_over(own_raw: isize, client_raw: isize, (x, y, w, h): (i32, i32, i32, i32)) {
+        let (own, client) = (HWND(own_raw as *mut _), HWND(client_raw as *mut _));
+        unsafe {
+            let mut r = RECT::default();
+            if GetForegroundWindow() != client || IsIconic(client).as_bool() || GetWindowRect(client, &mut r).is_err() {
+                return hide(own_raw);
+            }
+            let (left, top) = (r.left + x, r.top + y);
+            let mut at = RECT::default();
+            let there = GetWindowRect(own, &mut at).is_ok() && (at.left, at.top, at.right - at.left, at.bottom - at.top) == (left, top, w, h);
+            if !there || !is_topmost(own) || !IsWindowVisible(own).as_bool() {
+                let _ = SetWindowPos(own, HWND_TOPMOST, left, top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+        }
+    }
+
     /// The game's window as a picture, if the player is using it: width, height, then red, green, blue and alpha.
     /// PrintWindow draws that one window, so nothing lying over it (or beside it) can end up in the picture.
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
@@ -1039,6 +1226,60 @@ mod win {
             }
             Ok(Some(out))
         }
+    }
+
+    unsafe fn program_of(hwnd: HWND) -> u32 {
+        let mut program = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut program));
+        program
+    }
+
+    const PLAIN_TEXT: u32 = 13; // CF_UNICODETEXT
+    const LONGEST_COPY: usize = 4_000_000; // letters
+
+    /// The newest copy's number, and its text if the game made it after the one numbered `after`.
+    pub fn front_copy(after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        unsafe {
+            let mark = GetClipboardSequenceNumber();
+            let Some(after) = after else { return Ok((mark, None)) };
+            if mark == after {
+                return Ok((mark, None));
+            }
+            // Which program copied it. Not the game, or Windows doesn't say: it stays closed.
+            let owner = GetClipboardOwner().map(|w| program_of(w)).unwrap_or(0);
+            if owner == 0 || !client_windows().iter().any(|(w, _)| program_of(*w) == owner) {
+                return Ok((mark, None));
+            }
+            // Another program is in front: it's looked at when the player is back in that game. Barnacle's own window
+            // counts too, because that's where you look right after copying.
+            let front = GetForegroundWindow();
+            let game = program_of(front) == owner && title_of(front).is_some_and(|t| t.starts_with(PREFIX));
+            if !game && program_of(front) != std::process::id() {
+                return Ok((after, None));
+            }
+            OpenClipboard(HWND::default()).map_err(|e| e.to_string())?;
+            // Something else may have been copied just now
+            let text = if GetClipboardSequenceNumber() == mark { Some(plain_text()) } else { None };
+            let _ = CloseClipboard();
+            Ok(match text {
+                Some(text) => (mark, text),
+                None => (after, None),
+            })
+        }
+    }
+
+    /// The text on the clipboard, which has to be open.
+    unsafe fn plain_text() -> Option<String> {
+        let data = HGLOBAL(GetClipboardData(PLAIN_TEXT).ok()?.0);
+        let start = GlobalLock(data) as *const u16;
+        if start.is_null() {
+            return None;
+        }
+        let all = std::slice::from_raw_parts(start, GlobalSize(data) / 2);
+        let end = all.iter().position(|c| *c == 0).unwrap_or(all.len());
+        let text = (end > 0 && end <= LONGEST_COPY).then(|| String::from_utf16_lossy(&all[..end]));
+        let _ = GlobalUnlock(data);
+        text
     }
 
     pub fn idle_seconds() -> u64 {
@@ -1350,6 +1591,11 @@ mod win {
 mod win {
     pub fn set_topmost(_own: isize, _on: bool) {}
     pub fn reopen(_own: isize) {}
+    pub fn hide(_own: isize) {}
+    pub fn front_game() -> Option<isize> {
+        None
+    }
+    pub fn lay_over(_own: isize, _client: isize, _place: (i32, i32, i32, i32)) {}
     pub fn minimise(_own: isize) -> bool {
         false
     }
@@ -1381,6 +1627,9 @@ mod win {
     }
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
         Ok(None)
+    }
+    pub fn front_copy(_after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        Ok((0, None))
     }
     pub fn idle_seconds() -> u64 {
         0
@@ -1500,6 +1749,10 @@ pub fn run() {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
             }
+            // Nobody is watching the game any more
+            if window.label() == "business" && matches!(event, tauri::WindowEvent::Destroyed) {
+                TIP.lock().unwrap_or_else(|e| e.into_inner()).now = None;
+            }
             // Let the main window know the enemy window was closed (e.g. with its ✕).
             if window.label() == "enemy" && matches!(event, tauri::WindowEvent::Destroyed) {
                 let _ = window.app_handle().emit("enemy-closed", ());
@@ -1523,6 +1776,8 @@ pub fn run() {
             open_business_window,
             open_page_window,
             game_picture,
+            game_copy,
+            game_tip,
             find_chat_log,
             search_chat_logs,
             list_chat_logs,
@@ -1533,6 +1788,7 @@ pub fn run() {
             find_client_logs,
             fetch_pirate_page,
             fetch_tax_page,
+            fetch_limited,
             fetch_trophy_page,
             show_app,
             fetch_blockades,

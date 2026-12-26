@@ -16,7 +16,7 @@ export const TAXES = (() => {
 })();
 
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
-export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] } }
+export interface Drawn { shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
 
 /** Draws the game's window with a shoppe page open and puts it where the app would find it. */
 export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
@@ -26,20 +26,36 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   const box = (x: number, y: number, w: number, h: number, f: string) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
   const say = (t: string, x: number, y: number, f = "#000", font = "16px Arial, Liberation Sans, sans-serif", align: CanvasTextAlign = "left") => { g.fillStyle = f; g.font = font; g.textAlign = align; g.fillText(t, x, y); };
   box(0, 0, W, H, "#2c5f7a"); box(3, 50, 1142, 820, "#c5c7ae");
+  if (d.scene) box(0, 0, 1160, H, "#8a6a42");
+  if (d.records) {
+    box(15, 76, 1118, 1, "#475a5e"); box(15, 76, 1, 700, "#475a5e"); box(15, 775, 1118, 1, "#475a5e"); box(1132, 76, 1, 700, "#475a5e");
+    say("Time", 30, 109, "#000", "bold 16px Arial, Liberation Sans, sans-serif"); say("Message", 726, 109, "#000", "bold 16px Arial, Liberation Sans, sans-serif");
+    d.records.forEach((t, i) => { if (i % 2) box(24, 118 + i * 31, 1100, 29, "#b5b686"); say(t, 30, 139 + i * 31); });
+  }
+  if (d.tabs) {
+    box(3, 50, 1142, 25, "#2c5f7a");
+    let x = 12;
+    for (const t of d.tabs) {
+      say(t, 0, -50); // only to set the letters
+      const w = Math.round(g.measureText(t).width) + 14;
+      box(x, 50, w, 25, "#475a5e"); box(x + 1, 51, w - 2, 24, x === 12 ? "#c5c7ae" : "#b5b79e"); if (x === 12) box(x + 1, 51, w - 2, 1, "#ffffff");
+      say(t, x + 7, 69); x += w + 5;
+    }
+  }
   if (d.rows) {
-    const cols: [keyof Row, string, number, number][] = [["buyer", "Buyer", 10, 198], ["item", "Description", 198, 401], ["qty", "Quantity:", 401, 533], ["last", "Last worked on", 533, 725], ["ready", "Available", 725, 872], ["escrow", "Escrow", 872, 993]];
+    const cols: [keyof Row, string, number, number][] = d.forShoppe ? [["buyer", "Shoppe", 10, 210], ["item", "Description", 210, 446], ["qty", "Quantity:", 446, 611], ["last", "Last worked on", 611, 837], ["ready", "Available", 837, 993]] : [["buyer", "Buyer", 10, 198], ["item", "Description", 198, 401], ["qty", "Quantity:", 401, 533], ["last", "Last worked on", 533, 725], ["ready", "Available", 725, 872], ["escrow", "Escrow", 872, 993]];
     const top = 83, high = 22, view = 34, bottom = top + view * high + 1;
     box(10, 56, 995, 1, "#475a5e");
     for (const [, name, a, b] of cols) { box(a, 57, 1, 26, "#475a5e"); box(a + 1, 57, 1, 26, "#ffffff"); box(a + 2, 58, b - a - 2, 24, "#2c5f7a"); say(name, (a + b) / 2, 76, "#d7c94f", undefined, "center"); }
     box(993, 57, 12, 26, "#2c5f7a"); box(993, 57, 1, 26, "#475a5e"); box(10, 82, 995, 1, "#475a5e");
-    box(10, top, 983, bottom - top, "#e0e1d3");
+    if (d.rows.length) box(10, top, 983, bottom - top, "#e0e1d3"); // an empty table has no rows drawn at all
     const first = d.first ?? 0;
-    for (let i = 0; i < view; i++) {
+    for (let i = 0; i < (d.rows.length ? view : 0); i++) {
       const r = d.rows[first + i], y = top + i * high;
       box(10, y + 21, 983, 1, "#7d9094");
       if (r) for (const [k, , a, b] of cols) say(r[k], k === "qty" || k === "escrow" ? b - 6 : a + 2, y + 16, "#000", undefined, k === "qty" || k === "escrow" ? "right" : "left");
     }
-    for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
+    if (d.rows.length) for (const [, , a] of cols) box(a, top, 1, bottom - top, "#475a5e");
     box(10, bottom, 995, 1, "#475a5e"); box(993, top, 1, bottom - top, "#475a5e"); box(994, top, 11, bottom - top, "#c5c7ae");
     if (d.rows.length > view) {
       const start = top + 10, track = bottom - 1 - 10 - start, handle = Math.round((track * view) / d.rows.length), at = start + Math.round((track * first) / d.rows.length);
@@ -70,6 +86,7 @@ export const drawGame = (page: Page, d: Drawn) => page.evaluate((d) => {
   say(`Owner: ${d.owner}`, 1171, 445); say("Managers:", 1171, 468);
   d.managers.forEach((m, i) => { say(m, 1171, 491 + i * 23); box(1171, 493 + i * 23, g.measureText(m).width, 1, "#000"); });
   d.tax.forEach((t, i) => say(t, 1296, 637 + i * 27, "#000", undefined, "center"));
+  (d.buttons ?? []).forEach((t, i) => { const y = 700 + i * 27; box(1226, y, 137, 23, "#040000"); box(1227, y + 1, 135, 21, "#5081a8"); box(1228, y + 1, 134, 1, "#87b0d0"); box(1228, y + 2, 133, 18, "#5b93bf"); say(t, 1295, y + 17, "#4a5d84", undefined, "center"); say(t, 1294, y + 16, "#d7c94f", undefined, "center"); });
   const px = g.getImageData(0, 0, W, H).data, out = new Uint8Array(8 + px.length), v = new DataView(out.buffer);
   v.setUint32(0, W, true); v.setUint32(4, H, true); out.set(px, 8);
   (window as any).__picture = out.buffer;

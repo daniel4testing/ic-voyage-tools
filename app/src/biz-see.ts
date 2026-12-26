@@ -7,9 +7,9 @@ export interface Box { x0: number; y0: number; x1: number; y1: number }
 const HEAD = 0x2c5f7a, LINE = 0x475a5e, ROW_LINE = 0x7d9094, THUMB = 0xb1c3c7, WHITE = 0xffffff, NAVY = 0x022158, TITLE = 0xb5b686;
 /** Exact in the game; a little room for pictures that were saved as JPEG. */
 const near = (p: Pixels, i: number, c: number) => Math.abs(p.data[i] - (c >> 16)) + Math.abs(p.data[i + 1] - ((c >> 8) & 255)) + Math.abs(p.data[i + 2] - (c & 255)) <= 18;
-const is = (p: Pixels, x: number, y: number, c: number) => x >= 0 && y >= 0 && x < p.width && y < p.height && near(p, (y * p.width + x) * 4, c);
+export const is = (p: Pixels, x: number, y: number, c: number) => x >= 0 && y >= 0 && x < p.width && y < p.height && near(p, (y * p.width + x) * 4, c);
 
-export interface Table { columns: Box[]; /** The names of the columns. */ head: Box; rowTop: number; rowHeight: number; bottom: number; /** All rows, with those scrolled out of sight; null without a scroll bar. */ total: number | null; /** Which row is at the top, counted from 0. */ first: number }
+export interface Table { columns: Box[]; /** The names of the columns. */ head: Box; rowTop: number; rowHeight: number; bottom: number; /** All rows, with those scrolled out of sight; null without a scroll bar, 0 when there's nothing in it. */ total: number | null; /** Which row is at the top, counted from 0. */ first: number }
 
 /** The game's table with the most columns, at least five of them. The orders have six. */
 export function findTable(p: Pixels): Table | null {
@@ -44,9 +44,12 @@ export function findTable(p: Pixels): Table | null {
     else if (is(p, probe, y, LINE) || is(p, probe, y, WHITE)) { bottom = y; break; }
   }
   const gaps = lines.slice(1).map((y, i) => y - lines[i]).sort((a, b) => a - b), rowHeight = gaps[gaps.length >> 1] ?? (lines.length ? lines[0] - rowTop + 1 : 0);
-  if (rowHeight < 8) return null;
   const right = found.cols.at(-1)![1];
-  const t: Table = { columns: found.cols.map(([x0, x1]) => ({ x0, x1, y0: rowTop, y1: bottom })), head: { x0: found.cols[0][0], x1: right, y0: top, y1: under }, rowTop, rowHeight, bottom, total: null, first: 0 };
+  // With nothing in it, the game draws no rows at all: only the names of the columns
+  const empty = !lines.length && bottom - rowTop >= 40 && !writing(ink(p, { x0: found.cols[0][0], x1: right, y0: rowTop, y1: bottom }), rowTop).length;
+  if (rowHeight < 8 && !empty) return null;
+  const t: Table = { columns: found.cols.map(([x0, x1]) => ({ x0, x1, y0: rowTop, y1: bottom })), head: { x0: found.cols[0][0], x1: right, y0: top, y1: under }, rowTop, rowHeight, bottom, total: empty ? 0 : null, first: 0 };
+  if (empty) return t;
   // The scroll bar's first line of pixels: light where the handle is
   const bar = right + 2;
   let from = -1, to = -1;
@@ -75,11 +78,12 @@ export function findPanel(p: Pixels): { box: Box; below: Box } | null {
     let run = 0;
     for (let x = p.width >> 1; x <= p.width; x++) {
       if (x < p.width && is(p, x, y, NAVY)) { run++; continue; }
-      if (run >= 150 && is(p, x - (run >> 1), y + 3, TITLE)) {
+      // Selected lines in a list can look like its frame, so only the whole frame counts
+      if (run >= 150 && run <= 600 && is(p, x - (run >> 1), y + 3, TITLE) && is(p, x - run + 2, y + 3, TITLE) && is(p, x - run, y + 12, NAVY)) {
         const x0 = x - run, x1 = x;
         let y1 = y + 4;
         while (y1 < p.height && !is(p, x0 + 2, y1, NAVY)) y1++;
-        if (y1 - y < 30 || y1 >= p.height) return null;
+        if (y1 - y < 30 || y1 - y > 250 || y1 >= p.height) { run = 0; continue; }
         return { box: { x0: x0 + 2, x1: x1 - 2, y0: y + 2, y1: y1 - 1 }, below: { x0: Math.max(0, x0 - 4), x1: Math.min(p.width, x1 + 4), y0: y1 + 2, y1: Math.min(p.height, y1 + 360) } };
       }
       run = 0;
@@ -111,8 +115,30 @@ export function findStaff(p: Pixels): { list: Box; detail: Box; bottom: Box } | 
 }
 
 const BLACK = 0x000000, FIELD = 0x080a0c;
-/** The Wages page: two thin black frames side by side, with three fields each. What's paid is in the left one. */
-export function findWages(p: Pixels): { title: Box; fields: Box[] } | null {
+/** The three fields in one of those frames. */
+function fieldsIn(p: Pixels, f: Box): Box[] {
+  const fields: Box[] = [];
+  for (let y = f.y0 + 2; y < f.y1 - 8; y++) {
+    let run = 0;
+    for (let x = f.x0 + 2; x < f.x1; x++) {
+      if (is(p, x, y, FIELD)) { run++; continue; }
+      if (run >= 30) {
+        const x0 = x - run, x1 = x;
+        let y1 = y + 4;
+        while (y1 < f.y1 && !(is(p, x0 + 3, y1, FIELD) && is(p, x1 - 4, y1, FIELD))) y1++;
+        if (y1 >= f.y1) return [];
+        fields.push({ x0: x0 + 3, x1: x1 - 3, y0: y + 3, y1: y1 - 2 });
+        y = y1;
+        break;
+      }
+      run = 0;
+    }
+  }
+  return fields.length === 3 ? fields : [];
+}
+/** The Wages page: two thin black frames side by side, with three fields each. What's paid is in the left one, what
+ *  buyers are charged in the right one (`charged`, empty when it can't be made out). */
+export function findWages(p: Pixels): { title: Box; fields: Box[]; charged: Box[] } | null {
   const frames: Box[] = [];
   for (let y = 40; y < p.height - 60 && frames.length < 2; y++) {
     for (let x = 0; x < p.width; x += 60) {
@@ -130,30 +156,21 @@ export function findWages(p: Pixels): { title: Box; fields: Box[] } | null {
   if (frames.length < 2) return null;
   const [pay, charge] = frames.sort((a, b) => a.x0 - b.x0);
   if (charge.x0 - pay.x1 > 120 || Math.abs(charge.y0 - pay.y0) > 40) return null;
-  const fields: Box[] = [];
-  for (let y = pay.y0 + 2; y < pay.y1 - 8; y++) {
-    let run = 0;
-    for (let x = pay.x0 + 2; x < pay.x1; x++) {
-      if (is(p, x, y, FIELD)) { run++; continue; }
-      if (run >= 30) {
-        const x0 = x - run, x1 = x;
-        let y1 = y + 4;
-        while (y1 < pay.y1 && !(is(p, x0 + 3, y1, FIELD) && is(p, x1 - 4, y1, FIELD))) y1++;
-        if (y1 >= pay.y1) return null;
-        fields.push({ x0: x0 + 3, x1: x1 - 3, y0: y + 3, y1: y1 - 2 });
-        y = y1;
-        break;
-      }
-      run = 0;
-    }
-  }
-  return fields.length === 3 ? { title: { x0: Math.max(0, pay.x0 - 10), x1: Math.min(p.width, (pay.x1 + charge.x0) >> 1), y0: Math.max(0, pay.y0 - 110), y1: pay.y0 - 34 }, fields } : null;
+  const fields = fieldsIn(p, pay);
+  return fields.length ? { title: { x0: Math.max(0, pay.x0 - 10), x1: Math.min(p.width, (pay.x1 + charge.x0) >> 1), y0: Math.max(0, pay.y0 - 110), y1: pay.y0 - 34 }, fields, charged: fieldsIn(p, charge) } : null;
 }
 
 /** A number that changes when anything in the box does: the page is only read again when it's another picture. */
 export function print(p: Pixels, b: Box): number {
   let h = 17;
   for (let y = b.y0; y < b.y1; y += 2) for (let x = b.x0; x < b.x1; x += 3) h = (Math.imul(h, 31) + p.data[(y * p.width + x) * 4]) | 0;
+  return h;
+}
+
+/** The same, of every pixel: for what isn't read again while it looks exactly the same. */
+export function exact(p: Pixels, b: Box): number {
+  let h = 17;
+  for (let y = b.y0; y < b.y1; y++) for (let i = (y * p.width + b.x0) * 4, end = i + (b.x1 - b.x0) * 4; i < end; i += 4) h = (Math.imul(h, 31) + ((p.data[i] << 16) | (p.data[i + 1] << 8) | p.data[i + 2])) | 0;
   return h;
 }
 

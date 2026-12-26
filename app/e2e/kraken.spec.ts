@@ -189,14 +189,14 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   expect(await typed()).toEqual([]);
   await page.click("#kr-chat summary");
   await page.click("#kr-msgs li:nth-child(3) button");
-  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Out of zone!");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Head up next!");
 
   await page.click("#kr-post");
   await page.click("#kr-down"); // again
   await page.clock.runFor(1_500);
   expect(await typed()).toEqual(["Kraken down! Tentacles back in 3 turns."]);
   await page.clock.runFor(15_500); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(20_000); await turn(); await page.clock.runFor(2_000);
-  expect((await typed()).slice(1)).toEqual(["Tentacles are back. Head up in 2 turns.", "Out of zone!"]);
+  expect((await typed()).slice(1)).toEqual(["OOZ!", "Head up next!"]);
   await log(page, GAME, "Player sinking.");
   await page.clock.runFor(3_000);
   expect((await typed()).at(-1)).toBe("Bomber sunk! No bombing for now.");
@@ -219,6 +219,24 @@ test("bombing: Down 1 to Down 4 tell the ship which move the head goes down on, 
   await page.clock.runFor(1_500);
   expect(await typed()).toEqual(["Down 1! The head goes down on move 1 of this turn."]);
   await expect(page.locator("#kr-bomb-on")).toBeHidden();
+});
+
+test("the Bomber list has everyone who went out, also with no treasure and nobody else aboard", async ({ page }) => {
+  await openKraken(page, one);
+  await say(page, CHAT, "Elerrina has come aboard.", "Zenzeus has come aboard.");
+  await page.clock.runFor(2_000);
+  await say(page, CHAT, "Elerrina has left the vessel.", "Zenzeus has left the vessel.");
+  await log(page, GAME, ...OUT);
+  await page.clock.runFor(3_000);
+  await expect(page.locator("#kr-bomber option")).toHaveText(["Not picked", "Elerrina", "Pengybr", "Zenzeus"]);
+  await page.selectOption("#kr-bomber select", "Zenzeus");
+  await log(page, GAME, "Kraken head sinking.");
+  await page.clock.runFor(2_000);
+  await expect(page.locator("#kr-sunk")).toHaveText("Kraken sunk once by Zenzeus");
+  await page.reload();
+  await page.clock.runFor(4_000);
+  await expect(page.locator("#kr-bomber select")).toHaveValue("Zenzeus");
+  await expect(page.locator("#kr-bomber option")).toHaveText(["Not picked", "Elerrina", "Pengybr", "Zenzeus"]);
 });
 
 test("Purser Pete before an entry: the clock waits for him", async ({ page }) => {
@@ -273,7 +291,7 @@ test("bombing starts by itself from the game log; only the bomber's warnings are
   await expect(page.locator("#kr-title")).toHaveText("Entry 1");
   await expect(page.locator("#kr-left")).toHaveText(/^29:5\d$/);
   await fiveTurns();
-  const said = ["Kraken down! Tentacles back in 3 turns.", "Tentacles are back. Head up in 2 turns.", "Out of zone!"];
+  const said = ["Kraken down! Tentacles back in 3 turns.", "OOZ!", "Head up next!"];
   expect(await typed()).toEqual(said);
   // Pressed as well, a moment before the log says so: still one count and one warning
   await page.clock.runFor(18_000);

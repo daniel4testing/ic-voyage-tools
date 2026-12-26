@@ -14,8 +14,8 @@ Barnacle can tap you on the phone when a shoppe needs you. There's no app to ins
 
 ## What you get
 
-- **Rent**, the day before and on the day, and **badges and labor**, three days before and on the day. They come once a day, at the time you pick, even with your PC off.
-- **What Barnacle notices** while it's open on your PC: orders that should be ready, coffers too low for the rent, and more labor than a shoppe can use.
+- **Rent the coffers can't cover**, going by when Barnacle last read them, the day before and on the day, and **badges and labor**, three days before and on the day. They come once a day, at the time you pick, even with your PC off.
+- **What Barnacle notices** while it's open on your PC: orders that should be ready, coffers too low for the rent, and more labor than a shoppe can use. While you're setting up a shoppe, and for half an hour after, it stays quiet about that one: what's already so then doesn't come later either.
 - **At the market** (both off until you tick them): something of yours sold out or was taken off sale, or somebody on your island sells it cheaper. Barnacle's server reads the ocean's public market list at most once an hour, once for everybody who asked. For this, a shoppe needs its island filled in, and prices you've pasted.
 
 ## If a date is wrong

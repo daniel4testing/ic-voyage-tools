@@ -15,6 +15,7 @@ export interface World {
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
+  limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
   taxes?: Record<string, string>; // the Tax Rates page of each ocean
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
@@ -255,6 +256,10 @@ export async function fakeNative(page: Page, world: World) {
             if (!page) throw new Error("Yoweb answered 404");
             return page;
           }
+          case "fetch_limited": { // 2.0: the server's list of limited editions
+            if (!w.limited) throw new Error("The server answered 503");
+            return JSON.stringify(w.limited);
+          }
           case "fetch_trophy_page": { // 1.8; a folded group's page is "ocean:Pirate:3"
             const page = (w.trophies ?? {})[`${a.ocean}:${a.pirate}${a.group === null ? "" : `:${a.group}`}`];
             if (!page) throw new Error("Yoweb answered 503");
@@ -273,6 +278,8 @@ export async function fakeNative(page: Page, world: World) {
           case "start_login_listener": return 5123; // sign-in: the app's temporary local port
           case "watch_beside": return g.__beside ?? "none"; // 2.0: no game window to sit beside, unless a test says so
           case "watch_full": return null;
+          case "game_tip": g.__tip = a.place; return null; // 2.0: where Barney's pop-up is over the game
+          case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }
@@ -307,4 +314,10 @@ export async function tickGunner(page: Page, pirate: string) {
   if (await others.count() && !(await others.evaluate((d) => (d as HTMLDetailsElement).open))
     && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
   await page.locator("#gunner-list label", { hasText: pirate }).click();
+}
+
+/** Picks a mode from the list in the top bar, as a player does. */
+export async function toMode(page: Page, mode: "pillage" | "smh" | "shoppes"): Promise<void> {
+  await page.click("#mode-btn");
+  await page.click(`#mode-${mode}`);
 }

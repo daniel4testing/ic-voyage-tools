@@ -9,8 +9,8 @@ The ledger adds up what came into a shoppe's coffers, what went out, and what yo
 ## Getting the records in
 
 1. In the game, stand in your shoppe and click **Building Records**. The owner and the managers can.
-2. Leave the filters off. To go further back, click **Download older entries** a few times.
-3. Select the lines with the mouse and press **Ctrl+C**.
+2. Leave the filters off. To go further back, click **Download older entries** until there are no more.
+3. Select a bit of the list with the mouse, press **Ctrl+A** to select all of it, then **Ctrl+C**.
 4. Go to Barnacle for Business and press **Ctrl+V**, or click **Paste records**.
 
 Do it again every week or so. **Lines you already pasted aren't counted twice**, so copy more than you need rather than less.
@@ -35,7 +35,7 @@ If you spend 50,000 on hemp today and sell the cloth next week, you didn't lose 
 - **Orders for other pirates:** what the order brought in, minus the materials. The game already took the wages out of it.
 - **Rent** comes off, and so do lines you marked as money out.
 - **Goods you still have** don't count yet. The PoE isn't lost: it's on your shelves.
-- **Things you plundered** cost nothing, if you said so [in Recipes](shoppe-recipes.md) with **Use this every time**.
+- **Things you plundered** cost nothing, if you said so under [How you get it](shoppe-costs.md#how-you-get-it), or [in Recipes](shoppe-recipes.md) with **Use this every time**.
 
 **Taken out for yourselves** lists what went from the shoppe to a ship or another hold, like dye for your own cloth. It shows what it cost you, but it's not a sale and not a loss.
 

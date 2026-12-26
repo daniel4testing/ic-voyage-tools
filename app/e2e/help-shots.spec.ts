@@ -7,7 +7,7 @@ import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
 import { drawGame } from "./business-seed";
 import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
-import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
+import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
 test.skip(!OUT, "only when making help pictures");
@@ -297,7 +297,7 @@ test("shoppe-setup", async ({ page }) => {
   await page.setViewportSize({ width: 340, height: 690 });
   const at = { shoppe: "The Loose Thread", trade: "Weavery", owner: "Pengybr", managers: [], tax: ["Weekly tax:", "4,000", "Due in 3 days."] };
   await drawGame(page, { ...at, staff: { names: ["Gullwing", "Kettledrum", "Seaspray"], open: "Seaspray", wages: ["12", "18", "30"], can: [true, true, false], throughput: 12 } });
-  await page.locator(".beside-staff").waitFor({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Names and pay" }).waitFor({ timeout: 40_000 });
   await page.waitForTimeout(500);
   await shot(page, "shoppe-setup");
 });
@@ -306,7 +306,19 @@ test("shoppe-goals", async ({ page }) => {
   await page.evaluate(seedGoals);
   await page.reload();
   await page.click(".bz-nav [data-page=goals]");
-  await until(page, "shoppe-goals", ".goals", 655);
+  await until(page, "shoppe-goals", ".goals", 735);
+});
+test("shoppe-highlights", async ({ page }) => {
+  await open(page, base, 700);
+  await toMode(page, "shoppes");
+  await page.evaluate(seedShoppes);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.waitForTimeout(800);
+  await tab(page, "highlights");
+  await page.locator(".high-list li").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-highlights");
 });
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);

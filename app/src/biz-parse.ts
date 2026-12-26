@@ -1,5 +1,5 @@
 // Turning the game's own words into numbers: what it copies (Inventory, Manage Prices) and what's read off a picture.
-import { TRADES, dayStart, type Order, type StockLine, type Trade } from "./biz-types";
+import { TRADES, dayStart, type Order, type Product, type StockLine, type Trade } from "./biz-types";
 
 // ---------- What the game copies ----------
 
@@ -20,11 +20,12 @@ export function csvCells(line: string): string[] {
 
 export type Pasted =
   | { kind: "prices"; lines: StockLine[] }
+  | { kind: "products"; products: Product[] }
   | { kind: "inventory"; have: Map<string, number>; coffers: number | null };
 
 const count = (v: unknown): number | null => { const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : NaN; return Number.isSafeInteger(n) && n >= 0 ? n : null; };
 
-/** Manage Prices (a table) or Inventory (JSON), as the game copies them when their tab is double-clicked. Null: neither. */
+/** Manage Prices (a table, one for its Commodities and one for its Products) or Inventory (JSON), as the game copies them when their tab is double-clicked. Null: neither. */
 export function parsePaste(text: string): Pasted | null {
   const t = text.trim();
   if (t.startsWith("{")) {
@@ -38,6 +39,11 @@ export function parsePaste(text: string): Pasted | null {
   }
   const rows = t.split(/\r?\n/);
   const head = csvCells(rows[0]);
+  if (head[0] === "key" && head[1] === "Product" && /^enabled$/i.test(head[2]?.trim() ?? "") && /adjust/i.test(head[3] ?? "")) {
+    const products = rows.slice(1).map(csvCells).filter((c) => c.length === 4 && c[0] && c[0].length <= 100 && c[1] && c[1].length <= 80 && /^(true|false|1|0)$/i.test(c[2].trim()) && /^-?\d{1,9}$/.test(c[3].trim()))
+      .map((c): Product => ({ key: c[0], name: c[1].trim(), on: /^(true|1)$/i.test(c[2].trim()), adjust: Number(c[3]) }));
+    return products.length ? { kind: "products", products } : null;
+  }
   if (head[0] !== "key" || head[1] !== "Commodity" || head.length < 11) return null;
   const lines: StockLine[] = [];
   for (const row of rows.slice(1)) {
@@ -51,6 +57,7 @@ export function parsePaste(text: string): Pasted | null {
 
 /** Puts pasted numbers into the shoppe's stock. Prices stay when only the inventory was pasted. */
 export function withPaste(stock: StockLine[], p: Pasted): StockLine[] {
+  if (p.kind === "products") return stock;
   if (p.kind === "prices") {
     const listed = new Set(p.lines.map((l) => l.item));
     return [...p.lines, ...stock.filter((l) => !listed.has(l.item) && l.have)]; // in the hold, but not something this shoppe trades
@@ -150,6 +157,7 @@ export interface StaffRead {
   throughput: number | null;
   /** How many work there, as the page says. */ count: number | null;
   /** Lines that are in view but couldn't be read. */ unread: number;
+  /** Where the first of those is: the name above it, or null at the top of what's in view. */ under?: string | null;
 }
 /** A pirate's name has one capital, at the start (and after a hyphen), so a capital I further on is an l. */
 const asName = (s: string) => s.trim().replace(/^[|[\]]+(?=\S)|\s+[|[\]]+$/g, "").replace(/[|!1]/g, "l").replace(/0/g, "o").replace(/[^A-Za-z-]/g, "").replace(/^-+|-+$/g, "").split("-").map((p) => p.charAt(0).replace("l", "I").toUpperCase() + p.slice(1).replace(/I/g, "l").toLowerCase()).join("-");
@@ -181,6 +189,6 @@ export function readStaff(list: NameLine[], detail: { text: string; dark: boolea
     if (m) labor[m[1].toLowerCase() as "basic"] = { wage: Number(m[2]), can: l.dark };
   }
   // Without the line in view (it's scrolled away), only a name that's known for sure
-  const line = list.findIndex((l) => l.open), open = line >= 0 ? read[line] : [...names, ...known].find((n) => n === asName(title)) ?? null;
-  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null, unread: read.length - names.length };
+  const lost = read.indexOf(null), line = list.findIndex((l) => l.open), open = line >= 0 ? read[line] : [...names, ...known].find((n) => n === asName(title)) ?? null;
+  return { names, open: open && Object.keys(labor).length ? { pirate: open, labor } : null, throughput: through ? Number(through[1]) : null, count: at ? Number(at[1]) : null, unread: read.length - names.length, ...(lost >= 0 ? { under: read[lost - 1] ?? null } : {}) };
 }

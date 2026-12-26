@@ -1,6 +1,6 @@
 # Sea monster hunts (SMH mode)
 
-Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
+Click the button at the top of the app and pick **SMH** (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
 
 - **Atlantis**: the segment timer and gunner pay, for hunts played in segments.
 - **Kraken**: the entry clock, who brought what, and the bombing timer, for kraken lairs. It's described [further down](#kraken-hunt).
@@ -102,10 +102,10 @@ The count starts by itself when a keg sinks the head, because the game's own log
 |---|---|
 | 1 and 2 | Safe: no tentacles |
 | 3 | The last safe turn: the tentacles come back when its moves have played out |
-| 4 | The tentacles are back, and the guard tentacles come when it ends |
-| 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
+| 4 | The tentacles are back. This is the turn to get out of the zone (**OOZ** in vessel chat): the moves you set now are the last ones played before the head is up |
+| 5 | The guard tentacles are back. The head rises when this turn ends, before your moves are played, and its wave sinks boats still in the zone |
 
-**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list, which has everyone who went out in the boats: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 

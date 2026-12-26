@@ -45,7 +45,7 @@ export function phonePage(): Node[] {
   const v = phoneSettings(), top = head("On your phone", "");
   if (!getToken()) {
     const go = main("Sign in with Discord", () => { go.disabled = true; go.textContent = "Waiting for Discord…"; channel.postMessage({ signIn: true } satisfies PageNote); });
-    return [top, el("section", { className: "hp empty" }, talk("cheer", SAYINGS.phone), el("p", { textContent: "Get a notification on your phone when rent is due, a badge dusts or labor runs out, even with your PC off. Sign in here first, so your phone can be linked to you. You don't sign in on the phone." }), row(go), ...(wrong ? [hint(wrong, "warn")] : []))];
+    return [top, el("section", { className: "hp empty" }, talk("cheer", SAYINGS.phone), el("p", { textContent: "Get a notification on your phone when the coffers can't cover the rent, a badge dusts or labor runs out, even with your PC off. Sign in here first, so your phone can be linked to you. You don't sign in on the phone." }), row(go), ...(wrong ? [hint(wrong, "warn")] : []))];
   }
   if (!v.on) {
     const go = main("Switch it on", () => { go.disabled = true; void (async () => {
@@ -53,8 +53,8 @@ export function phonePage(): Node[] {
       try { const r = await send(next, true); if (r.status !== 200) throw new Error(r.data.error ?? String(r.status)); forgetPhone(); keepPhone(next); phones = null; wrong = ""; } catch (e) { wrong = e instanceof Error ? e.message : String(e); }
       render();
     })(); });
-    return [top, el("section", { className: "hp empty" }, talk("cheer", SAYINGS.phone), el("p", { textContent: "Get a notification on your phone when rent is due, a badge dusts or labor runs out, even with your PC off. There's nothing to install from a store." }),
-      el("p", { textContent: "To do that with your PC off, a small copy goes to Barnacle's server: your shoppes' names and rent days, and your staff's names with the days their badges and labor run out. Never coffers, prices, orders or notes. Switching it off deletes the copy." }), row(go), ...(wrong ? [hint(wrong, "warn")] : []))];
+    return [top, el("section", { className: "hp empty" }, talk("cheer", SAYINGS.phone), el("p", { textContent: "Get a notification on your phone when the coffers can't cover the rent, a badge dusts or labor runs out, even with your PC off. There's nothing to install from a store." }),
+      el("p", { textContent: "To do that with your PC off, a small copy goes to Barnacle's server: the names and rent days of shoppes whose coffers look too low for the rent, and your staff's names with the days their badges and labor run out. Never coffers, prices, orders or notes. Switching it off deletes the copy." }), row(go), ...(wrong ? [hint(wrong, "warn")] : []))];
   }
   if (phones === null) { void look(); return [top, hint("Loading…")]; }
 
@@ -74,7 +74,7 @@ export function phonePage(): Node[] {
     el("div", { className: "two" }, el("div", { className: "stack" }, ...(linking ? [linking] : []),
       cardWith("Your phones", phones.length < 5 && !code ? main("Link a phone", newCode, "link-phone") : el("span"), ...(phones.length ? phones.map((p) => line(two(p.label, `Linked ${day(p.addedAt * 1000)}`), link("Remove", () => void phoneApi("POST", "/remove", { id: p.id }).then(look), `phone-off:${p.id}`))) : [hint("None yet.")])),
       card("Turn it off", hint("Your phones stop getting anything, and what the server kept is deleted."), row(off))),
-    el("div", { className: "stack" }, card("Even with your PC off", tick("rent", "Rent", "The day before, and on the day"), tick("staff", "Badges and labor", "Three days before, and on the day"), field("Once a day, at", hour)),
+    el("div", { className: "stack" }, card("Even with your PC off", tick("rent", "Rent the coffers can't cover", "The day before, and on the day"), tick("staff", "Badges and labor", "Three days before, and on the day"), field("Once a day, at", hour)),
       card("While Barnacle is open on your PC", tick("now", "What Barnacle notices", "Orders that should be ready, coffers too low for the rent, and more labor than a shoppe can use")),
       card("At the market", tick("sold", "Something of yours sold out", "Or was taken off sale"), tick("cheaper", "Somebody is cheaper on your island", "When it happens, once a day at most for each thing"),
         hint("Barnacle's server reads the ocean's public market list once an hour during the day, once for everybody. For these it also gets each shoppe's island and the names of what it sells, not your prices."),

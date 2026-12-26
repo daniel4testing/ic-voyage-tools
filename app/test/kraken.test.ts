@@ -191,6 +191,15 @@ describe("entries and runs", () => {
     const later = play([{ pirate: "Pengybr", chat: [chat[0], "[01:50:00] The purser is checking a manifest before we engage. Stand by.", "[01:50:14] Manifest checked. Back to it!"] }]);
     expect(later.entries[0].pete).toBeUndefined();
   });
+  // Dec 25 2026: once with the lifeboats line, once without it (the start came from the game log a second later)
+  it("knows who went out in the boats, treasure or not", () => {
+    const left = (t: string) => ["Elerrina", "Plinga", "Zenzeus"].map((p) => `[${t}] ${p} has left the vessel.`);
+    const swabbie = "[02:12:00] A swabbie has left the vessel.";
+    const first = play([{ pirate: "Pengybr", chat: ["[02:10:00] Bythestars has left the vessel.", swabbie, START.replace(/^\[[\d:]+\]/, "[02:13:18]"), ...left("02:13:18"), "[02:20:00] Catchase has left the vessel."] }]);
+    expect(first.entries[0].crew).toEqual(["Elerrina", "Plinga", "Zenzeus", "Catchase"]);
+    const second = play([{ pirate: "Pengybr", chat: left("01:00:14"), game: [g("01:00:15", "Enabling environment mod for skirmish [mod=kraken]", "048")] }]);
+    expect(second.entries[0]).toMatchObject({ approx: true, crew: ["Elerrina", "Plinga", "Zenzeus"] });
+  });
   it("reads the game's counter", () => {
     expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);
     expect([parseBreakIn("30:01"), parseBreakIn("5:75"), parseBreakIn("soon")]).toEqual([null, null, null]);
@@ -273,8 +282,21 @@ describe("a real bombing run", () => {
     expect(bombView(b, played, at(10, 43)).turn).toBe(4);
     expect(bombView(b, played, at(11, 8)).turn).toBe(5);
     expect(BOMB_TEXT.down).toContain("back in 3 turns");
-    expect(BOMB_TEXT[4]).toContain("Tentacles are back");
-    expect(BOMB_TEXT[5]).toBe("Out of zone!");
+    expect(BOMB_TEXT[4]).toBe("OOZ!"); // turn 5's moves are played with the head already up
+    expect(BOMB_TEXT[5]).toBe("Head up next!");
+  });
+  it("someone else's kegs count too, also one that lands while your own boat is docked (Dec 25 2026)", () => {
+    const G = (t: string, text: string) => `2026/12/25 ${t} INFO rp.doLog: ${text}`;
+    const sweep = (t: string, n: number) => Array.from({ length: n }, (_, i) => G(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));
+    const run = newRun(), r = new GameLogReader("Pengybr");
+    const lines = [G("17:43:21:400", "Got vessel object [vobj=Pengybr (5883380, Midnight Aurora, speedboat)]"), G("17:43:21:503", "Enabling environment mod for skirmish [mod=kraken]"),
+      G("17:47:18:870", "Kraken head sinking."), ...sweep("17:48:59:523", 12),
+      G("17:50:34:900", "Skirmish should finish. [executing=true, sinkings=0]"), ...sweep("17:50:35:589", 9), // docked
+      G("17:50:37:049", "Enabling environment mod for skirmish [mod=kraken]"), ...sweep("17:52:19:391", 11), ...sweep("17:55:38:980", 12), ...sweep("17:57:59:000", 5)];
+    const downs = lines.map((l) => r.read(l)).filter((e): e is KrakenEvent => !!e).map((e) => (applyKraken(run, e), e)).filter((e) => e.kind === "headdown");
+    expect(downs).toHaveLength(5); // one was missed between the last two: still counted. Five boats at once, long after, aren't the head
+    expect(downs.every((e) => e.kind === "headdown" && !e.mine)).toBe(true);
+    expect(run.entries.at(-1)!.events.filter((e) => e.kind === "headdown")).toHaveLength(5);
   });
   it("a second keg while the head is down starts the five turns over", () => {
     const sinking = (t: string, n: number) => Array.from({ length: n }, (_, i) => L(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));

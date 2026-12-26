@@ -1,6 +1,8 @@
 // The pictures of Barnacle for Business (2.0): each shoppe from the inside, the goods, the staff, and Barney keeping shop.
 // All our own drawings. The rooms are made by scripts/shoppe-scenes.py; the goods and the pirates are drawn here, pixel by
 // pixel. Barney's faces are the locked ones (docs/BARNEY.md).
+import { optionsOf, picksIn } from "./biz-colors";
+import { isShip, recipeOf } from "./biz-tree";
 import BARNEY from "../../docs/barney/barney-master.svg?raw";
 import { BARNEY_CHEER, BARNEY_COFFEE_GRUMPY, BARNEY_COFFEE_HUNGRY, BARNEY_COFFEE_SAD, BARNEY_COIN, BARNEY_SLEEPY } from "./barney-faces";
 import type { Due } from "./biz-due";
@@ -76,16 +78,24 @@ const SHAPES = {
   boat: ["............", "............", "............", "......o.....", ".....oo.....", "o....o.....o", "eeeeeeeeeeee", ".oooooooooo.", ".obbbbbbbbo.", "..oooooooo..", "............", "............"],
   tin: ["............", "...bbbb.....", "...3222.....", "..322221....", "..322221....", "..eeeeee....", "..e2222e....", "..eeeeee....", "..322221....", "..322221....", "..111111....", "............"],
   crate: ["............", ".oooooooooo.", ".ob......bo.", ".oobeeeeboo.", ".oeobeebobo.", ".oeeobboebo.", ".oeeboobebo.", ".oebooeebbo.", ".oboeeebobo.", ".ooooooooob.", "............", "............"],
+  sword: ["..........ll", ".........lml", "........lml.", ".......lml..", "......lml...", ".22..lml....", ".322lml.....", "..222l......", "...322......", "..b1.22.....", ".bb...1.....", "bb.........."],
+  club: ["............", "......222...", ".....23322..", ".....232222.", ".....222221.", "....e222211.", "...e1.2211..", "..oe........", ".oob........", "oob.........", "ob..........", "............"],
+  shirt: ["............", "...22ee22...", "..2232ee222.", ".2222222222.", "222322222122", "22.32222212.", "2..32222211.", "...32222211.", "...32222211.", "...32222111.", "...22222111.", "............"],
+  hat: ["............", "............", "....2222....", "...233222...", "..23322221..", "..23222221..", "..yyyyyyyy..", "..22222211..", "122222222211", ".1222222111.", "............", "............"],
+  legs: ["............", "..bbbyybbb..", "..22222222..", "..23222212..", "..23222212..", "..232..212..", "..232..212..", "..232..212..", "..232..212..", "..222..211..", "..222..211..", "............"],
+  boot: ["............", "...22222....", "...32221....", "...32221....", "...32221....", "...32221....", "...322222...", "...3222222..", "...32222221.", "...bbbbbbbb.", "...bb...bbb.", "............"],
+  bottle: ["............", ".....bb.....", ".....ww.....", ".....wc.....", "....w22c....", "...w3222c...", "..w322221c..", "..w322221c..", "..w222211c..", "...w2211c...", "....cccc....", "............"],
+  chair: ["............", "..ob........", "..o2........", "..o2........", "..o32.......", "..o322......", "..ooooooob..", "..o222222b..", "..ob....ob..", "..ob....ob..", "..ob....ob..", "............"],
 } as const;
 const FIXED: Record<string, string> = { k: "#2a1a0e", g: "#606874", m: "#8f98a4", l: "#d3dade", w: "#e6ecee", c: "#b9cbd3", b: "#6b4a24", o: "#a8763a", e: "#e9dcb8", y: "#f0d64a", h: "#4f8a4a", H: "#8cc46c" };
-const COLOURS: Record<string, string> = { aqua: "#3fb5b0", banana: "#f2df7a", black: "#3a3f48", blue: "#3f74b8", brown: "#87552c", chocolate: "#5c3420", gold: "#dba832", green: "#3f8a46", grey: "#8a9096", lavender: "#a998d4", lemon: "#f3ea55",
-  "light blue": "#86bce4", "light green": "#8ccf80", lime: "#a6d63c", magenta: "#c43a92", maroon: "#7c2436", mint: "#96dcb8", navy: "#26386e", orange: "#e6832c", peach: "#f2b48c", periwinkle: "#8090dc", persimmon: "#dc5c30", pink: "#ee9cba", plum: "#743a68",
+const COLOURS: Record<string, string> = { aqua: "#3fb5b0", banana: "#f2df7a", black: "#3a3f48", blue: "#3f74b8", brown: "#87552c", chocolate: "#5c3420", cranberry: "#b03048", gold: "#dba832", green: "#3f8a46", grey: "#8a9096", lavender: "#a998d4", lemon: "#f3ea55",
+  "light blue": "#86bce4", "light green": "#8ccf80", lime: "#a6d63c", magenta: "#c43a92", maroon: "#7c2436", mint: "#96dcb8", navy: "#26386e", "navy blue": "#26386e", orange: "#e6832c", peach: "#f2b48c", periwinkle: "#8090dc", persimmon: "#dc5c30", pink: "#ee9cba", plum: "#743a68",
   purple: "#74429a", red: "#c43c34", rose: "#d85a78", "sea green": "#2f8f78", tan: "#c8a474", violet: "#8c50c0", white: "#e8e6da", yellow: "#ecca38" };
 type Shape = keyof typeof SHAPES;
 /** Everything whose picture its name alone doesn't give away. */
 const KNOWN: Record<string, [Shape, string]> = {
   "Swill": ["jug", "#8a8f6a"], "Grog": ["mug", "#c88a3a"], "Fine rum": ["jug", "#c4622e"], "Rum Spice": ["tin", "#b8462e"], "Hemp oil": ["tin", "#9aa03c"], "Varnish": ["tin", "#c47a2c"], "Lacquer": ["tin", "#7a2c24"],
-  "Small cannon balls": ["ball1", "#000000"], "Medium cannon balls": ["ball2", "#000000"], "Large cannon balls": ["ball3", "#000000"], "Lifeboats": ["boat", "#000000"], "Sail cloth": ["cloth", "#e8e0c4"],
+  "Small cannon balls": ["ball1", "#000000"], "Medium cannon balls": ["ball2", "#000000"], "Large cannon balls": ["ball3", "#000000"], "Lifeboats": ["boat", "#000000"], "Cubanite": ["gem", "#d8a848"], "Masuyite": ["gem", "#e07838"], "Stone": ["ball2", "#000000"], "Sail cloth": ["cloth", "#e8e0c4"],
   "Iron": ["ingot", "#000000"], "Wood": ["wood", "#000000"], "Sugar cane": ["cane", "#b8c46a"], "Hemp": ["hemp", "#000000"], "Kraken's blood": ["drop", "#a02c5c"], "Kraken's ink": ["drop", "#4a3a7c"],
   "Elderberries": ["berries", "#3c3a7a"], "Pokeweed berries": ["berries", "#7a2a5a"], "Allspice": ["berries", "#8a5a34"], "Madder": ["root", "#c0483c"], "Iris root": ["root", "#c4a884"], "Sassafras": ["leaf", "#000000"], "Nettle": ["leaf", "#000000"],
   "Old man's beard": ["leaf", "#000000"], "Weld": ["flower", "#e4cc3c"], "Broom flower": ["flower", "#f0c02c"], "Butterfly weed": ["flower", "#ea7a2c"], "Cowslip": ["flower", "#f0dc5c"], "Indigo": ["flower", "#4a4ab0"], "Lily of the valley": ["flower", "#f0f0ea"],
@@ -94,8 +104,18 @@ const KNOWN: Record<string, [Shape, string]> = {
 };
 /** The shape and colour of a thing. A crate for what Barnacle has no picture of. */
 export function looks(item: string): { shape: Shape; colour: string } {
-  const known = KNOWN[item];
+  const known = KNOWN[item] ?? (isShip(item) ? KNOWN.Lifeboats : undefined);
   if (known) return { shape: known[0], colour: known[1] };
+  const line = optionsOf(item);
+  if (line) { const some = looks(line.find((o) => / (blue|red) /i.test(` ${o} `)) ?? line[0]); return { ...some, colour: "#b0a890" }; }
+  const made = recipeOf(item);
+  if (made?.toOrder) {
+    // The first color that was picked; without one, a plain one
+    const pick = made.colors && picksIn(item)?.picks[0], tint = (pick && COLOURS[pick]) || (made.colors ? "#b0a890" : "#a8763a"), wear = /\b(hat|helm|helmet|bandana|turban|tricorne|conquistador|crown|fez|wig|shako|pelt|mask|tiara|scarf|laurel|headdress|veil)\b(?! armor)/i;
+    const shape: Shape = made.trade === "Iron monger" ? (/kit$/.test(item) ? "tin" : "sword") : made.trade === "Shipyard" ? "club" : made.trade === "Distillery" ? "mug" : made.trade === "Apothecary" ? (/brush/i.test(item) ? "crate" : "bottle")
+      : made.trade === "Weavery" || /kit$/.test(item) ? "tin" : made.trade === "Tailor" ? (/boots|shoes|slippers/i.test(item) ? "boot" : /pants|pantaloons|knickers|kilt|bottom|bloomers|wrap|gown/i.test(item) ? "legs" : wear.test(item) && !/blouse|vest|shirt|bodice/i.test(item) ? "hat" : "shirt") : /chair|throne|bench|stool|seat|couch|sofa/i.test(item) ? "chair" : "crate";
+    return { shape, colour: tint };
+  }
   const m = /^(?:fine )?(.+) (cloth|dye|paint|enamel)$/i.exec(item), c = m && COLOURS[m[1].toLowerCase()];
   return m && c ? { shape: m[2].toLowerCase() as Shape, colour: c } : { shape: "crate", colour: "#000000" };
 }

@@ -9,7 +9,7 @@ The game copies these for you:
 1. Open the shoppe's prices page in the game and **double-click its tab**. That copies the whole table.
 2. Go to that shoppe in Barnacle for Business and press **Ctrl+V**.
 
-Barnacle's small window [beside the game](shoppe-orders.md#setting-up-a-shoppe) has a **Paste** button for each, so you can do it all while you're there.
+Barnacle's small window [beside the game](shoppe-orders.md#setting-up-a-shoppe) takes what you copy by itself, so while it watches you only double-click the tabs in the game. Its **Paste** buttons do the same by hand.
 
 Double-click the **inventory** tab the same way for what's in the hold and the coffers. **Undo** takes back the last paste.
 
@@ -23,6 +23,12 @@ Click **Edit** on the Restock tab to change what's in the hold, the minimums and
 
 Nothing listed? The minimums come from the prices page in the game. Set them there, then paste it again.
 
+## Ignoring things
+
+Don't want to keep something in stock? Tick **Ignore** beside it, under **To get** or **In the hold**. It stops asking to be restocked, also in the main window and on the Overview. **Show ignored** under **To get** lists them, and unticking one brings it back.
+
+If you plan an order that needs it, it still shows, because then you do need it. On a shared shoppe, it's ignored for the other managers too.
+
 ## In the hold
 
 Everything the shoppe has, with its minimum, maximum and prices. At its minimum, a thing isn't sold on the dock any more, but orders can still use it up. At its maximum the shoppe stops buying, but you can still deliver more.
@@ -31,6 +37,6 @@ Everything the shoppe has, with its minimum, maximum and prices. At its minimum,
 
 The rent is due every week. If you haven't paid it by hand by then, the game takes it from the coffers. If they can't cover it, the shoppe goes dark until it's paid, and orders nobody started are cancelled. After four weeks a shoppe is lost, and after two weeks a stall, with everything in it.
 
-So Barnacle warns you when the coffers it last read don't cover a rent that's due within 3 days. Orders in escrow don't count: that PoE isn't in the coffers yet.
+So the rent is only a warning when the coffers don't cover it and it's due within 3 days. The warning says when the coffers were read, because they may have more by now. Copying the inventory or the Building Records brings them up to date. Otherwise the rent day is just shown with the shoppe. Orders in escrow don't count: that PoE isn't in the coffers yet.
 
 Back to [shoppes and stalls](shoppes.md).

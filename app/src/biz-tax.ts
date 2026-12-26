@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { LABORS, type Labor } from "./biz-types";
 import { load, save } from "./util";
+import { cheapest } from "./biz-colors";
 import type { Recipe } from "./biz-tree";
 
 /** Tax for one of each thing, by its name in small letters, and for an hour of each labor. */
@@ -24,8 +25,8 @@ export function parseTaxes(html: string, now: number): Taxes | null {
   return { at: now, goods, labor: { basic, skilled, expert } };
 }
 
-/** The tax on one order. Something that isn't on the page isn't taxed. */
-export const orderTax = (r: Recipe, t: Taxes) => r.materials.reduce((s, [m, n]) => s + n * (t.goods[m.toLowerCase()] ?? 0), 0) + LABORS.reduce((s, l) => s + r.hours[l] * t.labor[l], 0);
+/** The tax on one order. Something that isn't on the page isn't taxed; a color that isn't picked yet counts as the one with the least tax. */
+export const orderTax = (r: Recipe, t: Taxes) => r.materials.reduce((s, [m, n]) => s + n * (t.goods[m.toLowerCase()] ?? cheapest(m, (o) => t.goods[o.toLowerCase()] ?? null)?.price ?? 0), 0) + LABORS.reduce((s, l) => s + r.hours[l] * t.labor[l], 0);
 
 const saved = () => load<Record<string, Taxes>>(KEY, {});
 /** The last values read for an ocean, however old. */

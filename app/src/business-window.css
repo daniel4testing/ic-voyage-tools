@@ -12,10 +12,13 @@ body.watching #keeper .bn-pupil { animation: bn-search 2.4s ease-in-out infinite
 .bz-head h1 small { color: var(--yellow); font: inherit; }
 .bz-head select, .bz-head button:not(.qhelp) { width: auto; }
 .bz-head .qhelp { margin: 0; background: var(--deck-2); }
-#watch { margin-left: auto; }
-.bz-head button.secondary { background: var(--deck-2); }
+/* The main thing to do here: right under the pages, on every one of them */
+.bz-watch { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 12px 24px; background: linear-gradient(90deg, #1f5570, var(--deck)); border-bottom: 1px solid var(--rule); }
+.bz-watch p { flex: 1 1 300px; margin: 0; max-width: 72ch; color: var(--parchment); font-size: .95rem; }
+.bz-watch #watch { width: auto; font-size: 1.12rem; padding: 10px 20px; } .bz-watch .qhelp { margin: 0; }
+.watching .bz-watch p { display: none; } .watching .bz-watch #watch-text { flex: 0 1 auto; }
 #watch-text { background: var(--deck-2); color: var(--parchment); border-radius: 12px; padding: 4px 12px; }
-#watch[aria-pressed="true"] { background: var(--brass) !important; color: var(--navy); border-color: var(--brass) !important; }
+#watch[aria-pressed="true"] { background: var(--deck-2); color: var(--yellow); border-color: var(--brass); }
 #watch-text:empty { display: none; }
 .bz-nav, .bz-tabs { display: flex; gap: 4px 20px; flex-wrap: wrap; background: var(--deck-2); padding: 0 24px; border-bottom: 1px solid var(--rule); }
 .bz-tabs { background: none; padding: 0; margin-top: -4px; }
@@ -48,6 +51,9 @@ body.watching #keeper .bn-pupil { animation: bn-search 2.4s ease-in-out infinite
 .bz-line.craft { display: grid; grid-template-columns: 130px minmax(0, 270px) minmax(0, 1fr); } .craft-by { display: flex; align-items: end; gap: 12px; justify-content: end; flex-wrap: wrap; }
 button.chip { width: auto; min-height: 0; color: var(--parchment); cursor: pointer; font-family: inherit; }
 button.chip:hover { background: #22465a; }
+button.chip.on { background: var(--brass); border-color: var(--brass); color: var(--navy); font-weight: 700; }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 6px; } .kinds .chip { padding: 5px 12px; font-size: .88rem; margin: 0; }
+.grid tr.kind th { text-align: left; padding-top: 16px; color: var(--brass); font: 400 1.02rem/1.2 var(--head); } .grid tr.kind:first-child th { padding-top: 6px; }
 .note { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The street: every shoppe from the inside, with its name on a board */
 .shops .shop { container-type: inline-size; }
@@ -102,8 +108,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .way { font-size: .76rem; font-weight: 700; border-radius: 10px; padding: 1px 8px; color: var(--deck-2); white-space: nowrap; background: var(--sage-2); }
 .way.make { background: var(--brass); } .way.dock { background: #8aa4bd; } .way.plunder { background: var(--good); }
 @media (max-width: 760px) {
-  .bz-head, .bz-nav { padding-left: 14px; padding-right: 14px; }
-  #watch { margin-left: 0; }
+  .bz-head, .bz-nav, .bz-watch { padding-left: 14px; padding-right: 14px; }
   .street { grid-template-columns: minmax(0, 1fr); } .street .room + .room { display: none; }
   .talk { gap: 14px; } .talk .bz-face { width: 58px; height: 46px; } .talk .bubble p { font-size: .95rem; }
   .business-window .hw { padding: 14px 12px 70px; }
@@ -180,6 +185,32 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .beside-shoppe ul { list-style: none; margin: 0; padding: 0; } .beside-shoppe li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); color: var(--salt); }
 .beside-shoppe li small { display: block; font-size: .84rem; } .beside-shoppe li.done .tick { color: var(--good); } .beside-shoppe li.more .tick, .beside-shoppe li.more b + small { color: var(--yellow); } .beside-shoppe li.done b, .beside-shoppe li.more b { color: var(--parchment); }
 .bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }
+.beside-steps .news { margin-top: 2px; } .beside-steps .news.more-news { color: var(--good); font-weight: 700; } .beside-steps .news.fresh { color: var(--yellow); }
 .beside-steps { list-style: none; margin: 0; padding: 0; } .beside-steps > li.old .tick { color: var(--good); } .beside-steps > li.old b { color: var(--parchment); } .beside-steps > li > button { align-self: start; }
 .beside-shoppe .beside-staff { margin-top: 5px; } .beside-shoppe .beside-staff li { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; font-size: .88rem; } .beside-staff li.done { color: var(--parchment); } .beside-staff li span { overflow-wrap: anywhere; } .beside-others { margin: 0; }
-.is-beside #undo { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }
+/* What was said has a place of its own under the list, so it never covers a button */
+body.business-window.is-beside { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; } .is-beside .beside { flex: 1; min-height: 0; overflow-y: auto; }
+.beside > .bz-row:last-child { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--harbor); z-index: 1; }
+.is-beside #undo { position: static; flex: none; margin: 0 10px 10px; transform: none; font-size: .9rem; } .is-beside #undo .bz-face { display: none; }
+.beside-tips { display: flex; align-items: center; gap: 8px; font-size: .88rem; }
+
+/* A shoppe's Overview: what needs you and what it earns side by side, then the best of the other tabs */
+.ov { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.ov > .half { grid-column: span 3; } .ov > .third { grid-column: span 2; } .ov > .whole { grid-column: 1 / -1; }
+.ov .bz-row + .bz-line { margin-top: 10px; }
+.ov .hp h2 .link { font: 400 .88rem Tahoma, sans-serif; white-space: nowrap; }
+.ov .goal-bar + .hint, .ov .bz-line + .hint, .ov .hint + .bz-line { margin-top: 8px; }
+.ov-money { display: flex; align-items: end; justify-content: space-between; gap: 22px; margin-bottom: 10px; }
+.ov-money small { display: block; margin-top: 3px; font-size: .85rem; }
+.ov-big { display: block; font: 400 2.3rem/1.1 var(--head); color: var(--yellow); } .ov-big.lost { color: var(--alarm); }
+.ov-bars { display: flex; gap: 8px; flex: none; }
+.ov-bars > div { width: 40px; text-align: center; } .ov-bars small { font-size: .72rem; color: var(--salt); white-space: nowrap; }
+.ov-bar { display: block; position: relative; height: 74px; border-bottom: 1px solid var(--rule); }
+.ov-bar i { position: absolute; left: 8px; right: 8px; background: var(--good); opacity: .55; border-radius: 3px 3px 0 0; } .ov-bar i.loss { background: var(--alarm); border-radius: 0 0 3px 3px; }
+.ov-bars .now i { opacity: 1; } .ov-bars .now small { color: var(--parchment); }
+.ov-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.ov-three b { display: block; font: 400 1.6rem var(--head); } .ov-three small { font-size: .82rem; }
+.gear::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; background: var(--icon-gear) center / contain no-repeat; image-rendering: pixelated; }
+.gear[aria-pressed="true"] { border-color: var(--yellow); }
+@media (max-width: 960px) { .ov > .third { grid-column: span 3; } .ov > .third:nth-last-child(3) { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .ov > .half, .ov > .third { grid-column: 1 / -1; } .ov-money { flex-wrap: wrap; gap: 12px; } }

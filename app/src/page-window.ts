@@ -134,9 +134,10 @@ async function edit() {
   drawEditor();
   await count();
 }
+let counts = 0;
 async function count() {
-  const now = turn;
-  try { const c = await buildContent(who!, mine, page?.content ?? null); if (now === turn) { content = c; drawPreview(); } } catch (e) { say(`The history couldn't be read (${String(e)}).`); }
+  const now = turn, n = ++counts; // two quick changes: an older count that ends last mustn't undo the newer one
+  try { const c = await buildContent(who!, mine, page?.content ?? null); if (now === turn && n === counts) { content = c; drawPreview(); } } catch (e) { say(`The history couldn't be read (${String(e)}).`); }
 }
 
 let timer = 0, saves = 0;

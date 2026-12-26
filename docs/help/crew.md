@@ -6,6 +6,8 @@ Who's aboard since you boarded, marked **crew** or **jobber**, when they came ab
 
 From 2.0, a line under each name says how often that pirate has **sailed with you** and their greedies then, or **First time with you**. It comes from the runs saved on your PC.
 
+In Shoppes mode there's no crew to follow, so [Highlights](shoppes.md#highlights) has this tab's place. It's back when you pick **Pillage** or **SMH** at the top.
+
 ## Block and Plank
 
 Each pirate has two buttons:

@@ -11,10 +11,21 @@
   <header class="bar">
     <span class="barney-wrap"><svg class="barney" viewBox="11 35 78 54" aria-hidden="true" focusable="false"><ellipse cx="50" cy="85" rx="38" ry="4" fill="#000" opacity="0.28"/><polygon points="14,84 33,50 39,50 27,84" fill="#a7aa8e"/><polygon points="27,84 39,50 46,50 42,84" fill="#c9caaf"/><polygon points="42,84 46,50 54,50 58,84" fill="#ebead5"/><polygon points="58,84 54,50 61,50 73,84" fill="#d9d9c1"/><polygon points="73,84 61,50 67,50 86,84" fill="#b3b59a"/><line x1="27" y1="84" x2="39" y2="50" stroke="#8d8f74" stroke-width="1.6"/><line x1="42" y1="84" x2="46" y2="50" stroke="#8d8f74" stroke-width="1.6"/><line x1="58" y1="84" x2="54" y2="50" stroke="#8d8f74" stroke-width="1.6"/><line x1="73" y1="84" x2="61" y2="50" stroke="#8d8f74" stroke-width="1.6"/><ellipse cx="50" cy="50" rx="15" ry="4.5" fill="#0f2633"/><g class="bn-eye" style="transform-origin:42.5px 45px"><circle cx="42.5" cy="45" r="6.8" fill="#fff" stroke="#2a2208" stroke-width="2.4"/><g class="bn-pupil"><circle cx="44.9" cy="45.5" r="3.3" fill="#2a2208"/><circle cx="45.9" cy="44.2" r="1" fill="#fff"/></g></g><g class="bn-eye" style="transform-origin:57.5px 45px"><circle cx="57.5" cy="45" r="6.8" fill="#fff" stroke="#2a2208" stroke-width="2.4"/><g class="bn-pupil"><circle cx="59.9" cy="45.5" r="3.3" fill="#2a2208"/><circle cx="60.9" cy="44.2" r="1" fill="#fff"/></g></g><path d="M33 50 L36.4 46 L39.8 50 L43.2 46 L46.6 50 L50 46 L53.4 50 L56.8 46 L60.2 50 L63.6 46 L67 50 L63 53 Q50 55.5 37 53 Z" fill="#ebead5" stroke="#2a2208" stroke-width="2" stroke-linejoin="round"/><path d="M14 84 L33 50 L67 50 L86 84 Z" fill="none" stroke="#2a2208" stroke-width="3" stroke-linejoin="round"/><path d="M45 56 L41 79" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/></svg><svg class="bn-hat" viewBox="11 35 78 54" aria-hidden="true" focusable="false"><g transform="rotate(-4 50 39)"><path d="M36.5 37.6 Q40 29.6 52 29.4 Q64 29.6 69.5 35.6 Q72.6 39.4 73.6 42.6 Q69.8 40 64.5 39.6 Z" fill="#c8363e" stroke="#2a2208" stroke-width="1.9" stroke-linejoin="round"/><path d="M41 34.6 Q45 31.4 52 31.2" fill="none" stroke="#e8606a" stroke-width="1.5" stroke-linecap="round" opacity="0.85"/><g class="bn-hat-tip"><path d="M68 35 Q72.6 39.4 73.6 42.6 Q71.5 41 69.2 40.4 Z" fill="#a82c35" stroke="#2a2208" stroke-width="1.6" stroke-linejoin="round"/><circle cx="74.4" cy="45.2" r="4.2" fill="#fbf8ee" stroke="#2a2208" stroke-width="1.9"/></g><rect x="34" y="35.8" width="33" height="5.2" rx="2.6" fill="#fbf8ee" stroke="#2a2208" stroke-width="1.9"/></g></svg></span>
     <span class="brand">Barnacle</span>
-    <span class="mode-switch" role="group" aria-label="Mode">
-      <button id="mode-pillage" data-mode="pillage">Pillage</button><button id="mode-smh" data-mode="smh">SMH</button><button id="mode-shoppes" title="Shoppes: Barnacle for Business" aria-label="Shoppes" data-icon="chest"><span class="mode-word">Shoppes</span><span id="shoppes-badge" class="badge" hidden></span></button>
+    <span class="mode-pick">
+      <button id="mode-btn" class="mode-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu" title="Switch what Barnacle does"><span id="mode-name" class="mode-word">Pillage</span><span id="mode-dot" class="mode-dot" hidden></span></button>
+      <span id="mode-menu" class="mode-menu" role="menu" aria-label="Mode" hidden>
+        <button id="mode-pillage" role="menuitemradio" data-mode="pillage" data-icon="swords"><span><b>Pillage</b><small>Battles and jobber pay</small></span></button>
+        <button id="mode-smh" role="menuitemradio" data-mode="smh" data-icon="kraken"><span><b>SMH</b><small>Sea monster hunts</small></span></button>
+        <button id="mode-shoppes" role="menuitemradio" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span id="shoppes-badge" class="badge" hidden></span></button>
+      </span>
     </span>
-    <span id="who" class="who"></span>
+    <span class="you-pick">
+      <button id="you-btn" class="mode-btn you-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="you-menu" title="Your page and your full history"><span id="who" class="who"></span><span class="you-word">You</span></button>
+      <span id="you-menu" class="mode-menu you-menu" role="menu" aria-label="Yours" hidden>
+        <button id="you-page" role="menuitem" data-icon="star" data-my-page><span><b>My page</b><small>What you show on the web</small></span></button>
+        <button id="you-history" role="menuitem" data-icon="book" data-full-history=""><span><b>Full history</b><small>Every run, PoE and route</small></span></button>
+      </span>
+    </span>
     <button id="status-dot" class="status-dot warn" aria-label="Status" title="Status"></button>
     <button id="top-help" class="top-help" aria-label="Help" title="Help: opens the help pages in your browser">?</button>
   </header>
@@ -29,6 +40,7 @@
     <button role="tab" data-tab="hunt" hidden>Atlantis</button>
     <button role="tab" data-tab="kraken" hidden>Kraken</button>
     <button role="tab" data-tab="shoppes" hidden>Shoppes</button>
+    <button role="tab" data-tab="highlights" hidden>Highlights</button>
     <button role="tab" data-tab="damage">Damage</button>
     <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
@@ -467,8 +479,8 @@
             <li data-turn="1"><b>Turn 1</b><span>Safe: no tentacles</span></li>
             <li data-turn="2"><b>Turn 2</b><span>Safe: no tentacles</span></li>
             <li data-turn="3"><b>Turn 3</b><span>Last safe turn: tentacles are next</span></li>
-            <li data-turn="4"><b>Turn 4</b><span>Tentacles are back</span></li>
-            <li data-turn="5"><b>Turn 5</b><span>Guards are back: out of zone! The head's wave comes next</span></li>
+            <li data-turn="4"><b>Turn 4</b><span>Tentacles are back. Be out of the zone when this turn ends</span></li>
+            <li data-turn="5"><b>Turn 5</b><span>Guards are back. Too late to leave: the head and its wave come next</span></li>
           </ol>
         </div>
         <div class="kr-bomb-btns"><button id="kr-down" class="primary" type="button">Head down</button><button id="kr-sank" class="secondary danger" type="button" hidden>I sank</button></div>
@@ -530,9 +542,19 @@
         <p id="shoppes-none">Keep a shoppe or a stall? See when rent is due, what's ready, who has to renew their labor and what things cost you to make.</p>
         <p id="shoppes-fine" class="quiet" hidden>Nothing needs you right now.</p>
         <ul id="shoppes-due" class="shoppes-due"></ul>
-        <button id="shoppes-open" class="primary">Open Barnacle for Business</button>
+        <button id="shoppes-watch" class="primary" data-icon="compass">Watch the game</button>
+        <p class="hint">Barnacle sits beside the game and reads your shoppe while you're in it.</p>
+        <button id="shoppes-open" class="secondary">Open Barnacle for Business</button>
         <button class="secondary small-btn" data-my-page>Show my shoppes on my page</button>
         <p id="shoppes-status" class="hint"></p>
+      </section>
+    </section>
+
+    <!-- Highlights (2.0): goals that get close, and good news from the shoppes (biz-highlights-tab.ts). In the Crew tab's place while Shoppes is on -->
+    <section id="tab-highlights" class="tab" hidden>
+      <section class="panel shoppes">
+        <div class="head-q"><h1 data-icon="star">Highlights</h1><button class="qhelp" data-help="shoppes#highlights" aria-label="Help: highlights" title="How does this work?"></button></div>
+        <div id="highlights"></div>
       </section>
     </section>
 
@@ -783,9 +805,9 @@
           <dt id="presence-label">Show on my profile</dt>
           <dd role="radiogroup" aria-labelledby="presence-label">
             <label class="check"><input type="radio" name="presence" value="name"> Only "Playing Barnacle"</label>
-            <label class="check"><input type="radio" name="presence" value="doing"> What I'm doing (pillage, SMH, blockade)</label>
-            <label class="check"><input type="radio" name="presence" value="all"> Everything: also ocean, battles and time</label>
-            <p class="hint keep">Friends see Barnacle on your Discord profile, the way games show up, while the Discord app is open on this PC. It never shows your pirate, ship or crew, or anyone else's name. To hide it, turn off activity sharing in Discord's own settings.</p>
+            <label class="check"><input type="radio" name="presence" value="doing"> What I'm doing (pillage, SMH, Kraken Hunt, shoppes, blockade)</label>
+            <label class="check"><input type="radio" name="presence" value="all"> Everything: also ocean, counts and time</label>
+            <p class="hint keep">Friends see Barnacle on your Discord profile, the way games show up, while the Discord app is open on this PC. It never shows your pirate, ship or crew, anyone else's name, or your shoppes' names, money or stock. To hide it, turn off activity sharing in Discord's own settings.</p>
           </dd>
         </div>
       </dl>

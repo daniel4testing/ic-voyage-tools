@@ -1,6 +1,6 @@
 // 1.7: moving the tabs around (issue #41).
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, append, fakeNative } from "./fake-native";
+import { PENGYBR, append, fakeNative, toMode } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = (settings: Record<string, string> = {}) => ({
@@ -95,7 +95,7 @@ test("hidden tabs come back in their own place", async ({ page }) => {
   expect(await order(page)).toBe("warnings crew settings pillage");
   await page.locator('[data-showtab="damage"]').check();
   expect(await order(page)).toBe("warnings crew settings damage pillage");
-  await page.click("#mode-smh");
+  await toMode(page, "smh");
   expect(await order(page)).toBe("warnings crew hunt kraken settings");
   await expect(tab(page, "hunt")).toHaveAttribute("aria-selected", "true");
 });

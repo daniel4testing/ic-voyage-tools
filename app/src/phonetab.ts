@@ -2,10 +2,10 @@
 // Barnacle notices while it's open. Nothing leaves this PC while it's switched off.
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, loadAll } from "./biz-db";
-import { PHONE_KEY, keepPhone, knocks, phoneApi, phoneData, phoneSettings } from "./phone-data";
+import { PHONE_KEY, isQuiet, keepPhone, knocks, phoneApi, phoneData, phoneSettings, settingUp, type SetUp } from "./phone-data";
 import { load, save } from "./util";
 
-const SENT = "ivt_phone_sent", TOLD = "ivt_phone_told", DAY = 20 * 3_600_000;
+const SENT = "ivt_phone_sent", TOLD = "ivt_phone_told", SETUP = "ivt_phone_setup", DAY = 20 * 3_600_000;
 
 export function setupPhone(o: { error: (what: string, why: string) => void }) {
   let timer = 0, busy = false;
@@ -24,9 +24,11 @@ export function setupPhone(o: { error: (what: string, why: string) => void }) {
         if (r.status !== 200) return o.error("phone", r.data.error ?? String(r.status));
         save(SENT, { body: now, at: Date.now() });
       }
-      // The first time, what's already so is only remembered
+      // The first time, what's already so is only remembered. The same while a shoppe is being set up: you're looking at it
+      const up = settingUp(shoppes, staff, load<SetUp | null>(SETUP, null), Date.now());
+      save(SETUP, up);
       const told = load<Record<string, number> | null>(TOLD, null), here = knocks(shoppes, staff, Date.now()), next: Record<string, number> = {};
-      const fresh = told && v.now ? here.filter((k) => k.n > (told[k.key] ?? 0)) : [];
+      const fresh = told && v.now ? here.filter((k) => k.n > (told[k.key] ?? 0) && !isQuiet(up, k.shoppe, Date.now())) : [];
       for (const k of here) next[k.key] = k.n;
       save(TOLD, next); // before sending: one that fails isn't tried over and over
       if (fresh.length) {
@@ -41,4 +43,4 @@ export function setupPhone(o: { error: (what: string, why: string) => void }) {
   setInterval(() => soon(0), 10 * 60_000); // orders get ready and days pass
   soon(30_000);
 }
-export const forgetPhone = () => { localStorage.removeItem(SENT); localStorage.removeItem(TOLD); };
+export const forgetPhone = () => { localStorage.removeItem(SENT); localStorage.removeItem(TOLD); localStorage.removeItem(SETUP); };

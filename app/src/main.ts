@@ -54,6 +54,7 @@ import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState,
 import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
+import * as modeMenu from "./mode-menu";
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
@@ -260,6 +261,7 @@ function showTab(name: string) {
     if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
+  if (name === "highlights") void businessTab.refresh();
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -314,7 +316,7 @@ function renderStatus() {
   if (!signedIn) $("signout-msg").hidden = true;
   $("account").textContent = signedIn ? "Signed in with Discord" : "Not signed in"; // pirate names only in the app
   $("who").textContent = client?.pirate ?? "";
-  $("who").title = client ? `Playing as ${client.pirate}` : ""; // pirate names only: nothing when no game is open
+  $("you-btn").setAttribute("aria-label", client ? `${client.pirate}: your page and full history` : "Your page and full history"); // pirate names only, and none when no game is open
 
   const clientEl = $("client");
   clientEl.textContent = client
@@ -925,15 +927,13 @@ function applyMode() {
   const smh = settings.mode === "smh";
   const show = settings.showTabs;
   const shoppes = settings.shoppesView; // over either mode: a pillage or hunt goes on being followed under it
-  $("mode-pillage").classList.toggle("on", !smh && !shoppes);
-  $("mode-smh").classList.toggle("on", smh && !shoppes);
-  $("mode-shoppes").classList.toggle("on", shoppes);
+  modeMenu.show(shoppes ? "mode-shoppes" : smh ? "mode-smh" : "mode-pillage");
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
-  tabBtn("shoppes").hidden = !shoppes;
+  tabBtn("shoppes").hidden = tabBtn("highlights").hidden = !shoppes;
   tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
   tabBtn("hunt").hidden = tabBtn("kraken").hidden = shoppes || !smh || !show.pillage;
   tabBtn("damage").hidden = shoppes || smh || !show.damage;
-  tabBtn("crew").hidden = !show.crew;
+  tabBtn("crew").hidden = shoppes || !show.crew; // a shoppe has no crew: Highlights has its place
   if (tabBtn(activeTab)?.hidden) showTab("warnings");
   if (smh) void updateEnemyWindow();
   renderCrew();
@@ -3488,17 +3488,21 @@ setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and s
 // What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
 
 let presenceSent = "";
+let shoppesSince: number | null = null;
 function updatePresence() {
   const now = Date.now();
   const ocean = currentOcean();
   const p = tracker.pillage;
   const smh = settings.mode === "smh";
+  shoppesSince = settings.shoppesView ? shoppesSince ?? now : null;
   const { wins, losses } = score();
   // Only blockades being played (not ones about to start), and not on a card you closed
   const live = settings.blockadeWarnings && ocean && blockadeOcean === ocean ? dueGroups(blockadeList, ocean, now, blockadeClosed).filter(isLive) : [];
   const playing = live.flatMap((g) => g.blockades).filter((b) => b.phase === "round" || b.phase === "break");
   const activity = presenceFor(settings.presence, {
     ocean,
+    kraken: smh ? kraken.going() : null,
+    shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab.count() },
     hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
@@ -4371,7 +4375,8 @@ for (const id of ["bf-pirate", "bf-reason"]) {
 }
 
 // Modes, hunt, history, away, skills, tabs
-for (const b of document.querySelectorAll<HTMLButtonElement>(".mode-switch button[data-mode]")) {
+modeMenu.setup();
+for (const b of document.querySelectorAll<HTMLButtonElement>("#mode-menu button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
 $("mode-shoppes").addEventListener("click", showShoppes);
@@ -4591,7 +4596,7 @@ function renderGuide() {
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
         })),
-        el("p", { className: "hint", textContent: "You can use all of it either way. The buttons at the top switch between them." }),
+        el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." }),
         el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
@@ -4839,6 +4844,7 @@ async function registerShortcuts() {
         if (event.state !== "Pressed") return;
         if (def.action.type === "lookUp") {
           if (settings.mode !== "smh" || !settings.showTabs.crew) return;
+          if (settings.shoppesView) setMode("smh"); // Shoppes has no Crew tab
           showTab("crew");
           void invoke("show_app").catch(() => {}).then(trophies.focus);
         } else if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
