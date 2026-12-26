@@ -2,7 +2,7 @@
   "name": "ic-voyage-tools-app",
   "private": true,
   "license": "SEE LICENSE IN ../LICENSE.md",
-  "version": "2.0.0-beta.4.7",
+  "version": "2.0.0-beta.4.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
