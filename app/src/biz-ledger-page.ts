@@ -1,10 +1,10 @@
 // Barnacle for Business: the ledger. What came into the coffers, what went out, and what's really profit, from the Building
 // Records you copy out of the game. One page for all your shoppes, and the same as a tab inside each one.
-import { talk, thing } from "./biz-art";
-import { card, cardWith, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
+import { goods as picture, talk, thing } from "./biz-art";
+import { card, cardWith, check, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
 import { SAYINGS } from "./biz-sayings";
 import { choices, choose, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger } from "./biz-state";
-import { bookOf, type Book } from "./biz-known";
+import { bookOf, connected, network, setConnected, type Book } from "./biz-known";
 import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
 import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
@@ -104,7 +104,7 @@ function summary(books: Book[], list: boolean): Node[] {
     talk(said.mood, said.words, quiet(`${day(from)} to ${day(Math.max(...books.map((b) => b.all[b.all.length - 1]?.at ?? now)))}`)),
     el("div", { className: "hk ledger" },
       kpi(sign(all.profit), some ? "profit, so far as Barnacle knows" : "profit", all.profit < 0 ? "bad" : "", "coin"),
-      kpi(poe(all.totalIn), "came in", "", "bell"), kpi(poe(all.totalOut), "went out", "", "hourglass"),
+      kpi(poe(all.totalIn), `came in${one && all.forOthers >= 1 ? `, ${poe(all.forOthers)} of it for goods of your other shoppes` : ""}`, "", "bell"), kpi(poe(all.totalOut), "went out", "", "hourglass"),
       kpi(sign(all.grew), `more in the coffers${all.moved ? `, with ${poe(Math.abs(all.moved))} you ${all.moved > 0 ? "put in" : "took out"}` : ""}${coffers !== null ? `. About ${poe(coffers)} there now` : ""}`.replace("more in", all.grew < 0 ? "change in" : "more in"), all.grew < 0 ? "bad" : "", "chest")),
     ...gaps(books, from),
   ];
@@ -116,15 +116,36 @@ function summary(books: Book[], list: boolean): Node[] {
   const money = (title: string, rows: Sum["in"], total: number, none: string) => card(title, ...(rows.length ? [...rows.map((r) => line(two(r.label, r.sub), poe(r.poe))), el("div", { className: "bz-line total" }, el("div", {}, "Total"), el("div", { className: "bz-right" }, poe(total)))] : [hint(none)]));
   out.push(el("div", { className: "two" }, money("Where it came from", all.in, all.totalIn, "Nothing came in."), money("Where it went", all.out, all.totalOut, "Nothing went out.")));
   if (all.taken.length) out.push(card("Taken out for yourselves", ...all.taken.map((t) => line(thing(t.item, `${num(t.qty)} ${t.item}`), t.each === null ? quiet("Cost not known") : `cost you ${poe(t.each * t.qty)}`)), hint("Goods that went to a ship or another hold. They're not a sale and not a loss, so they don't change the profit.")));
+  const between = movedCard(books, from, to);
+  if (between) out.push(between);
   return out;
 }
 const won = (v: number) => td(sign(v), `num ${Math.round(v) < 0 ? "lost" : "won"}`);
+
+/** What went from one of your shoppes to another, and the switch for whose sale it is. Null: nothing did. */
+function movedCard(books: Book[], from: number, to: number): HTMLElement | null {
+  const net = network(), one = books.length === 1 ? books[0].s.id : null, ids = new Set(books.map((b) => b.s.id)), here = (x: { from: string; at: number }, end: string) => (ids.has(x.from) || ids.has(end)) && x.at >= from && x.at < to;
+  const name = (id: string) => shoppeById(id)?.name ?? "", way = (from: string, to: string) => (one === from ? `to ${name(to)}` : one === to ? `from ${name(from)}` : `from ${name(from)} to ${name(to)}`);
+  if (![...net.trips].some((t) => ids.has(t.from) || ids.has(t.to))) return null;
+  const add = <T extends { item: string; qty: number }>(list: T[], key: (x: T) => string, join: (a: T, b: T) => void) => { const m = new Map<string, T>(); for (const x of list) { const had = m.get(key(x)); if (had) join(had, x); else m.set(key(x), { ...x }); } return [...m.values()]; };
+  const trips = add(net.trips.filter((t) => here(t, t.to)), (t) => `${t.item}|${t.from}|${t.to}`, (a, b) => { a.qty += b.qty; if (!a.ship.split(", ").includes(b.ship)) a.ship += `, ${b.ship}`; });
+  const sold = add(net.credits.filter((c) => here(c, c.by)), (c) => `${c.item}|${c.from}|${c.by}`, (a, b) => { a.qty += b.qty; a.got += b.got; });
+  const on = check("Count a sale for the shoppe that sent the goods", connected());
+  on.input.dataset.k = "ledger:moves";
+  on.input.addEventListener("change", () => { setConnected(on.input.checked); render(); });
+  const goods = (item: string, qty: number, sub: string) => el("span", { className: "thing" }, picture(item), two(`${num(qty)} ${item}`, sub));
+  return card("Moved between your shoppes",
+    ...trips.map((t) => line(goods(t.item, t.qty, `${way(t.from, t.to)}, on ${t.ship}`), quiet("moved"))),
+    ...sold.map((c) => line(goods(c.item, c.qty, `sold by ${one === c.by ? "this shoppe" : name(c.by)} for ${one === c.from ? "this shoppe" : name(c.from)}`), el("span", {}, "got ", el("b", { textContent: poe(c.got) })))),
+    ...(trips.length || sold.length ? [] : [hint("Nothing in this time.")]), on.box,
+    hint(connected() ? "The profit goes to the shoppe the goods came from. The PoE stays in the coffers of the one that sold them. All your shoppes together count it once." : "Each sale counts for the shoppe that sold it, wherever the goods came from."));
+}
 
 /** What was sold, and what's left of it after its cost. */
 function earned(all: Sum, one: Book | null): HTMLElement {
   if (!all.products.length && !all.orders.length) return card("What earned the most", hint("No sales or finished orders in this time."));
   const rows = [
-    ...all.products.map((p) => ({ item: p.item, what: "Sold on the dock", qty: p.qty, got: p.got, cost: p.cost ? p.cost.each : null, how: p.cost?.how ?? "", left: p.cost ? profitOf(p) : null })),
+    ...all.products.map((p) => ({ item: p.item, what: p.at ? `Sold at ${p.at}` : "Sold on the dock", qty: p.qty, got: p.got, cost: p.cost ? p.cost.each : null, how: p.cost?.how ?? "", left: p.cost ? profitOf(p) : null })),
     ...all.orders.map((o) => ({ item: o.item, what: "Orders", qty: o.qty, got: o.got, cost: o.cost === null ? null : o.cost / o.qty, how: "materials", left: o.cost === null ? null : o.got - o.cost })),
   ].sort((a, b) => (b.left ?? -Infinity) - (a.left ?? -Infinity));
   // So the column adds up to the profit at the top

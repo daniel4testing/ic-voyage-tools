@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
 import { TAXES } from "./business-seed";
 import { drawGame } from "./business-seed";
-import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
+import { seedGoals, seedMoves, seedSharing, seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
@@ -288,6 +288,18 @@ test("shoppe-ledger", async ({ page }) => {
   await shoppes(page);
   await page.click(".bz-nav [data-page=ledger]");
   await until(page, "shoppe-ledger", ".weeks", 900);
+});
+test("shoppe-moved", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(seedMoves);
+  await page.reload();
+  await page.locator(".shop", { hasText: "Kelp and Colour" }).getByRole("button", { name: "Open" }).click();
+  await page.click('[data-k="tab:ledger"]');
+  await page.locator('[data-k="ledger:moves"]').waitFor();
+  const card = page.locator(".hp", { has: page.locator("h2", { hasText: "Moved between your shoppes" }) });
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await card.screenshot({ path: `${OUT}/shoppe-moved.png` });
 });
 test("shoppe-setup", async ({ page }) => {
   test.slow();

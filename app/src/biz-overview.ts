@@ -67,11 +67,13 @@ function money(s: Shoppe, now: number, fresh: boolean): HTMLElement | null {
   const { book, old, end, days } = upTo(s, now);
   if (!book.all.length) return fresh && s.coffers === null ? null : part("", hint("Copy the Building Records in the game to see what this shoppe earns: open them, select a bit of the list, then press Ctrl+A and Ctrl+C."), row(small("Paste records", () => overviewLinks.paste(), "ov-records")), read, ...next);
   const week = days(7), first = book.all[0].at, whole = Math.min(WEEKS, Math.floor((end - first) / (7 * DAY))), before = whole >= 2 ? days(14, 7).profit : null, more = before === null ? 0 : Math.round(week.profit - before);
-  const guess = coffersNow(book.ledger, s.coffers, s.coffersAt);
+  const guess = coffersNow(book.ledger, s.coffers, s.coffersAt), elsewhere = week.products.reduce((n, p) => n + (p.at ? p.got : 0), 0);
   return part(old ? `7 days up to ${day(end)}` : "Last 7 days",
     el("div", { className: "ov-money" }, el("div", {}, el("b", { className: `ov-big${week.profit < 0 ? " lost" : ""}`, textContent: signed(week.profit) }), el("small", { className: "quiet", textContent: `${poe(week.totalIn)} in, ${poe(week.totalOut)} out` }),
       ...(before === null ? [] : [el("small", { className: more > 0 ? "won" : more < 0 ? "lost" : "quiet", textContent: more ? `${poe(Math.abs(more))} ${more > 0 ? "more" : "less"} than the 7 days before` : "The same as the 7 days before" })])),
       ...(whole >= 2 ? [bars(Array.from({ length: whole }, (_, i) => { const n = whole - i; return { from: end - n * 7 * DAY, profit: n === 1 ? week.profit : days(n * 7, (n - 1) * 7).profit }; }))] : [])),
+    ...(week.forOthers >= 1 ? [hint(`${poe(week.forOthers)} came in for goods your other shoppes sent. That profit is counted there.`)] : []),
+    ...(elsewhere >= 1 ? [hint(`${poe(elsewhere)} of the sales were made in your other shoppes, so they aren't in these coffers.`)] : []),
     ...(week.unknown.length ? [hint(`Leaves out ${week.unknown.slice(0, 2).join(" and ")}${week.unknown.length > 2 ? ` and ${week.unknown.length - 2} more` : ""}: Barnacle doesn't know the cost yet.`, "warn"), row(small("Open Costs", () => overviewLinks.go(s.id, "costs"), "ov-costs"))] : []),
     ...(old ? [hint("Your records stop there. Copy the Building Records again to bring this up to date.")] : []),
     guess === null ? read : coffers(guess, now, true), ...next);

@@ -93,11 +93,12 @@ export const kindOf = (text: string) => text.replace(/\d[\d,.]*/g, "#").replace(
 /** What such a line probably is, until you say. */
 export const guessOf = (l: Line): Choice => (/\bcoffers?\b|\bdeposit|\bwithdr[ae]w|\btook\b.*\b(poe|pieces of eight)\b/i.test(l.text) ? "moved" : l.poe > 0 ? "earned" : "spent");
 
-export type Kind = "sold" | "bought" | "own" | "ownback" | "order" | "reserve" | "wages" | "rent" | "away" | "note" | Choice;
+export type Kind = "sold" | "bought" | "own" | "ownback" | "order" | "reserve" | "wages" | "rent" | "away" | "in" | "note" | Choice;
 export interface Entry extends Line {
   /** The line it comes from. */ src?: Line;
   kind: Kind;
   item?: string; qty?: number;
+  /** Where goods went to or came from: a ship, mostly. */ ship?: string;
   /** For an order of your own: when the PoE came back, and how much. */ back?: { at: number; poe: number };
   /** For PoE that came back: when that order was placed, if that's in the records. */ placedAt?: number;
   /** A made thing: this order is finished. */ made?: boolean;
@@ -106,7 +107,7 @@ export interface Entry extends Line {
 
 const count = (s: string | undefined) => (s ? amount(s) : 1);
 // With a pirate in front when they moved it by hand between two shoppes
-const SOLD = /^(?:\S+ )?Sold ([\d,]+) units? of (.+?) to /i, BOUGHT = /^(?:\S+ )?Bought ([\d,]+) units? of (.+?) from /i, AWAY = /^(\S+) transferred away ([\d,]+) units? of (.+?) to /i;
+const SOLD = /^(?:\S+ )?Sold ([\d,]+) units? of (.+?) to /i, BOUGHT = /^(?:\S+ )?Bought ([\d,]+) units? of (.+?) from /i, AWAY = /^(\S+) transferred away ([\d,]+) units? of (.+?) to (.+?)\.?$/i, IN = /^(\S+) transferred in ([\d,]+) units? of (.+?) from (.+?)\.?$/i;
 /** A ticket at the market is paid when it's placed. What comes in later ("delivered a bid") moves no PoE. */
 const BID = /^(\S+) placed a bid for ([\d,]+) units? of (.+?) at [\d,]+ (?:PoE|pieces? of eight)/i;
 const WHAT = "(?:([\\d,]+) units? of )?(.+?)\\.?$";
@@ -147,7 +148,8 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
     } else if (/^Paid for labou?r/i.test(l.text)) out.push({ ...l, kind: "wages" });
     else if (/^Weekly (tax|rent)|^\S+ pre-?paid the weekly (tax|rent)/i.test(l.text)) out.push({ ...l, kind: "rent" });
     else if (l.poe && /^\S+ accessed the coffers/i.test(l.text)) out.push({ ...l, kind: "moved" });
-    else if ((m = AWAY.exec(l.text))) out.push({ ...l, kind: "away", item: m[3], qty: count(m[2]) });
+    else if ((m = AWAY.exec(l.text))) out.push({ ...l, kind: "away", item: m[3], qty: count(m[2]), ship: m[4] });
+    else if ((m = IN.exec(l.text))) out.push({ ...l, kind: "in", item: m[3], qty: count(m[2]), ship: m[4] });
     else if (!l.poe) out.push({ ...l, kind: "note" });
     else if (l.hand && !Object.hasOwn(choices, kindOf(l.text))) out.push({ ...l, kind: l.poe > 0 ? "earned" : "spent" }); // you wrote it, so there's nothing to ask
     else { const strange = kindOf(l.text); out.push({ ...l, kind: Object.hasOwn(choices, strange) ? choices[strange] : guessOf(l), strange }); }
@@ -193,8 +195,14 @@ export function boughtLately(l: Ledger, now = Date.now()): Map<string, Tickets> 
 // ---------- Adding up ----------
 
 export interface MakeCost { /** Everything, each. */ each: number; /** Only what goes in, each. */ materials: number }
+/** Goods that went from this shoppe to another of yours, or came from one (biz-moves.ts finds them). */
+export interface Moves {
+  /** Loaded here and unloaded in a shoppe of yours. `at`: when they left. */ sent: { at: number; item: string; qty: number }[];
+  /** This shoppe's goods, sold in another one. */ elsewhere: { at: number; item: string; qty: number; got: number; where: string }[];
+  /** Another shoppe's goods, sold in this one. */ others: { at: number; item: string; qty: number; got: number }[];
+}
 /** What Barnacle knows about costs apart from the records. Null: not known. */
-export interface Known { make: (item: string) => MakeCost | null; /** Your usual way to get it, with its price. */ usual: (item: string) => { how: string; each: number } | null; /** What the shoppe offers for it. */ offer: (item: string) => number | null }
+export interface Known { /** Not there: every shoppe counts by itself. */ moves?: Moves; make: (item: string) => MakeCost | null; /** Your usual way to get it, with its price. */ usual: (item: string) => { how: string; each: number } | null; /** What the shoppe offers for it. */ offer: (item: string) => number | null }
 export interface Cost { each: number; how: string }
 
 /** What one of a thing cost the shoppe: the average of what was made and bought according to the records, and what else is known for the rest. */
@@ -203,6 +211,8 @@ export function costOf(item: string, all: Entry[], k: Known): Cost | null {
   for (const e of all) if (e.item === item) {
     if (e.kind === "bought") { bought += e.qty!; paid -= e.poe; } else if (e.kind === "ownback" && e.made) made += e.qty!; else if (e.kind === "sold") sold += e.qty!;
   }
+  for (const x of k.moves?.elsewhere ?? []) if (x.item === item) sold += x.qty;
+  for (const x of k.moves?.others ?? []) if (x.item === item) sold -= x.qty;
   const make = k.make(item), usual = k.usual(item);
   if (made && !make) return null; // an average without the made ones would be wrong
   const known = bought + made, cost = paid + made * (make?.each ?? 0), ways = [...(made ? ["made"] : []), ...(bought ? ["bought"] : [])];
@@ -214,7 +224,7 @@ export function costOf(item: string, all: Entry[], k: Known): Cost | null {
 }
 
 export interface Row { label: string; poe: number; /** How many things or orders, in words. */ sub: string }
-export interface Product { item: string; qty: number; got: number; cost: Cost | null }
+export interface Product { /** The shoppe of yours that sold it for this one. */ at?: string; item: string; qty: number; got: number; cost: Cost | null }
 export interface Sum {
   in: Row[]; out: Row[]; totalIn: number; totalOut: number;
   /** Your own PoE that went into the coffers (plus) or out of them (minus). */ moved: number;
@@ -222,6 +232,7 @@ export interface Sum {
   products: Product[];
   /** Other pirates' orders: what they brought, and what's left after the materials. */ orders: { item: string; qty: number; got: number; cost: number | null }[];
   taken: { item: string; qty: number; each: number | null }[];
+  /** What came in here for goods another shoppe of yours sent: it isn't in this one's profit. */ forOthers: number;
   /** Taken off the profit. */ rent: number; /** Lines you or Barnacle said are money in or out. */ other: number;
   profit: number; /** Things sold whose cost isn't known: they're not in the profit. */ unknown: string[];
 }
@@ -246,31 +257,36 @@ export function sum(all: Entry[], from: number, to: number, k: Known): Sum {
     else if (e.kind === "moved") moved += e.poe;
     else if (e.kind === "earned" || e.kind === "spent") { put(e.kind === "earned" ? ins : outs, "Other", e.kind === "earned" ? e.poe : -e.poe, 1); other += e.poe; }
   }
-  const products = [...things("sold")].map(([item, v]): Product => ({ item, ...v, cost: costOf(item, all, k) }));
+  // What another shoppe sent is that shoppe's sale: the PoE is in these coffers, the profit is counted there
+  const sold = things("sold"), away = things("away"), others = (k.moves?.others ?? []).filter((x) => inside(x.at)), elsewhere = new Map<string, { item: string; at: string; qty: number; got: number }>();
+  for (const x of others) { const p = sold.get(x.item); if (p) { p.qty -= x.qty; p.got -= x.got; if (p.qty <= 0) sold.delete(x.item); } }
+  for (const x of k.moves?.elsewhere ?? []) if (inside(x.at)) { const n = `${x.item}|${x.where}`, p = elsewhere.get(n) ?? { item: x.item, at: x.where, qty: 0, got: 0 }; p.qty += x.qty; p.got += x.got; elsewhere.set(n, p); }
+  for (const x of k.moves?.sent ?? []) if (inside(x.at)) { const p = away.get(x.item); if (p) { p.qty -= x.qty; if (p.qty <= 0) away.delete(x.item); } }
+  const products = [...[...sold].map(([item, v]) => ({ item, ...v })), ...elsewhere.values()].map((v): Product => ({ ...v, cost: costOf(v.item, all, k) }));
   const orders = [...things("order")].map(([item, v]) => { const m = k.make(item); return { item, ...v, cost: m ? m.materials * v.qty : null }; });
-  const taken = [...things("away")].map(([item, v]) => ({ item, qty: v.qty, each: costOf(item, all, k)?.each ?? null }));
+  const taken = [...away].map(([item, v]) => ({ item, qty: v.qty, each: costOf(item, all, k)?.each ?? null }));
   const rows = (m: typeof ins): Row[] => [...m].map(([label, v]) => ({ label, poe: v.poe, sub: label === "Sold on the dock" ? units(v.n, "sale") : /orders?/i.test(label) && !/labor/i.test(label) || label.startsWith("Tax") ? units(v.n, "order") : label === "Rent" ? units(v.n, "week") : label === "Goods and materials" ? units(v.n, "purchase") : units(v.n, "line") })).sort((a, b) => b.poe - a.poe);
   const add = (r: Row[]) => r.reduce((s, x) => s + x.poe, 0), list = { in: rows(ins), out: rows(outs) };
   return {
-    ...list, totalIn: add(list.in), totalOut: add(list.out), moved, grew: here.reduce((s, e) => s + e.poe, 0), taken,
+    ...list, totalIn: add(list.in), totalOut: add(list.out), moved, grew: here.reduce((s, e) => s + e.poe, 0), taken, forOthers: others.reduce((s, x) => s + x.got, 0),
     products: products.sort((a, b) => profitOf(b) - profitOf(a)), orders: orders.sort((a, b) => b.got - a.got), rent, other,
     profit: products.reduce((s, p) => s + (p.cost ? p.got - p.qty * p.cost.each : 0), 0) + orders.reduce((s, o) => s + (o.cost === null ? 0 : o.got - o.cost), 0) - rent + other,
-    unknown: [...products.filter((p) => !p.cost).map((p) => p.item), ...orders.filter((o) => o.cost === null).map((o) => o.item)],
+    unknown: [...new Set([...products.filter((p) => !p.cost).map((p) => p.item), ...orders.filter((o) => o.cost === null).map((o) => o.item)])],
   };
 }
 export const profitOf = (p: Product) => (p.cost ? p.got - p.qty * p.cost.each : -Infinity);
 
-/** Several shoppes' sums as one. */
+/** Several shoppes' sums as one: where each of them sold something doesn't matter there. */
 export function together(list: Sum[]): Sum {
   const rows = (pick: (s: Sum) => Row[]) => { const m = new Map<string, { poe: number; n: number; word: string }>(); for (const r of list.flatMap(pick)) { const x = m.get(r.label) ?? { poe: 0, n: 0, word: "" }; x.poe += r.poe; x.n += amount(r.sub.split(" ")[0]); x.word = r.sub.split(" ")[1].replace(/s$/, ""); m.set(r.label, x); } return [...m].map(([label, v]) => ({ label, poe: v.poe, sub: units(v.n, v.word) })).sort((a, b) => b.poe - a.poe); };
   const total = (f: (s: Sum) => number) => list.reduce((s, x) => s + f(x), 0);
   const products = new Map<string, Product>(), orders = new Map<string, Sum["orders"][number]>(), taken = new Map<string, Sum["taken"][number]>();
   for (const s of list) {
-    for (const p of s.products) { const x = products.get(p.item); if (!x) products.set(p.item, { ...p }); else { x.cost = x.cost && p.cost ? { each: (x.cost.each * x.qty + p.cost.each * p.qty) / (x.qty + p.qty), how: [...new Set([...x.cost.how.split(" and "), ...p.cost.how.split(" and ")])].join(" and ") } : null; x.qty += p.qty; x.got += p.got; } }
+    for (const p of s.products) { const { at, ...plain } = p, n = list.length === 1 && at ? `${p.item}|${at}` : p.item, x = products.get(n); if (!x) products.set(n, list.length === 1 ? { ...p } : plain); else { x.cost = x.cost && p.cost ? { each: (x.cost.each * x.qty + p.cost.each * p.qty) / (x.qty + p.qty), how: [...new Set([...x.cost.how.split(" and "), ...p.cost.how.split(" and ")])].join(" and ") } : null; x.qty += p.qty; x.got += p.got; } }
     for (const o of s.orders) { const x = orders.get(o.item); if (!x) orders.set(o.item, { ...o }); else { x.qty += o.qty; x.got += o.got; x.cost = x.cost === null || o.cost === null ? null : x.cost + o.cost; } }
     for (const t of s.taken) { const x = taken.get(t.item); if (!x) taken.set(t.item, { ...t }); else { x.each = x.each === null || t.each === null ? null : (x.each * x.qty + t.each * t.qty) / (x.qty + t.qty); x.qty += t.qty; } }
   }
-  return { in: rows((s) => s.in), out: rows((s) => s.out), totalIn: total((s) => s.totalIn), totalOut: total((s) => s.totalOut), moved: total((s) => s.moved), grew: total((s) => s.grew), profit: total((s) => s.profit), rent: total((s) => s.rent), other: total((s) => s.other),
+  return { in: rows((s) => s.in), out: rows((s) => s.out), totalIn: total((s) => s.totalIn), totalOut: total((s) => s.totalOut), moved: total((s) => s.moved), grew: total((s) => s.grew), profit: total((s) => s.profit), rent: total((s) => s.rent), forOthers: total((s) => s.forOthers), other: total((s) => s.other),
     products: [...products.values()].sort((a, b) => profitOf(b) - profitOf(a)), orders: [...orders.values()].sort((a, b) => b.got - a.got), taken: [...taken.values()], unknown: [...new Set(list.flatMap((s) => s.unknown))] };
 }
 

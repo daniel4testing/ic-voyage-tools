@@ -56,3 +56,13 @@ export const seedGoals = async () => {
   await new Promise((ok) => { t.oncomplete = ok; });
   db.close();
 };
+/** Dye the second shoppe sent to the third on a ship, and what the third sold of it. */
+export const seedMoves = async () => {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+  const now = Math.floor(Date.now() / 60_000) * 60_000, ago = (h: number) => now - h * 3_600_000, t = db.transaction("ledger", "readwrite").objectStore("ledger");
+  const old = await new Promise<{ lines: { at: number }[] }>((ok) => { const r = t.get("2"); r.onsuccess = () => ok(r.result); });
+  t.put({ ...old, lines: [...old.lines, { at: ago(30), poe: 0, text: "Quillfin transferred away 200 units of Red dye to Merry Haddock" }].sort((a, b) => a.at - b.at) });
+  const lines = [{ at: ago(26), poe: 0, text: "Quillfin transferred in 160 units of Red dye from Merry Haddock." }, { at: ago(20), poe: 5500, text: "Sold 50 units of Red dye to Marrowind at Marrowind's Villa." }, { at: ago(4), poe: -2100, text: "Weekly tax collected." }];
+  await new Promise((ok) => { t.put({ id: "3", lines, spans: [[ago(40), ago(1)]] }).onsuccess = ok; });
+  db.close();
+};
