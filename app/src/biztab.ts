@@ -56,7 +56,8 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     for (const less of ["snug", "tight"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
   };
   new ResizeObserver(fit).observe(bar);
-  new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
+  const words = new MutationObserver(fit);
+  for (const e of [name, $("mode-name")]) words.observe(e, { childList: true, characterData: true, subtree: true });
   void document.fonts?.ready.then(fit);
   setInterval(() => void refresh(), 30 * 60_000); // days pass: rent, badges, labor
   /** How many shoppes are on the ocean you're playing on. */

@@ -36,7 +36,7 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
     const [bar, box] = await Promise.all([page.locator("header.bar").boundingBox(), btn.boundingBox()]);
     expect(box!.y - bar!.y, `${mode} at ${width}: above`).toBeGreaterThanOrEqual(5);
     expect(bar!.y + bar!.height - box!.y - box!.height, `${mode} at ${width}: below`).toBeGreaterThanOrEqual(5);
-    expect(await page.locator("#who").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await expect.poll(() => page.locator("#who").evaluate((e) => e.scrollWidth <= e.clientWidth), `${mode} at ${width}: the whole name`).toBe(true); // fitted right after the new size is drawn
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-${mode}-${width}.png` });
     await btn.click();
