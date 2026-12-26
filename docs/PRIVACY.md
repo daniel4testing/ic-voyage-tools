@@ -33,7 +33,7 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 - **Blockade warnings** (on unless you switch them off). The app reads the game's public blockade list for your ocean (Emerald, Meridian or Cerulean) on Grey Havens' website a few times a day, and about every minute while a blockade there is being played (for the rounds and score). It sends nothing about you; the list stays on your PC.
 - **Ship pictures** are stored in the app (from 1.7), so showing them contacts nobody. Earlier versions load them from YPPedia, the game's public wiki.
 - **Buy Barney a coffee** (optional). The button, in the app, on our site and at the bottom of a pirate page, opens Barney's [Buy Me a Coffee](https://buymeacoffee.com/barnacledev) page in your browser; the app sends nothing to it or to us. Anything you do there is between you and Buy Me a Coffee. When Barney's coffee notes are due is kept on your computer, with your settings.
-- **Updates** (GitHub edition only) are checked on GitHub. The Microsoft Store edition is updated by the Store.
+- **Updates** (GitHub edition only) are checked on GitHub. The Microsoft Store edition is updated by the Store. From 2.0, both editions also look on GitHub for small fixes to the app's own pages when the app starts and every six hours, and use them from the next start. Nothing about you is sent. You can switch that off in Settings.
 
 ## Your choices
 
@@ -81,7 +81,7 @@ Our service's logs keep only errors and warnings, never IP addresses, Discord ID
 - **Cloudflare** runs our service and its database.
 - **Discord** handles sign-in, the DMs you turn on, Barnacle on your Discord profile, and the Barnacle Discord server.
 - **Your phone's browser maker** (Google, Apple, Mozilla or Microsoft) delivers the phone notifications you turn on, without being able to read them.
-- **GitHub** hosts the code, the releases and the app's updates (GitHub edition).
+- **GitHub** hosts the code, the releases and the app's updates (GitHub edition) and small fixes.
 
 Cloudflare and Discord process data in the United States, so it may leave your country; both use the standard safeguards the law asks for. We don't sell or share data with anyone else.
 

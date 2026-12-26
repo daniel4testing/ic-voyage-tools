@@ -335,6 +335,11 @@
 <td>You pick the file in Windows&#39; own box, never the app window. It holds only oceans, pirate names, reasons and end dates. An opened file must be one Barnacle saved, up to 4 MB, and anything in it that isn&#39;t an ocean or a pirate name is left out.</td>
 </tr>
 <tr>
+<td><code>fix_check</code>, <code>fix_info</code>, <code>fix_ready</code></td>
+<td>Get a small fix to the app&#39;s own pages (2.0, <code>src/fix.rs</code>), say which one is in use, and that it works</td>
+<td>Downloads only from this repository&#39;s GitHub release of the version you have, and keeps only what&#39;s signed with the update key and made for exactly that version. The window can&#39;t choose the address. See <a href="#small-fixes">Small fixes</a>.</td>
+</tr>
+<tr>
 <td><code>start_login_listener</code></td>
 <td>Opens a temporary address on your PC (<code>127.0.0.1</code> only, not reachable from the internet) for Discord sign-in to return to</td>
 <td>Accepts one sign-in reply, then closes. Gives up after 5 minutes.</td>
@@ -342,7 +347,7 @@
 </tbody></table>
 </div>
 <p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click a paste button: <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -350,6 +355,17 @@
 <li><strong>When:</strong> by default the app shows &quot;Version X is available&quot; and only installs when you click <strong>Install and restart</strong>. In Settings you can choose to install automatically when the app starts instead (never mid-session).</li>
 <li><strong>How:</strong> the same per-user installer as a manual install, run in passive mode (a progress window, no questions), then the app reopens. Settings, sign-in and counts are kept.</li>
 <li><strong>Turning it off:</strong> there&#39;s no setting to stop the check itself, but the app never installs anything without your click unless you turn on automatic installs.</li>
+</ul>
+<h2 id="small-fixes">Small fixes</h2>
+<p>From 2.0 a fix to what Barnacle&#39;s windows show can reach you without a new version. The windows are pages that come with the app; a small fix is a newer set of those pages.</p>
+<ul>
+<li><strong>What it checks:</strong> when the app starts, and every six hours, it looks in this repository&#39;s GitHub release of the version you have for a small file that says which fix is newest (<code>fix-github.json</code>, or <code>fix-store.json</code> for the Microsoft Store edition). Nothing about you or your PC is sent, beyond the normal web request.</li>
+<li><strong>What it accepts:</strong> only a fix whose signature matches the same public key as the app&#39;s updates, made for exactly your version and edition, and newer than the one you have. The native code checks this before it keeps a fix, and again each time the app starts. Anything else is refused.</li>
+<li><strong>What it can change:</strong> only the pages: texts, looks, and how they work things out. The pages can type the allowed commands and read the chat log, just like those that came with the app, which is why they have to be signed. What the native part can do at all (its commands, what each one accepts, the content policy) stays exactly as it was installed. The build refuses to make a fix when anything in <code>app/src-tauri</code> changed.</li>
+<li><strong>When:</strong> it&#39;s downloaded by itself and used from the next start. The app says so and offers <strong>Restart now</strong>. If you chose to install updates automatically, it restarts right away when it finds one while starting, never later.</li>
+<li><strong>If it doesn&#39;t work:</strong> the pages have to say they started. If they don&#39;t within a minute, or in two starts, Barnacle drops that fix for good and goes back to the last pages that worked, or its own.</li>
+<li><strong>Where it&#39;s kept:</strong> <code>%LOCALAPPDATA%\com.imperialcoalition.voyagetools\fixes</code>.</li>
+<li><strong>Turning it off:</strong> untick <strong>Get small fixes by themselves</strong> in Settings.</li>
 </ul>
 <h2 id="puzzle-pirates-rules">Puzzle Pirates rules</h2>
 <p>Grey Havens publishes a list of what third-party software may do (<a href="https://yppedia.puzzlepirates.com/Official:Third_Party_Software" rel="noopener">Official:Third Party Software</a>). The app was designed against that list:</p>
@@ -407,7 +423,7 @@
 <li><strong>Shared shoppes (2.0):</strong> each has a random 256-bit key, made in the app of whoever shares it. What&#39;s sent is gzipped and encrypted with AES-GCM, tied to that shoppe and that part of it (<code>lock</code> in <code>src/biz-share.ts</code>). An invite code has 100 random bits. From it the app makes two things: a fingerprint, which the server finds the invite by, and the key that the shoppe&#39;s key is locked with. The code itself never reaches the server: in the link it&#39;s after the #, and barnacle.here/join may not connect to anything (<code>connect-src &#39;none&#39;</code>). An invite works once, for 7 days. The server checks the membership for every request, lets only the owner invite and remove people, and only takes a save made on top of the newest version. Taking somebody off stops what they get, but the key isn&#39;t changed: it can&#39;t take back what they had. What comes in is checked before it&#39;s used (<code>checkDoc</code>), because whoever has the code runs their own app.</li>
 <li><strong>Phone notifications (2.0):</strong> a phone is linked with a code shown on the PC: 8 characters, 10 minutes, once, and 20 tries a minute from one connection (counted in memory, not stored). Whoever types it gets that person&#39;s notifications until the phone is removed, so don&#39;t show it to others. The Worker only sends to the push services of Google, Apple, Mozilla and Microsoft (<code>isPushAddress</code>), and encrypts each notification for that phone (RFC 8291). Its signing key is made on first use and kept in the database, encrypted with the sign-in signing key.</li>
 <li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
-<li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
+<li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update or a small fix. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
 </ul>
 <h2 id="file-by-file">File by file</h2>
 <h3 id="repository-root">Repository root</h3>
@@ -735,6 +751,10 @@
 <td><strong>Add my shoppes</strong> (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page</td>
 </tr>
 <tr>
+<td><code>src/biz-moves.ts</code></td>
+<td>Finds the goods one of your shoppes sent to another on a ship, by the records of both (2.0)</td>
+</tr>
+<tr>
 <td><code>src/biz-ledger.ts</code>, <code>src/biz-ledger-page.ts</code></td>
 <td>The ledger (2.0): reads the Building Records you paste, adds up what came in and went out, and works out the profit</td>
 </tr>
@@ -852,7 +872,7 @@
 </tr>
 <tr>
 <td><code>src/edition.ts</code></td>
-<td>Whether this is the Microsoft Store edition (built with <code>VITE_STORE=1</code>). The Store edition never checks GitHub for updates: the Store updates it.</td>
+<td>Whether this is the Microsoft Store edition (built with <code>VITE_STORE=1</code>). The Store edition never checks GitHub for new versions: the Store updates it. It does get <a href="#small-fixes">small fixes</a> from there.</td>
 </tr>
 <tr>
 <td><code>src/links.ts</code></td>
@@ -891,8 +911,16 @@
 <td>Generates the warning sound and shortcut tick (no sound files)</td>
 </tr>
 <tr>
+<td><code>scripts/pack-fix.mjs</code>, <code>scripts/try-fix.ps1</code></td>
+<td>Put the pages of a small fix in one file, and try one in the real program (<code>.github/workflows/native.yml</code>: on Windows, for each pull request that changes the native part, with a key made for that run)</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/fix.rs</code>, <code>src-tauri/fixes/</code></td>
+<td><a href="#small-fixes">Small fixes</a>: downloading, checking the signature, keeping them, and going back when one doesn&#39;t work</td>
+</tr>
+<tr>
 <td><code>src/updates.ts</code></td>
-<td>Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs)</td>
+<td>Checks for updates and small fixes, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs)</td>
 </tr>
 <tr>
 <td><code>src/styles.css</code></td>

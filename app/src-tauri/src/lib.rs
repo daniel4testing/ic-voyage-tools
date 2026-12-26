@@ -1,4 +1,5 @@
 mod discord;
+mod fix;
 mod listfile;
 mod logpath;
 
@@ -1729,6 +1730,8 @@ fn show_app(app: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let fixes = fix::load(&mut context);
     tauri::Builder::default()
         // Only one copy of the app: starting it again just brings the running one to the front.
         // (Must be the first plugin.)
@@ -1739,11 +1742,16 @@ pub fn run() {
         .manage(DiscordSender::default())
         .manage(DockFollows::default())
         .manage(WatchPlace::default())
+        .manage(fixes)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            fix::watch(app.handle());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // Closing the main window closes the whole app, including the enemy window.
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
@@ -1795,10 +1803,13 @@ pub fn run() {
             discord_notify,
             lists_api,
             set_discord_activity,
+            fix::fix_info,
+            fix::fix_ready,
+            fix::fix_check,
             listfile::save_list_file,
             listfile::open_list_file
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Barnacle");
 }
 

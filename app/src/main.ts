@@ -4788,7 +4788,7 @@ $<HTMLSelectElement>("follow").addEventListener("change", (e) => {
 $("diag-btn").addEventListener("click", async () => {
   const ago = (t: number | null) => (t === null ? "never" : `${Math.round((Date.now() - t) / 1000)} s ago`);
   const lines = [
-    `Barnacle ${await getVersion().catch(() => "?")}`,
+    `Barnacle ${await getVersion().catch(() => "?")}${await invoke<{ using: number }>("fix_info").then((i) => (i.using ? `, fix ${i.using}` : ""), () => "")}`,
     `System: ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] ?? navigator.platform}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, layout ${settings.layout} (showing ${damageMode()}), dock ${settings.dock}${splitSwapped() ? " (swapped)" : ""}, enemy window ${enemyOpen ? "open" : "closed"}${splitNoRoom ? " (no room)" : ""}${splitFailed ? " (failed to start)" : ""}`,
     `Game windows open: ${openClients.length}; following: ${client ? `${client.ocean} pirate${clientOpen ? "" : " (window closed)"}` : "none"}`,
@@ -5014,3 +5014,5 @@ showTerms();
 // Start-up is done: Barney's coffee note may show now (if one is due)
 coffeeReady = true;
 renderCoffee();
+// A small fix that got this far works. Without this, Barnacle goes back to the pages from before (src-tauri/src/fix.rs)
+void invoke("fix_ready").catch(() => {});

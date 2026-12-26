@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "stable: everyone gets it as an update. beta: a pre-release for testers only (version like 1.2.0-beta.1)"
+        description: "stable: everyone gets it as an update. beta: a pre-release for testers only (version like 1.2.0-beta.1). fix: no new version, only newer pages for the version that is already out"
         required: true
         default: stable
         type: choice
-        options: [stable, beta]
+        options: [stable, beta, fix]
       notes:
         description: "What's new in this version (shown in the app's update banner)"
         required: false
@@ -46,6 +46,10 @@ jobs:
           npm install --no-audit --no-fund
           npm test
 
+      - name: Small fixes, the native part's checks
+        working-directory: app/src-tauri
+        run: cargo test --locked -p barnacle-fixes
+
       - name: App unit tests
         working-directory: app
         run: |
@@ -68,6 +72,7 @@ jobs:
 
   build:
     needs: test
+    if: ${{ inputs.channel != 'fix' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -159,6 +164,60 @@ jobs:
           Set-Content -Path SHA256SUMS.txt -Value $lines
           Get-Content SHA256SUMS.txt
           gh release upload "app-v$v" SHA256SUMS.txt --clobber
+
+  # A small fix (2.0): the pages of Barnacle's windows, signed, added to the release of the version they're for. Barnacle
+  # downloads them by itself and uses them from its next start (app/src-tauri/src/fix.rs), in the Store edition too.
+  # The native part can't be changed this way, so this stops if it isn't exactly what that version was built from.
+  fix:
+    needs: test
+    if: ${{ inputs.channel == 'fix' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Check it's only the pages
+        run: |
+          v=$(node -p "require('./app/src-tauri/tauri.conf.json').version")
+          echo "V=$v" >> "$GITHUB_ENV"
+          git rev-parse -q --verify "refs/tags/app-v$v" || { echo "::error::Version $v isn't released, so there's nothing to fix. Release it first."; exit 1; }
+          if ! git diff --quiet "app-v$v" HEAD -- app/src-tauri; then
+            git diff --stat "app-v$v" HEAD -- app/src-tauri
+            echo "::error::The native part (app/src-tauri) changed since $v. That needs a new version."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Build and sign the pages, for both editions
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NOTES: ${{ inputs.notes || 'Fixes and improvements.' }}
+        run: |
+          npm ci --no-audit --no-fund
+          mkdir -p ../fix-out
+          for edition in github store; do
+            last=$(gh release view "app-v$V" --json assets --jq "[.assets[].name | capture(\"^fix-$edition-(?<n>[0-9]+)\\\\.bin\$\").n | tonumber] | max // 0")
+            n=$((last + 1))
+            if [ "$edition" = store ]; then VITE_STORE=1 npm run build; else npm run build; fi
+            node scripts/pack-fix.mjs "$n" "$edition" "../fix-out/fix-$edition-$n.bin"
+            npx tauri signer sign "../fix-out/fix-$edition-$n.bin"
+            jq -n --argjson n "$n" --arg notes "$NOTES" '{n: $n, notes: $notes}' > "../fix-out/fix-$edition.json"
+          done
+          ls -l ../fix-out
+
+      - name: Add them to the release
+        # The small file that says which one is newest goes last, so nobody is sent to a file that isn't there yet
+        run: |
+          gh release upload "app-v$V" fix-out/*.bin fix-out/*.bin.sig
+          gh release upload "app-v$V" fix-out/*.json --clobber
 
   # The Microsoft Store package (MSIX). Microsoft signs it when it's published, so Store installs have
   # no virus or SmartScreen warnings. Runs once the Store identity is set up: repository variables

@@ -214,6 +214,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "barnacle-fixes"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "minisign-verify",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1601,6 +1611,7 @@ dependencies = [
 name = "ic-voyage-tools"
 version = "2.0.0-beta.4.9"
 dependencies = [
+ "barnacle-fixes",
  "reqwest",
  "serde",
  "serde_json",

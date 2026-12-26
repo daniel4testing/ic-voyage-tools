@@ -12,6 +12,8 @@ export interface World {
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
+  usingFix?: number; // 2.0: the small fix in use
+  fixWaiting?: number; // and a newer one that was found
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
@@ -57,6 +59,9 @@ export async function fakeNative(page: Page, world: World) {
         g.__calls.push([cmd, a]);
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
+          case "fix_info": return { using: w.usingFix ?? 0, waiting: null, notes: "" }; // 2.0: small fixes to the pages
+          case "fix_ready": g.__fixReady = (g.__fixReady ?? 0) + 1; return null;
+          case "fix_check": g.__fixChecks = (g.__fixChecks ?? 0) + 1; return { using: w.usingFix ?? 0, waiting: w.fixWaiting ?? null, notes: w.fixWaiting ? "The Ignore box is on every item." : "" };
           case "find_client_windows": return g.__windows;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends

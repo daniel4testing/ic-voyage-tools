@@ -5,6 +5,9 @@ description = "Barnacle: YPP voyage tools"
 license-file = "../../LICENSE.md"
 edition = "2021"
 
+[workspace]
+members = ["fixes"]
+
 [lib]
 name = "ic_voyage_tools_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -14,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+barnacle-fixes = { path = "fixes" }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
