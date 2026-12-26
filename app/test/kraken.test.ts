@@ -283,7 +283,9 @@ describe("a real bombing run", () => {
     expect(bombView(b, played, at(11, 8)).turn).toBe(5);
     expect(BOMB_TEXT.down).toContain("back in 3 turns");
     expect(BOMB_TEXT[4]).toContain("Tentacles are back");
-    expect(BOMB_TEXT[5]).toBe("Out of zone!");
+    expect(BOMB_TEXT[4]).toContain("Out of zone"); // turn 5's moves are played with the head already up
+    expect(BOMB_TEXT[5]).toContain("Guards are back");
+    expect(BOMB_TEXT[5]).not.toContain("Out of zone");
   });
   it("a second keg while the head is down starts the five turns over", () => {
     const sinking = (t: string, n: number) => Array.from({ length: n }, (_, i) => L(t, `Starting sink animation. [vesselId=${5880000 + i}, sinkings=${i + 1}]`));

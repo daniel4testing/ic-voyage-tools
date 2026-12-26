@@ -538,12 +538,13 @@ export function parseBreakIn(text: string): number | null {
 /**
  * Turn N here is the 20 seconds before the Nth set of moves after the keg's is played. The tentacles come back once the
  * third set has played out, so they're there from turn 4, and the guards from turn 5; the head rises with the fifth.
- * It was the same on every head of two runs (Dec 22 and 25 2026).
+ * It was the same on every head of two runs (Dec 22 and 25 2026). The head is up before turn 5's own moves are played,
+ * so moves planned in turn 5 are too late to get away: "out of zone" is said in turn 4, when bombers call it themselves.
  */
 export const BOMB_TEXT = {
   down: "Kraken down! Tentacles back in 3 turns.",
-  4: "Tentacles are back. Head up in 2 turns.",
-  5: "Out of zone!",
+  4: "Tentacles are back. Out of zone by the end of this turn!",
+  5: "Guards are back. The head comes up when this turn ends!",
   sunk: "Bomber sunk! No bombing for now.",
 } as const;
 
