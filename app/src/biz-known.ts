@@ -2,6 +2,7 @@
 import { choices, costs, ledgerOf, shoppes, state, usual } from "./biz-state";
 import { entries, type Entry, type Known, type Ledger } from "./biz-ledger";
 import { follow, type Network } from "./biz-moves";
+import { madeAs } from "./biz-products";
 import { materials } from "./biz-share";
 import { WAYS, makersOf } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
@@ -12,7 +13,8 @@ export function knownFor(s: Shoppe): Known {
   const made = new Map<string, ReturnType<Known["make"]>>(), lists = new Map<string, ReturnType<typeof costs>>();
   const list = (x: Shoppe) => { let l = lists.get(x.id); if (!l) lists.set(x.id, (l = costs(x))); return l; };
   return {
-    make: (item) => {
+    make: (written) => {
+      const item = madeAs({ name: written }) ?? written; // the records can write its capitals another way
       if (!made.has(item)) {
         const makers = makersOf(item, shoppes()), at = [s, ...makers.filter((m) => m.id !== s.id)].map((m) => list(m).find((c) => c.recipe.item === item && !c.missing.length)).find((c) => !!c);
         made.set(item, at ? { each: at.each, materials: at.materials } : null);

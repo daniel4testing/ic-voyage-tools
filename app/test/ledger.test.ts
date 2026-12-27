@@ -1,4 +1,5 @@
 // Barnacle for Business: the ledger, from the game's Building Records. Every name and number here is made up.
+import { RECIPES } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { applyRecords } from "../src/biz-apply";
 import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
@@ -126,6 +127,20 @@ describe("adding up", () => {
     expect(sum(all(l), ...EVER, known()).in[0].label).toBe("Orders for other pirates");
     // With no beginning in the records, an owner's order counts as the shoppe's
     expect(sum(all(book([[at(20), 1100, "Work completed on Testmate's order for 5 units of Grog."]])), ...EVER, known()).in[0].label).toBe("Back from your own orders");
+  });
+  it("one of a thing is written with \"a\" or \"an\", and it's the same thing", () => {
+    const make = (item: string) => ({ "Skintone elixir": { each: 900, materials: 800 }, "Anvil": { each: 50, materials: 40 } })[item] ?? null;
+    const l = book([[at(22), 70, "Sold 1 units of Anvil to A at B."], [at(21), 30, "Work completed on Testmate's order for an Anvil."], [at(20), 1000, "Work completed on Buyerbee's order for a Skintone elixir."],
+      [at(19), -60, "Testmate placed a shoppe order at Test Still for an Anvil."], [at(19), 0, "Testmate placed an order for an Anvil."], [at(18), 0, "Buyerbee placed an order for a Skintone elixir."], [at(17), -90, "Testmate placed a shoppe order at Other Forge for a Hammer."]]);
+    const s = sum(all(l), ...EVER, known({ make }));
+    expect(s.orders).toEqual([{ item: "Skintone elixir", qty: 1, got: 1000, cost: 800 }]);
+    expect(s.products).toEqual([{ item: "Anvil", qty: 1, got: 70, cost: { each: 50, how: "made" } }]);
+    expect([s.unknown, s.profit]).toEqual([[], 200 + 20]);
+    expect(all(l).find((e) => e.kind === "bought")).toMatchObject({ item: "Hammer", qty: 1 });
+    adds(s);
+  });
+  it("nothing made to order has a name that starts with that word", () => {
+    expect([...RECIPES.keys()].filter((k) => /^an? /i.test(k))).toEqual([]);
   });
   it("an order placed at another shoppe is a purchase", () => {
     const s = sum(all(book([[at(20), -500, "Testmate placed a shoppe order at Other Forge for 10 units of Iron."]])), ...EVER, known());

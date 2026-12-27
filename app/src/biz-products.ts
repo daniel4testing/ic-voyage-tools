@@ -10,7 +10,7 @@ import { LABORS, type Product, type Shoppe } from "./biz-types";
 const NOT_MADE = new Set(["product.vessel.salvage"]);
 let low = new Map<string, string>(); // made again when new recipes arrive
 /** The recipe's name for a line of that table. Null: there's no recipe for it yet. */
-export const madeAs = (p: Product): string | null => {
+export const madeAs = (p: Pick<Product, "name">): string | null => {
   if (low.size !== RECIPES.size) low = new Map([...RECIPES.keys()].map((k) => [k.toLowerCase(), k]));
   return low.get(p.name.toLowerCase()) ?? null;
 };

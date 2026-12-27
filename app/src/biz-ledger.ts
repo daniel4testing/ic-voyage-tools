@@ -114,11 +114,13 @@ const WHAT = "(?:([\\d,]+) units? of )?(.+?)\\.?$";
 const SHOPPE_ORDER = new RegExp(`^(\\S+) placed a shoppe order at (.+?) for ${WHAT}`, "i"), PLACED = new RegExp(`^(\\S+) placed an order for ${WHAT}`, "i");
 const DONE = new RegExp(`^(Work completed on|Reserve labor used for) (\\S+?)['’]s? order for ${WHAT}`, "i");
 const name = (s: string) => s.trim().toLowerCase();
+/** The thing itself: one of what's made to order is written "a Skintone elixir", without a number. */
+const thing = (qty: string | undefined, item: string) => (qty ? item : item.replace(/^an? (?=\S)/i, ""));
 
 /** Every line with what it is. `people` are the owner and managers: their orders with no beginning in the records count as the shoppe's own. */
 export function entries(lines: Line[], shoppe: string, people: string[], choices: Choices = {}): Entry[] {
   const waiting = new Map<string, { own: boolean; placed: Entry | null }[]>(), mine = new Set(people.map(name));
-  const orderKey = (who: string, qty: string | undefined, item: string) => `${name(who)}|${count(qty)}|${name(item)}`;
+  const orderKey = (who: string, qty: string | undefined, item: string) => `${name(who)}|${count(qty)}|${name(thing(qty, item))}`;
   const list = (k: string) => { const l = waiting.get(k) ?? []; waiting.set(k, l); return l; };
   const out: Entry[] = [];
   for (const x of seen(lines)) {
@@ -128,8 +130,8 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
     else if ((m = BOUGHT.exec(l.text))) out.push({ ...l, kind: "bought", item: m[2], qty: count(m[1]) });
     else if ((m = BID.exec(l.text))) out.push({ ...l, kind: "bought", item: m[3], qty: count(m[2]) });
     else if ((m = SHOPPE_ORDER.exec(l.text))) {
-      if (name(m[2]) !== name(shoppe)) { out.push({ ...l, kind: "bought", item: m[4], qty: count(m[3]) }); continue; } // ordered at another shoppe
-      const e: Entry = { ...l, kind: "own", item: m[4], qty: count(m[3]) }, k = orderKey(m[1], m[3], m[4]);
+      if (name(m[2]) !== name(shoppe)) { out.push({ ...l, kind: "bought", item: thing(m[3], m[4]), qty: count(m[3]) }); continue; } // ordered at another shoppe
+      const e: Entry = { ...l, kind: "own", item: thing(m[3], m[4]), qty: count(m[3]) }, k = orderKey(m[1], m[3], m[4]);
       out.push(e);
       // The game writes "placed an order" in the same minute, before or after this line
       const twin = list(k).find((w) => !w.placed && !w.own && placedAt.get(w) === l.at);
@@ -143,8 +145,8 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
       if (work) all.shift();
       if (w.own) {
         if (w.placed) w.placed.back = { at: l.at, poe: (w.placed.back?.poe ?? 0) + l.poe };
-        out.push({ ...l, kind: "ownback", item: m[4], qty: count(m[3]), made: work, ...(w.placed ? { placedAt: w.placed.at } : {}) });
-      } else out.push({ ...l, kind: work ? "order" : "reserve", item: m[4], qty: count(m[3]) });
+        out.push({ ...l, kind: "ownback", item: thing(m[3], m[4]), qty: count(m[3]), made: work, ...(w.placed ? { placedAt: w.placed.at } : {}) });
+      } else out.push({ ...l, kind: work ? "order" : "reserve", item: thing(m[3], m[4]), qty: count(m[3]) });
     } else if (/^Paid for labou?r/i.test(l.text)) out.push({ ...l, kind: "wages" });
     else if (/^Weekly (tax|rent)|^\S+ pre-?paid the weekly (tax|rent)/i.test(l.text)) out.push({ ...l, kind: "rent" });
     else if (l.poe && /^\S+ accessed the coffers/i.test(l.text)) out.push({ ...l, kind: "moved" });
