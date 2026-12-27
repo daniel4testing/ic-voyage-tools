@@ -1,8 +1,16 @@
 // 2.0: a pirate page: what can be on it, and how it's drawn. The server uses it for the page people see, and the app for the
 // preview in "My page", so both are always the same. Nothing here is trusted: every field is checked, and all text escaped.
 
-export const SECTIONS = { month: "Last 30 days", proud: "Proudest moments", fav: "Favourites", latest: "Latest pillages", groups: "By ship and by day", mates: "Pirates who sailed with you", monsters: "Sea monsters", shoppes: "Shoppes" } as const;
+export const SECTIONS = { month: "Last 30 days", proud: "Proudest moments", fav: "Favourites", latest: "Latest pillages", groups: "By ship and by day", mates: "Pirates who sailed with you", monsters: "Sea monsters", duty: "On duty", shoppes: "Shoppes" } as const;
 export type Section = keyof typeof SECTIONS;
+/** Sections from after 2.0.0-beta.5, which has no name for them. */
+const NEWER: Section[] = ["duty"];
+/** The stations of a duty report, in the game's own order, and the chests from foraging. */
+export const STATIONS = { navigation: "Navigation", sail: "Sails", rigging: "Rigging", gunnery: "Gunnery", carpentry: "Carpentry", patching: "Patching", bilge: "Bilge", haul: "Treasure haul", forage: "Foraged chests" } as const;
+export type Station = keyof typeof STATIONS;
+const STATION_IDS = Object.keys(STATIONS) as Station[];
+/** A duty report's ratings: the game's file has 0 to 5. */
+const RATINGS = ["Booched", "Poor", "Fine", "Good", "Excellent", "Incredible"];
 export const PICTURES = {
   Barney: { calm: "Calm", cheer: "Cheering", coin: "Paid", cannon: "Cannon", sleepy: "Sleepy", sad: "Sad", grumpy: "Grumpy", hungry: "Hungry" },
   Ships: { sloop: "Sloop", cutter: "Cutter", dhow: "Dhow", "war-brig": "War brig", "war-frigate": "War frigate", "grand-frigate": "Grand frigate" },
@@ -20,6 +28,8 @@ export interface Look {
   picture: string;
   colour: keyof typeof COLOURS;
   motto: string;
+  /** Stations left out of "On duty". */
+  hide?: Station[];
 }
 export const DEFAULT_LOOK: Look = { order: Object.keys(SECTIONS) as Section[], on: ["month", "proud", "fav", "latest"], picture: "cheer", colour: "sea", motto: "" };
 
@@ -28,6 +38,21 @@ export interface Latest { at: number; route: string | null; from: string | null;
 export interface Group { name: string; perHour: number | null; won: number; battles: number; pillages: number }
 export interface ShoppeCard { name: string; trade: string; island: string | null; role: "owner" | "manager"; about: string; hiring?: true; /** Goods picked by the player; a price is null when they keep it to themselves. */ sells?: { item: string; price: number | null }[]; /** When the prices were read in the game. */ pricedAt?: number }
 export const SELLS_MAX = 5;
+/** What the game's own duty reports add up to. Three numbers: small, medium and large chests. */
+export interface Duty {
+  /** Which PC has the reports, and how many: they can be on another one than the history. */
+  pc: string;
+  reports: number;
+  since: number;
+  /** `usual` and `best`: ratings. `strong`: how many were Excellent or better. `tokens`: chain shot, in-place turn, double forward, flotsam. */
+  stations: { id: Station; n: number; usual: number; best: number; bestN: number; strong: number; tokens?: number[] }[];
+  cannons?: number;
+  weeks?: { at: number; n: number }[];
+  /** Hauled in Atlantis, taken from Woodhallow Isle, and chests from anywhere else. */
+  haul?: number[];
+  isle?: number[];
+  other?: number;
+}
 export interface Content {
   /** Which PC sent it, and how many runs it knew: another PC with fewer adds to the page instead of replacing it. */
   pc: string;
@@ -38,7 +63,8 @@ export interface Content {
   latest?: Latest[];
   groups?: { ship: Group[]; day: Group[] };
   mates?: { pirate: string; n: number }[];
-  monsters?: { atlantis: { runs: number; citadels: number; chests: number } | null; kraken: { runs: number; entries: number; eggs: number; pods: number; ink: number } | null };
+  monsters?: { atlantis: { runs: number; citadels: number; chests: number } | null; kraken: { runs: number; entries: number; eggs: number; pods: number; ink: number; /** What the player brought aboard themselves, of the crew's totals. */ mine?: { eggs: number; pods: number; ink: number }; /** The run with the most ink. */ most?: { ink: number; at: number } } | null };
+  duty?: Duty;
   shoppes?: ShoppeCard[];
 }
 
@@ -60,9 +86,9 @@ export function cleanLook(raw: unknown): Look | null {
   const r = obj(raw), all = Object.keys(SECTIONS) as Section[], motto = ownWords(r.motto);
   if (motto === null) return null;
   const known = (v: unknown) => [...new Set(Array.isArray(v) ? v : [])].filter((x): x is Section => all.includes(x as Section));
-  const order = known(r.order);
+  const order = known(r.order), on = known(r.on), hide = STATION_IDS.filter((x) => Array.isArray(r.hide) && r.hide.includes(x));
   return {
-    order: [...order, ...all.filter((x) => !order.includes(x))], on: known(r.on), motto,
+    order: [...order, ...all.filter((x) => !order.includes(x) && (on.includes(x) || !NEWER.includes(x)))], on, motto, ...(hide.length ? { hide } : {}),
     picture: PICTURE_IDS.includes(String(r.picture)) ? String(r.picture) : DEFAULT_LOOK.picture,
     colour: Object.hasOwn(COLOURS, String(r.colour)) ? (r.colour as Look["colour"]) : "sea",
   };
@@ -70,6 +96,32 @@ export function cleanLook(raw: unknown): Look | null {
 
 const best = (v: unknown): Best | null => { const r = obj(v); return typeof r.value === "number" && r.value > 0 ? { value: count(r.value), at: count(r.at, 1e14), ship: nameOrNull(r.ship) } : null; };
 const group = (r: Raw): Group => ({ name: name(r.name), perHour: orNull(r.perHour), won: count(r.won), battles: count(r.battles), pillages: count(r.pillages) });
+const counts = (v: unknown, n: number) => Array.from({ length: n }, (_, i) => count(Array.isArray(v) ? v[i] : 0));
+function duty(v: unknown): Duty {
+  const r = obj(v), rating = (x: unknown) => count(x, RATINGS.length - 1), some = (k: "haul" | "isle") => { const l = counts(r[k], 3); return l.some(Boolean) ? { [k]: l } : {}; };
+  const seen = new Set<string>();
+  return {
+    pc: name(r.pc, 40), reports: count(r.reports), since: count(r.since, 1e14),
+    stations: list(r.stations, STATION_IDS.length).flatMap((s) => {
+      const id = STATION_IDS.find((x) => x === s.id);
+      if (!id || seen.has(id) || !count(s.n)) return [];
+      seen.add(id);
+      return [{ id, n: count(s.n), usual: rating(s.usual), best: rating(s.best), bestN: count(s.bestN), strong: count(s.strong), ...(Array.isArray(s.tokens) ? { tokens: counts(s.tokens, 4) } : {}) }];
+    }),
+    ...(count(r.cannons) ? { cannons: count(r.cannons), weeks: list(r.weeks, 8).map((w) => ({ at: count(w.at, 1e14), n: count(w.n) })) } : {}),
+    ...some("haul"), ...some("isle"), ...(count(r.other) ? { other: count(r.other) } : {}),
+  };
+}
+/** Without the stations the player leaves out. */
+export function dutyWithout(d: Duty, hide: Station[] = []): Duty {
+  const out = { ...d, stations: d.stations.filter((s) => !hide.includes(s.id)) };
+  if (hide.includes("gunnery")) { delete out.cannons; delete out.weeks; }
+  if (hide.includes("haul")) delete out.haul;
+  if (hide.includes("forage")) delete out.isle;
+  if (hide.includes("haul") || hide.includes("forage")) delete out.other; // some are from each
+  return out;
+}
+
 /** What's sent, with only the sections that show. Null: something in it can't be on a page. */
 export function cleanContent(raw: unknown, on: Section[]): Content | null {
   const r = obj(raw), out: Content = { pc: name(r.pc, 40), runs: count(r.runs) }, has = (s: Section) => on.includes(s) && r[s] !== undefined;
@@ -85,8 +137,9 @@ export function cleanContent(raw: unknown, on: Section[]): Content | null {
   if (has("monsters")) {
     const m = obj(r.monsters), a = obj(m.atlantis), k = obj(m.kraken);
     out.monsters = { atlantis: count(a.runs) ? { runs: count(a.runs), citadels: count(a.citadels), chests: count(a.chests) } : null,
-      kraken: count(k.runs) ? { runs: count(k.runs), entries: count(k.entries), eggs: count(k.eggs), pods: count(k.pods), ink: count(k.ink) } : null };
+      kraken: count(k.runs) ? { runs: count(k.runs), entries: count(k.entries), eggs: count(k.eggs), pods: count(k.pods), ink: count(k.ink), ...(k.mine ? { mine: { eggs: count(obj(k.mine).eggs), pods: count(obj(k.mine).pods), ink: count(obj(k.mine).ink) } } : {}), ...(count(obj(k.most).ink) ? { most: { ink: count(obj(k.most).ink), at: count(obj(k.most).at, 1e14) } } : {}) } : null };
   }
+  if (has("duty")) out.duty = duty(r.duty);
   if (has("shoppes")) {
     out.shoppes = [];
     for (const s of list(r.shoppes, 12)) {
@@ -103,6 +156,8 @@ export function cleanContent(raw: unknown, on: Section[]): Content | null {
 
 /** Another PC, with less history than the page was made from, adds to it: an almost empty history never replaces a full page. */
 export function joinContent(old: Content | null, now: Content): Content {
+  // The duty reports have a PC of their own: the one with the most of them
+  if (now.duty && old?.duty && old.duty.pc !== now.duty.pc && old.duty.reports > now.duty.reports) now = { ...now, duty: old.duty };
   if (!old || old.pc === now.pc || now.runs >= old.runs) return now;
   const more = (a: Best | null | undefined, b: Best | null | undefined) => (!a ? b ?? null : !b ? a : b.value > a.value ? b : a);
   const out: Content = { ...now, pc: old.pc, runs: old.runs };
@@ -137,6 +192,19 @@ const pct = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}%` : 
 const tableOf = (names: string[], rows: string[][]) => `<div class="t scroll"><table><thead><tr>${names.map((n) => `<th${n[0] === "#" ? ' class="n"' : ""}>${esc(n.replace("#", ""))}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${names[i][0] === "#" ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const places = (l: { from: string | null; to: string | null }) => [l.from, l.to].filter(Boolean).join(" to ");
 
+const chests = (d: Duty) => [...(d.haul ?? []), ...(d.isle ?? []), d.other ?? 0].reduce((a, b) => a + b, 0);
+const moves = (d: Duty) => d.stations.reduce((l, s) => l.map((x, i) => x + (s.tokens?.[i] ?? 0)), [0, 0, 0, 0]);
+/** The numbers people care about most, up to four. They're also on the page's first tab. */
+function dutyTop(d: Duty): string {
+  const tokens = moves(d).reduce((a, b) => a + b, 0), all = chests(d), most = d.stations.filter((s) => s.n >= 10 && s.strong).sort((a, b) => b.strong / b.n - a.strong / a.n || b.n - a.n)[0];
+  const l = [d.cannons && tile(num(d.cannons), d.cannons === 1 ? "cannon loaded" : "cannons loaded"), tokens && tile(num(tokens), "maneuver tokens"), all && tile(num(all), "chests hauled and foraged"), most && tile(STATIONS[most.id], "best station")].filter(Boolean);
+  return l.length ? `<div class="k">${l.join("")}</div>` : "";
+}
+
+type Hunts = NonNullable<NonNullable<Content["monsters"]>["kraken"]>;
+/** The crew's kraken loot, for the page's first tab. */
+const krakenTop = (k: Hunts) => (k.eggs + k.pods + k.ink ? `<div class="k">${tile(num(k.ink), "ink")}${tile(num(k.eggs), k.eggs === 1 ? "egg" : "eggs")}${tile(num(k.pods), k.pods === 1 ? "pod" : "pods")}${k.most ? tile(num(k.most.ink), `most ink in a run, ${day(k.most.at)}`) : tile(num(k.runs), k.runs === 1 ? "run" : "runs")}</div>` : "");
+
 const DRAW: Record<Section, (c: Content) => string> = {
   month: ({ month: m }) => (m ? `<div class="k">${tile(short(m.perHour), "PoE an hour, own cut")}${tile(pct(m.won, m.battles), "battles won")}${tile(num(m.kb), "Kraken's blood")}${tile(num(m.pillages), m.pillages === 1 ? "pillage" : "pillages")}</div>` : ""),
   proud: ({ proud: p }) => {
@@ -157,26 +225,45 @@ const DRAW: Record<Section, (c: Content) => string> = {
   monsters: ({ monsters: m }) => {
     const a = m?.atlantis, k = m?.kraken;
     return (a ? `<h2>Atlantis</h2><div class="k k3">${tile(num(a.runs), a.runs === 1 ? "run" : "runs")}${tile(num(a.citadels), "citadels won")}${tile(num(a.chests), "chests opened")}</div>` : "")
-      + (k ? `<h2>Kraken</h2><div class="k">${tile(num(k.runs), k.runs === 1 ? "run" : "runs")}${tile(num(k.eggs), "eggs")}${tile(num(k.pods), "pods")}${tile(num(k.ink), "ink")}</div>` : "");
+      + (k ? `<h2>Kraken, whole crew</h2><div class="k">${tile(num(k.runs), k.runs === 1 ? "run" : "runs")}${tile(num(k.eggs), "eggs")}${tile(num(k.pods), "pods")}${tile(num(k.ink), "ink")}</div>${k.mine || k.most ? `<h2>Kraken highlights</h2><div class="k">${k.mine ? `${tile(num(k.mine.eggs), k.mine.eggs === 1 ? "egg I brought" : "eggs I brought")}${tile(num(k.mine.pods), k.mine.pods === 1 ? "pod I brought" : "pods I brought")}${tile(num(k.mine.ink), "ink I brought")}` : ""}${k.most ? tile(num(k.most.ink), `most ink in a run, ${day(k.most.at)}`) : ""}</div>` : ""}` : "");
+  },
+  duty: ({ duty: d }) => {
+    if (!d) return "";
+    const top = dutyTop(d), t = moves(d), part = (title: string, html: string) => (html ? `<h2>${title}</h2>${html}` : ""), tiles = (l: [number, string][], cls: string) => `<div class="k ${cls}">${l.map(([n, s]) => tile(num(n), s)).join("")}</div>`;
+    const per = d.stations.map((s) => { const n = s.id === "gunnery" && d.cannons ? `${num(d.cannons)} cannons` : s.id === "haul" && d.haul ? `${num(d.haul.reduce((a, b) => a + b, 0))} chests in Atlantis` : s.tokens?.some(Boolean) ? `${num(s.tokens.reduce((a, b) => a + b, 0))} tokens` : "";
+      return `<div class="t"><em>${STATIONS[s.id]}</em><b>${RATINGS[s.usual]}</b><span>usually, over ${num(s.n)} ${s.n === 1 ? "report" : "reports"}</span><p>${num(s.bestN)} ${RATINGS[s.best]}${n ? ` · ${n}` : ""}</p></div>`; });
+    const most = Math.max(1, ...(d.weeks ?? []).map((w) => w.n));
+    const body = top + part("At each station", per.length ? `<div class="k k3 sta">${per.join("")}</div>` : "")
+      + part("Maneuver tokens", t.some(Boolean) ? tiles([[t[0], "chain shot"], [t[1], "in-place turn"], [t[2], "double forward"], [t[3], "flotsam"]], "") : "")
+      + part("Treasure hauled in Atlantis", d.haul ? tiles([[d.haul[0], "sunken boxes"], [d.haul[1], "ancient lockers"], [d.haul[2], "antediluvian chests"]], "k3") : "")
+      + part("Chests from Woodhallow Isle", d.isle ? tiles([[d.isle[0], "wolf boxes"], [d.isle[1], "lunar lockers"], [d.isle[2], "dire chests"]], "k3") : "")
+      // Drawn, not styled: the page's own policy doesn't allow a style of an element's own
+      + part("Cannons, week by week", d.weeks?.length ? `<div class="t wk">${d.weeks.map((w) => `<div><span>${num(w.n)}</span><svg viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"><rect y="${(20 - (20 * w.n) / most).toFixed(2)}" width="10" height="${((20 * w.n) / most).toFixed(2)}"/></svg><small>${day(w.at)}</small></div>`).join("")}</div>` : "");
+    return body ? `${body}<p class="none">From the game's own duty reports since ${day(d.since)}, jobbing included.</p>` : "";
   },
   shoppes: ({ shoppes: s }) => (s?.length ? `<div class="k k2">${s.map((x) => `<div class="t shop"><b>${esc(x.name)}</b><i>${x.role === "owner" ? "Owner" : "Manager"}</i><span>${esc([x.trade, x.island].filter(Boolean).join(" · "))}</span>${x.hiring ? `<em class="hiring">Now hiring</em>` : ""}${x.about ? `<p>${esc(x.about)}</p>` : ""}${x.sells?.length ? `<ul>${x.sells.map((g) => `<li>${esc(g.item)}${g.price === null ? "" : `<b>${num(g.price)} PoE</b>`}</li>`).join("")}</ul>` : ""}${x.pricedAt ? `<small>Prices from ${day(x.pricedAt)}. The game has the newest ones.</small>` : ""}</div>`).join("")}</div>` : ""),
 };
 
-export type Tab = "pillages" | "monsters" | "shoppes";
-const TABS: Record<Tab, string> = { pillages: "Pillages", monsters: "Sea monsters", shoppes: "Shoppes" };
+export type Tab = "pillages" | "monsters" | "duty" | "shoppes";
+const TABS: Record<Tab, string> = { pillages: "Pillages", monsters: "Sea monsters", duty: "On duty", shoppes: "Shoppes" };
 export interface View { /** After barnacle.here/. */ address: string; ocean: string; pirate: string; look: Look; content: Content; tab: Tab | null; /** Where a picture is. */ pic: (file: string) => string; /** Address of a tab; the app's preview has none, and listens for data-tab instead. */ link: (t: Tab) => string | null }
 
 /** The page's body. */
 export function pageBody(v: View): string {
   const { look, content } = v;
-  const body: Record<Tab, string> = { pillages: "", monsters: "", shoppes: "" };
+  const body: Record<Tab, string> = { pillages: "", monsters: "", duty: "", shoppes: "" };
+  let first = false; // something of the first tab's own
   for (const s of look.order) {
     if (!look.on.includes(s)) continue;
     const html = DRAW[s](content);
     if (!html) continue;
-    if (s === "monsters" || s === "shoppes") body[s] = `<section>${html}</section>`;
-    else body.pillages += `<section><h2>${s === "mates" ? "Sailed with" : SECTIONS[s]}</h2>${html}</section>`;
+    if (s === "duty" && content.duty) { const top = dutyTop(content.duty); if (top) body.pillages += `<section><h2>${SECTIONS.duty}</h2>${top}</section>`; }
+    if (s === "monsters" && content.monsters?.kraken) { const top = krakenTop(content.monsters.kraken); if (top) body.pillages += `<section><h2>Kraken Hunt, whole crew</h2>${top}</section>`; }
+    if (s === "monsters" || s === "duty" || s === "shoppes") { body[s] = `<section>${html}</section>`; continue; }
+    first = true;
+    body.pillages += `<section><h2>${s === "mates" ? "Sailed with" : SECTIONS[s]}</h2>${html}</section>`;
   }
+  if (!first) body.pillages = "";
   const tabs = (Object.keys(TABS) as Tab[]).filter((t) => body[t]), now = v.tab && tabs.includes(v.tab) ? v.tab : tabs[0];
   const nav = tabs.length > 1 ? `<nav class="tabs">${tabs.map((t) => { const to = v.link(t); return `<a${to ? ` href="${esc(to)}"` : ' role="button" tabindex="0"'} data-tab="${t}"${t === now ? ' class="on" aria-current="page"' : ""}>${TABS[t]}</a>`; }).join("")}</nav>` : "";
   return `<div class="pf c-${look.colour}"><div class="ban"><a class="brand" href="https://barnacle.here/"><img src="${esc(v.pic("calm.svg"))}" alt="">Barnacle</a>
@@ -202,4 +289,5 @@ export const PAGE_CSS = `.pf{--harbor:#142f3d;--deck:#1b3d4f;--deck-2:#0f2633;--
 .pf .names{display:flex;flex-wrap:wrap;gap:6px 18px}.pf .names>span{color:var(--salt)}.pf .names b{color:var(--parchment);font:700 .92rem Tahoma,sans-serif}
 .pf .shop{position:relative}.pf .shop>b{color:var(--parchment);padding-right:86px}.pf .shop i{position:absolute;right:14px;top:14px;font-style:normal;font-size:.8rem;background:var(--deck-2);border:1px solid #4a6878;border-radius:12px;padding:2px 10px}.pf .shop p{margin:8px 0 0}.pf .shop .hiring{width:fit-content;margin:8px 0 0;background:var(--brass);color:var(--navy);border-radius:12px;padding:2px 12px}.pf .shop ul{list-style:none;margin:10px 0 0;padding:0}.pf .shop li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--rule)}.pf .shop li b{color:var(--yellow);white-space:nowrap}.pf .shop small{display:block;color:var(--salt);margin-top:6px}
 .pf footer{margin-top:32px;border-top:1px solid var(--rule);padding-top:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pf footer img{width:56px}.pf footer div{flex:1 1 280px;font-size:.86rem;color:var(--salt)}.pf footer div b{display:block;color:var(--parchment);font-size:1rem}.pf .button{background:var(--brass);color:var(--navy);font-weight:700;border-radius:14px;padding:9px 18px;text-decoration:none}
-@media (max-width:640px){.pf .in{padding:0 14px 24px}.pf .por{width:112px;height:112px}.pf .por img{width:92px;height:92px}.pf .por.icon img{width:72px;height:72px}.pf .top{gap:14px;margin-top:-40px;align-items:flex-start}.pf .who{padding-top:48px}.pf h1{font-size:1.6rem}.pf .k,.pf .k3{grid-template-columns:repeat(2,minmax(0,1fr))}.pf .k2{grid-template-columns:minmax(0,1fr)}}`;
+.pf .sta p{margin:6px 0 0;font-size:.9rem}.pf .wk{display:flex;gap:10px;align-items:flex-end}.pf .wk>div{flex:1;min-width:0;text-align:center}.pf .wk span{font-size:.85rem}.pf .wk svg{display:block;width:100%;max-width:64px;height:110px;margin:4px auto 6px}.pf .wk rect{fill:var(--brass)}.pf .wk small{color:var(--salt);font-size:.78rem}.pf .t~.none,.pf .k~.none{margin:14px 0 0}
+@media (max-width:640px){.pf .in{padding:0 14px 24px}.pf .por{width:112px;height:112px}.pf .por img{width:92px;height:92px}.pf .por.icon img{width:72px;height:72px}.pf .top{gap:14px;margin-top:-40px;align-items:flex-start}.pf .who{padding-top:48px}.pf h1{font-size:1.6rem}.pf .k,.pf .k3{grid-template-columns:repeat(2,minmax(0,1fr))}.pf .k2{grid-template-columns:minmax(0,1fr)}.pf .wk{gap:3px;padding:12px 6px}.pf .wk span,.pf .wk small{font-size:.62rem;white-space:nowrap}}`;

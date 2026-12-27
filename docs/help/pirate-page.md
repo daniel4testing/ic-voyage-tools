@@ -21,14 +21,34 @@ Tick what you want, and drag to change the order:
 - **Last 30 days**, **Proudest moments**, **Favourites** and **Latest pillages**, which are ticked to begin with
 - **By ship and by day**
 - **Pirates who sailed with you**, which shows other players' names, so think of them first
-- **Sea monsters**: your Atlantis and kraken runs
+- **Sea monsters**: your Atlantis and kraken runs. The ink, eggs and pods are the whole crew's, with what you brought aboard yourself beside them. The kraken totals also show on the page's first tab
+- **On duty**: how you do at each station, from the game's own duty reports. See [your duty stats](#your-duty-stats)
 - **Shoppes**: the ones you pick from [Barnacle for Business](shoppes.md), with a line of your own. You can also show that you're hiring, and up to five things each one sells, with or without prices
 
 You also choose a picture, a color and a motto. **Preview** shows the page as other people see it.
 
-Only runs you led count, not the ones you jobbed on. It **never** shows chat, greedy pay, your blocklist, or a shoppe's coffers, costs, orders, staff, or how much it has.
+Only runs you led count, not the ones you jobbed on. **On duty** is the exception: it counts all your own duty reports, jobbing included. It **never** shows chat, greedy pay, your blocklist, or a shoppe's coffers, costs, orders, staff, or how much it has.
 
 To keep one run off the page, open it in the full history and click **Hide from my page**. If you corrected a run by hand, the page says it was edited.
+
+## Your duty stats
+
+The game can keep a file of your own duty reports. From it, your page can show:
+
+- your usual rating at each station, and your best one
+- cannons loaded, week by week
+- maneuver tokens: chain shot, in-place turn, double forward and flotsam
+- chests you hauled in Atlantis, and chests from Woodhallow Isle
+
+To switch it on:
+
+1. In the game, open **Options**, then **General**, and switch on logging your duty performance. Reports count from then on. Leave the file in the game's usual folder, or Barnacle won't find it.
+2. In **My page**, find **Duty stats** and tick **Read my duty reports**.
+3. Untick any station you'd rather leave out. Nothing about it is sent.
+
+The best numbers also show on the page's first tab. "Usually" is the middle one of all your ratings. A station shows once it has 10 reports.
+
+It's off until you tick it, and Barnacle doesn't open the file before that. The [game's rules for tools](https://yppedia.puzzlepirates.com/Official:Third_Party_Software) don't mention this file, so using it is your choice.
 
 ## Your shoppes on it
 
