@@ -96,6 +96,29 @@ export function closest(read: string, known: Iterable<string>): string | null {
   return twice ? null : best;
 }
 
+/** The same for a column too narrow for its text, which the game ends with "...": the one known name that starts this way. */
+function closestCut(read: string, known: Iterable<string>): string | null {
+  const want = plain(read), cut = /\.\s?\.\s*$|…\s*$/.test(read);
+  const near = cut ? null : closest(read, known);
+  if (near || want.length < 5) return near;
+  const all = [...new Set(known)], starts = all.filter((k) => plain(k).startsWith(want));
+  return starts.length === 1 ? starts[0] : starts.length ? null : closest(read, all);
+}
+const MONTH = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ?(\d{1,2}?)(?: ?(\d{1,2})[:.](\d\d)| (\d{1,2})(\d\d)) ?([AP]M)$/i;
+/** "Dec 25 5:11 AM", also when the reader lost a space or the colon: "Dec 255.11 AM". */
+function lastWorked(s: string): string {
+  const m = MONTH.exec(s);
+  if (!m) return s;
+  let day = m[2], hour = m[3] ?? m[5];
+  if (m[3] && !/^\S+ ?\d{1,2} \d/.test(s)) {
+    // Two numbers that ran together: only when there's one way to take them apart
+    const both = day + hour, ways = [1, 2].map((n) => [both.slice(0, n), both.slice(n)]).filter(([d, h]) => /^[1-9]\d?$/.test(d) && /^[1-9]\d?$/.test(h) && +d <= 31 && +h <= 12);
+    if (ways.length !== 1) return s;
+    [day, hour] = ways[0];
+  }
+  return `${m[1]} ${day} ${hour}:${m[4] ?? m[6]} ${m[7].toUpperCase()}`;
+}
+
 /** "1,000" → 1000, also when the reader missed the comma. Letters the reader takes for numbers are put right; anything else isn't a number. */
 export function readCount(s: string): number | null {
   const t = s.replace(/\s/g, "").replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").replace(/\./g, ",");
@@ -117,10 +140,10 @@ export function readOrder(c: { buyer: string; item: string; qty: string; last: s
   const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[|_\s]+|[|_\s]+$/g, "");
   const qty = readCount(c.qty), escrow = readCount(c.escrow), ready = tidy(c.ready).replace(/\.$/, "").replace(/^a ?long ?time$/i, "A long time"), read = tidy(c.item);
   if (!read || qty === null) return null;
-  const known = closest(read, items), buyer = tidy(c.buyer);
+  const known = closestCut(read, items), buyer = tidy(c.buyer);
   // A pirate's name is one word, with one capital: X and x look the same to the reader
   const pirate = /^[A-Za-z]+$/.test(buyer) ? buyer[0].toUpperCase() + buyer.slice(1).toLowerCase() : buyer;
-  const order: Order = { buyer: closest(buyer, names) ?? pirate, item: known ?? read, qty, last: tidy(c.last), ready, escrow };
+  const order: Order = { buyer: closestCut(buyer, names) ?? pirate, item: known ?? read, qty, last: lastWorked(tidy(c.last)), ready, escrow };
   if (escrow === null || !READY.test(ready) || !buyer) order.unsure = true;
   return order;
 }

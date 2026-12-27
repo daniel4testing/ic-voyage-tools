@@ -4,7 +4,7 @@ import { BUSINESS_LABELS } from "./biz-db";
 import type { Worker as Reader } from "tesseract.js";
 import { readCount, readOrder, readPanel, readStaff, type NameLine, type PanelRead, type StaffRead } from "./biz-parse";
 import { digitsIn } from "./biz-digits";
-import { exact, findPanel, findStaff, findTable, findWages, ink, picked, print, rowAt, writing, type Box, type Pixels, type Table } from "./biz-see";
+import { exact, findPanel, findStaff, findTable, findWages, ink, inkPrint, picked, print, writing, type Box, type Pixels, type Table } from "./biz-see";
 import type { View } from "./biz-scroll";
 import { LABORS, type Order, type PerLabor } from "./biz-types";
 
@@ -23,6 +23,8 @@ export function look(p: Pixels): Seen | null {
   return { panel, table, staff, wages, key: parts.map((b) => print(p, b)).join() };
 }
 
+/** `doubt`: a number that was read in two ways. */
+type Cell = { text: string; doubt: boolean };
 type Line = { text: string; y0: number; y1: number; /** 0 to 100. */ sure: number };
 const BY = 3; // the game's writing is small: the reader does better with it larger
 
@@ -40,6 +42,8 @@ export class ShoppeReader {
   private reader: Promise<Reader> | null = null;
   /** What was read of a part that still looks exactly the same: a click on a pirate changes little of the page. */
   private kept = new Map<string, Line[]>();
+  /** What was read in each cell of the orders, by what it looks like: the same order further up, or the same buyer again, isn't read again. */
+  private cells = new Map<string, Cell>();
   /** The Staff page's list as it was last read. */
   private list: { page: string; rows: ListRow[]; names: NameLine[] } | null = null;
   private start(): Promise<Reader> {
@@ -66,8 +70,14 @@ export class ShoppeReader {
     if (box.x1 - box.x0 < 8 || box.y1 - box.y0 < 8) return [];
     const key = [box.x0, box.x1, box.y0, box.y1, only, single, exact(p, box)].join(), had = this.kept.get(key);
     if (had) return had;
-    const { PSM } = await import("tesseract.js");
-    const i = ink(p, box), edge = 8;
+    const out = await this.recognize(ink(p, box), only, single, box.y0);
+    if (this.kept.size >= 90) this.kept.delete(this.kept.keys().next().value!);
+    this.kept.set(key, out);
+    return out;
+  }
+  /** The reader itself. `top`: where the first row of pixels is in the picture. */
+  private async recognize(i: { grey: Uint8ClampedArray; width: number; height: number }, only: string, single: boolean, top: number): Promise<Line[]> {
+    const { PSM } = await import("tesseract.js"), edge = 8;
     const small = document.createElement("canvas");
     small.width = i.width + edge * 2; small.height = i.height + edge * 2;
     const g = small.getContext("2d")!, d = g.createImageData(small.width, small.height);
@@ -82,10 +92,30 @@ export class ShoppeReader {
     const reader = await this.start();
     await reader.setParameters({ tessedit_pageseg_mode: single ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK, tessedit_char_whitelist: only });
     const { data } = await reader.recognize(big, {}, { blocks: true, text: false });
-    const out = (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: box.y0 + l.bbox.y0 / BY - edge, y1: box.y0 + l.bbox.y1 / BY - edge })).filter((l) => l.text);
-    if (this.kept.size >= 90) this.kept.delete(this.kept.keys().next().value!);
-    this.kept.set(key, out);
-    return out;
+    return (data.blocks ?? []).flatMap((k) => k.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), sure: l.confidence, y0: top + l.bbox.y0 / BY - edge, y1: top + l.bbox.y1 / BY - edge })).filter((l) => l.text);
+  }
+  /** What's written in each of these cells, all as high as the others. Only those that look like nothing read before go to the
+   *  reader, under each other in one picture: that's where nearly all the time goes. */
+  private async texts(p: Pixels, boxes: Box[], only = ""): Promise<Cell[]> {
+    const all = boxes.map((b) => { const i = ink(p, b); const look = inkPrint(i); return { i, look: look && only + look }; }), left = [...new Map(all.filter((c) => c.look && !this.cells.has(c.look)).map((c) => [c.look, c.i])).entries()];
+    if (left.length) {
+      const wide = Math.max(...left.map(([, i]) => i.width)), high = Math.max(...left.map(([, i]) => i.height)) + 1, grey = new Uint8ClampedArray(wide * high * left.length).fill(255);
+      left.forEach(([, i], n) => { for (let y = 0; y < i.height; y++) grey.set(i.grey.subarray(y * i.width, (y + 1) * i.width), (n * high + y) * wide); });
+      const read = await this.recognize({ grey, width: wide, height: high * left.length }, only, false, 0);
+      for (const [n, [look, i]] of left.entries()) {
+        const mine = read.filter((l) => l.y1 - l.y0 >= high * 0.3 && Math.floor((l.y0 + l.y1) / 2 / high) === n);
+        let text = mine.map((l) => l.text).join(" "), sure = Math.min(100, ...mine.map((l) => l.sure));
+        let doubt = false;
+        // Left out, not sure, or a number of one digit, which is easily misread among longer ones: also by itself
+        if (!text || (only ? text.length < 2 : sure < 60)) {
+          const alone = (await this.recognize(i, only, true, 0))[0];
+          if (alone && alone.text !== text) { doubt = !!only && !!text; if (!text || alone.sure >= (only ? 60 : sure)) text = alone.text; }
+        }
+        if (this.cells.size >= 3000) this.cells.delete(this.cells.keys().next().value!);
+        this.cells.set(look, { text, doubt });
+      }
+    }
+    return all.map((c) => this.cells.get(c.look) ?? { text: "", doubt: false });
   }
 
   /** The names on the Staff page, one for each line that's there: what the reader leaves out or isn't sure of is read again by itself. */
@@ -181,28 +211,18 @@ export class ShoppeReader {
       .map((row) => ({ row, y: Math.round(t.rowTop + (row - t.first) * t.rowHeight) })).filter(({ y }) => y >= t.rowTop - 2 && y + t.rowHeight <= t.bottom + 2);
     /** Rows with a number that had to be read as writing, and it could be wrong. */
     const doubt = new Set<number>();
+    const cellOf = (box: Box, y: number): Box => ({ x0: box.x0, x1: box.x1, y0: Math.max(t.rowTop, y), y1: Math.min(t.bottom, y + t.rowHeight - 1) });
+    const words = [...at].filter(([col]) => col !== "qty" && col !== "escrow").flatMap(([col, box]) => inView.map(({ row, y }) => ({ row, col, box: cellOf(box, y) })));
+    (await this.texts(p, words.map((w) => w.box))).forEach(({ text }, i) => { if (text) put(words[i].row, words[i].col, text); });
     for (const [col, box] of at) {
       if (col === "qty" || col === "escrow") {
-        const cell = (y: number): Box => ({ x0: box.x0, x1: box.x1, y0: Math.max(t.rowTop, y), y1: Math.min(t.bottom, y + t.rowHeight - 1) });
+        const cell = (y: number) => cellOf(box, y);
         const got = inView.map(({ row, y }) => ({ row, y, text: digitsIn(p, cell(y)) }));
         for (const g of got) if (g.text) put(g.row, col, g.text);
         const left = got.filter((g) => g.text === null);
         if (!left.length) continue;
-        // Not the game's usual numbers: the whole column at once, and one that stands alone also by itself
-        const column = await this.lines(p, box, "0123456789,");
-        for (const g of left) {
-          let text = column.filter((l) => l.y1 - l.y0 >= t.rowHeight * 0.3 && rowAt(t, (l.y0 + l.y1) / 2) === g.row).map((l) => l.text).join(" ");
-          if (text.length < 2) {
-            const alone = (await this.lines(p, cell(g.y), "0123456789,", true))[0];
-            if (alone && alone.text !== text) { if (text) doubt.add(g.row); if (!text || alone.sure >= 60) text = alone.text; }
-          }
-          if (text) put(g.row, col, text);
-        }
-        continue;
-      }
-      for (const l of await this.lines(p, box)) {
-        if (l.y1 > t.bottom + 1 || l.y1 - l.y0 < t.rowHeight * 0.3) continue;
-        put(rowAt(t, (l.y0 + l.y1) / 2), col, l.text);
+        // Not the game's usual numbers
+        (await this.texts(p, left.map((g) => cell(g.y)), "0123456789,")).forEach(({ text, doubt: unsure }, i) => { if (text) put(left[i].row, col, text); if (unsure) doubt.add(left[i].row); });
       }
     }
     const last = Math.max(-1, ...cells.keys()), total = t.total ?? last + 1;

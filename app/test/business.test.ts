@@ -55,6 +55,12 @@ describe("what's read off the game", () => {
   it("an order line, with the doubtful ones marked", () => {
     const o = readOrder({ buyer: "TESTMATE", item: "Smal cannon balls", qty: "1,000", last: "Dec 23", ready: "Along time", escrow: "40,400" }, RECIPES.keys(), []);
     expect(o).toEqual({ buyer: "Testmate", item: "Small cannon balls", qty: 1000, last: "Dec 23", ready: "A long time", escrow: 40400 });
+    // A narrow table: the game cuts names off
+    const cut = (item: string, last = "") => readOrder({ buyer: "The Testsm...", item, qty: "1,000", last, ready: "Ready", escrow: "0" }, ["Large cannon balls", "Small cannon balls", "Large mug", "Fine rum", "Fine rug"], ["The Testsmiths", "Quillfin"])!;
+    expect(cut("Large cannon bal...")).toMatchObject({ item: "Large cannon balls", buyer: "The Testsmiths" });
+    expect(cut("Large ca...").item).toBe("Large cannon balls");
+    expect(cut("Fine ru...").item).toBe("Fine ru...");
+    expect(["Dec 255.11 AM", "Dec23 512 AM", "Dec27 8:31PM", "Dec 2 11:05 AM", "Dec 111:20 AM", "Not started"].map((l) => cut("Fine rum", l).last)).toEqual(["Dec 25 5:11 AM", "Dec 23 5:12 AM", "Dec 27 8:31 PM", "Dec 2 11:05 AM", "Dec 111:20 AM", "Not started"]);
     expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "5", last: "", ready: "S hou", escrow: "x" }, [], [])).toMatchObject({ unsure: true });
     expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "", last: "", ready: "Ready", escrow: "0" }, [], [])).toBeNull();
     expect([hoursLeft("Ready"), hoursLeft("8 hours"), hoursLeft("2 days"), hoursLeft("A long time")]).toEqual([0, 8, 48, null]);

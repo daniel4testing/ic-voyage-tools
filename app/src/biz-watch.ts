@@ -4,7 +4,7 @@
 // you're in a puzzle it takes no picture at all. It's off every time the window opens, and stops by itself.
 import { invoke } from "@tauri-apps/api/core";
 import { allRows, scrolled, type Scrolled } from "./biz-scroll";
-import { addsUp, look, type Known, type PageRead, type ShoppeReader } from "./biz-read";
+import { addsUp, look, type Known, type Seen, type PageRead, type ShoppeReader } from "./biz-read";
 import { findPanel, print, type Pixels } from "./biz-see";
 import type { PanelRead } from "./biz-parse";
 import type { Order } from "./biz-types";
@@ -49,6 +49,33 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     place = here ? o.where(here, page) : "";
     return true;
   }
+  /** This picture is of the shoppe that was read last. Its panel is gone while you look at your crew or your things on the
+   *  game's wheel, and that's fine as long as you never were outside a page without it: then you can't have gone elsewhere. */
+  const stillHere = (p: Pixels, seen: Seen) => !!here && (seen.panel ? print(p, seen.panel.box) === lastPanel : walked <= sure);
+  /** While a page of the orders is being read, you go on scrolling: what comes by is kept, to be read next. It stops at anything
+   *  else than that same table in that same shoppe. Only pictures with something new are kept, and never more than a few. */
+  async function gather(p: Pixels, seen: Seen, more: { p: Pixels; seen: Seen }[], mine: number, done: () => boolean) {
+    const high = (s: Seen) => (s.table!.bottom - s.table!.rowTop) / s.table!.rowHeight;
+    let last = seen, before = seen, wait = EVERY_MS;
+    while (seen.table?.total && stillHere(p, seen)) {
+      await new Promise((ok) => setTimeout(ok, wait));
+      if (done() || mine !== turn || localStorage.getItem(PUZZLE_NOW)) return;
+      const began = performance.now(), next = unpack(await invoke<ArrayBuffer>("game_picture")), now = next && look(next);
+      if (done() || mine !== turn || !next || !now?.table?.total || !stillHere(next, now)) return;
+      wait = Math.max(EVERY_MS, Math.min(3000, (performance.now() - began) * 4));
+      lastPage = Date.now();
+      if (now.panel) sure = lastPage;
+      if (now.key === last.key) continue;
+      // The one before it isn't needed when this one still has the end of the one before that
+      const near = more.at(-1)?.seen === last && Math.abs(now.table.first - before.table!.first) < high(now) * 0.6;
+      if (near) more.pop(); else before = last;
+      if (more.length >= 8) more.pop();
+      more.push({ p: next, seen: now });
+      last = now;
+    }
+  }
+  /** How long the last look took without the reading, which doesn't keep the PC from doing other things. */
+  let looked = 0;
   async function once(mine: number): Promise<void> {
     if (localStorage.getItem(PUZZLE_NOW)) { lastPage = Date.now(); void o.picture(null); return o.status("Paused while you're in a puzzle."); }
     const began = Date.now(), raw = await invoke<ArrayBuffer>("game_picture");
@@ -56,6 +83,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     const p = unpack(raw), pointed = await o.picture(p);
     if (mine !== turn) return;
     const seen = p && !pointed ? look(p) : null;
+    looked = Date.now() - began;
     if (!p || !seen) {
       if (Date.now() - lastPage > STOP_AFTER_MS) return stop("Stopped watching: no shoppe page for 15 minutes.");
       // Which shoppe you're in, so what you copy there goes to the right one
@@ -82,18 +110,36 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     if (seen.key === lastKey && again && here && lastWas) o.same(here, lastWas);
     if (seen.key === lastKey) { if (other && place) o.status(place); return; }
     o.status("Reading…", true);
-    const read = await o.reader.read(p, seen, o.known());
-    if (mine !== turn) return;
+    const more: { p: Pixels; seen: Seen }[] = [];
+    let done = false;
+    const going = gather(p, seen, more, mine, () => done).catch(() => undefined);
+    try {
+      let shown = 0;
+      for (let next: { p: Pixels; seen: Seen } | undefined = { p, seen }; next; next = more.shift()) {
+        const read = await o.reader.read(next.p, next.seen, o.known());
+        if (mine !== turn) return;
+        if (!read.panel && stillHere(next.p, next.seen)) read.panel = here;
+        // With more waiting it's only shown now and then
+        const show = !more.length || Date.now() - shown > 1500;
+        if (!(await took(read, next.seen, began, show))) return;
+        if (show) shown = Date.now();
+        if (mine !== turn) return;
+        if (more.length) o.status("Reading…", true);
+      }
+    } finally { done = true; void going; }
+  }
+  /** Something was read: puts it with what was read of that table before. False: there's no use in going on. */
+  async function took(read: PageRead, seen: Seen, began: number, show: boolean): Promise<boolean> {
     // The game can show the table a moment before what's in it: no orders counts once it stays that way
     if (read.orders && !read.orders.rows.length) {
       if (emptyKey !== seen.key) { emptyKey = seen.key; emptySince = began; }
-      if (began - emptySince < EMPTY_MS) return;
+      if (began - emptySince < EMPTY_MS) return false;
     }
     emptyKey = "";
     lastKey = seen.key;
     lastWas = read.orders ? "orders" : read.staff ? "staff" : read.wages ? "wages" : null; // null: another table that looks like the orders
-    if (!read.orders && !read.staff && !read.wages) return o.status("Watching. Open a shoppe's orders, staff or wages in the game.");
-    if (!read.panel) return o.status("Barnacle can't see which shoppe this is. Click Shoppe on the game's wheel, on the right.");
+    if (!read.orders && !read.staff && !read.wages) { o.status("Watching. Open a shoppe's orders, staff or wages in the game."); return false; }
+    if (!read.panel) { o.status("Barnacle can't see which shoppe this is. Click Shoppe on the game's wheel, on the right."); return false; }
     let whole: boolean | null = null;
     if (read.orders) {
       const shoppe = `${read.panel.name}|${read.panel.trade}`;
@@ -103,12 +149,13 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
       }
       whole = addsUp(read.orders.rows, read.orders.escrow);
     }
-    await o.page(read, whole);
+    if (show) await o.page(read, whole);
+    return true;
   }
   const loop = async (mine: number) => {
-    const began = performance.now();
+    looked = 0;
     try { await once(mine); } catch (e) { if (mine === turn) o.status(`Couldn't look at the game (${String(e)}).`); }
-    if (running && mine === turn) timer = window.setTimeout(() => void loop(mine), Math.max(EVERY_MS, Math.min(3000, (performance.now() - began) * 4)));
+    if (running && mine === turn) timer = window.setTimeout(() => void loop(mine), Math.max(EVERY_MS, Math.min(3000, looked * 4)));
   };
   return {
     on: () => running,

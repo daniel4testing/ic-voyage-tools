@@ -19,6 +19,11 @@ import { $, el } from "./util";
 const NEW_MS = 6000;
 const ago = (at: number) => (Date.now() - at < 60_000 ? "just now" : `at ${clock(at)}`);
 
+/** Where the orders are that weren't in view yet: further down, or a part that was scrolled over too fast. */
+export function toScroll(rows: unknown[]): string {
+  const gap = rows.findIndex((r) => !r);
+  return rows.slice(gap).some(Boolean) ? `Scroll back up to around order ${num(gap + 1)}: that part went by too fast` : "Scroll down for the rest";
+}
 interface Fresh { at: number; /** What was read, when it's more than the shoppe itself says. */ text?: string; /** What's different from before. Empty: nothing. Null: there was nothing to compare with. */ news: string[] | null; /** There's more to do on that page. */ more?: boolean }
 interface Seen { at: number; fresh: Partial<Record<StepKey, Fresh>>; /** Everybody on the staff list, and what each one earns once their page was open. */ staff: Map<string, string | null>; /** The last whole table of orders before the one that's being read. */ orders: Order[] | null }
 
@@ -100,7 +105,7 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
       // While a long table is being scrolled, what's saved is only part of it: compare with the whole one from before
       if (before && before.ordersAt !== null && before.orders.length === before.ordersTotal) g.orders = before.orders;
       here = s.id;
-      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; put(g, "orders", { at, news: n < all || !g.orders ? null : ordersNews(under(g.orders), under(s.orders)), more: n < all || whole === false, text: !all ? "No orders right now" : n < all ? `${num(n)} of ${num(all)}. Scroll down for the rest` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }); }
+      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; put(g, "orders", { at, news: n < all || !g.orders ? null : ordersNews(under(g.orders), under(s.orders)), more: n < all || whole === false, text: !all ? "No orders right now" : n < all ? `${num(n)} of ${num(all)}. ${toScroll(r.orders.rows)}` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }); }
       if (r.wages) put(g, "wages", { at, news: before && LABORS.some((l) => before.wages[l] !== null) ? wagesNews(before, s) : null, more: Object.values(r.wages).some((w) => w === null), text: Object.values(r.wages).map((w) => w ?? "?").join(" / ") });
       if (r.staff) put(g, "staff", { at, news: crew.length ? staffNews(crew, staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id)).map((h) => h.pirate)) : null, ...staffSaid(g.staff, r.staff) });
       draw();

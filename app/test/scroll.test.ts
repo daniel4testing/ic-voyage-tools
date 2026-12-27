@@ -44,6 +44,21 @@ describe("a long table of orders, scrolled", () => {
     expect(allRows(whole)).toEqual(all);
     expect(allRows(scrolled(whole, view(fewer, 0))).filter(Boolean)).toHaveLength(35);
   });
+  it("twenty orders in a row that are exactly the same, with 21 in view", () => {
+    const one = (last: string, ready: string, escrow: number): Order => ({ buyer: "Testmate", item: "Large cannon balls", qty: 1000, last, ready, escrow });
+    for (const same of [20, 30, 43]) {
+      const long = Array.from({ length: 43 }, (_, i) => (i >= 43 - same ? one("Not started", "A long time", 40400) : i === 42 - same ? one("Dec 27 8:31 PM", "A long time", 28832) : one(`Dec ${i + 1} 5:26 AM`, "Ready", 0)));
+      for (const step of [1, 3, 8, 14, 21]) {
+        const stops = [...Array.from({ length: Math.ceil(22 / step) }, (_, i) => i * step), 22];
+        expect(allRows(go(stops.map((at) => view(long, at, 0, 0, 21)))), `${same}, ${step} at a time`).toEqual(long);
+        // Up again, and from the middle
+        expect(allRows(go([...stops].reverse().map((at) => view(long, at, 0, 0, 21))))).toEqual(long);
+      }
+      // The one you clicked is gold, and can be read a little differently
+      const gold = view(long, 14, 0, 0, 21); gold.rows[13] = { ...gold.rows[13]!, item: "Large cannon bal" };
+      expect(allRows(go([view(long, 0, 0, 0, 21), gold, view(long, 22, 0, 0, 21)])).filter(Boolean)).toHaveLength(43);
+    }
+  });
   it("a short table, and an empty one", () => {
     const few = list(4);
     expect(allRows(go([view(few, 0)]))).toEqual(few);

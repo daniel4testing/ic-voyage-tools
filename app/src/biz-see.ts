@@ -71,8 +71,6 @@ export function findTable(p: Pixels): Table | null {
   return t;
 }
 
-/** Which row a spot in the table is on, counted from the top of the whole list. */
-export const rowAt = (t: Table, y: number) => Math.floor(t.first + (y - t.rowTop) / t.rowHeight + 1e-6);
 
 /** The framed name of the shoppe in the panel on the right, and the panel under it. */
 export function findPanel(p: Pixels): { box: Box; below: Box } | null {
@@ -178,6 +176,16 @@ export function exact(p: Pixels, b: Box): number {
   return h;
 }
 
+/** A number for the writing itself, wherever it stands in its box. "": nothing is written there. */
+export function inkPrint(i: { grey: Uint8ClampedArray; width: number; height: number }): string {
+  let x0 = i.width, x1 = -1, y0 = -1, y1 = -1;
+  for (let y = 0; y < i.height; y++) for (let x = 0; x < i.width; x++) if (i.grey[y * i.width + x] < 160) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y0 < 0) y0 = y; y1 = y; }
+  if (y1 < 0) return "";
+  let a = 17, b = 7;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const v = i.grey[y * i.width + x]; a = (Math.imul(a, 31) + v) | 0; b = (Math.imul(b, 131) ^ v) | 0; }
+  return `${x1 - x0}x${y1 - y0}:${a}:${b}`;
+}
+
 /** Where each line of writing is in a part of the picture, from the top down. */
 export function writing(i: { grey: Uint8ClampedArray; width: number; height: number }, top: number): { y0: number; y1: number }[] {
   const out: { y0: number; y1: number }[] = [];
@@ -197,16 +205,21 @@ export function picked(p: Pixels, b: Box, line: { y0: number; y1: number }): boo
   return dark > n / 2;
 }
 
+const close = (a: number, b: number) => Math.abs((a >> 16) - (b >> 16)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255)) <= 24;
 /** Part of the picture as black writing on white. Table lines, underlines and backgrounds go; `dark` says which rows of
  *  pixels hold full black writing, to tell what the game greyed out. */
 export function ink(p: Pixels, b: Box): { grey: Uint8ClampedArray; width: number; height: number; dark: boolean[] } {
   const w = b.x1 - b.x0, h = b.y1 - b.y0, grey = new Uint8ClampedArray(w * h).fill(255), dark = new Array<boolean>(h).fill(false);
+  let above = -1; // what was behind the writing one row of pixels up
   for (let y = 0; y < h; y++) {
     const at = (b.y0 + y) * p.width + b.x0, seen = new Map<number, number>();
     for (let x = 0; x < w; x++) { const i = (at + x) * 4, c = (p.data[i] << 16) | (p.data[i + 1] << 8) | p.data[i + 2]; seen.set(c, (seen.get(c) ?? 0) + 1); }
     let back = 0, most = 0;
     for (const [c, n] of seen) if (n > most) { most = n; back = c; }
-    if (back === ROW_LINE || back === LINE) continue; // a line between two rows
+    if (back === ROW_LINE || back === LINE) { above = -1; continue; } // a line between two rows
+    // A name as wide as its box has more black than ground at some heights: the ground is still what it was just above
+    if (above >= 0 && !close(back, above)) { let same = 0; for (const [c, n] of seen) if (close(c, above)) same += n; if (same >= w * 0.2) back = above; }
+    above = back;
     const lum = (c: number) => 0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255), ground = lum(back);
     let black = 0;
     for (let x = 0; x < w; x++) {

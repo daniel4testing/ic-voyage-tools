@@ -284,6 +284,27 @@ test("watching the game reads the orders, also after scrolling, and nothing when
   expect(errors).toEqual([]);
 });
 
+test("orders go on being read with your crew on the wheel, also twenty that are exactly the same", async ({ page }) => {
+  test.slow();
+  const errors = await business(page), same = Array.from({ length: 55 }, (_, i): Row => ({ buyer: "Test Forge", item: "Large cannon bal...", qty: "1,000", last: i < 12 ? `Dec ${i + 11} 5:26 AM` : i === 12 ? "Dec 27 8:31 PM" : "Not started", ready: i < 12 ? "Ready" : "A long time", escrow: i < 12 ? "0" : "40,400" })), all = { ...FORGE, rows: same, total: "1,737,200" };
+  await page.click("#watch");
+  // Not seen yet which shoppe it is: nothing to go by
+  await drawGame(page, { ...all, crew: true });
+  await expect(page.locator("#watch-text")).toContainText("can't see which shoppe this is", { timeout: 40_000 });
+  await drawGame(page, all);
+  await button(page, "Add it").click({ timeout: 40_000 });
+  await expect(page.locator("#undo")).toContainText("34 of 55 orders");
+  for (const first of [5, 11, 16]) { await drawGame(page, { ...all, first, crew: true }); await page.waitForTimeout(700); }
+  await drawGame(page, { ...all, first: 21, crew: true });
+  await expect(page.locator("#undo")).toContainText("55 orders. They add up to the game's own total", { timeout: 40_000 });
+  // You walked off with your crew on the wheel: it could be any shoppe now
+  await drawGame(page, { ...FORGE, scene: true, crew: true });
+  await page.waitForTimeout(1500);
+  await drawGame(page, { ...all, rows: same.slice(0, 40), crew: true });
+  await expect(page.locator("#watch-text")).toContainText("can't see which shoppe this is", { timeout: 40_000 });
+  expect(errors).toEqual([]);
+});
+
 test("add my shoppes: found on the pirate's page, only the ticked ones, and not twice", async ({ page }) => {
   test.slow(); // pages are read six seconds apart
   await business(page, { "emerald:Pengybr": MY_SHOPPES, "emerald:Testmate": "<p>nothing</p>" });
