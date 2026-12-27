@@ -64,6 +64,8 @@ The chat log never says how many boxes are in the booty. After the first segment
 2. Press **Windows + Shift + S** and select them.
 3. In Barnacle, click **Paste a screenshot** (or press Ctrl + V), check the numbers, then click **Save to this hunt**.
 
+It stays there after the hunt, with the ship set to Evading, until the booty is divided and you move on. After that, add the numbers in [the full history](history.md#atlantis-and-kraken-runs).
+
 The picture is read on your PC and isn't kept. A number Barnacle isn't sure of stays blank for you to type.
 
 ## Hunts in the full history

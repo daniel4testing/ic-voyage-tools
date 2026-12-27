@@ -6,7 +6,7 @@ import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type Pil
 import { editForm, readNumber } from "./history-edit";
 import { bars, button, clock, dash, day, hm, headRow, num, plural, quiet, section, short, shipPic, shortDay, table, tagFor, td } from "./history-look";
 import { HISTORY_CHANNEL, HISTORY_KIND, HISTORY_WHO, editsOf, historyChanged, putEdits, putRuns, runsOf } from "./run-db";
-import { BOXES, shipName, type EditPatch, type Shown, type ShownAtlantis, type ShownKraken, type ShownPillage } from "./run-edits";
+import { BOXES, BOX_NAMES, shipName, type EditPatch, type Shown, type ShownAtlantis, type ShownKraken, type ShownPillage } from "./run-edits";
 import { rememberRoute, routeFields, savedRoutes } from "./suggest";
 import { shortIsland } from "./islands";
 import { $, el } from "./util";
@@ -31,7 +31,6 @@ let view: HistoryView | null = null;
 let stale = false; // something was saved while the Edit form was open
 
 const WORDS = { pillage: ["pillage", "pillages"], atlantis: ["run", "runs"], kraken: ["run", "runs"] } as const;
-const BOX_NAMES = { sunken: "Sunken boxes", ancient: "Ancient lockers", antediluvian: "Antediluvian chests" } as const;
 const me = () => { const n = who.split("@")[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
 const pct = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}%` : "–");
 const places = (r: Shown) => [r.from, r.to].filter((x): x is string => !!x).map(shortIsland).join(" to ");
