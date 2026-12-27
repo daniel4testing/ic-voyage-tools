@@ -3,35 +3,50 @@
 **Name:** Barnacle Voyage Tools (the app itself is called Barnacle)
 
 **Short description** (up to about 270 characters):
-A Puzzle Pirates helper for pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, sea monster hunt timer and gunner pay, crew skills, and optional Discord DMs for tells while you're away.
+A Puzzle Pirates helper for pillages, sea monster hunts and shoppes: blocklist warnings, greedy counts and pay, a damage counter, Atlantis and kraken clocks, and what your shoppe's goods cost to make and earn.
 
 **Description:**
-Barnacle sits beside Puzzle Pirates and takes care of the busywork during pillages and sea monster hunts.
+Barnacle sits beside Puzzle Pirates and takes care of the busywork: on a pillage, on a sea monster hunt, and in your shoppes and stalls.
 
+• Shoppes and stalls: Barnacle for Business reads your orders, wages and staff while you look at them in the game. Copy your prices, inventory and Building Records, and it works out what each thing costs you to make, what you earn and what to restock. It never clicks or types anything in your shoppe.
+• Kraken Hunt: the 30 minute entry clock, who brought which treasure, and the bombing turns, with a warning when it's time to get out of the zone.
+• Atlantis: a segment timer that stays in step with the game, gunner pay at every break (sent for you, or copy each /pay to pay by hand), and a pay report for vessel chat.
 • Blocklists: keep your own list of pirates to watch out for, share it with people you invite, or join theirs. Know the moment one applies or comes aboard, with one-click planking.
 • Greedy pay: greedy hits counted live, your pay rules (including a top basher bonus), and /pay sent for you, one pirate at a time.
 • Damage counter: count damage in the other ship's cannonballs, with keyboard shortcuts and battle turns.
-• Sea monster hunts: a segment timer that stays in step with the game, gunner pay at every break (sent for you, or copy each /pay to pay by hand), and a pay report for vessel chat.
+• Full history: your pillages, Atlantis runs and kraken runs, with your own PoE and routes. If you like, a page on the web about your pirate, showing only what you choose.
 • Crew: who's aboard, jobbers and applicants, and their Yoweb standings in the duty puzzles you choose.
 • Discord DMs (optional): tells, alerts and chosen chat sent to your own Discord DMs while you're idle or puzzling. Nothing is stored.
 
-It works by reading the game's own log files on your computer, and types only the chat commands Puzzle Pirates allows third-party tools to use. Free, with no ads: if you like it, you can buy Barney a coffee.
+It works from the game's own log files, and from the game's window only while you ask it to watch your shoppe. It types only the chat commands Puzzle Pirates allows third-party tools to use. Free, with no ads: if you like it, you can buy Barney a coffee.
 
 **Product features** (one per box, up to 200 characters each; click "Add more" after the fifth):
-1. Blocklist warnings: know the moment a pirate on your list applies or comes aboard, with one-click planking
-2. Keep your own blocklist, share it with officers you invite, or join theirs
-3. Greedy hits counted live during pillages, per battle or for the whole pillage
-4. Greedy pay by your own rules, including a top basher bonus, with /pay sent for you one pirate at a time
-5. Damage counter in the other ship's cannonballs, with keyboard shortcuts and a compact score for vessel chat
-6. Sea monster hunts: a segment timer in step with the game, gunner pay at every break and a pay report
-7. Crew list with jobbers and applicants, and their Yoweb standings in the duty puzzles you choose
-8. Optional Discord DMs: tells and chosen chat sent to you while you're idle or puzzling, never stored
+1. Shoppes and stalls: reads your orders, wages and staff while you look at them in the game, and reminds you what needs you
+2. What your goods really cost to make, what your shoppes earn week by week, and what to restock
+3. Kraken Hunt: the entry clock, who brought what, and the bombing turns with a warning to get out of the zone
+4. Atlantis: a segment timer in step with the game, gunner pay at every break and a pay report
+5. Blocklist warnings: know the moment a pirate on your list applies or comes aboard, with one-click planking
+6. Keep your own blocklist, share it with people you invite, or join theirs
+7. Greedy hits counted live, and paid by your own rules with /pay sent for you, one pirate at a time
+8. Damage counter in the other ship's cannonballs, with keyboard shortcuts and a compact score for vessel chat
+9. Full history of your pillages and hunts, with your own PoE and routes
+10. Crew list with jobbers and applicants, and their Yoweb standings in the duty puzzles you choose
+11. Optional Discord DMs: tells and chosen chat sent to you while you're idle or puzzling, never stored
 
-**Keywords** (up to 7): Puzzle Pirates, YPP, pillage, greedy counter, sea monster hunt, blocklist, IC's Voyage Tools
+**Keywords** (up to 7): Puzzle Pirates, YPP, pillage, shoppe, kraken, sea monster hunt, blocklist
 
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
-**What's new in this version** (1.7):
+**What's new in this version** (2.0):
+• Barnacle for Business: a new window for your shoppes and stalls. It reads orders, wages and staff while you look at them in the game, works out what things cost you to make, and shows what you earn, what to restock and which badges and labor are running out.
+• Kraken Hunt: a new tab for sea monster hunts, with the entry clock, who brought what and the bombing turns.
+• Full history: your pillages, Atlantis runs and kraken runs in one window, with your PoE and routes.
+• Your pirate page: a web page about your pirate that you can share, only if you switch it on.
+• Easier setup: Barnacle looks for your chat log by itself, and a pretend pillage shows how it works.
+• Blocklists: save one as a file for another PC, or mute everyone on it in the game.
+• The terms are new, so Barnacle asks you to accept them again.
+
+**What was new in 1.7:**
 • Quick block and plank: Block and Plank next to a pirate on the Crew tab.
 • Damage counter: your ship's type fills in by itself when you board. "Posted" shows only once the line is in your chat, and a double click posts once.
 • Discord profile: friends see "Playing Barnacle", with a moving Barney. Choose how much it shows in Settings.
@@ -69,22 +84,30 @@ A whole new look, with Barney the barnacle as your guide.
 **Website:** https://barnacle.here
 **Support contact:** https://barnacle.here/contact (or the Discord server: https://discord.gg/Ae5wU2MKzx)
 
-**Screenshots:** the four images in this folder (screenshot-*.png, 2732×1536: 1366×768 at double resolution, 16:9). Made from the real app with made-up pirates: `cd app && npx vite build && STORE_SHOTS=<folder> npx playwright test e2e/store-shots.spec.ts`, then framed with the headline on the left. 1: blocklist warnings. 2: greedy pay. 3: damage counter. 4: sea monster hunt clock.
+**Screenshots:** the six images in this folder (screenshot-*.png, 2732×1536: 1366×768 at double resolution, 16:9). Made from the real app with made-up pirates and shoppes: `cd app && npx vite build && STORE_SHOTS=../docs/store npx playwright test e2e/store-shots.spec.ts`. 1: shoppes. 2: Kraken Hunt. 3: blocklist warnings. 4: greedy pay. 5: damage counter. 6: Atlantis clock.
 
-**Search terms:** Puzzle Pirates, YPP, pillage, greedy, sea monster hunt
+**Search terms:** Puzzle Pirates, YPP, pillage, shoppe, kraken, greedy, sea monster hunt
 
 ---
 
 # Notes for certification (Submission options › Notes for certification)
 
-Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and the game client's own log on the user's PC, and types a small set of chat commands (/pay, /plank, /mute, /vessel) into the game window when the player asks, or when an automatic option is on. One is on from the start (1.7): after the player divides a pillage's booty, a single fixed thank-you line that names Barnacle goes to their ship's chat; a tickbox on the Pillage tab turns it off. Grey Havens' third-party software rules for Puzzle Pirates allow tools to read these logs and to type these commands.
+Kept under 2,000 characters, in case the box has a limit.
 
-Testing without the game: the app opens and all tabs and settings can be explored. Without Puzzle Pirates running, it shows "Getting started" steps. Sign-in (Discord) is optional: it's only needed to share a blocklist or join one shared by invitation, and for Discord DMs. Everything else, including a personal blocklist, works without signing in.
+---
 
-Buy Barney a coffee: now and then, when nothing is happening, the app shows a small note asking for an optional donation. Its button only opens https://buymeacoffee.com/barnacledev in the browser; no payment happens inside the app, nothing is unlocked by paying, and the switch in Settings › Updates & help › Support Barnacle turns the notes off.
+Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and own log on the PC, and types a few chat commands (/pay, /plank, /mute, /vessel) into the game when the player asks or an automatic option is on. One is on from the start: a fixed thank-you line after a pillage (tickbox on the Pillage tab). The game's third-party software rules allow this.
 
-Blockade warnings (1.6.5): the app reads the game's public blockade list (https://<ocean>.puzzlepirates.com/yoweb/blockade/json.wm) a few times a day, and about every minute while a blockade on the player's ocean is being played; nothing is sent.
+Testing without the game: every tab and setting opens. For shoppes, pick Shoppes at the top, Open Barnacle for Business, Add shoppe. Discord sign-in is optional, only for online features.
 
-Discord profile (1.7): while the app is open it tells the Discord desktop app on the same PC to show "Playing Barnacle", with a picture and a button to barnacle.here. Settings › Discord profile chooses how much it shows; pirate, ship and crew names are never included. Without Discord running, nothing happens.
+New in 2.0:
+- Watch the game (off until clicked, every time): takes a picture of the game's window about twice a second, reads the shoppe page in it on the PC and forgets it. It also takes in tables copied in the game, never what other programs copy. A click-through window over the game says what to copy next. Nothing is saved as a picture or sent.
+- Small fixes: the app checks GitHub for corrected copies of its own pages for the same version, signed with our key. The native program never changes this way. Can be turned off in Settings.
+- Online, off until switched on: a public page about the player's pirate, sharing a shoppe with invited people (encrypted), and phone notifications. Pages that break our terms can be taken down.
+- It reads the game's public pages (blockades, taxes, market, pirates) at a slow pace.
 
-runFullTrust is needed because it's a desktop app that reads the game's log files and types into the game window. It doesn't install drivers or services, and has no background tasks after it's closed. Source code: https://github.com/daniel4testing/ic-voyage-tools
+Discord profile: tells the Discord app on the PC to show "Playing Barnacle". Settings chooses how much.
+
+Buy Barney a coffee: an optional donation link that opens in the browser. Nothing is unlocked by paying.
+
+runFullTrust is needed to read the game's logs, picture its window and type into it. No drivers, services or background tasks after closing. Source: https://github.com/daniel4testing/ic-voyage-tools
