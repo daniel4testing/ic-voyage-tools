@@ -81,6 +81,8 @@ export interface Shoppe {
   uncompared?: string[];
   /** What brings in less than it costs on purpose, so there's no warning (the keys of biz-loss.ts). */
   atLoss?: string[];
+  /** It only supplies your other shoppes, so its profit isn't in its Barnacle Health. */
+  supplies?: boolean;
   changedAt: number;
 }
 

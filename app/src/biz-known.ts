@@ -1,6 +1,6 @@
 // Barnacle for Business: a shoppe's records with what's known about its costs. The ledger adds them up, and so do the highlights.
 import { choices, costs, ledgerOf, shoppes, state, usual } from "./biz-state";
-import { entries, type Entry, type Known, type Ledger } from "./biz-ledger";
+import { entries, profitOf, sum, type Entry, type Known, type Ledger, type Sum } from "./biz-ledger";
 import { follow, type Network } from "./biz-moves";
 import { namesOf } from "./biz-names";
 import { madeAs } from "./biz-products";
@@ -37,6 +37,24 @@ function entriesOf(s: Shoppe): Entry[] {
 export function bookOf(s: Shoppe): Book {
   const known = knownFor(s), moves = connected() ? network().of.get(s.id) : undefined;
   return { s, ledger: ledgerOf(s.id), all: entriesOf(s), known: moves ? { ...known, moves } : known };
+}
+
+// ---------- The last days and weeks ----------
+
+const DAY = 86_400_000;
+/** The records up to now. When they stop days ago, the days before that: the days since would only look like nothing was sold. */
+export function upTo(s: Shoppe, now: number) {
+  const book = bookOf(s), last = Math.max(book.all[book.all.length - 1]?.at ?? 0, book.ledger.spans[book.ledger.spans.length - 1]?.[1] ?? 0), old = last < now - 2 * DAY;
+  // The game's clock can be ahead of this PC's
+  return { book, old, end: old ? last : now, days: (from: number, to = 0): Sum => sum(book.all, (old ? last : now) - from * DAY, to ? (old ? last : now) - to * DAY : old ? last + 1 : now + 2 * DAY, book.known) };
+}
+/** The things that earned the most in four weeks, sold on the dock and ordered together. */
+export function bestOf(s: Shoppe, now: number) {
+  const { days } = upTo(s, now), four = days(28), made = new Map<string, { qty: number; left: number }>();
+  const add = (item: string, qty: number, left: number) => { const x = made.get(item) ?? { qty: 0, left: 0 }; x.qty += qty; x.left += left; made.set(item, x); };
+  for (const p of four.products) if (p.cost) add(p.item, p.qty, profitOf(p));
+  for (const o of four.orders) if (o.cost !== null) add(o.item, o.qty, o.got - o.cost);
+  return [...made].filter(([, x]) => x.left > 0).sort((a, b) => b[1].left - a[1].left);
 }
 
 // ---------- Goods moved between your shoppes ----------

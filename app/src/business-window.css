@@ -220,3 +220,21 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 /* Prices on the island: the other shoppe's name goes under its price, on as many lines as it needs */
 .business-window .grid td.rival { white-space: normal; min-width: 110px; overflow-wrap: anywhere; }
 .bz-right:has(.was) { flex: 0 1 auto; max-width: 100%; } .bz-right .was { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; } .bz-right .was select { max-width: 100%; }
+
+/* The Barnacle Health score: the dial, its five parts, and what helps */
+.h-good { --h: #8fc79a; } .h-fair { --h: #f0d64a; } .h-care { --h: #f0a04a; } .h-trouble { --h: #f4745c; } .h-none { --h: #8aa4bd; }
+.health { grid-column: 1 / -1; }
+.hl { display: grid; grid-template-columns: 190px minmax(0, 1.05fr) minmax(0, 1fr); gap: 14px 32px; align-items: center; }
+.hl-dial { text-align: center; } .hp .hl-dial svg { display: block; width: 176px; margin: 0 auto; }
+.hl-dial .track { fill: none; stroke: var(--deck-2); stroke-width: 13; stroke-linecap: round; } .hl-dial .fill { fill: none; stroke: var(--h); stroke-width: 13; stroke-linecap: round; }
+.hp .hl-dial svg text { fill: var(--parchment); font: 400 46px var(--head); text-anchor: middle; } .hp .hl-dial svg .of { fill: var(--salt); font: 400 13px Tahoma, sans-serif; }
+.hl-dial b { display: block; margin-top: 2px; color: var(--h); font: 400 1.35rem var(--head); }
+.hl-part { display: grid; grid-template-columns: 124px minmax(0, 1fr) 78px; gap: 12px; align-items: center; padding: 6px 0; }
+.hl-part .hl-bar { height: 10px; border-radius: 5px; background: var(--deck-2); overflow: hidden; } .hl-part .hl-bar i { display: block; height: 100%; min-width: 4px; background: var(--h); }
+.hl-part small { text-align: right; color: var(--salt); font-size: .85rem; white-space: nowrap; } .hl-part.off { color: var(--salt); } .hl-part.off .why { font-size: .85rem; }
+.hl h3 { margin: 0 0 2px; font: 400 1.02rem var(--head); } .hl .plus { color: var(--good); font-weight: 700; white-space: nowrap; margin-right: 12px; }
+.hl .bz-right { display: flex; align-items: center; }
+.shop { position: relative; } .shop > .hl-badge { position: absolute; right: 10px; top: 10px; margin: 0; padding: 2px 10px; min-width: 24px; text-align: center; background: var(--deck-2); color: var(--h); border: 2px solid var(--h); border-radius: 14px; font: 400 1.1rem/1.35 var(--head); }
+@media (max-width: 1000px) { .hl { grid-template-columns: 190px minmax(0, 1fr); } .hl-do { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .hl { grid-template-columns: minmax(0, 1fr); } }
+.supplies { margin: 10px 0 14px; }
