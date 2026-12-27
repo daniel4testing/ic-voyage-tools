@@ -118,6 +118,13 @@ export async function fakeNative(page: Page, world: World) {
               const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
               return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
             }
+            if (a.path === "/api/remind") { // 1.8: one Discord DM when 2.0 is out
+              if (g.__remindDown) throw "error sending request";
+              if (!a.token || a.token === g.__endedToken) return reply(401, { error: "Sign in with Discord first." });
+              if (a.method === "POST" && g.__dmClosed) return reply(409, { on: false, reason: "dm_closed" });
+              if (a.method !== "GET") g.__remind = a.method === "POST";
+              return reply(200, { on: !!g.__remind });
+            }
             if (a.path.startsWith("/api/pages")) { // 2.0: pirate pages, kept for the tab so a reload finds them
               if (!a.token) return reply(401, { error: "Sign in" });
               const P: any[] = JSON.parse(sessionStorage.getItem("__pages") ?? "[]"), keep = () => sessionStorage.setItem("__pages", JSON.stringify(P));

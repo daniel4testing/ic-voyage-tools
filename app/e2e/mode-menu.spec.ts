@@ -19,6 +19,7 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
   if (SHOPPES) await expect(page.locator("#mode-dot")).toBeVisible(); // a shoppe needs something, also while the list is closed
   await btn.click();
   await expect(menu.getByRole("menuitemradio")).toHaveCount(SHOPPES ? 3 : 2);
+  await expect(menu.getByRole("menuitem")).toHaveCount(SHOPPES ? 0 : 1); // Shoppes, coming soon
   await expect(page.locator("#mode-pillage")).toHaveAttribute("aria-checked", "true");
   // Keys, Escape, and a click somewhere else
   await expect(page.locator("#mode-pillage")).toBeFocused();

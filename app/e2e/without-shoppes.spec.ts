@@ -6,8 +6,8 @@ import { seedRuns } from "./history-seed";
 test.skip(SHOPPES, "only for a version without Barnacle for Business");
 
 const WHO = "pengybr@emerald";
-/** Everything written on the page, hidden parts and labels too. */
-const words = (page: Page) => page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("body *")].flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && !e.matches("script, style")).map((n) => n.textContent!).concat(e.getAttribute("title") ?? "", e.getAttribute("aria-label") ?? "", e.getAttribute("placeholder") ?? ""))].join("\n"));
+/** Everything written on the page, hidden parts and labels too, but for "Shoppes, coming soon" (soon.spec.ts). */
+const words = (page: Page) => page.evaluate(() => { for (const e of document.querySelectorAll("#mode-soon, #soon")) e.remove(); return [document.body.innerText, ...[...document.querySelectorAll("body *")].flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && !e.matches("script, style")).map((n) => n.textContent!).concat(e.getAttribute("title") ?? "", e.getAttribute("aria-label") ?? "", e.getAttribute("placeholder") ?? ""))].join("\n"); });
 
 test("no word about shoppes in the main window, also for somebody who tried the 2.0 beta", async ({ page }) => {
   const errors: string[] = [];

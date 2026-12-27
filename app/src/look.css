@@ -1042,3 +1042,14 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .high-goals .goal-bar { height: 12px; margin-top: 0.35rem; border-radius: 6px; overflow: hidden; background: var(--deck-2); } .high-goals .goal-bar i { display: block; height: 100%; background: var(--brass); } .high-goals .done .goal-bar i { background: var(--good); }
 .high-list li { display: flex; gap: 0.7rem; align-items: center; } .high-list li > div { min-width: 0; overflow-wrap: anywhere; }
 .high-icon { flex: none; width: 28px; height: 28px; background: var(--icon-coin) center / contain no-repeat; image-rendering: pixelated; } .high-icon.week { background-image: var(--icon-star); } .high-icon.shoppe { background-image: var(--icon-flag); }
+
+/* 1.8: Shoppes, coming soon (soon.ts) */
+.soon-tag { flex: none; padding: 1px 8px; border: 1px solid var(--sun); border-radius: 999px; color: var(--sun); font-size: .75rem; line-height: 1.5; white-space: nowrap; }
+.mode-menu .soon-tag { flex: none; } #mode-soon small { display: none; }
+.soon-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 10px; } .soon-head h1 { margin: 0; }
+.soon-box ul { margin: .4rem 0 .8rem; } .soon-box li { padding: 2px 0; }
+.soon-box > p { margin: .8rem 0 0; }
+.soon-pic { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 8px; }
+.soon-remind { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); } .soon-remind > p { margin: 0 0 .6rem; }
+.soon-remind .talk { gap: 14px; margin-bottom: .7rem; } .soon-remind .bz-face { width: 62px; height: 49px; } .soon-remind .bubble { padding: 7px 11px; } .soon-remind .bubble p { font-size: .92rem; }
+.soon-remind .btn-row { margin-top: .7rem; } .soon-remind .btn-row .primary { width: auto; } .soon-remind .bad { color: var(--alarm); }

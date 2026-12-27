@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { clearToken, getToken, setToken, signIn } from "./auth";
+import { setupSoon } from "./soon";
 import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
@@ -4384,6 +4385,12 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("#mode-menu button[
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
 if (SHOPPES) $("mode-shoppes").addEventListener("click", showShoppes);
+else setupSoon({ error: noteError, signIn: async (join) => {
+  const r = await signIn(join);
+  renderStatus();
+  if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
+  return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
+} });
 $("roadmap-btn").addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });

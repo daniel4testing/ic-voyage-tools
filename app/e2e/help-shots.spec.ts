@@ -3,6 +3,7 @@
 // Each picture is the app's window at 380 px wide (or one card of it), the size the help pages show.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { SHOPPES } from "../edition.mjs";
 import { seedRuns } from "./history-seed";
 import { MARKET, TAXES } from "./business-seed";
 import { drawGame } from "./business-seed";
@@ -331,6 +332,30 @@ test("shoppe-highlights", async ({ page }) => {
   await page.locator(".high-list li").first().waitFor();
   await page.waitForTimeout(400);
   await shot(page, "shoppe-highlights");
+});
+test("shoppes-soon", async ({ page }) => { // a 1.x version only
+  test.skip(SHOPPES);
+  await open(page, base, 760);
+  await page.click("#mode-btn");
+  await page.click("#mode-soon");
+  await page.waitForTimeout(500);
+  await shot(page, "shoppes-soon");
+});
+// Not a help page's: the picture on 1.8's Shoppes coming soon screen (src/soon.ts), sharp on every screen
+test.describe("soon", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("soon-earned", async ({ page }) => {
+    await open(page, base, 900);
+    await toMode(page, "shoppes");
+    await page.evaluate(seedShoppes);
+    await page.reload();
+    await page.waitForTimeout(800);
+    await tab(page, "highlights");
+    await page.locator(".high-list li").first().waitFor();
+    await page.evaluate(() => { const l = document.querySelector<HTMLElement>(".high-list")!; const two = [...l.children].filter((e) => /^8,004 PoE|^Biggest sale/.test(e.querySelector("b")!.textContent!));
+      l.replaceChildren(...two); l.style.cssText = "margin:0;padding:2px 14px;overflow:hidden"; (l.lastElementChild as HTMLElement).style.borderBottom = "0"; });
+    await page.locator(".high-list").screenshot({ path: `${OUT}/earned.png` });
+  });
 });
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);

@@ -37,6 +37,14 @@ If you had Barnacle before 1.8, the **Warnings** tab shows once what's new: the 
 
 The history and My page have their own short start the first time you open them. The line at the bottom has the help pages.
 
+## Shoppes, coming in 2.0
+
+The button at the top left lists what Barnacle can do. From 1.8, **Shoppes** is there too, marked **Coming soon**: it opens a small screen about Barnacle for Business, which will look after your shoppes and stalls from 2.0.
+
+![Shoppes, coming soon](img/shoppes-soon.png)
+
+**Remind me** has Barnacle's Discord bot send you a DM when 2.0 is out. You need to be [signed in](sign-in.md), and in the Barnacle Discord server, or the bot can't reach you. It sends one DM right away, so you know it works, and one when 2.0 is here. **Don't remind me**, on the same screen, takes it back.
+
 ## Dock it beside the game
 
 **Settings › Dock** keeps the app against the left or right edge of the game window and moves it along with the game. You can resize its width; the height follows the game.

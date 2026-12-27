@@ -17,6 +17,7 @@
         <button id="mode-pillage" role="menuitemradio" data-mode="pillage" data-icon="swords"><span><b>Pillage</b><small>Battles and jobber pay</small></span></button>
         <button id="mode-smh" role="menuitemradio" data-mode="smh" data-icon="kraken"><span><b>SMH</b><small>Sea monster hunts</small></span></button>
         <button id="mode-shoppes" data-only="shoppes" role="menuitemradio" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span id="shoppes-badge" class="badge" hidden></span></button>
+        <button id="mode-soon" data-only="without" role="menuitem" aria-haspopup="dialog" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span class="soon-tag">Coming soon</span></button>
       </span>
     </span>
     <span class="you-pick">
@@ -82,6 +83,21 @@
       </ul>
       <p class="hint"><button id="terms-read" class="link" type="button">Read the full terms</button> · <button id="terms-privacy" class="link" type="button">Privacy notes</button></p>
       <div class="row"><button id="terms-yes" class="primary">I agree</button><button id="terms-no" class="link">I don't agree (close Barnacle)</button></div>
+    </div>
+  </div>
+  <div id="soon" class="modal" data-only="without" hidden role="dialog" aria-modal="true" aria-labelledby="soon-title">
+    <div class="modal-box soon-box">
+      <div class="soon-head"><h1 id="soon-title">Barnacle for Business <button class="qhelp" data-help="setup#shoppes-coming-in-20" aria-label="Help: Shoppes, coming in 2.0" title="How does this work?"></button></h1><span class="soon-tag">Coming in 2.0</span></div>
+      <div id="soon-room"></div>
+      <p>Got a shoppe or a stall? Barney's learning to keep shop.</p>
+      <ul>
+        <li>What you earn, and what things cost</li>
+        <li>Orders, staff and restocking</li>
+        <li>A nudge before rent is due</li>
+      </ul>
+      <img id="soon-pic" class="soon-pic" alt="Highlights of a made-up shoppe: 8,004 PoE profit in 7 days, and a biggest sale of 20,140 PoE">
+      <div id="soon-remind" class="soon-remind" role="status"></div>
+      <p class="soon-foot"><button id="soon-close" class="secondary small-btn" type="button">Close</button></p>
     </div>
   </div>
   <div id="consent" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="consent-title">
