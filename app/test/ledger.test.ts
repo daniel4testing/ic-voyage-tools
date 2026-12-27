@@ -2,7 +2,7 @@
 import { RECIPES } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { applyRecords } from "../src/biz-apply";
-import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
+import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line, foreign, without, shared, twoRents } from "../src/biz-ledger";
 import { dayStart, newShoppe } from "../src/biz-types";
 import { copied, ownOrder, type Record } from "../e2e/ledger-seed";
 
@@ -218,5 +218,36 @@ describe("the shoppe", () => {
     expect(w).toHaveLength(5);
     expect(w[3]).toBe(new Date(2026, 11, 21).getTime());
     expect(w.every((t) => new Date(t).getDay() === 1)).toBe(true);
+  });
+});
+
+describe("two shoppes of the same type", () => {
+  const weeks: Record[] = [1, 8, 15, 22].map((d) => [at(d, 3), -7250, "Weekly tax collected."]);
+  const sold = (item: string, days: number[], hour: number): Record[] => days.map((d) => [at(d, hour), 500, `Sold 5 units of ${item} to Buyerbee at Test Harbor.`]);
+  const one = book([...weeks, ...sold("Red cloth", [2, 9, 16, 21], 10)]), two = book([...weeks, ...sold("Blue cloth", [3, 10, 17, 20], 11)]);
+  it("the same rent on the same day doesn't make the records the other one's", () => {
+    expect(shared(one, two.lines)).toBe(0);
+    expect(shared(one, one.lines)).toBe(4);
+  });
+  it("records from days a shoppe already has, and none of them known: not that one's", () => {
+    expect([foreign(one, two.lines), foreign(one, one.lines), foreign(two, one.lines)]).toEqual([true, false, true]);
+    expect(foreign({ id: "", lines: [], spans: [] }, two.lines)).toBe(false);
+  });
+  it("mixed ones are taken apart, and each keeps its own rent", () => {
+    const mixed = book([...weeks, ...sold("Red cloth", [2, 9, 16, 21], 10), ...sold("Blue cloth", [3, 10, 17, 20], 11)]);
+    const clean = without(mixed, two);
+    expect(clean.lines.map((l) => l.text).sort()).toEqual(one.lines.map((l) => l.text).sort());
+    expect(clean.spans).toEqual([[at(1, 3), at(22, 3)]]);
+    // The other one's rent, on other days: it goes with the rest
+    const late: Record[] = [2, 9, 16].map((d) => [at(d, 5), -3000, "Weekly tax collected."]), other = book([...late, ...sold("Blue cloth", [3, 10, 17], 11)]);
+    expect(without(book([...weeks, ...late, ...sold("Blue cloth", [3, 10, 17], 11)]), other).lines).toHaveLength(4);
+  });
+  it("two rents within a week give away that two shoppes are in one", () => {
+    expect(twoRents(one.lines)).toBeNull();
+    expect(twoRents(book([...weeks, [at(18), -3000, "Weekly tax collected."]]).lines)).toEqual([at(18), at(22, 3)]);
+  });
+  it("the shoppe most of its own orders name", () => {
+    const own = (d: number, where: string): Record[] => [[at(d), -90, `Testmate placed a shoppe order at ${where} for 5 units of Shirt.`], [at(d), 0, "Testmate placed an order for 5 units of Shirt."]];
+    expect(shoppeIn(book([...own(3, "Other Loom"), ...own(4, "Test Loom"), ...own(5, "Test Loom")]).lines)).toBe("Test Loom");
   });
 });

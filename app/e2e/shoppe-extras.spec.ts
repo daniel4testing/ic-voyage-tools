@@ -26,6 +26,31 @@ test("a small game window: the panel is narrow and a long name is on two lines",
   await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
 });
 
+test("two tailors with the same rent: what's copied goes to the one you're in", async ({ page }) => {
+  test.setTimeout(100_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 860 });
+  const side = page.locator("#beside"), rent = [25, 18, 11, 4].map((d) => `December ${d}, 2026, 8:10 AM\t-13,500\tWeekly tax collected.`).join("\n");
+  for (const [i, shoppe] of ["Test Needle", "Grand Wardrobe"].entries()) {
+    await drawGame(page, { ...PANEL, shoppe, trade: "Tailor", rows: [], total: "" });
+    await expect(side).toContainText(shoppe, slow);
+    await side.getByRole("button", { name: "Add it" }).click(slow);
+    await drawGame(page, { ...PANEL, shoppe, trade: "Tailor", records: ["December 25, 2026, 8:10 AM"] });
+    await page.waitForTimeout(1500);
+    await copy(page, i + 5, `${rent}\nDecember 3, 2026, 9:0${i} AM\t500\tSold 5 units of Red cloth to Buyerbee at Proper Carp.`);
+    await expect(side.locator(".beside-steps > li", { hasText: "Building Records" })).toHaveClass(/done/, slow);
+  }
+  const kept = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => ok(r.result); });
+    return new Promise<number[]>((ok) => { const r = db.transaction("ledger").objectStore("ledger").getAll(); r.onsuccess = () => ok(r.result.map((l: any) => l.lines.length)); });
+  });
+  expect(kept).toEqual([5, 5]);
+});
+
 test("over a hundred orders: scrolling down reads them all, without starting again", async ({ page }) => {
   test.setTimeout(150_000);
   await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });

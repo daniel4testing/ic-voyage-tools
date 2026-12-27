@@ -41,6 +41,10 @@ If you spend 50,000 on hemp today and sell the cloth next week, you didn't lose 
 
 If Barnacle doesn't know what something cost, it leaves it out of the profit and says so. Set your wages, paste your prices, or say how you get it in Recipes.
 
+## Records of two shoppes in one ledger
+
+Barnacle says **Records that look mixed** when a shoppe has records that another one has too, or two rents within a week. To put it right, copy the Building Records of the other shoppe in the game first, with **Watch the game** on and all the older entries. Then open the mixed shoppe's **Ledger**: it says which records are in both, and you can take them out of one. **Undo** puts them back. Copy the inventory again afterwards, so the coffers are right.
+
 ## Goods moved between your shoppes
 
 You make cloth in one shoppe, load it on a ship, and sell it in a stall on another island. Barnacle connects the two, so the shoppe that made the cloth gets the profit.

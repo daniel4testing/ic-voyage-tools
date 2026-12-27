@@ -7,7 +7,7 @@ import { choices, choose, ledgerOf, open, reloadLedgers, render, say, shoppeById
 import { bookOf, connected, network, setConnected, type Book } from "./biz-known";
 import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
-import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
+import { coffersNow, entries, foreign, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, twoRents, weeksOf, without, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
 import { materials } from "./biz-share";
 import { WAYS, makersOf } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
@@ -22,16 +22,17 @@ export const ledgerLinks = { paste: () => {}, go: (_id: string, _tab: "ledger" |
 
 // ---------- Adding what was pasted ----------
 
-let waiting: Line[] | null = null; // pasted, and it isn't clear which shoppe it's from
-/** Puts pasted records where they belong: the shoppe they name or already have lines in, or else the one that's open. */
-export async function takeRecords(lines: Line[], inside: Shoppe | null = null): Promise<{ shoppe: Shoppe; added: number } | null> {
+let waiting: Line[] | null = null, doubt = ""; // pasted, and it isn't clear which shoppe it's from; the one they don't fit in
+/** Puts records where they belong: the shoppe they name, the one you copied them in (`copied`: seen in the game), one that
+ *  has some of them already, or else the one that's open. When they don't fit there, it asks. */
+export async function takeRecords(lines: Line[], inside: Shoppe | null = null, copied = false): Promise<{ shoppe: Shoppe; added: number } | null> {
   await reloadLedgers(true);
-  const all = shoppes(), had = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n)[0], named = shoppeIn(lines)?.toLowerCase();
-  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (had && had.n >= 3 ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
-  const to = home ?? here ?? (all.length === 1 ? all[0] : null);
+  const all = shoppes(), [had, next] = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n), named = shoppeIn(lines)?.toLowerCase();
+  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (!copied && had && had.n >= 3 && had.n > (next?.n ?? 0) ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
+  const fits = here && !copied && all.length > 1 && foreign(ledgerOf(here.id), lines) ? null : here, to = home ?? fits ?? (all.length === 1 ? all[0] : null);
   if (!to) {
     if (!all.length) { say("Add your shoppe first, then paste again."); return null; }
-    waiting = lines; state.page = "ledger"; state.shoppe = null; open("ledger:where");
+    waiting = lines; doubt = here && !fits ? here.name : ""; state.page = "ledger"; state.shoppe = null; open("ledger:where");
     return null;
   }
   return { shoppe: to, added: await put(lines, to, home !== null && here !== null && home.id !== here.id) };
@@ -44,7 +45,7 @@ async function put(lines: Line[], s: Shoppe, moved = false): Promise<number> {
 }
 function whereCard(): HTMLElement {
   const which = pick("Shoppe", shoppes().map((s): [string, string] => [s.id, s.name]), ""), lines = waiting ?? [];
-  return card("Which shoppe are these from?", form([el("p", { textContent: `The ${num(lines.length)} records you pasted don't say. Barnacle keeps each shoppe's records apart.` }), field("Shoppe", which)],
+  return card("Which shoppe are these from?", form([el("p", { textContent: `The ${num(lines.length)} records you pasted don't say.${doubt ? ` They don't look like ${doubt}'s: it has other records from the same days.` : ""} Barnacle keeps each shoppe's records apart.` }), field("Shoppe", which)],
     () => { const s = shoppeById(which.value); if (!s) return "Pick a shoppe."; state.form = null; waiting = null; void put(lines, s); return null; }, () => { waiting = null; open(null); }, "Add them"));
 }
 
@@ -65,7 +66,7 @@ export function ledgerPage(): Node[] {
   const top = head("Ledger", "What came in, what went out, and what you earned", ...(shoppes().length > 1 ? [picker("Shoppe", [["", "Every shoppe"], ...shoppes().map((s): [string, string] => [s.id, s.name])], "shoppe")] : []), ...(kinds.length > 1 ? [picker("Type", [["", "Every type"], ...kinds.map((k): [string, string] => [k, k])], "trade")] : []), picker("Time", PERIODS, "period"), paste);
   if (!kept.length) return [top, howTo(show.shoppe || show.trade ? "Nothing here yet" : "Paste your Building Records")];
   const none = books.length - kept.length;
-  return [top, ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.all.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
+  return [top, ...mixedCard(kept), ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.all.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
 }
 /** The Ledger tab inside a shoppe. */
 export function ledgerTab(s: Shoppe): Node[] {
@@ -77,7 +78,7 @@ export function ledgerTab(s: Shoppe): Node[] {
   const top = head("Ledger", last ? `Up to ${day(last.at)}, ${clock(last.at)}` : "", ...(last ? [time] : []), main("Paste records", () => ledgerLinks.paste(), "paste-records"));
   const add = small("Add one by hand", () => open("record:new"), "record:new"), adding = state.form === "record:new" ? [recordForm(s)] : [];
   if (!last) return [top, ...adding, ...(b.ledger.lines.length ? [linesCard(b, add)] : [howTo("Paste your Building Records"), row(add)])];
-  return [top, ...adding, ...summary([b], false), linesCard(b, add)];
+  return [top, ...adding, ...twiceCards(b), ...summary([b], false), linesCard(b, add)];
 }
 function loading(): HTMLElement | null {
   if (state.ledgers) return null;
@@ -194,6 +195,28 @@ function strangerCard(books: Book[]): HTMLElement | null {
   if (!list.length) return null;
   return card("What are these?", hint("Barnacle doesn't know these lines yet, so it's guessing. Pick what they are, once for each kind. PoE you put in the coffers or took out yourself isn't earned or spent."),
     ...list.slice(0, 6).map((x) => { const as = pick(`What is: ${x.like}`, CHOICES, x.as), ok = small("That's it", () => choose(x.kind, as.value as Choice), `line:${x.kind}`); return line(two(x.like, `${num(x.n)} ${x.n === 1 ? "line" : "lines"}, ${sign(x.poe)}`), row(as, ok)); }));
+}
+
+/** The shoppes of any type whose records look mixed with another one's, with the way to where they're put right. */
+function mixedCard(books: Book[]): HTMLElement[] {
+  const bad = books.flatMap((b) => {
+    const twin = shoppes().find((o) => o.id !== b.s.id && shared(ledgerOf(o.id), b.ledger.lines) >= 3), rents = twin ? null : twoRents(b.ledger.lines);
+    return twin ? [{ b, why: `Some are in ${twin.name}'s ledger too` }] : rents ? [{ b, why: `Two rents within a week, on ${day(rents[0])} and ${day(rents[1])}` }] : [];
+  });
+  return bad.length ? [card("Records that look mixed", ...bad.map(({ b, why }) => line(two(b.s.name, why), small("Open", () => ledgerLinks.go(b.s.id, "ledger"), `mixed:${b.s.id}`))))] : [];
+}
+/** Records that another shoppe has too, word for word: they're one shoppe's, and you say whose. */
+function twiceCards(b: Book): HTMLElement[] {
+  const rents = twoRents(b.ledger.lines), twins = twinCards(b);
+  return twins.length || !rents ? twins : [card("Another shoppe's records may be in here", el("p", { textContent: `The rent was taken on ${day(rents[0])} and on ${day(rents[1])}, and a shoppe pays it once a week. Copy the Building Records of your other shoppe in the game: then Barnacle can tell which are whose, and you can take them out here.` }))];
+}
+function twinCards(b: Book): HTMLElement[] {
+  return shoppes().filter((o) => o.id !== b.s.id).map((o) => ({ o, l: ledgerOf(o.id), n: shared(ledgerOf(o.id), b.ledger.lines) })).filter((x) => x.n >= 3).map(({ o, l, n }) => {
+    const take = (from: Shoppe, old: Ledger, other: Ledger, owner: string) => { const now = without(old, other); void storeLedger(now, { ...from, recordsAt: now.lines.at(-1)?.at ?? null }).then(() => say(`${num(old.lines.length - now.lines.length)} records taken out of ${from.name}. ${owner} still has them. Check what's in ${from.name}'s coffers: copy its inventory again.`, () => void storeLedger(old, { ...(shoppeById(from.id) ?? from), recordsAt: from.recordsAt }))); };
+    return cardWith(`Also in ${o.name}`, el("span"), el("p", { textContent: `${num(n)} of these records are in ${o.name}'s ledger too, so they count twice. The game writes each one for one shoppe. Whose are they?` }),
+      row(small(`${o.name}'s: take them out here`, () => take(b.s, b.ledger, l, o.name), `twice-out:${o.id}`), small(`${b.s.name}'s: take them out there`, () => take(o, l, b.ledger, b.s.name), `twice-there:${o.id}`)),
+      hint("If you aren't sure, compare with the Building Records in the game."));
+  });
 }
 
 /** The records themselves, the newest first. */

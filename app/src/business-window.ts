@@ -146,7 +146,7 @@ function pasteText(t: string, into: Shoppe | null = null): boolean {
   if (!into) copied.pasted(t);
   if (records) {
     // It isn't clear whose they are: the question is on the ledger page
-    void takeRecords(records, beside).then((s) => { if (s) { tips.copied(s.shoppe, "records"); side.pasted(s.shoppe, "records", s.shoppe.recordsAt === null ? null : s.added ? [`${s.added.toLocaleString("en-US")} new ${s.added === 1 ? "record" : "records"}`] : []); } else if (small && state.form) side.stop(); }).catch((e) => say(`Those records couldn't be added (${String(e)}).`));
+    void takeRecords(records, beside, !!into).then((s) => { if (s) { tips.copied(s.shoppe, "records"); side.pasted(s.shoppe, "records", s.shoppe.recordsAt === null ? null : s.added ? [`${s.added.toLocaleString("en-US")} new ${s.added === 1 ? "record" : "records"}`] : []); } else if (small && state.form) side.stop(); }).catch((e) => say(`Those records couldn't be added (${String(e)}).`));
     return true;
   }
   const p = parsePaste(t);

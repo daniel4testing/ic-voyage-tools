@@ -162,16 +162,40 @@ const placedAt = new WeakMap<object, number>(), alone = new WeakSet<object>();
 
 /** The shoppe these lines must be from: orders it placed at itself name it. */
 export function shoppeIn(lines: Line[]): string | null {
+  const placed = new Map<number, RegExpExecArray[]>(), named = new Map<string, number>();
+  for (const l of lines) { const p = PLACED.exec(l.text); if (p) placed.set(l.at, [...(placed.get(l.at) ?? []), p]); }
   for (const l of lines) {
-    const m = SHOPPE_ORDER.exec(l.text);
-    if (m && lines.some((x) => { const p = x.at === l.at ? PLACED.exec(x.text) : null; return p && name(p[1]) === name(m[1]) && name(p[3]) === name(m[4]) && count(p[2]) === count(m[3]); })) return m[2];
+    const m = placed.has(l.at) ? SHOPPE_ORDER.exec(l.text) : null;
+    if (m && placed.get(l.at)!.some((p) => name(p[1]) === name(m[1]) && name(p[3]) === name(m[4]) && count(p[2]) === count(m[3]))) named.set(m[2], (named.get(m[2]) ?? 0) + 1);
   }
+  return [...named].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+}
+/** Two shoppes can have these word for word in the same minute: the rent, wages, bids and your own PoE. They don't say whose a list is. */
+const COMMON = /^(?:Weekly (?:tax|rent)|\S+ pre-?paid the weekly|Paid for labou?r|\S+ accessed the coffers|\S+ placed a bid)/i, RENT = /^Weekly (?:tax|rent)/i;
+const telling = (l: Line) => l.poe !== 0 && !l.hand && !COMMON.test(l.text), lineKey = (l: Line) => `${l.at}|${l.poe}|${l.text}`;
+const keys = new WeakMap<Line[], Set<string>>();
+const keysOf = (lines: Line[]) => { let k = keys.get(lines); if (!k) keys.set(lines, (k = new Set(lines.map(lineKey)))); return k; };
+/** How many of these lines a ledger already has, of those that say whose they are. */
+export function shared(ledger: Ledger, pasted: Line[]): number {
+  const had = keysOf(ledger.lines);
+  return new Set(pasted.filter(telling).map(lineKey).filter((k) => had.has(k))).size;
+}
+/** The rent is taken once a week. Twice within some days: two shoppes' records are in here. When that was, the last time. */
+export function twoRents(lines: Line[]): [number, number] | null {
+  const at = seen(lines).filter((l) => l.poe < 0 && RENT.test(l.text)).map((l) => l.at);
+  for (let i = at.length - 1; i > 0; i--) if (at[i] - at[i - 1] < 5 * 86_400_000) return [at[i - 1], at[i]];
   return null;
 }
-/** How many of these PoE lines a ledger already has. */
-export function shared(ledger: Ledger, pasted: Line[]): number {
-  const had = new Set(ledger.lines.filter((l) => l.poe).map((l) => `${l.at}|${l.poe}|${l.text}`));
-  return new Set(pasted.filter((l) => l.poe).map((l) => `${l.at}|${l.poe}|${l.text}`).filter((k) => had.has(k))).size;
+/** Not this shoppe's: its records cover the same days, and none of these lines is among them. */
+export function foreign(ledger: Ledger, pasted: Line[]): boolean {
+  const spans = joinSpans(ledger.spans), inside = pasted.filter((l) => telling(l) && spans.some(([a, b]) => l.at > a && l.at < b));
+  return inside.length >= 3 && !shared(ledger, inside);
+}
+/** One shoppe's records without those that another one has too. The rent can be both's: it goes when this one has its own in the same week. */
+export function without(l: Ledger, other: Ledger): Ledger {
+  const theirs = keysOf(other.lines), both = (x: Line) => !x.hand && theirs.has(lineKey(x)), rents = l.lines.filter((x) => RENT.test(x.text) && !both(x));
+  const lines = l.lines.filter((x) => !both(x) || (RENT.test(x.text) && !rents.some((r) => Math.abs(r.at - x.at) < 4 * 86_400_000)));
+  return { ...l, lines, spans: joinSpans(l.spans).flatMap(([a, b]): [number, number][] => { const x = lines.filter((y) => y.at >= a && y.at <= b); return x.length ? [[x[0].at, x[x.length - 1].at]] : []; }) };
 }
 
 /** What was paid for a material, on bid tickets and on the dock. */

@@ -7,7 +7,7 @@ import type { PanelRead } from "./biz-parse";
 const EVERY_MS = 300, WAIT_MS = 8000, /** A picture from just before the copy says where you are too: nobody changes shoppes that quickly. */ FRESH_MS = 3000, /** Without a newer one, the last shoppe you were in counts for this long. */ LAST_MS = 10 * 60_000;
 
 /** The last time a picture showed which shoppe you're in, and when that picture was asked for. */
-export interface Place { at: number; panel: PanelRead | null }
+export interface Place { at: number; panel: PanelRead | null; /** When you may have gone somewhere else: the game was in view without a page and without the panel. */ walked: number }
 export interface Copies { start: () => void; stop: () => void; /** You pasted this yourself: it isn't added again. */ pasted: (text: string) => void }
 export function copies(o: { /** Whether it's something Barnacle can use. */ known: (text: string) => boolean; place: () => Place; take: (text: string, panel: PanelRead) => void; /** It was copied, but no picture says where. */ lost: () => void }): Copies {
   let timer = 0, turn = 0, mark: number | null = null, waiting: { text: string; at: number } | null = null, by = { text: "", at: 0 };
@@ -17,8 +17,8 @@ export function copies(o: { /** Whether it's something Barnacle can use. */ know
     mark = got.mark;
     if (got.text && o.known(got.text) && !(got.text === by.text && Date.now() - by.at < 120_000)) waiting = { text: got.text, at: Date.now() };
     if (!waiting) return;
-    const { at, panel } = o.place(), { text } = waiting;
-    if (panel && at >= waiting.at - (Date.now() - waiting.at > WAIT_MS ? LAST_MS : FRESH_MS)) { waiting = null; o.take(text, panel); }
+    const { at, panel, walked } = o.place(), { text } = waiting;
+    if (panel && at >= waiting.at - (Date.now() - waiting.at > WAIT_MS && walked <= at ? LAST_MS : FRESH_MS)) { waiting = null; o.take(text, panel); }
     else if (Date.now() - waiting.at > WAIT_MS) { waiting = null; o.lost(); }
   }
   const loop = async (mine: number) => {

@@ -10,6 +10,7 @@ import type { PanelRead } from "./biz-parse";
 import type { Order } from "./biz-types";
 import { PUZZLE_NOW } from "./biz-db";
 import type { Place } from "./biz-copies";
+import { findRecords, pageOpen } from "./biz-spots";
 import type { StepKey } from "./biz-setup";
 
 /** Twice a second, so Barney is there almost at once. On a slow PC it takes longer breaks: at most a fifth of the time is spent looking. */
@@ -24,13 +25,13 @@ export function unpack(b: ArrayBuffer): Pixels | null {
 
 export interface Watcher { on: () => boolean; start: () => void; stop: (why?: string) => void; /** Looks again at which shoppe you're in, even when nothing changed. */ recheck: () => void; /** When a picture last showed which shoppe you're in. */ place: () => Place }
 export function watcher(o: { reader: ShoppeReader; /** What was seen, before it's read. Null: nothing, because the game isn't in front, you're in a puzzle or it stopped. */ picture: (p: Pixels | null) => Promise<boolean>; known: () => Known; /** You went into another shoppe: which one isn't read yet. */ moving: () => void; /** You're in this shoppe. `page`: with one of its own pages open, which is read next. */ where: (panel: PanelRead, page: boolean) => string; page: (read: PageRead, whole: boolean | null) => Promise<void>; /** You opened a page again that still looks the way it was read. */ same: (panel: PanelRead, page: StepKey) => void; status: (text: string, reading?: boolean) => void }): Watcher {
-  let timer = 0, running = false, turn = 0, lastKey = "", /** What that page was, when something on it could be read. */ lastWas: StepKey | null = null, emptyKey = "", emptySince = 0, lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false, sure = 0, away = false;
+  let timer = 0, running = false, turn = 0, lastKey = "", /** What that page was, when something on it could be read. */ lastWas: StepKey | null = null, emptyKey = "", emptySince = 0, lastPanel = 0, place = "", lastPage = 0, here: PanelRead | null = null, back = false, sure = 0, away = false, /** When a picture last showed the game without a page open and without the shoppe's panel: you may have gone somewhere else. */ walked = 0;
   let table: { shoppe: string; seen: Scrolled } | null = null;
 
   const stop = (why = "") => {
     running = false; turn++;
     clearTimeout(timer);
-    lastKey = ""; lastWas = null; emptyKey = ""; lastPanel = 0; place = ""; here = null; back = false; sure = 0; away = false; table = null;
+    lastKey = ""; lastWas = null; emptyKey = ""; lastPanel = 0; place = ""; here = null; back = false; sure = 0; away = false; walked = 0; table = null;
     void o.picture(null);
     o.reader.end();
     o.status(why);
@@ -60,6 +61,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
       // Which shoppe you're in, so what you copy there goes to the right one
       const panel = p && findPanel(p);
       if (p) away = true;
+      if (p && !panel && !pageOpen(p) && !findRecords(p, true)) walked = began;
       if (p && panel) {
         if (await settle(p, panel, mine, false)) lastPage = Date.now();
         if (mine !== turn) return;
@@ -113,6 +115,6 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     start: () => { if (running) return; running = true; lastPage = Date.now(); o.status("Watching. Open a shoppe's orders, staff or wages in the game."); void loop(++turn); },
     stop,
     recheck: () => { lastPanel = 0; },
-    place: () => ({ at: sure, panel: here }),
+    place: () => ({ at: sure, panel: here, walked }),
   };
 }
