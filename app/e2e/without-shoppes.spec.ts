@@ -30,7 +30,7 @@ test("the setup guide only talks about pillages and hunts", async ({ page }) => 
   await fakeNative(page, { showGuide: true });
   await page.goto("/");
   await expect(page.locator("#guide")).toBeVisible();
-  for (let i = 0; i < 5; i++) { expect(await page.locator("#guide").innerText()).not.toMatch(/shoppe|stall/i); await page.click("#guide-next"); }
+  for (let i = 0; i < 6; i++) { expect(await page.locator("#guide").innerText()).not.toMatch(/shoppe|stall/i); await page.click("#guide-next"); }
   await expect(page.locator("#guide")).toBeHidden();
 });
 
