@@ -56,14 +56,19 @@ export const DESCRIPTIONS = {
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
-  "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
-  roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, shoppe keeping, full history, Evade mode and expeditions.",
+  "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages and sea monster hunts, showing only what you choose.",
+  roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: shoppe keeping, Evade mode, expeditions and shared live pillages.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
   contact: "Report a bug, share an idea or ask a question about Barnacle, the free Puzzle Pirates app.",
   privacy: "What Barnacle, the free Puzzle Pirates helper app, does with your information.",
   security: "What Barnacle can and can't do on your PC and in Puzzle Pirates, what data goes where, and how to check it.",
 };
+
+/** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
+ *  site's list nor search engines show them. Empty this when that version is out. */
+export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing"]);
+const TESTING_NOTE = `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle 2.0, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
 const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
@@ -157,14 +162,14 @@ function page(name, title, body) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(head)}</title>
-${searchTags(name, head, DESCRIPTIONS[name] ?? "")}
+${searchTags(name, head, DESCRIPTIONS[name] ?? "")}${TESTING.has(name) ? '\n<meta name="robots" content="noindex">' : ""}
 <link rel="stylesheet" href="/help.css">${isDownload ? '\n<link rel="stylesheet" href="/download.css">' : ""}
 </head>
 <body${isDownload ? ' class="download"' : ""}>
 <header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
 <main>
 ${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
-${body}</article>
+${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${TESTING_NOTE}`) : body}</article>
 </main>
 <footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
 </body>
@@ -269,7 +274,7 @@ export function buildSite() {
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
-  const pages = ["index", ...sources.map((s) => s.name)];
+  const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
   files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${address(p)}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }

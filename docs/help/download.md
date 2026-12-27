@@ -3,7 +3,7 @@
 
 # Download Barnacle for Puzzle Pirates
 
-Barnacle is a free helper app for pillages, sea monster hunts and shoppes in Puzzle Pirates (YPP). It sits beside your game window.
+Barnacle is a free helper app for pillages and sea monster hunts in Puzzle Pirates (YPP). It sits beside your game window.
 
 <div class="get-help">
 <div class="get-help-ways">
@@ -46,14 +46,14 @@ Did Windows warn you about the GitHub installer? See [what to do](install.md#if-
 <!-- barney:sign -->
 </div>
 
-## What's new in 2.0
+## What's new in 1.8
 
-- **Your shoppes and stalls:** [Barnacle for Business](shoppes.md) reads your orders, wages and staff while you look at them in the game. It works out what things cost you to make, what you earn and what to restock.
 - **Kraken Hunt:** the [Kraken tab](smh.md#kraken-hunt) in SMH mode runs the 30 minute clock, counts who brought what, and follows the bombing turns.
-- **Full history:** your pillages, Atlantis runs and kraken runs [in one window](history.md), with your PoE and routes.
 - **Your pirate page:** [a page on the web](pirate-page.md) you can share, only if you switch it on, with only what you choose.
+- **Full history:** your pillages, Atlantis runs and kraken runs [in one window](history.md), with your PoE and routes.
 - **Easier setup:** Barnacle looks for your chat log by itself, and Barney can play you a pretend pillage.
 - **Move or mute a list:** save a blocklist as a file for another PC, or [mute everyone on it](warnings.md) in the game.
+- **Small fixes by themselves:** many fixes now reach you [without a new version](install.md#from-github).
 - **New terms:** pirate pages are new in them, so Barnacle asks you to accept them again.
 
 Every version and its files are on the [Releases page](https://github.com/daniel4testing/ic-voyage-tools/releases). See also [what's coming next](roadmap.md).

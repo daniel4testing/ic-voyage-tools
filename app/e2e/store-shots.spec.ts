@@ -2,8 +2,10 @@
 // Off by default; run with STORE_SHOTS=<folder> npx playwright test e2e/store-shots.spec.ts
 import { test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { SHOPPES } from "../edition.mjs";
 import { MARKET, TAXES } from "./business-seed";
 import { PENGYBR, append, fakeNative, tickGunner } from "./fake-native";
+import { seedRuns } from "./history-seed";
 import { seedShoppes } from "./shoppe-world";
 
 const OUT = process.env.STORE_SHOTS;
@@ -103,7 +105,22 @@ test("smh", async ({ page }) => {
   await shot(page, 6, "Atlantis on the clock", "The segment clock, Purser Pete's breaks and gunner pay, segment by segment.");
 });
 
+test("pirate page", async ({ page }) => {
+  test.skip(SHOPPES, "from 2.0 the shoppe has its place");
+  await page.setViewportSize({ width: 1040, height: 850 });
+  await fakeNative(page, { signedIn: true, settings: { ivt_page_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) } });
+  await page.goto("/mypage.html");
+  await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
+  await page.reload();
+  await page.getByRole("button", { name: "Make my page" }).click();
+  await page.evaluate((said) => new BroadcastChannel("barnacle-page").postMessage({ said, who: "pengybr@emerald", at: "21:14:09" }), await page.locator(".phrase").textContent());
+  await page.getByRole("button", { name: "Set up my page" }).click();
+  await page.waitForTimeout(1200);
+  await shot(page, 2, "Your pirate, on the web", "Show your best runs on a page of your own. You choose what's on it.");
+});
+
 test("shoppe", async ({ page }) => {
+  test.skip(!SHOPPES, "shoppes come with 2.0");
   await page.setViewportSize({ width: 900, height: 740 });
   await fakeNative(page, { taxes: { emerald: TAXES }, market: { emerald: MARKET }, settings: { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) } });
   await page.goto("/business.html");
@@ -136,5 +153,5 @@ test("kraken", async ({ page }) => {
   await page.clock.runFor(2_000);
   await log("Kraken head sinking.");
   await page.clock.runFor(9_000);
-  await shot(page, 2, "Kraken hunts, turn by turn", "The entry clock, who brought what, and when to get out of the zone.");
+  await shot(page, SHOPPES ? 2 : 1, "Kraken hunts, turn by turn", "The entry clock, who brought what, and when to get out of the zone.");
 });

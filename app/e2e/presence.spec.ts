@@ -1,6 +1,7 @@
 // 1.7: Barnacle on your Discord profile. What reaches the native side, and that no name ever does.
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, append, fakeNative, toMode } from "./fake-native";
+import { SHOPPES } from "../edition.mjs";
 import { seedShoppes } from "./shoppe-world";
 
 const LOG = "C:\\logs\\Pengybr_emerald_x.log";
@@ -50,6 +51,7 @@ test("a blockade being played shows the cannon, without its island or flags", as
 });
 
 test("on Shoppes: Barney counts coins, with how many shoppes and never their names or money", async ({ page }) => {
+  test.skip(!SHOPPES, "shoppes come with 2.0");
   await open(page);
   await page.evaluate(seedShoppes);
   await page.reload();

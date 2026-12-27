@@ -26,6 +26,7 @@
 <article>
 <h1>Barnacle: security and file guide</h1>
 <p>This document explains, in plain terms, what Barnacle can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
+<p><em>Parts marked 2.0 are about a version still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
@@ -117,7 +118,7 @@
 <td>Only you. Never sent anywhere. <strong>Clear history</strong> erases them for the pirate you&#39;re following.</td>
 </tr>
 <tr>
-<td>What you add to those runs (2.0): routes, Kraken&#39;s blood, who navigated, notes, corrections, the booty you typed or pasted, and which runs you deleted</td>
+<td>What you add to those runs (1.8): routes, Kraken&#39;s blood, who navigated, notes, corrections, the booty you typed or pasted, and which runs you deleted</td>
 <td>A second database beside the first (<code>barnacle-history-edits</code>), so the game&#39;s own numbers are never overwritten; your routes and the pillage in progress in the app&#39;s local storage</td>
 <td>Only you. Never sent anywhere. Deleted runs are erased after 30 days, and <strong>Clear history</strong> erases all of it.</td>
 </tr>
@@ -147,7 +148,7 @@
 <td>Only you</td>
 </tr>
 <tr>
-<td>A screenshot of the booty you paste (2.0)</td>
+<td>A screenshot of the booty you paste (1.8)</td>
 <td>Nowhere: it&#39;s read in the app&#39;s memory on your PC, only the numbers are kept, and the picture is dropped</td>
 <td>Only you</td>
 </tr>
@@ -170,7 +171,7 @@
 <li><strong>Bans.</strong> <code>banned_users</code> (Worker database) lists Discord accounts blocked under the terms. Every <code>/api/</code> call from a banned account gets <code>403 {&quot;error&quot;:&quot;banned&quot;}</code>, and sign-in turns them away. The app then signs out, keeps every list on the PC and says why. A ban is kept while it stands and deleted when the admin lifts it.</li>
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
-<li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
+<li><strong>Pirate pages</strong> (1.8, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all. From 2.0 it also switches limited edition ships and paints on and off.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
@@ -236,7 +237,7 @@
 </tr>
 <tr>
 <td><code>open_history_window</code></td>
-<td>Opens the full history in a second window (2.0), or brings it to the front</td>
+<td>Opens the full history in a second window (1.8), or brings it to the front</td>
 <td>It&#39;s the same app, with the same permissions and the same content policy. Never more than one at a time.</td>
 </tr>
 <tr>
@@ -246,12 +247,12 @@
 </tr>
 <tr>
 <td><code>read_duty_reports</code></td>
-<td>Reads the game&#39;s own file of one pirate&#39;s duty reports, for <strong>On duty</strong> on a pirate page (2.0)</td>
+<td>Reads the game&#39;s own file of one pirate&#39;s duty reports, for <strong>On duty</strong> on a pirate page (1.8)</td>
 <td>Only <code>exported_data\&lt;ocean&gt;\duty_reports_&lt;Pirate&gt;.jsonl</code> in the folders the game can be installed in, or one you chose yourself. It&#39;s given an ocean and a pirate&#39;s name, both checked, never a path. The app asks for it only while <strong>Read my duty reports</strong> is ticked, and only totals leave your PC.</td>
 </tr>
 <tr>
 <td><code>open_page_window</code></td>
-<td>Opens <strong>My page</strong> in its own window (2.0), or brings it to the front</td>
+<td>Opens <strong>My page</strong> in its own window (1.8), or brings it to the front</td>
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
 </tr>
 <tr>
@@ -281,7 +282,7 @@
 </tr>
 <tr>
 <td><code>lists_api</code></td>
-<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
+<td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (1.8), shared shoppes (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
 <td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/shoppes…</code>, <code>/api/phone…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
@@ -346,7 +347,7 @@
 </tr>
 <tr>
 <td><code>fix_check</code>, <code>fix_info</code>, <code>fix_ready</code></td>
-<td>Get a small fix to the app&#39;s own pages (2.0, <code>src/fix.rs</code>), say which one is in use, and that it works</td>
+<td>Get a small fix to the app&#39;s own pages (1.8, <code>src/fix.rs</code>), say which one is in use, and that it works</td>
 <td>Downloads only from this repository&#39;s GitHub release of the version you have, and keeps only what&#39;s signed with the update key and made for exactly that version. The window can&#39;t choose the address. See <a href="#small-fixes">Small fixes</a>.</td>
 </tr>
 <tr>
@@ -357,7 +358,7 @@
 </tbody></table>
 </div>
 <p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click a paste button: <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 1.8 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -367,7 +368,7 @@
 <li><strong>Turning it off:</strong> there&#39;s no setting to stop the check itself, but the app never installs anything without your click unless you turn on automatic installs.</li>
 </ul>
 <h2 id="small-fixes">Small fixes</h2>
-<p>From 2.0 a fix to what Barnacle&#39;s windows show can reach you without a new version. The windows are pages that come with the app; a small fix is a newer set of those pages.</p>
+<p>From 1.8 a fix to what Barnacle&#39;s windows show can reach you without a new version. The windows are pages that come with the app; a small fix is a newer set of those pages.</p>
 <ul>
 <li><strong>What it checks:</strong> when the app starts, and every six hours, it looks in this repository&#39;s GitHub release of the version you have for a small file that says which fix is newest (<code>fix-github.json</code>, or <code>fix-store.json</code> for the Microsoft Store edition). Nothing about you or your PC is sent, beyond the normal web request.</li>
 <li><strong>What it accepts:</strong> only a fix whose signature matches the same public key as the app&#39;s updates, made for exactly your version and edition, and newer than the one you have. The native code checks this before it keeps a fix, and again each time the app starts. Anything else is refused.</li>
@@ -400,7 +401,7 @@
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
-<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
+<td>The booty&#39;s numbers (1.8), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
 </tr>
 <tr>
 <td>Automating the selection and copying of text, and scroll bars, to read tables</td>
@@ -524,11 +525,11 @@
 </tr>
 <tr>
 <td><code>migrations/0013_pirate_pages.sql</code></td>
-<td>Pirate pages, who else claimed one, the phrases to say, and the names pages leave out (2.0)</td>
+<td>Pirate pages, who else claimed one, the phrases to say, and the names pages leave out (1.8)</td>
 </tr>
 <tr>
 <td><code>src/pages.ts</code>, <code>src/phrases.ts</code></td>
-<td>Pirate pages (2.0): the phrase check, saving, switching off, deleting, showing one, and the admin&#39;s part</td>
+<td>Pirate pages (1.8): the phrase check, saving, switching off, deleting, showing one, and the admin&#39;s part</td>
 </tr>
 <tr>
 <td><code>migrations/0014_phones.sql</code></td>
@@ -694,7 +695,7 @@
 </tr>
 <tr>
 <td><code>history.html</code>, <code>src/history-window.ts</code>, <code>src/history-edit.ts</code>, <code>src/history-look.ts</code>, <code>src/history-window.css</code></td>
-<td>The full history window (2.0): the list, its filters and totals, the Edit form, and how it looks</td>
+<td>The full history window (1.8): the list, its filters and totals, the Edit form, and how it looks</td>
 </tr>
 <tr>
 <td><code>src/history-worker.ts</code>, <code>src/history-calc.ts</code>, <code>src/history-ask.ts</code></td>
@@ -754,7 +755,7 @@
 </tr>
 <tr>
 <td><code>src/window-help.ts</code>, <code>src/help-pages.ts</code>, <code>src/newtab.ts</code></td>
-<td>The <strong>?</strong> beside each heading in the 2.0 windows, their first-time cards, and Barney&#39;s coffee there. Those windows can&#39;t open your browser: they ask the main window, which only opens a help page by its name or the coffee page</td>
+<td>The <strong>?</strong> beside each heading in the other windows, their first-time cards, and Barney&#39;s coffee there. Those windows can&#39;t open your browser: they ask the main window, which only opens a help page by its name or the coffee page</td>
 </tr>
 <tr>
 <td><code>src/biz-mine.ts</code></td>
@@ -794,11 +795,11 @@
 </tr>
 <tr>
 <td><code>src/duty-stats.ts</code></td>
-<td>Adds up the game&#39;s duty reports for a pirate page (2.0)</td>
+<td>Adds up the game&#39;s duty reports for a pirate page (1.8)</td>
 </tr>
 <tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>
-<td>My page (2.0): the phrase, the editor and the preview</td>
+<td>My page (1.8): the phrase, the editor and the preview</td>
 </tr>
 <tr>
 <td><code>src/page-stats.ts</code>, <code>src/page-api.ts</code></td>
@@ -814,7 +815,7 @@
 </tr>
 <tr>
 <td><code>src/run-extras.ts</code></td>
-<td>The history&#39;s parts in the main window (2.0): Kraken&#39;s blood and the route, the Atlantis booty, this week&#39;s numbers, who sailed with you before</td>
+<td>The history&#39;s parts in the main window (1.8): Kraken&#39;s blood and the route, the Atlantis booty, this week&#39;s numbers, who sailed with you before</td>
 </tr>
 <tr>
 <td><code>src/old-log.ts</code></td>

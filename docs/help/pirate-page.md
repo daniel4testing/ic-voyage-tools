@@ -1,6 +1,6 @@
 # Your pirate page
 
-From 2.0 you can have a page on the web about your pirate, at an address like **barnacle.here/emerald/pengybr**. It's off until you switch it on, and it shows only what you choose.
+From 1.8 you can have a page on the web about your pirate, at an address like **barnacle.here/emerald/pengybr**. It's off until you switch it on, and it shows only what you choose.
 
 ## Making it
 
@@ -23,7 +23,7 @@ Tick what you want, and drag to change the order:
 - **Pirates who sailed with you**, which shows other players' names, so think of them first
 - **Sea monsters**: your Atlantis and kraken runs. The ink, eggs and pods are the whole crew's, with what you brought aboard yourself beside them. The kraken totals also show on the page's first tab
 - **On duty**: how you do at each station, from the game's own duty reports. See [your duty stats](#your-duty-stats)
-- **Shoppes**: the ones you pick from [Barnacle for Business](shoppes.md), with a line of your own. You can also show that you're hiring, and up to five things each one sells, with or without prices
+- **Shoppes** (from 2.0): the ones you pick from [Barnacle for Business](shoppes.md), with a line of your own. You can also show that you're hiring, and up to five things each one sells, with or without prices
 
 You also choose a picture, a color and a motto. **Preview** shows the page as other people see it.
 
@@ -51,6 +51,8 @@ The best numbers also show on the page's first tab. "Usually" is the middle one 
 It's off until you tick it, and Barnacle doesn't open the file before that. The [game's rules for tools](https://yppedia.puzzlepirates.com/Official:Third_Party_Software) don't mention this file, so using it is your choice.
 
 ## Your shoppes on it
+
+This comes with Barnacle for Business, in 2.0.
 
 Switch a shoppe on in **My page**, or in the shoppe itself: open it in Barnacle for Business and look for **On your pirate page** in its **Settings**.
 

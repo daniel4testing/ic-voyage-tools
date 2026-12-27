@@ -1,5 +1,6 @@
 // The one button in the top bar that says which mode is on, and the list of modes it opens.
 import { expect, test } from "@playwright/test";
+import { SHOPPES } from "../edition.mjs";
 import { PENGYBR, fakeNative, toMode } from "./fake-native";
 import { seedShoppes } from "./shoppe-world";
 
@@ -15,9 +16,9 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
   expect([await drawn("#mode-btn"), await drawn("#you-btn")]).toEqual(["none", "none"]);
   expect(await drawn("#mode-smh")).not.toBe("none");
   await expect(menu).toBeHidden();
-  await expect(page.locator("#mode-dot")).toBeVisible(); // a shoppe needs something, also while the list is closed
+  if (SHOPPES) await expect(page.locator("#mode-dot")).toBeVisible(); // a shoppe needs something, also while the list is closed
   await btn.click();
-  await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(SHOPPES ? 3 : 2);
   await expect(page.locator("#mode-pillage")).toHaveAttribute("aria-checked", "true");
   // Keys, Escape, and a click somewhere else
   await expect(page.locator("#mode-pillage")).toBeFocused();
@@ -29,11 +30,13 @@ test("one button shows the mode, and its list switches it", async ({ page }) => 
   await btn.click();
   await page.mouse.click(180, 500);
   await expect(menu).toBeHidden();
-  await toMode(page, "shoppes");
-  await expect(btn).toContainText("Shoppes");
-  await expect(menu).toBeHidden();
-  await expect(page.locator('[data-tab="shoppes"]')).toBeVisible();
-  for (const width of [280, 360, 900]) for (const mode of ["shoppes", "pillage", "smh"] as const) {
+  if (SHOPPES) {
+    await toMode(page, "shoppes");
+    await expect(btn).toContainText("Shoppes");
+    await expect(menu).toBeHidden();
+    await expect(page.locator('[data-tab="shoppes"]')).toBeVisible();
+  }
+  for (const width of [280, 360, 900]) for (const mode of [...(SHOPPES ? ["shoppes"] as const : []), "pillage", "smh"] as const) {
     await page.setViewportSize({ width, height: 520 });
     await toMode(page, mode);
     // The button stays inside the bar, with room above and below it
@@ -58,7 +61,7 @@ test("your page and your full history open from the pirate's name, in every mode
   await expect(btn).toHaveText("PengybrYou"); // "You" is only shown without a name
   await expect(btn.locator(".you-word")).toBeHidden();
   let n = 0;
-  for (const mode of ["pillage", "smh", "shoppes"] as const) {
+  for (const mode of ["pillage", "smh", ...(SHOPPES ? ["shoppes"] as const : [])] as const) {
     await toMode(page, mode);
     n++;
     await btn.click(); await menu.getByRole("menuitem", { name: "My page" }).click();

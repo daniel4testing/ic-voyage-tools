@@ -47,7 +47,11 @@ In **SMH mode** the Pillage and Damage tabs make way for **Atlantis** (the segme
 
 ### Shoppes and stalls (2.0)
 
-**Shoppes**, beside Pillage and SMH, lists what your shoppes and stalls need, and opens **Barnacle for Business** in its own window: rent, orders, staff, restocking, what everything costs you to make, a ledger of what you earn, and a production tree for each recipe. **Watch the game** reads the orders and staff pages while you have them open. See [the help page](docs/help/shoppes.md).
+**Barnacle for Business** (rent, orders, staff, restocking, costs and a ledger, in its own window) is in the same code, but a 1.x version is built without it: the version number decides (`app/edition.mjs`). To try it from source, build with `VITE_SHOPPES=1`. See [the help page](docs/help/shoppes.md).
+
+### Your pirate page and full history (1.8)
+
+Click your pirate's name at the top. **Full history** opens every run in a second window; **My page** makes a page at barnacle.here that you can share, only if you switch it on. See [the full history](docs/help/history.md) and [your pirate page](docs/help/pirate-page.md).
 
 ### History
 

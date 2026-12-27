@@ -14,7 +14,7 @@ For testers, or PCs without the Store:
 
 After that, the app updates itself: when a new version is out, it offers **Install and restart**.
 
-Small fixes (from 2.0) don't even need that. Barnacle downloads them by itself, also if you got it from the Microsoft Store, and uses them the next time it starts. When one is ready it says so, and **Restart now** uses it right away. **Settings** shows which fix you have next to the version, like "2.0.0, fix 2". To stop them, untick **Get small fixes by themselves** there.
+Small fixes (from 1.8) don't even need that. Barnacle downloads them by itself, also if you got it from the Microsoft Store, and uses them the next time it starts. When one is ready it says so, and **Restart now** uses it right away. **Settings** shows which fix you have next to the version, like "1.8.0, fix 2". To stop them, untick **Get small fixes by themselves** there.
 
 ## If Windows warns you (GitHub download)
 

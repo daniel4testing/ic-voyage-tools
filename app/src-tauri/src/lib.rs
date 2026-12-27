@@ -929,6 +929,10 @@ static BUSINESS_OPENING: AtomicBool = AtomicBool::new(false);
 /// Opens Barnacle for Business (2.0), or brings the open one to the front. The same kind of window as the full history.
 #[tauri::command]
 async fn open_business_window(app: AppHandle) -> Result<(), String> {
+    // A 1.x version is made without it (app/edition.mjs). No other window gets a picture or a copy from the game.
+    if env!("CARGO_PKG_VERSION").starts_with("1.") {
+        return Err("Barnacle for Business comes with 2.0.".into());
+    }
     if let Some(w) = app.get_webview_window("business") {
         let _ = w.unminimize();
         let _ = w.show();

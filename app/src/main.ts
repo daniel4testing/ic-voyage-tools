@@ -43,6 +43,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
@@ -55,6 +56,8 @@ import { getVersion } from "@tauri-apps/api/app";
 import { cardGroup, dmLine, dueGroups, hasBlockades, headline, isLive, JOBBING_LEAD_MS, localClock, nextCheckIn, parseBlockades, rememberStarts, shortStatus, winnerOf, type Blockade } from "./blockades";
 import { BARNEY_WAR_CANNON } from "./barney-faces";
 import * as modeMenu from "./mode-menu";
+
+onlyThisEdition(document); // before anything looks for a tab or a button
 const poe = (n: number) => n.toLocaleString("en-US");
 /** A game time shown to the officer: hours and minutes ("20:05"); the full time stays in the tooltip. */
 const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(t) ? t.slice(0, -3) : t ?? "");
@@ -109,7 +112,7 @@ const settings = {
   get mode(): "pillage" | "smh" { return localStorage.getItem("ivt_mode") === "smh" ? "smh" : "pillage"; },
   set mode(v: "pillage" | "smh") { localStorage.setItem("ivt_mode", v); },
   /** The Shoppes side of Barnacle is showing (2.0). */
-  get shoppesView() { return localStorage.getItem("ivt_shoppes_view") === "1"; },
+  get shoppesView() { return SHOPPES && localStorage.getItem("ivt_shoppes_view") === "1"; },
   set shoppesView(v: boolean) { localStorage.setItem("ivt_shoppes_view", v ? "1" : "0"); },
   get skills(): DutySkill[] { return load<DutySkill[]>("ivt_skill_pick", []).filter((x) => (DUTY_SKILLS as readonly string[]).includes(x)); },
   set skills(v: DutySkill[]) { save("ivt_skill_pick", v); },
@@ -261,7 +264,7 @@ function showTab(name: string) {
     if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
-  if (name === "highlights") void businessTab.refresh();
+  if (name === "highlights") void businessTab?.refresh();
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -929,7 +932,7 @@ function applyMode() {
   const shoppes = settings.shoppesView; // over either mode: a pillage or hunt goes on being followed under it
   modeMenu.show(shoppes ? "mode-shoppes" : smh ? "mode-smh" : "mode-pillage");
   const tabBtn = (name: string) => document.querySelector<HTMLButtonElement>(`.tabs [data-tab="${name}"]`)!;
-  tabBtn("shoppes").hidden = tabBtn("highlights").hidden = !shoppes;
+  if (SHOPPES) tabBtn("shoppes").hidden = tabBtn("highlights").hidden = !shoppes;
   tabBtn("pillage").hidden = shoppes || smh || !show.pillage;
   tabBtn("hunt").hidden = tabBtn("kraken").hidden = shoppes || !smh || !show.pillage;
   tabBtn("damage").hidden = shoppes || smh || !show.damage;
@@ -957,7 +960,7 @@ function showShoppes() {
   settings.shoppesView = true;
   applyMode();
   showTab("shoppes");
-  void businessTab.refresh();
+  void businessTab?.refresh();
 }
 
 let offeredFor: string | null = null;
@@ -1488,16 +1491,15 @@ const extras = setupExtras({
   logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
-const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError });
+const businessTab = SHOPPES ? setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError }) : null;
 const pages = setupPages({ who: clientKey, error: noteError, signIn: async () => {
   const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
   renderStatus();
   if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
-setupPhone({ error: noteError });
-setupSharing({ error: noteError });
-const newIn20 = setupNew({ shoppes: () => showShoppes(), closed: () => renderCoffee() });
+if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
+const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -2750,7 +2752,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
-  void businessTab.refresh();
+  void businessTab?.refresh();
   runBook.load(loadRunNotes());
   extras.switched();
   for (const k of Object.keys(payStatus)) delete payStatus[k];
@@ -2800,7 +2802,7 @@ let dockedAt = 0;
 let undockedSince = 0; // the first dock after the app starts clicks too
 async function dock() {
   const side = mainDockSide(), free = side === "right" ? "left" : "right";
-  if (localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
+  if (SHOPPES && localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
   if (side === "off") {
     if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
     if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
@@ -3504,7 +3506,7 @@ function updatePresence() {
   const activity = presenceFor(settings.presence, {
     ocean,
     kraken: smh ? kraken.going() : null,
-    shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab.count() },
+    shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab?.count() ?? 0 },
     hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
@@ -4381,7 +4383,7 @@ modeMenu.setup();
 for (const b of document.querySelectorAll<HTMLButtonElement>("#mode-menu button[data-mode]")) {
   b.addEventListener("click", () => setMode(b.dataset.mode as "pillage" | "smh"));
 }
-$("mode-shoppes").addEventListener("click", showShoppes);
+if (SHOPPES) $("mode-shoppes").addEventListener("click", showShoppes);
 $("roadmap-btn").addEventListener("click", () => void openUrl(help("roadmap")));
 $("mode-banner-yes").addEventListener("click", () => setMode($("mode-banner-yes").dataset.mode as "pillage" | "smh"));
 $("mode-banner-no").addEventListener("click", () => { $("mode-banner").hidden = true; });
@@ -4585,10 +4587,9 @@ function renderGuide() {
       $("guide-title").textContent = "Welcome aboard";
       guideFill(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
-        el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." }),
+        ...(SHOPPES ? [el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." })] : []),
         el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about a minute." }),
-        el("h2", { textContent: "What do you want to use it for?" }),
-        el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
+        ...(SHOPPES ? [el("h2", { textContent: "What do you want to use it for?" }), el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
           const b = guideButton(label, () => {
             usedFor = use;
             GUIDE_STEPS = use === "shoppes" ? ["welcome", "dock", "done"] : ALL_GUIDE_STEPS;
@@ -4597,8 +4598,7 @@ function renderGuide() {
           }, usedFor === use);
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
-        })),
-        el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." }),
+        })), el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." })] : []),
         el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
@@ -4713,7 +4713,7 @@ function renderGuide() {
           el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
         el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
-        el("p", { textContent: "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." }),
+        el("p", { textContent: SHOPPES ? "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." : "Your runs are saved under Pillage, in History. SMH, at the top, is for Atlantis and the Kraken Hunt." }),
         el("div", { className: "choices" }, practiceButton(), helpLink("README", "Open the help pages")),
         el("p", { className: "hint" }, "Barnacle is free. If it saves your pillages one day, you can ", coffeeLink, "."));
       break;
@@ -4911,7 +4911,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
-void businessTab.refresh();
+void businessTab?.refresh();
 extras.refresh(4000);
 
 // ---------- Blocklist files, and /mute for a list (1.8): listpanel.ts ----------
@@ -4989,7 +4989,7 @@ setInterval(() => void readLog(), 1000);
 setInterval(() => void readClientLog(), 1000);
 // Barnacle for Business takes no pictures of the game while you're in a puzzle (biz-watch.ts)
 localStorage.removeItem(PUZZLE_NOW);
-setInterval(() => { const now = inPuzzle() ? "1" : null; if (now !== localStorage.getItem(PUZZLE_NOW)) { if (now) localStorage.setItem(PUZZLE_NOW, now); else localStorage.removeItem(PUZZLE_NOW); } }, 500);
+if (SHOPPES) setInterval(() => { const now = inPuzzle() ? "1" : null; if (now !== localStorage.getItem(PUZZLE_NOW)) { if (now) localStorage.setItem(PUZZLE_NOW, now); else localStorage.removeItem(PUZZLE_NOW); } }, 500);
 setInterval(() => void detectClient(), 3000);
 setInterval(() => void dock(), 400);
 setInterval(() => void runListSync(), LIST_SLOW_MS); // shared lists, full sync: every 15 minutes

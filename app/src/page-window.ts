@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, STATIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Station, type Tab } from "../../worker/src/page-view";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
+import { SHOPPES } from "./edition";
 import { readDuty } from "./duty-stats";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
 import { NOTHING, shownFields } from "./biz-show";
@@ -58,7 +59,7 @@ async function start() {
   waiting = r.data.waiting.includes(key());
   if (waiting || page?.paused) return settling();
   if (page) return edit();
-  show(one(`A page for ${pirate()}`, p("Your own page on the web, with your best pillages, your sea monster hunts and your shoppes. You choose what shows, and switch it on or off whenever you like."),
+  show(one(`A page for ${pirate()}`, p(`Your own page on the web, with your best pillages, ${SHOPPES ? "your sea monster hunts and your shoppes" : "and your sea monster hunts"}. You choose what shows, and switch it on or off whenever you like.`),
     p(`Its address is ${address()}.`), row(main("Make my page", () => void newPhrase()))));
 }
 
@@ -132,7 +133,7 @@ async function edit() {
   const order = [...look.order, ...(Object.keys(SECTIONS) as Section[]).filter((s) => !look.order.includes(s))];
   mine = { on: page!.on, look: { ...(here?.turnOn ? withShoppes(look) : look), order }, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
   keep(who!, mine);
-  shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
+  if (SHOPPES) shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
   if (now !== turn) return;
   drawEditor();
   await count();
@@ -198,7 +199,7 @@ function drawEditor() {
       hint(page!.takenDown ? "This page was taken down for breaking the terms of use. If you think that's wrong, use the contact form on barnacle.here." : "Turn it off and on whenever you like. Off, everything it shows is deleted from the server, and the address stays yours. Anyone who knows the address can see it while it's on; search engines are asked not to list it."), remove),
     card("What shows, in this order", order(), hint("Drag to change the order, or press the up and down keys. Pirates who sailed with you shows other players' names.")),
     dutyCard(),
-    shops(),
+    ...(SHOPPES ? [shops()] : []),
     card("Picture", ...Object.entries(PICTURES).flatMap(([group, list]) => [hint(group), el("div", { className: `pics ${group.toLowerCase()}` }, ...Object.entries(list).map(([id, name]) =>
       choice(el("img", { src: pic(pictureFile(id)), alt: "" }), name, mine.look.picture === id, () => { mine.look = { ...mine.look, picture: id }; })))])),
     card("Look", el("label", { className: "bz-field" }, el("span", { textContent: "Motto" }), motto), wrong,
@@ -216,8 +217,9 @@ function choice(inside: Node | string, name: string, on: boolean, pick: () => vo
 /** The sections, dragged by their grip or moved with the arrow keys. */
 function order(): HTMLElement {
   const ul = el("ul", { className: "order" });
-  const done = () => { mine.look = { ...mine.look, order: [...ul.children].map((li) => (li as HTMLElement).dataset.s as Section) }; changed(); };
-  for (const s of mine.look.order) {
+  const without = SHOPPES ? [] : (["shoppes"] as Section[]); // kept as they are on the server, for a 2.0 on another PC
+  const done = () => { mine.look = { ...mine.look, order: [...[...ul.children].map((li) => (li as HTMLElement).dataset.s as Section), ...without] }; changed(); };
+  for (const s of mine.look.order.filter((x) => !without.includes(x))) {
     const c = check(SECTIONS[s], mine.look.on.includes(s)), grip = el("button", { type: "button", className: "grip", textContent: "⋮⋮", ariaLabel: `Move ${SECTIONS[s]}` });
     const li = el("li", { className: c.input.checked ? "" : "off" }, grip, c.box);
     li.dataset.s = s;
@@ -310,7 +312,7 @@ channel.onmessage = (e: MessageEvent<PageNote>) => {
   if ("said" in e.data && e.data.who === who && phrase) void claimed(e.data.said, e.data.at);
   if ("signedIn" in e.data) { if (e.data.signedIn === null) void start(); else signInFailed(e.data.signedIn); }
 };
-for (const c of [HISTORY_CHANNEL, BUSINESS_CHANNEL]) new BroadcastChannel(c).addEventListener("message", () => { if (page && !page.paused) void count(); });
+for (const c of SHOPPES ? [HISTORY_CHANNEL, BUSINESS_CHANNEL] : [HISTORY_CHANNEL]) new BroadcastChannel(c).addEventListener("message", () => { if (page && !page.paused) void count(); });
 // A shoppe was put on the page, or taken off, in its own window
 window.addEventListener("storage", (e) => {
   const now = e.key === PAGES_KEY && who && page && !page.paused ? kept(who) : null;

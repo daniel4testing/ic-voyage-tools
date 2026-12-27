@@ -1,5 +1,6 @@
 // Help, the first time and Barney's coffee in the windows of 2.0. Every shoppe and run here is made up.
 import { expect, test, type Page } from "@playwright/test";
+import { SHOPPES } from "../edition.mjs";
 import { calls, fakeNative } from "./fake-native";
 import { seedRuns } from "./history-seed";
 import { MARKET } from "./business-seed";
@@ -16,7 +17,8 @@ async function business(page: Page, more: object = {}, seed = true) {
   await expect(page.locator("body[data-ready]")).toBeAttached();
 }
 
-test("every heading in the three windows has a ?", async ({ page }) => {
+test("every heading in Barnacle for Business has a ?", async ({ page }) => {
+  test.skip(!SHOPPES, "it comes with 2.0");
   await business(page, { signedIn: true, market: { emerald: MARKET } });
   const nav = (p: string) => page.click(`.bz-nav [data-page=${p}]`);
   expect(await bare(page)).toEqual([]);
@@ -34,6 +36,12 @@ test("every heading in the three windows has a ?", async ({ page }) => {
   await page.getByRole("button", { name: "Link a phone" }).click();
   await expect(page.locator(".ph-code")).toBeVisible();
   expect(await bare(page)).toEqual([]);
+});
+
+test("every heading in the history and My page has a ?", async ({ page }) => {
+  await fakeNative(page, { signedIn: true });
+  await page.setViewportSize({ width: 1180, height: 860 });
+  await page.goto("/history.html");
   await page.evaluate(seedRuns, { count: 20, who: WHO });
   await page.evaluate((w) => { localStorage.setItem("ivt_history_window", w); localStorage.setItem("ivt_page_window", w); }, WHO);
   await page.goto("/history.html");
@@ -44,6 +52,7 @@ test("every heading in the three windows has a ?", async ({ page }) => {
 });
 
 test("the first time, a list ticks itself off; it can be hidden and brought back", async ({ page }) => {
+  test.skip(!SHOPPES, "it comes with 2.0");
   await business(page, { showNew: true }, false);
   const list = page.locator(".hp", { hasText: "Getting started" }).last();
   await expect(list).toContainText("0 of 2 done");
@@ -66,6 +75,7 @@ test("the first time, a list ticks itself off; it can be hidden and brought back
 });
 
 test("the main window opens the help and the coffee page for the others, and a note answered in one is gone from all", async ({ page, context }) => {
+  test.skip(!SHOPPES, "Barnacle for Business comes with 2.0");
   const due = JSON.stringify({ firstRun: 1, nextAt: 1, shown: 0, off: false });
   await fakeNative(page, { settings: { ivt_business_window: WHO, ivt_coffee: due, ivt_checklist_hidden: "1" } });
   await page.goto("/");

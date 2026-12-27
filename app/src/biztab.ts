@@ -4,6 +4,7 @@ import { dueNow, type Due } from "./biz-due";
 import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, loadAll, type BusinessGo } from "./biz-db";
 import { highlightsTab } from "./biz-highlights-tab";
 import { room, saying, talk } from "./biz-art";
+import { fit } from "./mode-menu";
 import type { Trade } from "./biz-types";
 import { $, el } from "./util";
 
@@ -49,16 +50,6 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
   const high = highlightsTab({ open });
   $("shoppes-open").addEventListener("click", () => open(null));
   $("shoppes-watch").addEventListener("click", () => open(null, true));
-  // The pirate's name comes first: Barney makes room for it, and then the buttons get smaller
-  const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
-  const fit = () => {
-    bar.classList.remove("tight", "tighter");
-    for (const less of ["tight", "tighter"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
-  };
-  new ResizeObserver(fit).observe(bar);
-  const words = new MutationObserver(fit);
-  for (const e of [name, $("mode-name")]) words.observe(e, { childList: true, characterData: true, subtree: true });
-  void document.fonts?.ready.then(fit);
   setInterval(() => void refresh(), 30 * 60_000); // days pass: rent, badges, labor
   /** How many shoppes are on the ocean you're playing on. */
   return { refresh, count: () => names.size };

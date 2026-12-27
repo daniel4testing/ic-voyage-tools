@@ -16,7 +16,7 @@
       <span id="mode-menu" class="mode-menu" role="menu" aria-label="Mode" hidden>
         <button id="mode-pillage" role="menuitemradio" data-mode="pillage" data-icon="swords"><span><b>Pillage</b><small>Battles and jobber pay</small></span></button>
         <button id="mode-smh" role="menuitemradio" data-mode="smh" data-icon="kraken"><span><b>SMH</b><small>Sea monster hunts</small></span></button>
-        <button id="mode-shoppes" role="menuitemradio" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span id="shoppes-badge" class="badge" hidden></span></button>
+        <button id="mode-shoppes" data-only="shoppes" role="menuitemradio" data-icon="chest"><span><b>Shoppes</b><small>Orders, staff and costs</small></span><span id="shoppes-badge" class="badge" hidden></span></button>
       </span>
     </span>
     <span class="you-pick">
@@ -39,8 +39,8 @@
     <button role="tab" data-tab="pillage">Pillage</button>
     <button role="tab" data-tab="hunt" hidden>Atlantis</button>
     <button role="tab" data-tab="kraken" hidden>Kraken</button>
-    <button role="tab" data-tab="shoppes" hidden>Shoppes</button>
-    <button role="tab" data-tab="highlights" hidden>Highlights</button>
+    <button role="tab" data-tab="shoppes" data-only="shoppes" hidden>Shoppes</button>
+    <button role="tab" data-tab="highlights" data-only="shoppes" hidden>Highlights</button>
     <button role="tab" data-tab="damage">Damage</button>
     <button role="tab" data-tab="crew">Crew</button>
     <button role="tab" data-tab="settings">Settings</button>
@@ -131,12 +131,13 @@
         <ul id="away-list" class="away-list"></ul>
         <div class="row"><button id="away-ok" class="secondary">Got it</button><span class="quiet small">Tells stay in your chat log too.</span></div>
       </section>
-      <!-- 2.0: what's new, once, for people who update (newtab.ts). Never a pop-up. -->
+      <!-- 2.0 (and 1.8, with Kraken Hunt first): what's new, once, for people who update (newtab.ts). Never a pop-up. -->
       <section id="new20" class="coffee-card new20" hidden>
-        <div class="head-q"><h1>New in 2.0</h1><button class="qhelp" data-help="roadmap" aria-label="Help: what's new in 2.0" title="How does this work?"></button></div>
+        <div class="head-q"><h1><span data-only="shoppes">New in 2.0</span><span data-only="without">New in 1.8</span></h1><button class="qhelp" data-help="roadmap" aria-label="Help: what's new" title="How does this work?"></button></div>
         <div id="new20-barney"></div>
         <ul>
-          <li><div><b>Barnacle for Business</b> <button class="qhelp" data-help="shoppes" aria-label="Help: Barnacle for Business" title="How does this work?"></button><span>Rent, orders, staff and costs of your shoppes and stalls.</span></div><button id="new20-shoppes" class="secondary small-btn" type="button">Open</button></li>
+          <li data-only="shoppes"><div><b>Barnacle for Business</b> <button class="qhelp" data-help="shoppes" aria-label="Help: Barnacle for Business" title="How does this work?"></button><span>Rent, orders, staff and costs of your shoppes and stalls.</span></div><button id="new20-shoppes" class="secondary small-btn" type="button">Open</button></li>
+          <li data-only="without"><div><b>Kraken Hunt</b> <button class="qhelp" data-help="smh#kraken-hunt" aria-label="Help: Kraken Hunt" title="How does this work?"></button><span>The clock, who brought what, and when to bomb.</span></div><button id="new20-kraken" class="secondary small-btn" type="button">Open</button></li>
           <li><div><b>Full history</b> <button class="qhelp" data-help="history" aria-label="Help: the full history" title="How does this work?"></button><span>Every run, your PoE, routes and Kraken's blood.</span></div><button class="secondary small-btn" type="button" data-full-history="pillage">Open</button></li>
           <li><div><b>Your page on the web</b> <button class="qhelp" data-help="pirate-page" aria-label="Help: your pirate page" title="How does this work?"></button><span>Your best pillages, if you want to show them.</span></div><button class="secondary small-btn" type="button" data-my-page>Open</button></li>
         </ul>
@@ -535,7 +536,7 @@
     </section>
 
     <!-- Shoppes (2.0): what they need, and the way into Barnacle for Business (biztab.ts) -->
-    <section id="tab-shoppes" class="tab" hidden>
+    <section id="tab-shoppes" class="tab" data-only="shoppes" hidden>
       <section class="panel shoppes">
         <div class="head-q"><h1 data-icon="chest">Your shoppes</h1><button class="qhelp" data-help="shoppes" aria-label="Help: shoppes and stalls" title="How does this work?"></button></div>
         <div id="shoppes-barney"></div>
@@ -551,7 +552,7 @@
     </section>
 
     <!-- Highlights (2.0): goals that get close, and good news from the shoppes (biz-highlights-tab.ts). In the Crew tab's place while Shoppes is on -->
-    <section id="tab-highlights" class="tab" hidden>
+    <section id="tab-highlights" class="tab" data-only="shoppes" hidden>
       <section class="panel shoppes">
         <div class="head-q"><h1 data-icon="star">Highlights</h1><button class="qhelp" data-help="shoppes#highlights" aria-label="Help: highlights" title="How does this work?"></button></div>
         <div id="highlights"></div>
@@ -805,9 +806,9 @@
           <dt id="presence-label">Show on my profile</dt>
           <dd role="radiogroup" aria-labelledby="presence-label">
             <label class="check"><input type="radio" name="presence" value="name"> Only "Playing Barnacle"</label>
-            <label class="check"><input type="radio" name="presence" value="doing"> What I'm doing (pillage, SMH, Kraken Hunt, shoppes, blockade)</label>
+            <label class="check"><input type="radio" name="presence" value="doing"> What I'm doing (pillage, SMH, Kraken Hunt<span data-only="shoppes">, shoppes</span>, blockade)</label>
             <label class="check"><input type="radio" name="presence" value="all"> Everything: also ocean, counts and time</label>
-            <p class="hint keep">Friends see Barnacle on your Discord profile, the way games show up, while the Discord app is open on this PC. It never shows your pirate, ship or crew, anyone else's name, or your shoppes' names, money or stock. To hide it, turn off activity sharing in Discord's own settings.</p>
+            <p class="hint keep">Friends see Barnacle on your Discord profile, the way games show up, while the Discord app is open on this PC. It never shows your pirate, ship or crew, <span data-only="shoppes">anyone else's name, or your shoppes' names, money or stock.</span><span data-only="without">or anyone else's name.</span> To hide it, turn off activity sharing in Discord's own settings.</p>
           </dd>
         </div>
       </dl>

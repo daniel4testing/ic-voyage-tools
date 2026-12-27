@@ -31,11 +31,11 @@ On first run, the **Warnings** tab shows a short list. Each step ticks itself of
 
 ![Getting started](img/getting-started.png)
 
-## New in 2.0
+## New in 1.8
 
-If you had Barnacle before 2.0, the **Warnings** tab shows once what's new: [Barnacle for Business](shoppes.md), [the full history](history.md) and [your pirate page](pirate-page.md). **Got it** closes it for good.
+If you had Barnacle before 1.8, the **Warnings** tab shows once what's new: the [Kraken Hunt](smh.md#kraken-hunt), [the full history](history.md) and [your pirate page](pirate-page.md). **Got it** closes it for good.
 
-Each of their windows has its own short start the first time you open it. The line at the bottom has the help pages, and Barnacle for Business can show its **Getting started** list again from there.
+The history and My page have their own short start the first time you open them. The line at the bottom has the help pages.
 
 ## Dock it beside the game
 
@@ -63,7 +63,9 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 
 ## Pillage or SMH
 
-The button at the top says what Barnacle is doing now. Click it to pick **Pillage**, **SMH** for [sea monster hunts](smh.md), or **Shoppes** for [your shoppes and stalls](shoppes.md). The app offers to switch when a hunt starts.
+The button at the top says what Barnacle is doing now. Click it to pick **Pillage**, or **SMH** for [sea monster hunts](smh.md). The app offers to switch when a hunt starts.
+
+Your pirate's name, beside it, opens [your page](pirate-page.md) and [your full history](history.md) (from 1.8).
 
 ## Damage layout and shortcuts
 

@@ -31,4 +31,16 @@ function list(name: "mode" | "you") {
     all[(to + all.length) % all.length].focus();
   });
 }
-export function setup() { list("mode"); list("you"); }
+/** The pirate's name comes first: Barney makes room for it, and then the buttons get smaller. */
+export function fit() {
+  const bar = document.querySelector<HTMLElement>("header.bar")!, name = $("who");
+  bar.classList.remove("tight", "tighter");
+  for (const less of ["tight", "tighter"]) if (name.scrollWidth > name.clientWidth) bar.classList.add(less);
+}
+export function setup() {
+  list("mode"); list("you");
+  new ResizeObserver(fit).observe(document.querySelector("header.bar")!);
+  const words = new MutationObserver(fit);
+  for (const e of [$("who"), $("mode-name")]) words.observe(e, { childList: true, characterData: true, subtree: true });
+  void document.fonts?.ready.then(fit);
+}

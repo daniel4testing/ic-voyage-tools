@@ -1,5 +1,6 @@
 // My page (2.0): the pirate page's editor in its own window, and what the main window does for it.
 import { expect, test, type Page } from "@playwright/test";
+import { SHOPPES } from "../edition.mjs";
 import { PENGYBR, append, fakeNative } from "./fake-native";
 import { seedRuns } from "./history-seed";
 
@@ -31,7 +32,7 @@ async function claim(page: Page) {
 test("a page is made by saying the phrase, and nothing is sent until it's switched on", async ({ page }) => {
   const errors = await open(page);
   await claim(page);
-  await expect(page.locator(".shops")).toContainText("Do you own or manage a shoppe");
+  if (SHOPPES) await expect(page.locator(".shops")).toContainText("Do you own or manage a shoppe");
   await page.getByLabel("Motto").fill("One more battle");
   await expect(page.locator(".preview")).toContainText("One more battle");
   await expect(page.locator("#saved")).toHaveText("Saved.");
@@ -81,6 +82,7 @@ test("a page that couldn't be switched on stays off, and deleting asks twice", a
 });
 
 test("a shoppe shows what it sells, a change made in the shoppe comes in, and the address is the server's", async ({ page }) => {
+  test.skip(!SHOPPES, "shoppes come with 2.0");
   await open(page);
   await page.goto("/business.html");
   await page.evaluate(async () => {
