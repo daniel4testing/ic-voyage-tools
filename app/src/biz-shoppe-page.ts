@@ -28,6 +28,7 @@ import { nameNow, renamed } from "./biz-names";
 import { followShoppe, showCard } from "./biz-show";
 import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
+import { healthBadge, healthSaying } from "./biz-health-card";
 import { needsSetup, setupLeft } from "./biz-setup";
 import { overview, overviewLinks } from "./biz-overview";
 import { pricesTab } from "./biz-prices";
@@ -80,7 +81,7 @@ export function listPage(): Node[] {
   out.push(el("div", { className: "shops" }, ...showing.map((s) => {
     const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : "");
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same
-    return el("article", { className: "shop" }, inside, el("h2", { className: "sign", textContent: s.name }),
+    return el("article", { className: "shop" }, inside, healthBadge(s), el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
       el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : []), ...rentLine(s, now)),
       ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
@@ -117,7 +118,7 @@ export function shoppePage(s: Shoppe): Node[] {
   needRecords();
   const others = pick("Switch shoppe", shoppes().map((x): [string, string] => [x.id, x.name]), s.id);
   others.addEventListener("change", () => go(others.value, state.tab));
-  const due = dueNow([s], staff(), Date.now(), shoppes(), lossCount), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
+  const due = dueNow([s], staff(), Date.now(), shoppes(), lossCount), said = healthSaying(s) ?? saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
   const gear = small("Settings", () => go(s.id, "settings"), "settings");
   gear.classList.add("gear"); gear.setAttribute("aria-pressed", String(state.tab === "settings"));
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },

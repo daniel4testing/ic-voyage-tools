@@ -2,6 +2,7 @@
 // way to each. What a shoppe is, who runs it and its place on your pirate page are in its Settings (biz-shoppe-page.ts).
 import { goods, thing } from "./biz-art";
 import { dueNow, isAbandoned, isReady, rentOf, shortOf } from "./biz-due";
+import { healthCard } from "./biz-health-card";
 import { goalNews } from "./biz-highlights";
 import { bookOf } from "./biz-known";
 import { coffersNow, profitOf, sum, type Sum } from "./biz-ledger";
@@ -37,7 +38,7 @@ export function overview(s: Shoppe, notes: HTMLElement): Node[] {
   const top = there([needs(s, now), money(s, now, fresh)]), prices = priceCards(s, (title, ...body) => block(s, "prices", title, "All prices", "half", ...body)), middle = there([best(s, now), orders(s, now, fresh), restock(s, fresh)]);
   // A row is always full, also when something has nothing to say yet
   for (const list of [top, prices, middle]) for (const c of list) c.className = `hp ${["whole", "half", "third"][list.length - 1]}`;
-  return [...setupCard(s), el("div", { className: "ov" }, ...top, ...prices, ...middle, goal(s, now), notes)];
+  return [...setupCard(s), el("div", { className: "ov" }, healthCard(s), ...top, ...prices, ...middle, goal(s, now), notes)];
 }
 
 // ---------- What needs you ----------
@@ -56,7 +57,7 @@ function needs(s: Shoppe, now: number): HTMLElement {
 // ---------- What it earns ----------
 
 /** The records up to now. When they stop days ago, the days before that: the days since would only look like nothing was sold. */
-function upTo(s: Shoppe, now: number) {
+export function upTo(s: Shoppe, now: number) {
   const book = bookOf(s), last = Math.max(book.all[book.all.length - 1]?.at ?? 0, book.ledger.spans[book.ledger.spans.length - 1]?.[1] ?? 0), old = last < now - 2 * DAY;
   // The game's clock can be ahead of this PC's
   return { book, old, end: old ? last : now, days: (from: number, to = 0): Sum => sum(book.all, (old ? last : now) - from * DAY, to ? (old ? last : now) - to * DAY : old ? last + 1 : now + 2 * DAY, book.known) };
@@ -97,15 +98,16 @@ function bars(list: { from: number; profit: number }[]): HTMLElement {
 }
 
 /** The things that earned the most in four weeks, sold on the dock and ordered together. */
-function best(s: Shoppe, now: number): HTMLElement | null {
-  if (state.ledgers === null) return null;
-  const { book, days } = upTo(s, now);
-  if (!book.all.length) return null; // the profit says what to do
-  const four = days(28), made = new Map<string, { qty: number; left: number }>();
+export function bestOf(s: Shoppe, now: number) {
+  const { days } = upTo(s, now), four = days(28), made = new Map<string, { qty: number; left: number }>();
   const add = (item: string, qty: number, left: number) => { const x = made.get(item) ?? { qty: 0, left: 0 }; x.qty += qty; x.left += left; made.set(item, x); };
   for (const p of four.products) if (p.cost) add(p.item, p.qty, profitOf(p));
   for (const o of four.orders) if (o.cost !== null) add(o.item, o.qty, o.got - o.cost);
-  const top = [...made].filter(([, x]) => x.left > 0).sort((a, b) => b[1].left - a[1].left).slice(0, MOST);
+  return [...made].filter(([, x]) => x.left > 0).sort((a, b) => b[1].left - a[1].left).slice(0, MOST);
+}
+function best(s: Shoppe, now: number): HTMLElement | null {
+  if (state.ledgers === null || !upTo(s, now).book.all.length) return null; // the profit says what to do
+  const top = bestOf(s, now);
   return block(s, "ledger", "Best sellers", "Open the ledger", "third", ...(top.length ? [...top.map(([item, x]) => line(el("span", { className: "thing" }, goods(item), two(item, `${num(x.qty)} sold`)), el("b", { className: "won", textContent: `+${poe(x.left)}` }))), hint("Profit in 4 weeks.")] : [hint("Nothing earned a profit in the last 4 weeks.")]));
 }
 
