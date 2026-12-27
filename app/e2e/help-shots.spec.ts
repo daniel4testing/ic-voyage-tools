@@ -34,6 +34,9 @@ test("guide-welcome", async ({ page }) => {
   await expect(page.locator("#guide-title")).toHaveText("Welcome aboard");
   await page.waitForTimeout(400);
   await shot(page, "guide-welcome");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-title")).toHaveText("What Barnacle reads");
+  await shot(page, "guide-reads");
 });
 
 // 1.8: the first five minutes
@@ -51,11 +54,13 @@ const guided = (files: Record<string, string>): World => ({ windows: [], files, 
 test("guide-is-this-you", async ({ page }) => {
   await open(page, guided({ [CHAT]: PLAYED, "C:\\Users\\me\\Seaspray_meridian_log": "[21:00:00] Ahoy\n" }));
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await expect(page.locator("#guide-title")).toHaveText("Is this you?");
   await shot(page, "guide-is-this-you");
 });
 test("guide-last-pillage, guide-discord", async ({ page }) => {
   await open(page, { ...guided({ [CHAT]: PLAYED }), windows: [PENGYBR] });
+  await page.click("#guide-next");
   await page.click("#guide-next");
   await expect(page.locator(".first-look")).toBeVisible();
   await shot(page, "guide-last-pillage");
