@@ -15,6 +15,12 @@ export const SAYINGS = {
   order: line("calm", "There are orders to place. I'd do it, but the quill's taller than me.", "You said you'd order some things. I wrote it on my shell."),
   ready: line("cheer", "Orders are ready! I guarded them all night. By sitting on them.", "Fresh off the workbench! Come and get it before I stick to it."),
   fine: [...line("calm", "All good here. I'm open, I'm awake, I'm stuck to the counter.", "Nothing needs you. I've got this. I've got nowhere else to be."), ...line("sleepy", "So quiet that I had a nap. Shoppe's still here. I checked.")],
+  health: {
+    good: line("cheer", "Look at us! I'd do a lap around the shoppe, but, well. Barnacle.", "Shipshape! I checked every plank I'm stuck to. It's one plank."),
+    fair: line("calm", "We're holding on nicely. Holding on is my whole skill set.", "Not bad at all. I'd call it seaworthy, and I know the sea personally."),
+    care: line("grumpy", "I've got a leak, a draught and a feeling. Have a look at the list.", "Something's off. I felt it in my shell. My shell's never wrong. Rarely."),
+    trouble: line("sad", "I'm not saying we're sinking. I'm saying my feet are wet, and I have no feet.", "I've started packing. It's one coin and a button. Please look at the list."),
+  },
   trade: {
     "Apothecary": "The green one bubbles. I was told not to taste the green one. Again.",
     "Distillery": "Quality control went well. Is the floor moving, or is it me?",

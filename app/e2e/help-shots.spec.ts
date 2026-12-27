@@ -289,6 +289,13 @@ for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "rest
   await page.waitForTimeout(300);
   await shot(page, name);
 });
+test("shoppe-health", async ({ page }) => {
+  await shoppes(page);
+  await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.locator(".hl").waitFor();
+  await page.waitForTimeout(500);
+  await page.locator(".health").screenshot({ path: `${OUT}/shoppe-health.png` });
+});
 test("shoppe-ledger", async ({ page }) => {
   await shoppes(page);
   await page.click(".bz-nav [data-page=ledger]");

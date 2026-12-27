@@ -47,6 +47,7 @@ export const DESCRIPTIONS = {
   shoppes: "Keep your Puzzle Pirates shoppes and stalls in order: rent, orders, staff, restocking, production costs and recipes, in Barnacle for Business.",
   "shoppe-orders": "Keep track of a Puzzle Pirates shoppe's orders in Barnacle: it reads the Manage Orders and Staff pages while you look at them.",
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
+  "shoppe-health": "Barnacle Health gives your Puzzle Pirates shoppe or stall a score from 0 to 100, and says what would help it the most.",
   "shoppe-prices": "See which shoppes on your Puzzle Pirates island sell cheaper than you or pay more for materials, from the game's public market list.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",

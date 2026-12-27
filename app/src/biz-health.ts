@@ -7,6 +7,7 @@ export const PARTS = Object.keys(POINTS) as PartKey[];
 
 /** What's known about a shoppe. A part is null when Barnacle doesn't know it, or not any more. */
 export interface Facts {
+  /** It only supplies your other shoppes: what it earns itself says nothing, and isn't missed. */ supplies?: boolean;
   /** A week on average, after rent: the last four weeks, and the four before them (null: not that far back). `rent`: what a week costs. */
   profit: { week: number; before: number | null; rent: number } | null;
   /** `days` until the rent; `flow`: what the coffers gain a day, without rent and your own PoE (null: not known). */
@@ -25,7 +26,7 @@ export const bandOf = (score: number) => BANDS.find(([from]) => score >= from)!;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** Each part from 0 to 1. Null: nothing to go by. */
 export function partsOf(f: Facts): Record<PartKey, number | null> {
-  const { profit: p, coffers: c, stock: s, prices: r, work: w } = f;
+  const { coffers: c, stock: s, prices: r, work: w } = f, p = f.supplies ? null : f.profit;
   // The rent is the yardstick, so a small stall and a big shoppe are judged alike: earning the rent once more, after paying it, is full marks
   const earns = p && clamp(0.2 + (0.8 * p.week) / Math.max(1, p.rent)), holds = p && p.before !== null ? clamp(1 + (2 * (p.week - p.before)) / Math.max(p.rent, Math.abs(p.before))) : null;
   // One rent in the coffers is most of it, three is all: taking your profit home isn't bad for a shoppe
@@ -46,11 +47,11 @@ export const cantPay = (c: Facts["coffers"]) => !!c && (c.missed || (c.have < c.
 export function mostOf(f: Facts): { most: number; why: "" | "missed" | "rent" | "loss" | "weak" | "unknown" } {
   if (f.coffers?.missed) return { most: 10, why: "missed" };
   if (cantPay(f.coffers)) return { most: 25, why: "rent" };
-  if (f.profit && f.profit.week < 0) return { most: 59, why: "loss" };
+  if (!f.supplies && f.profit && f.profit.week < 0) return { most: 59, why: "loss" };
   const parts = partsOf(f);
   // Good parts don't hide one that's almost empty
   if (PARTS.some((k) => parts[k] !== null && parts[k]! < 0.25)) return { most: 79, why: "weak" };
-  if (!f.profit) return { most: 79, why: "unknown" };
+  if (!f.profit && !f.supplies) return { most: 79, why: "unknown" };
   return { most: 100, why: "" };
 }
 /** Without half of the points, and the profit or the coffers among them, there's no score. A rent that can't be paid is always said. */
@@ -68,7 +69,7 @@ export function fixes(f: Facts): { key: FixKey; gain: number }[] {
   const now = scoreOf(f);
   if (now === null) return [];
   const { coffers: c, stock: s, prices: p, work: w } = f, tries: [FixKey, Facts | null][] = [
-    ["profit", f.profit && f.profit.week < 0 ? { ...f, profit: { ...f.profit, week: 0 } } : null],
+    ["profit", !f.supplies && f.profit && f.profit.week < 0 ? { ...f, profit: { ...f.profit, week: 0 } } : null],
     ["coffers", c && c.have < aimOf(c) ? { ...f, coffers: { ...c, have: aimOf(c), missed: false } } : null],
     ["stock", s?.short ? { ...f, stock: { ...s, short: 0, bestShort: 0 } } : null],
     ["losses", p?.losses ? { ...f, prices: { ...p, losses: 0 } } : null], ["rivals", p?.rivals ? { ...f, prices: { ...p, rivals: 0 } } : null],
