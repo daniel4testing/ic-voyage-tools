@@ -1,6 +1,6 @@
 # The full history
 
-**Open full history** (in **Pillage › History**) opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
+Click your pirate's name at the top of Barnacle, then **Full history**. **Open full history** in **Pillage › History** does the same. It opens a second window with every pillage, Atlantis run and kraken run Barnacle has saved since 1.8. It's all kept on your PC.
 
 ![The full history](img/full-history.png)
 
@@ -23,7 +23,7 @@ Choose **Pillages**, **Atlantis** or **Kraken**, then **7 days**, **30 days** or
 
 ## Atlantis and kraken runs
 
-For Atlantis: chests, segments, and your PoE an hour for each ship. Add the booty by typing it or [pasting a screenshot](smh.md#booty-before-you-port). For the kraken: eggs, pods and ink, and **Who brought what**. Haunted Seas and Cursed Isles aren't included yet.
+For Atlantis: chests, segments, and your PoE an hour for each ship. Add the booty by typing it or [pasting a screenshot](smh.md#booty-before-you-port). **Edit** also has a box for each chest type, on runs already saved too. For the kraken: eggs, pods and ink, and **Who brought what**. Haunted Seas and Cursed Isles aren't included yet.
 
 ## Opening a run
 
@@ -35,7 +35,7 @@ Whoever divides the booty ran the pillage. Yours are under **My runs**. When som
 
 ## Changing and deleting
 
-**Edit** changes anything that's wrong. The game's own number is kept, and **Put back** brings it back. A run with a changed number is marked **Some numbers edited**, or **Manually edited** when every number was changed. Names, routes, Kraken's blood and notes never add a mark.
+**Edit** changes anything that's wrong. The game's own number is kept, and **Put back** brings it back. A run with a changed number is marked **Some numbers edited**, or **Manually edited** when every number was changed. Names, routes, the booty before porting, Kraken's blood and notes never add a mark.
 
 **Delete** takes out one run, or several with **Select**. **Undo** shows right after, and **Recently deleted** keeps them for 30 days.
 
@@ -45,4 +45,4 @@ At the bottom of the window, **Save to a file** puts this pirate's history in yo
 
 ## Your pirate page
 
-**My page on the web** (in History) makes [a page about your pirate](pirate-page.md), with what you choose to show.
+**My page**, behind your pirate's name at the top, makes [a page about your pirate](pirate-page.md), with what you choose to show.
