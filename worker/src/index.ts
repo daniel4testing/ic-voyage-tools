@@ -2,12 +2,13 @@ import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
 import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
-import { handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
+import { DAY_TIMER, handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
 import * as lists from "./lists";
 import { cleanupIfDue } from "./retention";
+import { handleRemind, sendReminders } from "./remind";
 import type { Db } from "./db";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { handleHelp, isHelpHost } from "./help";
@@ -238,9 +239,10 @@ export default {
       return json({ error: "server_error" }, { status: 500 });
     }
   },
-  /** 2.0: only phone notifications have timers. A failure there never touches a request. */
+  /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     await phoneTimer(env, event.cron, event.scheduledTime);
+    if (event.cron === DAY_TIMER) await sendReminders(env);
   },
 };
 
@@ -286,6 +288,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
   if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
   if (pathname === "/api/shoppes" || pathname.startsWith("/api/shoppes/")) return handleShoppesApi(request, env, pathname);
+  if (pathname === "/api/remind") return handleRemind(request, env);
   if (pathname === "/api/limited") return handleLimited(request, env.DB);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);

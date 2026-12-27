@@ -138,6 +138,11 @@
 <td>Only you, on your phones. The maintainer&#39;s admin page shows how many people use it, not their data. Never coffers, prices, orders, stock or notes. Deleted when you switch it off, or after 180 days without the app being in touch.</td>
 </tr>
 <tr>
+<td><strong>Remind me</strong> for 2.0 (1.8, only if you press it): your Discord ID and when you asked</td>
+<td>The Worker&#39;s database (<code>reminders</code>), until the DM is sent or you take it back, and never over a year</td>
+<td>Nobody else. The admin page shows only how many asked</td>
+</tr>
+<tr>
 <td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
 <td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
 <td>Only you</td>
@@ -283,7 +288,7 @@
 <tr>
 <td><code>lists_api</code></td>
 <td>Your shared lists: list them, join one by invitation, fetch a list, and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0), phone notifications (2.0) and <strong>Sign out everywhere</strong></td>
-<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/shoppes…</code>, <code>/api/phone…</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
+<td>Only our own server (<code>https://lists.barnacle.here</code>, fixed in the native code from 1.7), and there only <code>/api/lists…</code>, <code>/api/handoff…</code>, <code>/api/pages…</code>, <code>/api/shoppes…</code>, <code>/api/phone…</code>, <code>/api/remind</code> and <code>/api/signout-everywhere</code> (letters, digits, <code>/</code>, <code>_</code>, <code>-</code> only); GET, POST or DELETE; doesn&#39;t follow redirects; sends your app sign-in token.</td>
 </tr>
 <tr>
 <td><code>fetch_pirate_page</code></td>
@@ -546,6 +551,14 @@
 <tr>
 <td><code>migrations/0016_limited.sql</code></td>
 <td>Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players</td>
+</tr>
+<tr>
+<td><code>migrations/0017_reminders.sql</code></td>
+<td>Who asked for a DM when 2.0 is out (1.8)</td>
+</tr>
+<tr>
+<td><code>src/remind.ts</code></td>
+<td><strong>Remind me</strong> for 2.0 (1.8): asking and taking it back, only for your own account. The text of both DMs is fixed. Nothing goes to everyone before the admin presses a button on the admin page and confirms it; then a timer sends five every 5 minutes, and each row is deleted once its DM is sent</td>
 </tr>
 <tr>
 <td><code>src/shared-shoppes.ts</code></td>

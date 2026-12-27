@@ -3,12 +3,14 @@
 //   shared lists nobody has used for over 2 years: deleted, with everything in them
 //   pirate pages not changed for over 2 years: deleted
 //   phone notifications: deleted 180 days after the app last sent the dates
+//   reminders for 2.0: deleted when they're sent, or after a year
 //   reports: deleted 90 days after they're dealt with
 // (Hand-off codes go after 24 hours and contact-form limits after a day, in their own files.)
 
 import type { Db } from "./db";
 import { cleanShoppes } from "./shared-shoppes";
 import { cleanPhones } from "./phone";
+import { cleanReminders } from "./remind";
 import { APP_TOKEN_TTL } from "./session";
 
 const DAY_S = 86_400;
@@ -46,8 +48,8 @@ export async function cleanup(db: Db, now: number): Promise<void> {
     db.prepare("DELETE FROM pirate_page_claims WHERE key IN (SELECT key FROM pirate_pages WHERE updated_at < ?)").bind(now - RETENTION.idlePageDays * DAY_S),
     db.prepare("DELETE FROM pirate_pages WHERE updated_at < ?").bind(now - RETENTION.idlePageDays * DAY_S),
     db.prepare("DELETE FROM pirate_page_phrases WHERE expires_at < ?").bind(now),
-    ...cleanPhones(db, now), ...cleanShoppes(db, now),
-  ]).catch(() => {}); // the tables aren't there yet (2.0's migrations, 0013 to 0015, not run)
+    ...cleanPhones(db, now), ...cleanShoppes(db, now), cleanReminders(db, now),
+  ]).catch(() => {}); // the tables aren't there yet (migrations 0013 to 0017, not all run)
 
   // Reports: 90 days after the maintainer dealt with them (seconds). "Sign out everywhere": after 30 days the sign-ins it
   // ended have run out anyway. Together in one trip to the database
