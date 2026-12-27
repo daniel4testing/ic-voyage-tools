@@ -359,7 +359,8 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await page.getByLabel("Basic labor at Test Forge, an hour").press("Tab");
   await expect(page.locator("#undo")).toContainText("One pirate already there keeps the pay");
   await expect(cell(page, "Testmate")).toContainText("10their own pay");
-  await button(page, "They took the job again").click();
+  await button(page, "Pay everyone the same").click();
+  await expect(page.locator("#undo")).toContainText("Everyone at Test Forge gets what the shoppe pays now");
   await expect(cell(page, "Testmate")).not.toContainText("their own pay");
   // By hand, from the page with everyone
   await page.locator(".bz-nav [data-page=staff]").click();
@@ -372,6 +373,25 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await button(page, "Save").click();
   await expect(cell(page, "Testmate").locator(".chip .pay")).toHaveText("22");
   await expect(page.getByLabel("Basic labor at Test Forge, an hour")).toHaveValue("15");
+  // The same button is there too, and it can be undone
+  await expect(page.locator("#page")).toContainText("Testmate has their own pay at Test Forge, and Costs count that.");
+  await button(page, "Pay everyone the same").click();
+  await expect(cell(page, "Testmate").locator(".chip .pay")).toHaveText("15");
+  await expect(button(page, "Pay everyone the same")).toHaveCount(0);
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(cell(page, "Testmate").locator(".chip .pay")).toHaveText("22");
+  for (const width of [480, 1180]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+    if (process.env.PAY_SHOTS) await page.screenshot({ path: `${process.env.PAY_SHOTS}/pay-${width}.png`, fullPage: true });
+  }
+  // Costs go by it
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  await button(page, "Open").click();
+  await button(page, "Costs").click();
+  await expect(page.locator("#page")).toContainText("on average: 22 basic");
+  await button(page, "Pay everyone the same").click();
+  await expect(page.locator("#page")).not.toContainText("on average: 22 basic");
 });
 
 test("prices typed on the Costs tab, and a shoppe deleted from its card with a second click", async ({ page }) => {

@@ -50,7 +50,14 @@ const wageInputs = (s: Shoppe) => LABORS.map((l) => {
   i.addEventListener("change", () => { const v = numberOf(i); if (v === undefined) { say("Use whole numbers for the wages."); i.value = String(s.wages[l] ?? ""); return; } setWages(s, { ...(shoppeById(s.id) ?? s).wages, [l]: v }); });
   return i;
 });
-export const wagesCard = (s: Shoppe) => { const inputs = wageInputs(s); return card("What this shoppe pays, an hour", el("div", { className: "bz-fields" }, ...LABORS.map((l, i) => field(`${cap(l)} labor`, inputs[i]))), hint("Staff keep the pay they took the job for, like in the game. A new wage counts for them once they take the job again.")); };
+/** For who still has the pay they took the job for: everyone gets what the shoppe pays now. Costs count what the staff get, so
+ *  without this a new wage doesn't change them. Nothing when nobody has their own pay. */
+export function samePay(s: Shoppe): HTMLElement[] {
+  const own = staff().filter((h) => ownPay(s, h));
+  return own.length ? [el("div", { className: "bz-row" }, hint(`${own.length === 1 ? `${own[0].pirate} has` : `${own.length} pirates have`} their own pay at ${s.name}, and Costs count that.`),
+    small("Pay everyone the same", () => void store({ staff: own.map((h) => withPay(h, s, s.wages)) }).then(() => say(`Everyone at ${s.name} gets what the shoppe pays now.`, () => void store({ staff: own }))), `same-pay:${s.id}`))] : [];
+}
+export const wagesCard = (s: Shoppe) => { const inputs = wageInputs(s); return card("What this shoppe pays, an hour", el("div", { className: "bz-fields" }, ...LABORS.map((l, i) => field(`${cap(l)} labor`, inputs[i]))), hint("Staff keep the pay they took the job for, like in the game. A new wage counts for them once they take the job again, or when you click Pay everyone the same.")); };
 
 const readToday = (h: Helper) => !!h.levelsAt && dayStart(h.levelsAt) === dayStart(Date.now());
 
@@ -187,7 +194,7 @@ export function staffPage(): Node[] {
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, null)))] : [line];
   }), "everyone"), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that puzzle for ${LABOR_DAYS} days, and each puzzle has its own. Someone who doesn't log in for ${AWAY_DAYS} days loses all their jobs. The number beside a shoppe is what they earn there an hour, for the best labor they can do.`)));
   const paying = shoppes().filter((s) => !only || s.id === only);
-  if (paying.length) out.push(card("What your shoppes pay, an hour", table(headRow("Shoppe", "#Basic", "#Skilled", "#Expert"), paying.map((s) => el("tr", {}, el("td", { className: "wrap" }, s.name), ...wageInputs(s).map((i) => td(i, "num"))))), hint("Change a wage here when you change it in the game. Staff keep the pay they took the job for until they take it again.")));
+  if (paying.length) out.push(card("What your shoppes pay, an hour", table(headRow("Shoppe", "#Basic", "#Skilled", "#Expert"), paying.map((s) => el("tr", {}, el("td", { className: "wrap" }, s.name), ...wageInputs(s).map((i) => td(i, "num"))))), ...paying.flatMap(samePay), hint("Change a wage here when you change it in the game. Staff keep the pay they took the job for until they take it again, or until you click Pay everyone the same.")));
   return out;
 }
 /** Only what was filled in. */
@@ -224,8 +231,7 @@ export function shoppeStaff(s: Shoppe): Node[] {
   if (over && !state.form) out.push(overCard(s, over));
   if (!state.form) {
     out.push(wagesCard(s));
-    const own = here.filter((h) => ownPay(s, h));
-    if (own.length) out.push(el("div", { className: "bz-row" }, hint(`${own.length === 1 ? `${own[0].pirate} has` : `${own.length} pirates have`} their own pay here.`), small("They took the job again", () => void store({ staff: own.map((h) => withPay(h, s, s.wages)) }).then(() => say("Everyone here gets what the shoppe pays now.", () => void store({ staff: own }))), "same-pay")));
+    out.push(...samePay(s));
   }
   if (!here.length) out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
   else out.push(card("", table(headRow("Pirate", "Labor", "Pay an hour", "Hours a day", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), here.flatMap((h) => {

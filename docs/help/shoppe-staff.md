@@ -16,7 +16,7 @@ When you open a shoppe, Barnacle reads the levels of everyone who works there fr
 
 **What this shoppe pays, an hour** is at the top of a shoppe's **Staff** tab, and **What your shoppes pay, an hour** on the big **Staff** page has all of them. Change a wage there when you change it in the game.
 
-The game keeps paying staff what you offered on the day they took the job. So when a wage changes, everyone already there keeps their old pay in Barnacle too, marked **their own pay**. If they quit and took the job again, click **They took the job again**. To set one pirate's pay yourself, click **Edit** and fill in **Paid an hour** under the shoppe. Left empty, it's what the shoppe pays now.
+The game keeps paying staff what you offered on the day they took the job. So when a wage changes, everyone already there keeps their old pay in Barnacle too, marked **their own pay**. [Costs](shoppe-costs.md) count what the staff get, so they don't change either. If they took the job again, or you'd rather work with one pay for everybody, click **Pay everyone the same** under the wages. It only changes Barnacle, not the game, and when Barnacle reads the shoppe's **Staff** or **Wages** page again, what the game says counts. To set one pirate's pay yourself, click **Edit** and fill in **Paid an hour** under the shoppe. Left empty, it's what the shoppe pays now.
 
 While Barnacle watches the game, you can also click a pirate on the shoppe's **Staff** page there: it reads what that pirate earns. That's optional: anyone you don't click counts as earning what the shoppe pays. **Names and pay** in the small window lists everybody. If a name couldn't be read, Barnacle says which pirate to click: their name is written larger on their own page.
 

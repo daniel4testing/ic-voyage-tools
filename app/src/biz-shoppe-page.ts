@@ -13,7 +13,7 @@ import { costs, goals, open, patch, paySaid, reload, needRecords, reloadLedgers,
 import { loadLedgers, removeShoppe } from "./biz-db";
 import { ledgerLinks, ledgerTab } from "./biz-ledger-page";
 import { keepPay, ownPay, paidAt } from "./biz-labor";
-import { shoppeStaff, wagesCard } from "./biz-staff-page";
+import { samePay, shoppeStaff, wagesCard } from "./biz-staff-page";
 import { goalsTab } from "./biz-goals-page";
 import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
 import { showRecipe } from "./biz-recipe-page";
@@ -344,7 +344,7 @@ function costPage(s: Shoppe): Node[] {
   const most = typed ? MANY : 12;
   if (rest.length) out.push(card("Waiting for a price", ...rest.slice(0, most).map((c) => line(thing(c.recipe.item), quiet(`Needs: ${c.missing.join(", ")}`))), ...(rest.length > most ? [hint(`And ${num(rest.length - most)} more.`)] : [])));
   if (!waiting) out.push(pricesCard(s, recipes));
-  if (here.length) out.push(hint(`Labor counts at what the staff here are paid, on average: ${LABORS.filter((l) => paid[l] !== null).map((l) => `${price(paid[l]!)} ${l}`).join(", ")}. Some have their own pay.`));
+  if (here.length) out.push(hint(`Labor counts at what the staff here are paid, on average: ${LABORS.filter((l) => paid[l] !== null).map((l) => `${price(paid[l]!)} ${l}`).join(", ")}.`), ...samePay(s));
   return out;
 }
 
