@@ -522,7 +522,7 @@ p > .qhelp:first-child { margin: 0 0.25rem 0 0; }
 
 /* Shoppes: in a short window the picture steps aside, so the buttons fit without scrolling */
 .shoppes-more { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.shoppes-more > button { margin: 0; }
+body .shoppes .shoppes-more > button { margin: 0; }
 @media (max-height: 700px) {
   #shoppes-barney > .room { --z: 1; }
 }
