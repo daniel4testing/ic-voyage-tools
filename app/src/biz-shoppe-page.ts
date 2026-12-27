@@ -26,6 +26,7 @@ import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
 import { needsSetup, setupLeft } from "./biz-setup";
 import { overview, overviewLinks } from "./biz-overview";
+import { pricesTab } from "./biz-prices";
 import { startCard } from "./biz-start";
 import { suggest } from "./suggest";
 import { findIslands, shortIsland } from "./islands";
@@ -33,7 +34,7 @@ import { goods, room, saying, talk, thing } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 import { $, el } from "./util";
 
-const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["costs", "Costs", "coin"], ["goals", "Goals", "star"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
+const TABS: [Tab, string, string][] = [["overview", "Overview", "compass"], ["orders", "Orders", "scroll"], ["staff", "Staff", "pirate"], ["restock", "Restock", "chest"], ["prices", "Prices", "swords"], ["costs", "Costs", "coin"], ["goals", "Goals", "star"], ["ledger", "Ledger", "book"], ["sharing", "Sharing", "flag"]];
 let trade = "", island = "";
 export const go = (id: string | null, tab: Tab = "overview") => { state.page = "shoppes"; state.shoppe = id; state.tab = tab; state.form = null; render(); scrollTo(0, 0); };
 /** Asks the window to read what's on the clipboard (business-window.ts). */
@@ -116,7 +117,7 @@ export function shoppePage(s: Shoppe): Node[] {
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
     head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : []), gear), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
-  const page = { overview: first, settings, orders, staff: shoppeStaff, restock, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
+  const page = { overview: first, settings, orders, staff: shoppeStaff, restock, prices: pricesTab, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];
 }
 

@@ -8,6 +8,7 @@ import { coffersNow, profitOf, sum, type Sum } from "./biz-ledger";
 import { cardWith, dueDay, hint, levelClass, line, link, poe, row, small, two } from "./biz-look";
 import { hoursLeft } from "./biz-parse";
 import { needsSetup, setupCard } from "./biz-setup";
+import { priceCards } from "./biz-prices";
 import { goals, needRecords, open, patch, render, say, shoppes, staff, state, type Tab } from "./biz-state";
 import { daysTo, isStall, type Shoppe } from "./biz-types";
 import { clock, day, num, quiet, shortDay } from "./history-look";
@@ -32,10 +33,10 @@ export function overview(s: Shoppe, notes: HTMLElement): Node[] {
   const fresh = needsSetup(s), now = Date.now();
   notes.classList.add("half");
   const there = (list: (HTMLElement | null)[]) => list.filter((x): x is HTMLElement => !!x);
-  const top = there([needs(s, now), money(s, now, fresh)]), middle = there([best(s, now), orders(s, now, fresh), restock(s, fresh)]);
+  const top = there([needs(s, now), money(s, now, fresh)]), prices = priceCards(s, (title, ...body) => block(s, "prices", title, "All prices", "half", ...body)), middle = there([best(s, now), orders(s, now, fresh), restock(s, fresh)]);
   // A row is always full, also when something has nothing to say yet
-  for (const list of [top, middle]) for (const c of list) c.className = `hp ${["whole", "half", "third"][list.length - 1]}`;
-  return [...setupCard(s), el("div", { className: "ov" }, ...top, ...middle, goal(s, now), notes)];
+  for (const list of [top, prices, middle]) for (const c of list) c.className = `hp ${["whole", "half", "third"][list.length - 1]}`;
+  return [...setupCard(s), el("div", { className: "ov" }, ...top, ...prices, ...middle, goal(s, now), notes)];
 }
 
 // ---------- What needs you ----------

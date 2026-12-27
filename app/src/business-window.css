@@ -215,3 +215,6 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 .gear[aria-pressed="true"] { border-color: var(--yellow); }
 @media (max-width: 960px) { .ov > .third { grid-column: span 3; } .ov > .third:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .ov > .half, .ov > .third { grid-column: 1 / -1; } .ov-money { flex-wrap: wrap; gap: 12px; } }
+
+/* Prices on the island: the other shoppe's name goes under its price, on as many lines as it needs */
+.business-window .grid td.rival { white-space: normal; min-width: 110px; overflow-wrap: anywhere; }
