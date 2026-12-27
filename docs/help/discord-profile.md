@@ -7,8 +7,8 @@ While Barnacle is open, your Discord profile shows **Playing Barnacle**, the way
 **Settings › Discord profile**:
 
 - **Only "Playing Barnacle"**: nothing about what you're doing. A timer shows how long Barnacle's been open. This is how it starts.
-- **What I'm doing**: also whether you're pillaging, on an SMH, or watching a blockade.
-- **Everything**: also the ocean, battles won and lost (or the hunt's segment), and how long it's been going.
+- **What I'm doing**: also whether you're pillaging, on an SMH or a Kraken Hunt, or watching a blockade. On a Kraken Hunt Barney dodges tentacles (from 1.8).
+- **Everything**: also the ocean, battles won and lost (or the hunt's segment, or how often the kraken was sunk), and how long it's been going.
 
 It never shows your pirate, your ship, your crew or anyone else's name. A blockade only shows while one is being played on your ocean and you're not on a pillage or hunt.
 

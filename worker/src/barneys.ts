@@ -2,17 +2,18 @@
 //
 // The app never asks us for anything. It gives Discord a picture address like
 //   https://barnacle.here/barney/all/usual/2026-12-25-14.gif
-// and Discord loads it to show the profile. The address says only: beta or not, whether a blockade is on, and the
-// date and hour on the player's PC. Discord keeps a copy of each address, so a new hour is what makes it look again.
+// and Discord loads it to show the profile. The address says only: beta or not, whether a blockade is on or (from 2.0,
+// if the player shows what they're doing) a Kraken Hunt or shoppes, and the date and hour on the player's PC.
+// Discord keeps a copy of each address, so a new hour is what makes it look again.
 import type { Db } from "./db";
 
-export type Slot = "usual" | "blockade";
+export type Slot = "usual" | "blockade" | "kraken" | "shoppe";
 export type Channel = "all" | "beta";
-export const SLOTS: Record<Slot, string> = { usual: "Usual", blockade: "During a blockade" };
+export const SLOTS: Record<Slot, string> = { usual: "Usual", blockade: "During a blockade", kraken: "On a Kraken Hunt", shoppe: "Minding shoppes" };
 
 /** The Barneys that come with the site (docs/site/img, drawn by docs/barney/discord-gifs.mjs). */
-export const BUILT_IN: Record<string, string> = { calm: "Calm", santa: "Santa hat", cannon: "Cannon" };
-const DEFAULTS: Record<Slot, string> = { usual: "calm", blockade: "cannon" };
+export const BUILT_IN: Record<string, string> = { calm: "Calm", santa: "Santa hat", cannon: "Cannon", coins: "Counting coins", tentacles: "Dodging tentacles" };
+const DEFAULTS: Record<Slot, string> = { usual: "calm", blockade: "cannon", kraken: "tentacles", shoppe: "coins" };
 
 export const MAX_GIF_BYTES = 1_000_000; // a D1 value holds 2 MB, and base64 adds a third
 const MAX_UPLOADS = 40;
@@ -69,10 +70,10 @@ const gifResponse = (body: BodyInit, cache: string) => new Response(body, {
   headers: { "content-type": "image/gif", "Cache-Control": cache, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" },
 });
 
-/** GET /barney/<all|beta>/<usual|blockade>/<date-hour>.gif on barnacle.here. Null: not one of these addresses. */
+/** GET /barney/<all|beta>/<usual|blockade|kraken|shoppe>/<date-hour>.gif on barnacle.here. Null: not one of these addresses. */
 export async function handleBarney(request: Request, db: Db, assets: Fetcher | undefined): Promise<Response | null> {
   const url = new URL(request.url);
-  const m = url.pathname.match(/^\/barney\/(all|beta)\/(usual|blockade)\/(\d{4}-\d{2}-\d{2}-\d{2,4})\.gif$/);
+  const m = url.pathname.match(/^\/barney\/(all|beta)\/(usual|blockade|kraken|shoppe)\/(\d{4}-\d{2}-\d{2}-\d{2,4})\.gif$/);
   if (!m || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const [, channel, slot, stamp] = m as unknown as [string, Channel, Slot, string];
   const now = Math.floor(Date.now() / 1000);
@@ -200,14 +201,14 @@ export async function barneySection(db: Db, token: string, btn: Button, esc: (s:
   const options = Object.keys(names).map((id) => `<option value="${esc(id)}">${nameOf(id)}</option>`).join("");
   const form = (action: string, body: string, extra = "") => `<form method="post" action="/admin/do"${extra}><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="${action}">${body}</form>`;
   return `<h2 id="barneys">Barneys on Discord</h2>
-<p>Which Barney players' Discord profiles show, from version 1.7. A change reaches everyone within about an hour, and beta versions within about 5 minutes.</p>
+<p>Which Barney players' Discord profiles show, from version 1.7. The ones for a Kraken Hunt and shoppes start with 2.0. A change reaches everyone within about an hour, and beta versions within about 5 minutes.</p>
 <h3>Showing now</h3>
-<div class="pics">${showing("usual")}${showing("blockade")}</div>
+<div class="pics">${(Object.keys(SLOTS) as Slot[]).map(showing).join("")}</div>
 ${all ? `<div class="flash">${nameOf(all.barney)} is showing to <b>everyone</b>, instead of the schedule. ${btn("Stop", { action: "barney-stop", id: "all" })}</div>` : ""}
 ${beta ? `<div class="flash">${nameOf(beta.barney)} is showing in <b>beta versions</b> until ${new Date(beta.until! * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC. ${btn("Stop", { action: "barney-stop", id: "beta" })}</div>` : ""}
 <h3>Schedule</h3>
 ${schedule.length ? `<table><tr><th>Barney</th><th>Shows</th><th>First day</th><th>Last day</th><th>Every year</th><th></th></tr>${schedule.map((r) => `<tr><td>${nameOf(r.barney)}</td><td>${esc(SLOTS[r.slot] ?? r.slot)}</td><td>${nice(r.from_day)}</td><td>${nice(r.to_day)}</td><td>${r.yearly ? "Yes" : "No"}</td><td>${btn("Remove", { action: "barney-unschedule", id: String(r.id) }, "danger")}</td></tr>`).join("")}</table>` : `<p class="quiet">Nothing scheduled.</p>`}
-<p class="quiet small">Outside these dates: ${BUILT_IN[DEFAULTS.usual]} as usual, ${BUILT_IN[DEFAULTS.blockade]} during a blockade. If two overlap, the one added last shows. Dates follow each player's own PC.</p>
+<p class="quiet small">Outside these dates: ${(Object.keys(SLOTS) as Slot[]).map((s) => `${SLOTS[s]}, ${BUILT_IN[DEFAULTS[s]]}`).join("; ")}. If two overlap, the one added last shows. Dates follow each player's own PC.</p>
 ${form("barney-schedule", `<p><label>Add <select name="id">${options}</select></label><label>for <select name="slot">${Object.entries(SLOTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><label>from <input type="date" name="from" required></label><label>to <input type="date" name="to" required></label></p>
 <p><label><input type="checkbox" name="yearly" value="1"> Every year</label><button>Add to the schedule</button></p>`)}
 <h3>All Barneys</h3>

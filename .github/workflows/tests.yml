@@ -45,6 +45,9 @@ jobs:
       - name: Type check
         working-directory: app
         run: npx tsc --noEmit -p .
+      - name: Small fixes, the native part's checks
+        working-directory: app/src-tauri
+        run: cargo test --locked -p barnacle-fixes
       - name: Unit tests
         working-directory: app
         run: npm test

@@ -1,4 +1,5 @@
-// "Buy Barney a coffee" notes (1.6.0). A small card at the bottom of the Warnings tab, never a pop-up:
+// "Buy Barney a coffee" notes (1.6.0). A small card at the bottom of the Warnings tab (2.0: and of the
+// Barnacle for Business, History and My page windows, window-help.ts), never a pop-up:
 // first 3 days after this version first runs, then 15 days after "Maybe later", then 30, then every 60,
 // each time the next message with a different Barney. "Buy Barney a coffee" counts as thanks: 90 days.
 // Off for good with the switch in Settings › Updates & help. Kept in the app's storage with the settings,
@@ -16,6 +17,9 @@ export const FIRST_AFTER_DAYS = 3;
 /** Days to wait after "Maybe later": after the 1st note 15, the 2nd 30, then 60 each time. */
 export const LATER_DAYS = [15, 30, 60] as const;
 export const THANKS_DAYS = 90;
+
+/** Where it's kept: every window reads the same one, so a note answered in one is gone from all. */
+export const COFFEE_KEY = "ivt_coffee";
 
 export interface CoffeeState {
   firstRun: number; // ms: when this version first ran here
@@ -37,6 +41,14 @@ export const COFFEE_NOTES: CoffeeNote[] = [
     text: "Fine. Barney will filter seawater for breakfast. Again. (He's fine. Probably.)" },
 ];
 
+/** The same Barneys, for shoppe keepers (2.0). */
+export const SHOPPE_NOTES: CoffeeNote[] = [
+  { ...COFFEE_NOTES[0], text: "Barney's been minding your counter and hasn't had his coffee. Barnacle is free and always will be. If it saves you some PoE, you can buy him one." },
+  { ...COFFEE_NOTES[1], text: "Barney asked the apothecary for a coffee. They gave him green dye. He drank it. He'd still like a coffee." },
+  { ...COFFEE_NOTES[2], text: "Barney remembered every rent day for you and asked for nothing. Well. Almost nothing." },
+  { ...COFFEE_NOTES[3], text: "Fine. Barney will lick the inside of the rum barrel. Again. (He's fine. Probably.)" },
+];
+
 /** The saved state, or a fresh one that starts the 3-day wait now. Anything unreadable starts fresh. */
 export function coffeeState(saved: unknown, now: number): CoffeeState {
   const s = saved as Partial<CoffeeState> | null;
@@ -50,7 +62,7 @@ export function coffeeState(saved: unknown, now: number): CoffeeState {
 export const coffeeDue = (s: CoffeeState, now: number) => !s.off && now >= s.nextAt;
 
 /** The note to show now: the messages in order, then round again. */
-export const coffeeNote = (s: CoffeeState): CoffeeNote => COFFEE_NOTES[s.shown % COFFEE_NOTES.length];
+export const coffeeNote = (s: CoffeeState, notes = COFFEE_NOTES): CoffeeNote => notes[s.shown % notes.length];
 
 /** "Maybe later": the next note, after 15, 30, then 60 days. */
 export function coffeeLater(s: CoffeeState, now: number): CoffeeState {

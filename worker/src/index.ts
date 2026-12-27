@@ -1,9 +1,14 @@
+import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
+import { handlePages, handlePiratePage } from "./pages";
+import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
+import { DAY_TIMER, handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
 import * as lists from "./lists";
 import { cleanupIfDue } from "./retention";
+import { handleRemind, sendReminders } from "./remind";
 import type { Db } from "./db";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { handleHelp, isHelpHost } from "./help";
@@ -234,6 +239,11 @@ export default {
       return json({ error: "server_error" }, { status: 500 });
     }
   },
+  /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
+  async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
+    await phoneTimer(env, event.cron, event.scheduledTime);
+    if (event.cron === DAY_TIMER) await sendReminders(env);
+  },
 };
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -256,6 +266,15 @@ async function route(request: Request, env: Env): Promise<Response> {
       const barney = await handleBarney(request, env.DB, env.ASSETS);
       if (barney) return barney;
     }
+    // 2.0: pirate pages, barnacle.here/<ocean>/<pirate>
+    if (url.hostname === "barnacle.here") {
+      const phone = await handlePhonePage(request, env); // 2.0: barnacle.here/phone
+      if (phone) return phone;
+      const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
+      if (join) return join;
+      const page = await handlePiratePage(request, env.DB);
+      if (page) return page;
+    }
     return handleHelp(request, env.ASSETS);
   }
   // 1.6.0: accounts banned under the terms of use get no online features. 1.7: nor do sign-ins ended with
@@ -266,6 +285,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     await cleanupIfDue(env.DB, Math.floor(Date.now() / 1000)); // at most once a day; never fails the request
   }
   if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
+  if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
+  if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
+  if (pathname === "/api/shoppes" || pathname.startsWith("/api/shoppes/")) return handleShoppesApi(request, env, pathname);
+  if (pathname === "/api/remind") return handleRemind(request, env);
+  if (pathname === "/api/limited") return handleLimited(request, env.DB);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
   if (handoffGet) return handleHandoff(request, env, handoffGet[1]);

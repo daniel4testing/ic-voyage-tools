@@ -1,0 +1,25 @@
+/* Barnacle on your phone (2.0): the app's own colours (DESIGN.md) */
+@font-face { font-family: "Bree Serif"; src: url(/fonts/bree-serif.woff2) format("woff2"); font-display: swap; }
+:root { --harbor: #142f3d; --deck: #1b3d4f; --deck-2: #0f2633; --parchment: #e6ecee; --salt: #9fb3bb; --brass: #d1b82a; --navy: #022158; --frame: #7f7442; --edge: #3a2f0c; --outline: #4a6878; --alarm: #ef8a72; --cream: #dcdcc3; --head: "Bree Serif", Georgia, serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--harbor); color: var(--parchment); font: 17px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; }
+header { position: relative; background: linear-gradient(#0f1f3d, #1d5068); padding: calc(env(safe-area-inset-top) + 18px) 20px 46px; font: 1.6rem var(--head); }
+header svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 34px; } .w1 { fill: #2b6d8a; opacity: .6; } .w2 { fill: var(--harbor); }
+main { flex: 1; width: 100%; max-width: 32rem; margin: 0 auto; padding: 10px 18px 24px; }
+.talk { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.talk img { flex: none; animation: bob 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.talk p { position: relative; margin: 0; background: var(--cream); color: var(--navy); font: 1.1rem/1.35 var(--head); border: 2px solid var(--edge); border-radius: 14px; padding: 12px 16px; }
+.talk p::before { content: ""; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; margin-top: -8px; background: var(--cream); border: 2px solid var(--edge); border-width: 0 0 2px 2px; transform: rotate(45deg); }
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: scale(1.03, .97); } }
+@media (prefers-reduced-motion: reduce) { .talk img { animation: none; } }
+section { background: var(--deck); border: 2px solid var(--frame); box-shadow: 0 0 0 1px var(--edge); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+h1 { font: 400 1.35rem/1.25 var(--head); margin: 0 0 8px; }
+p { margin: 0 0 12px; } section > :last-child { margin-bottom: 0; }
+ol { margin: 0 0 12px; padding-left: 1.4rem; } li { margin: 8px 0; }
+.small { color: var(--salt); font-size: .92rem; } .wrong { color: var(--alarm); } .wrong:empty { display: none; }
+label { display: block; font-size: .92rem; color: var(--salt); margin-bottom: 6px; }
+input { width: 100%; font: 700 1.7rem/1 ui-monospace, monospace; letter-spacing: .12em; text-align: center; text-transform: uppercase; color: var(--parchment); background: var(--deck-2); border: 1px solid var(--outline); border-radius: 10px; padding: 14px 8px; margin-bottom: 12px; }
+button { display: block; width: 100%; min-height: 50px; font: 700 1.05rem system-ui, sans-serif; color: var(--navy); background: var(--brass); border: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--edge); margin-bottom: 10px; }
+button.quiet { background: none; color: var(--parchment); box-shadow: none; border: 1px solid var(--outline); } button:disabled { opacity: .6; }
+:focus-visible { outline: 3px solid #fff262; outline-offset: 2px; }
+footer { padding: 14px 20px calc(env(safe-area-inset-bottom) + 18px); display: flex; justify-content: center; gap: 22px; } footer a { color: var(--salt); font-size: .92rem; }

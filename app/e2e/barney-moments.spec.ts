@@ -66,16 +66,10 @@ test("greedy auto-post is a tickbox, above the manual buttons", async ({ page })
   expect(await top(".greedy-now")).toBeLessThan(await top("#greedy-battle-btn"));
 });
 
-test("More · soon and the Settings link open the 2.0 roadmap; More hides in narrow windows", async ({ page }) => {
+test("the Settings link opens the roadmap", async ({ page }) => {
   await fakeNative(page, world());
-  await page.setViewportSize({ width: 560, height: 800 });
   await page.goto("/");
-  await page.click("#mode-more");
-  await expect(page.locator("#mode-pillage")).toHaveClass(/on/); // the mode didn't change
   await page.click("[data-tab=settings]");
   await page.click("#roadmap-btn");
-  const urls = (await calls(page, "plugin:opener|open_url")).map((a: any) => String(a.url));
-  expect(urls.filter((u) => u.endsWith("/roadmap")).length).toBe(2);
-  await page.setViewportSize({ width: 500, height: 800 });
-  await expect(page.locator("#mode-more")).toBeHidden();
+  expect((await calls(page, "plugin:opener|open_url")).map((a: any) => String(a.url)).filter((u) => u.endsWith("/roadmap")).length).toBe(1);
 });

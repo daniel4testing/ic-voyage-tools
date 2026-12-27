@@ -7,13 +7,20 @@ export interface World {
   windows?: string[]; // game window titles, front first
   settings?: Record<string, string>; // localStorage to start with
   showGuide?: boolean;
+  showNew?: boolean; // 2.0: the cards somebody sees the first time
   showTerms?: boolean; // a brand-new user who hasn't seen the setup guide (other tests skip it)
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
+  usingFix?: number; // 2.0: the small fix in use
+  fixWaiting?: number; // and a newer one that was found
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
+  limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
+  duty?: Record<string, string>; // 2.0: the game's duty report files: "emerald:pengybr" → lines of JSON
+  taxes?: Record<string, string>; // the Tax Rates page of each ocean
+  market?: Record<string, string>; // each ocean's market list
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
@@ -28,7 +35,8 @@ export async function fakeNative(page: Page, world: World) {
     if (!sessionStorage.getItem("__seeded")) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
-      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "1"); // terms already accepted, unless a test wants the screen
+      if (!w.showNew) for (const k of ["ivt_new_20", "ivt_new_18", "ivt_seen_history", "ivt_seen_page", "ivt_seen_business"]) localStorage.setItem(k, "1"); // 2.0's first-time cards
+      if (!w.showTerms) localStorage.setItem("ivt_terms_version", "2"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
           entries: w.blocklist.map((e) => ({ ...e, addedBy: "Tester", addedAt: 0 })) }));
@@ -53,6 +61,9 @@ export async function fakeNative(page: Page, world: World) {
         g.__calls.push([cmd, a]);
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
+          case "fix_info": return { using: w.usingFix ?? 0, waiting: null, notes: "" }; // 2.0: small fixes to the pages
+          case "fix_ready": g.__fixReady = (g.__fixReady ?? 0) + 1; return null;
+          case "fix_check": g.__fixChecks = (g.__fixChecks ?? 0) + 1; return { using: w.usingFix ?? 0, waiting: w.fixWaiting ?? null, notes: w.fixWaiting ? "The Ignore box is on every item." : "" };
           case "find_client_windows": return g.__windows;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends
@@ -85,6 +96,7 @@ export async function fakeNative(page: Page, world: World) {
               .filter((p) => /^[a-z]+(-(east|west))?_(cerulean|emerald|meridian|obsidian)_/i.test(p.split("\\").pop() ?? ""))
               .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: Date.now(), size: g.__files[path].length }));
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
+          case "read_duty_reports": return (w.duty ?? {})[`${a.ocean}:${a.pirate.toLowerCase()}`] ?? null; // 2.0
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {
             if (w.slowReads) await new Promise((r) => setTimeout(r, w.slowReads));
@@ -105,6 +117,42 @@ export async function fakeNative(page: Page, world: World) {
               if (a.method === "POST") { if (!a.token) return reply(401, { error: "Sign in" }); H["K7Q2M9XD"] = body.code; return reply(200, { ok: true, id: "BRN-K7Q2-M9XD" }); }
               const key = a.path.split("/").pop()!.toUpperCase().replace(/^BRN/, "").replace(/-/g, "");
               return H[key] ? reply(200, { ok: true, code: H[key] }) : reply(404, { error: "No hand-off with that code." });
+            }
+            if (a.path === "/api/remind") { // 1.8: one Discord DM when 2.0 is out
+              if (g.__remindDown) throw "error sending request";
+              if (!a.token || a.token === g.__endedToken) return reply(401, { error: "Sign in with Discord first." });
+              if (a.method === "POST" && g.__dmClosed) return reply(409, { on: false, reason: "dm_closed" });
+              if (a.method !== "GET") g.__remind = a.method === "POST";
+              return reply(200, { on: !!g.__remind });
+            }
+            if (a.path.startsWith("/api/pages")) { // 2.0: pirate pages, kept for the tab so a reload finds them
+              if (!a.token) return reply(401, { error: "Sign in" });
+              const P: any[] = JSON.parse(sessionStorage.getItem("__pages") ?? "[]"), keep = () => sessionStorage.setItem("__pages", JSON.stringify(P));
+              const key = `${body.ocean}/${body.pirate}`.toLowerCase(), mine = P.find((p) => p.key === key);
+              switch (a.path.slice("/api/pages".length)) {
+                case "": return reply(200, { pages: P, waiting: g.__waiting ?? [] });
+                case "/phrase": return reply(200, { phrase: "Barney the barnacle hums on the mast", seconds: 300 });
+                case "/claim": {
+                  if (g.__twoClaims) { g.__waiting = [key]; return reply(200, { waiting: true }); }
+                  const page = { key, address: g.__address ?? key, ocean: body.ocean, pirate: body.pirate, on: false, paused: false, takenDown: false, look: null, content: null, updatedAt: 1 };
+                  P.push(page); keep(); return reply(200, { page });
+                }
+                case "/save": if (g.__pagesDown) return reply(500, { error: "Something went wrong." }); if (!mine) return reply(404, { error: "No page" }); Object.assign(mine, { on: body.on, look: body.look, content: body.on ? body.content : null }); keep(); return reply(200, { page: mine });
+                case "/delete": P.splice(P.indexOf(mine), 1); keep(); return reply(200, { ok: true });
+              }
+            }
+            if (a.path.startsWith("/api/shoppes")) return (window as any).__shoppesApi ? (window as any).__shoppesApi({ ...a, body }) : reply(200, { account: "x", shoppes: [] }); // 2.0: shared shoppes (shoppe-sharing.spec.ts)
+            if (a.path.startsWith("/api/phone")) { // 2.0: shoppe notifications on a phone
+              if (!a.token) return reply(401, { error: "Sign in" });
+              const F = JSON.parse(sessionStorage.getItem("__phone") ?? '{"on":false,"phones":[],"saved":null,"told":[]}'), done = (status: number, data: unknown) => { sessionStorage.setItem("__phone", JSON.stringify(F)); return reply(status, data); };
+              switch (a.path.slice("/api/phone".length)) {
+                case "": return reply(200, { on: F.on, phones: F.phones });
+                case "/save": if (!F.on && !body.start) return reply(200, { gone: true }); F.on = true; F.saved = body; return done(200, { ok: true });
+                case "/code": return reply(200, { code: "K7Q2-M9XD", seconds: 600 });
+                case "/remove": F.phones = F.phones.filter((p: any) => p.id !== body.id); return done(200, { ok: true });
+                case "/tell": F.told.push(body); return done(200, { ok: true, sent: 1 });
+                case "/delete": F.on = false; F.phones = []; F.saved = null; return done(200, { ok: true });
+              }
             }
             if (a.path === "/api/signout-everywhere") return g.__signoutDown ? reply(500, { error: "Something went wrong." }) : reply(200, { ok: true });
             const parts = a.path.split("/").filter(Boolean); // api, lists, id, what
@@ -218,6 +266,20 @@ export async function fakeNative(page: Page, world: World) {
             if (!page) throw new Error("Yoweb answered 404");
             return page;
           }
+          case "fetch_tax_page": {
+            const page = (w.taxes ?? {})[a.ocean];
+            if (!page) throw new Error("Yoweb answered 404");
+            return page;
+          }
+          case "fetch_market_list": {
+            const list = (w.market ?? {})[a.ocean];
+            if (!list) throw new Error("Yoweb answered 503");
+            return list;
+          }
+          case "fetch_limited": { // 2.0: the server's list of limited editions
+            if (!w.limited) throw new Error("The server answered 503");
+            return JSON.stringify(w.limited);
+          }
           case "fetch_trophy_page": { // 1.8; a folded group's page is "ocean:Pirate:3"
             const page = (w.trophies ?? {})[`${a.ocean}:${a.pirate}${a.group === null ? "" : `:${a.group}`}`];
             if (!page) throw new Error("Yoweb answered 503");
@@ -234,6 +296,11 @@ export async function fakeNative(page: Page, world: World) {
               return g.__dialog === "cancel" ? (custom?.[1] ?? "Cancel") : (custom?.[0] ?? "Ok"); }
           case "plugin:dialog|open": return g.__pick ?? null; // the file the person picks
           case "start_login_listener": return 5123; // sign-in: the app's temporary local port
+          case "watch_beside": return g.__beside ?? "none"; // 2.0: no game window to sit beside, unless a test says so
+          case "watch_full": return null;
+          case "game_tip": g.__tip = a.place; return null; // 2.0: where Barney's pop-up is over the game
+          case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
+          case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }
       },
@@ -267,4 +334,10 @@ export async function tickGunner(page: Page, pirate: string) {
   if (await others.count() && !(await others.evaluate((d) => (d as HTMLDetailsElement).open))
     && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
   await page.locator("#gunner-list label", { hasText: pirate }).click();
+}
+
+/** Picks a mode from the list in the top bar, as a player does. */
+export async function toMode(page: Page, mode: "pillage" | "smh" | "shoppes"): Promise<void> {
+  await page.click("#mode-btn");
+  await page.click(`#mode-${mode}`);
 }

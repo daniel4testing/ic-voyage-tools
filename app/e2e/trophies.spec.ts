@@ -1,7 +1,7 @@
 // Kraken trophies on the Crew tab (1.8): looking a pirate up, job applicants, and how often Yoweb is asked.
 import { expect, test, type Page } from "@playwright/test";
 import { folded, group, trophyPage } from "../test/fixtures/trophy-page";
-import { PENGYBR, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, append, calls, fakeNative, toMode } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const world = {
@@ -88,7 +88,7 @@ test("a wrong name, Yoweb not answering, and Pillage mode", async ({ page }) => 
   await page.clock.runFor(60_000);
   await expect(row(page, "Downtime")).toContainText("Trying again in an hour");
   expect(await asked(page)).toHaveLength(2);
-  await page.click("#mode-pillage");
+  await toMode(page, "pillage");
   await page.click('.tabs [data-tab="crew"]');
   await expect(page.locator("#tro-wrap")).toBeHidden();
   await expect(page.locator("#tro-pick")).toBeHidden();

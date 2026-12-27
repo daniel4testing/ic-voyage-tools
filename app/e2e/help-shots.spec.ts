@@ -3,7 +3,12 @@
 // Each picture is the app's window at 380 px wide (or one card of it), the size the help pages show.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
+import { SHOPPES } from "../edition.mjs";
+import { seedRuns } from "./history-seed";
+import { MARKET, TAXES } from "./business-seed";
+import { drawGame } from "./business-seed";
+import { seedGoals, seedMoves, seedSharing, seedShoppes } from "./shoppe-world";
+import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
 test.skip(!OUT, "only when making help pictures");
@@ -248,4 +253,146 @@ test("discord-dms-settings", async ({ page }) => {
   await page.evaluate(() => document.querySelector("h2.group-title[data-icon=bottle]")?.scrollIntoView({ block: "start" }));
   await page.waitForTimeout(400);
   await shot(page, "discord-dms-settings");
+});
+
+// ---- the windows of 2.0: 900 px wide, as wide as the help page can show with the words still readable ----
+async function wide(page: Page, path: string, settings: Record<string, string>, more: World = {}) {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await fakeNative(page, { ...more, settings });
+  await page.goto(path);
+}
+async function shoppes(page: Page, more: World = {}) {
+  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, market: { emerald: MARKET }, ...more });
+  await page.evaluate(seedShoppes);
+  await page.reload();
+  await expect(page.locator(".shop")).toHaveCount(3);
+}
+/** From the top of the window down to `last`. */
+async function until(page: Page, name: string, last: string, most = 760) {
+  await page.waitForTimeout(500);
+  const box = await page.locator(last).first().boundingBox();
+  await page.setViewportSize({ width: 900, height: Math.round(Math.min(most, box!.y + box!.height + 16)) });
+  await page.waitForTimeout(200);
+  await shot(page, name);
+}
+test("shoppes", async ({ page }) => { await shoppes(page); await until(page, "shoppes", ".shops", 655); });
+for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-prices", "prices"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
+  await shoppes(page);
+  await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.click(`[data-k="tab:${tab}"]`);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector(".bz-tabs")!.scrollIntoView());
+  await page.waitForTimeout(300);
+  await shot(page, name);
+});
+test("shoppe-ledger", async ({ page }) => {
+  await shoppes(page);
+  await page.click(".bz-nav [data-page=ledger]");
+  await until(page, "shoppe-ledger", ".weeks", 900);
+});
+test("shoppe-moved", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(seedMoves);
+  await page.reload();
+  await page.locator(".shop", { hasText: "Kelp and Colour" }).getByRole("button", { name: "Open" }).click();
+  await page.click('[data-k="tab:ledger"]');
+  await page.locator('[data-k="ledger:moves"]').waitFor();
+  const card = page.locator(".hp", { has: page.locator("h2", { hasText: "Moved between your shoppes" }) });
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await card.screenshot({ path: `${OUT}/shoppe-moved.png` });
+});
+test("shoppe-setup", async ({ page }) => {
+  test.slow();
+  await shoppes(page);
+  await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.click("#watch");
+  await page.setViewportSize({ width: 340, height: 690 });
+  const at = { shoppe: "The Loose Thread", trade: "Weavery", owner: "Pengybr", managers: [], tax: ["Weekly tax:", "4,000", "Due in 3 days."] };
+  await drawGame(page, { ...at, staff: { names: ["Gullwing", "Kettledrum", "Seaspray"], open: "Seaspray", wages: ["12", "18", "30"], can: [true, true, false], throughput: 12 } });
+  await page.getByRole("button", { name: "Names and pay" }).waitFor({ timeout: 40_000 });
+  await page.waitForTimeout(500);
+  await shot(page, "shoppe-setup");
+});
+test("shoppe-goals", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.click(".bz-nav [data-page=goals]");
+  await until(page, "shoppe-goals", ".goals", 735);
+});
+test("shoppe-highlights", async ({ page }) => {
+  await open(page, base, 700);
+  await toMode(page, "shoppes");
+  await page.evaluate(seedShoppes);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.waitForTimeout(800);
+  await tab(page, "highlights");
+  await page.locator(".high-list li").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-highlights");
+});
+test("shoppes-soon", async ({ page }) => { // a 1.x version only
+  test.skip(SHOPPES);
+  await open(page, base, 760);
+  await page.click("#mode-btn");
+  await page.click("#mode-soon");
+  await page.waitForTimeout(500);
+  await shot(page, "shoppes-soon");
+});
+// Not a help page's: the picture on 1.8's Shoppes coming soon screen (src/soon.ts), sharp on every screen
+test.describe("soon", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("soon-earned", async ({ page }) => {
+    await open(page, base, 900);
+    await toMode(page, "shoppes");
+    await page.evaluate(seedShoppes);
+    await page.reload();
+    await page.waitForTimeout(800);
+    await tab(page, "highlights");
+    await page.locator(".high-list li").first().waitFor();
+    await page.evaluate(() => { const l = document.querySelector<HTMLElement>(".high-list")!; const two = [...l.children].filter((e) => /^8,004 PoE|^Biggest sale/.test(e.querySelector("b")!.textContent!));
+      l.replaceChildren(...two); l.style.cssText = "margin:0;padding:2px 14px;overflow:hidden"; (l.lastElementChild as HTMLElement).style.borderBottom = "0"; });
+    await page.locator(".high-list").screenshot({ path: `${OUT}/earned.png` });
+  });
+});
+test("shoppe-recipes", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(() => localStorage.setItem("ivt_business_recipes", JSON.stringify({ item: "Purple paint", qty: 60, chosen: {} })));
+  await page.reload();
+  await page.click(".bz-nav [data-page=recipes]");
+  await until(page, "shoppe-recipes", ".tree", 900);
+});
+test("shoppe-sharing", async ({ page }) => {
+  await shoppes(page, { signedIn: true });
+  await page.evaluate(seedSharing);
+  await page.reload();
+  await page.locator(".shop", { hasText: "Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.locator(".bz-tabs").getByRole("button", { name: "Sharing" }).click();
+  await until(page, "shoppe-sharing", ".hw .two", 900);
+});
+test("shoppe-phone", async ({ page }) => {
+  await shoppes(page, { signedIn: true });
+  await page.click(".bz-nav [data-page=phone]");
+  await page.getByRole("button", { name: "Switch it on" }).click();
+  await page.getByRole("button", { name: "Link a phone" }).click();
+  await until(page, "shoppe-phone", ".hw .two", 800);
+});
+test("full-history", async ({ page }) => {
+  await wide(page, "/history.html", { ivt_history_window: "pengybr@emerald" });
+  await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
+  await page.reload();
+  await expect(page.locator("#list tr").nth(3)).toBeVisible();
+  await until(page, "full-history", "#stats", 900);
+});
+test("my-page", async ({ page }) => {
+  await wide(page, "/mypage.html", { ivt_page_window: "pengybr@emerald" }, { signedIn: true });
+  await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
+  await page.reload();
+  await page.getByRole("button", { name: "Make my page" }).click();
+  await page.evaluate((said) => new BroadcastChannel("barnacle-page").postMessage({ said, who: "pengybr@emerald", at: "21:14:09" }), await page.locator(".phrase").textContent());
+  await page.getByRole("button", { name: "Set up my page" }).click();
+  await expect(page.locator(".preview")).toContainText("Last 30 days");
+  await until(page, "my-page", ".pw", 900);
 });

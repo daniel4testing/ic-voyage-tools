@@ -47,10 +47,13 @@ function rating(text: string): SkillRating | null {
  * "(archipelago: Standing)". The ocean-wide standing comes first and is the one used. If the page
  * isn't laid out that way, a plain-text reading ("Gunning … Broad/Master") is tried instead.
  */
-export function parseSkills(html: string): Partial<Record<DutySkill, SkillRating>> {
-  const out: Partial<Record<DutySkill, SkillRating>> = {};
-  const byName = new Map<string, DutySkill>();
-  for (const sk of DUTY_SKILLS) for (const n of PAGE_NAMES[sk]) byName.set(n.toLowerCase(), sk);
+export const parseSkills = (html: string) => readRatings(html, PAGE_NAMES);
+
+/** The same for any puzzles, by the names each may have on the page. */
+export function readRatings<T extends string>(html: string, names: Record<T, string[]>): Partial<Record<T, SkillRating>> {
+  const out: Partial<Record<T, SkillRating>> = {}, all = Object.keys(names) as T[];
+  const byName = new Map<string, T>();
+  for (const sk of all) for (const n of names[sk]) byName.set(n.toLowerCase(), sk);
 
   // Yoweb's layout: one <tr> per skill.
   for (const row of html.split(/<tr\b/i).slice(1)) {
@@ -65,8 +68,8 @@ export function parseSkills(html: string): Partial<Record<DutySkill, SkillRating
 
   // Fallback: names written as text.
   const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(td|tr|p|div|li|th)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
-  for (const sk of DUTY_SKILLS) {
-    for (const name of PAGE_NAMES[sk]) {
+  for (const sk of all) {
+    for (const name of names[sk]) {
       const m = new RegExp(`(?:^|[^A-Za-z])${name}[^A-Za-z]{0,40}?((?:(?:${EXP_RE})\\s*/\\s*)?(?:${STAND_RE})(?![A-Za-z]))`, "i").exec(text);
       const r = m ? rating(m[1]) : null;
       if (r) { out[sk] = r; break; }

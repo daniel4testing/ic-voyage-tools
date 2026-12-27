@@ -1,9 +1,12 @@
 [package]
 name = "ic-voyage-tools"
-version = "1.8.0-beta.4.1"
+version = "1.8.0-beta.5"
 description = "Barnacle: YPP voyage tools"
 license-file = "../../LICENSE.md"
 edition = "2021"
+
+[workspace]
+members = ["fixes"]
 
 [lib]
 name = "ic_voyage_tools_lib"
@@ -14,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+barnacle-fixes = { path = "fixes" }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
@@ -30,9 +34,12 @@ windows = { version = "0.58", features = [
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_TextServices",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
   "Win32_System_SystemInformation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_UI_HiDpi",
   "Win32_System_Registry",
+  "Win32_Storage_Xps",
 ] }

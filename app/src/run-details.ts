@@ -34,7 +34,7 @@ interface RunBase {
 /** `cut`: your own initial cut, from the game. Null: the game didn't say. */
 export interface RunBattle { at: string; enemy: string; ship: string | null; result: Battle["result"]; plunder: number | null; cut: number | null; greedies: Record<string, number> }
 export interface PillageRun extends RunBase { kind: "pillage"; paid: number; battles: RunBattle[] }
-export interface AtlantisRun extends RunBase { kind: "atlantis"; place: string | null; segments: number; treasure: number; gunnerPay: number; citadel: Boxes; mercenaries: Boxes }
+export interface AtlantisRun extends RunBase { kind: "atlantis"; place: string | null; segments: number; treasure: number; gunnerPay: number; citadel: Boxes; /** Citadels won (1.9; runs saved by 1.8 don't have it). */ citadels?: number; mercenaries: Boxes }
 export interface KrakenRunRecord extends RunBase {
   kind: "kraken"; lair: string | null; lairMinutes: number; bombs: number;
   entries: { startedAt: number; endedAt: number | null }[];
@@ -45,6 +45,8 @@ export type RunRecord = PillageRun | AtlantisRun | KrakenRunRecord;
 /** What the log has said about the voyage so far. Saved, so a restart carries on. */
 export interface RunNotes {
   id: string;
+  /** The pillage's own id: it stays when you board another ship meanwhile, like the pillage itself. */
+  pillageId: string;
   voyage: "pillage" | "hunt" | null;
   /** Which sea monster hunt it is, once a line gives it away: every hunt starts with the same "Exploring the…". */
   hunt: "atlantis" | "other" | null;
@@ -52,10 +54,18 @@ export interface RunNotes {
   place: string | null;
   startedAt: number | null;
   lastAt: number | null;
+  /** Set to Pillaging after a hunt, booty not divided yet. The game does that by itself when the ship leaves, seconds
+   * before "Evading": it's only another voyage once there's a battle. */
+  pillageSet?: boolean;
+  /** When the ship left the hunt. The last segment's lines can still come a few minutes later. */
+  leftAt?: number;
   segments: number;
   segmentAt: number | null;
   treasure: number;
   citadel: Boxes;
+  /** Citadels won: each one's boxes come in lines right after each other. */
+  citadels?: number;
+  citadelAt?: number;
   mercenaries: Boxes;
   runBy: string | null;
   divided: boolean;
@@ -72,10 +82,13 @@ export interface RunNotes {
 
 const noBoxes = (): Boxes => ({ sunken: 0, ancient: 0, antediluvian: 0 });
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-export const newNotes = (keep: Partial<RunNotes> = {}): RunNotes => ({
-  id: newId(), voyage: null, hunt: null, vessel: null, place: null, startedAt: null, lastAt: null, segments: 0, segmentAt: null, treasure: 0,
-  citadel: noBoxes(), mercenaries: noBoxes(), runBy: null, divided: false, share: null, chests: null, chestPoe: 0, battles: {}, runs: {}, written: [], ...keep,
-});
+export function newNotes(keep: Partial<RunNotes> = {}): RunNotes {
+  const id = keep.id ?? newId();
+  return {
+    id, pillageId: `${id}:pillage`, voyage: null, hunt: null, vessel: null, place: null, startedAt: null, lastAt: null, segments: 0, segmentAt: null, treasure: 0,
+    citadel: noBoxes(), mercenaries: noBoxes(), runBy: null, divided: false, share: null, chests: null, chestPoe: 0, battles: {}, runs: {}, written: [], ...keep,
+  };
+}
 
 /** The last time the clock showed `time` ("20:17:46"): a line read when catching up can be hours old. */
 export function pastTime(time: string, now: number): number {
@@ -89,6 +102,9 @@ export function pastTime(time: string, now: number): number {
 
 /** A segment writes up to three lines (treasure, the mercenaries' share, restocking) within moments of each other. */
 const SAME_SEGMENT_MS = 3 * 60_000;
+const SAME_CITADEL_MS = 60_000;
+/** Longer than a segment is left to run, shorter than sailing out and hauling again. */
+const LAST_SEGMENT_MS = 12 * 60_000;
 /** After the division, these mean another voyage has begun. */
 const NEXT_VOYAGE = new Set<LogEvent["kind"]>(["pillageStart", "huntStart", "voyageChange", "battleStart", "melee", "greedy", "treasure", "segmentEnd", "boxesAboard", "goingAboard", "jobAccepted", "ferry", "session"]);
 const HUNT_LINE = new Set<LogEvent["kind"]>(["treasure", "segmentEnd", "boxesAboard"]);
@@ -118,7 +134,7 @@ export class RunBook {
   restart() { this.notes = newNotes(); this.host.keep(this.notes); }
 
   /** History was cleared: nothing already finished is written again. */
-  forget() { this.notes.runs = {}; this.notes.written = []; this.notes.id = newId(); this.host.keep(this.notes); }
+  forget() { this.notes.runs = {}; this.notes.written = []; this.notes.id = newId(); this.notes.pillageId = `${this.notes.id}:pillage`; this.host.keep(this.notes); }
 
   /** A run was ended by mistake (Undo): out of the database, and its counts carry on. */
   drop(kind: RunKind) {
@@ -135,19 +151,21 @@ export class RunBook {
     // Another pillage took the place of this one. (Battles on a hunt also do that to yesterday's pillage: the hunt goes on.)
     if (before !== after && e.kind !== "bootyDivided") {
       if (before.battles.length && !before.ended) this.pillage(before, 0, pastTime(before.battles.at(-1)!.startedAt, now), false, true);
-      if (old.voyage === "hunt" || old.segments) this.notes.battles = {};
+      if (old.voyage === "hunt" || old.segments) Object.assign(this.notes, { battles: {}, pillageId: `${newId()}:pillage` });
       else this.notes = newNotes({ vessel: old.vessel });
       changed = true;
     }
     const n = this.notes;
     const onHunt = n.voyage === "hunt" || n.segments > 0;
     const next = n.divided ? NEXT_VOYAGE.has(e.kind)
-      : (n.runs.atlantis && HUNT_LINE.has(e.kind))
-      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || e.kind === "pillageStart" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
+      : (n.runs.atlantis && HUNT_LINE.has(e.kind) && !(n.leftAt !== undefined && Math.abs(at - n.leftAt) < LAST_SEGMENT_MS))
+      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
+      || (!!n.pillageSet && (e.kind === "battleStart" || e.kind === "melee" || e.kind === "huntStart"))
       || (e.kind === "huntStart" && n.voyage === "pillage");
     if (next) {
       if (!n.divided && n.segments && !n.runs.atlantis) this.atlantis(0, 0, n.lastAt ?? at); // left before the division
-      this.notes = newNotes({ vessel: n.vessel, battles: n.battles });
+      this.notes = this.next();
+      if (n.pillageSet && e.kind !== "huntStart") this.notes.voyage = "pillage";
       changed = true;
     }
     return this.take(e, after, at) || changed;
@@ -158,8 +176,15 @@ export class RunBook {
     const battle = () => { const b = pillage.battles.at(-1); return b ? (n.battles[b.id] ??= {}) : null; };
     switch (e.kind) {
       case "goingAboard": n.vessel = e.vessel; break;
-      case "pillageStart": n.voyage = "pillage"; break;
-      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; break;
+      case "pillageStart":
+        if (n.voyage === "hunt" || n.segments) { n.pillageSet = true; n.leftAt = at; } else n.voyage = "pillage";
+        break;
+      case "voyageChange":
+        if (n.voyage !== "hunt" && !n.segments) return false;
+        delete n.pillageSet;
+        n.leftAt ??= at;
+        break;
+      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; delete n.leftAt; break;
       case "battleStart": { const b = battle(); if (b) b.ship = e.shipType; break; }
       case "initialCut": { const b = battle(); if (b && e.amount !== undefined) b.cut = e.amount; break; }
       case "treasure": n.treasure += e.amount; this.segment(at); break;
@@ -169,7 +194,11 @@ export class RunBook {
         break;
       case "boxesAboard":
         n.hunt ??= e.boxes ? "atlantis" : "other";
-        if (e.boxes) add(n.citadel, e.boxes);
+        if (e.boxes) {
+          add(n.citadel, e.boxes);
+          if (n.citadelAt === undefined || Math.abs(at - n.citadelAt) > SAME_CITADEL_MS) n.citadels = (n.citadels ?? 0) + 1;
+          n.citadelAt = at;
+        }
         break;
       case "bootyDividing": n.runBy = e.pirate; break;
       case "bootyDivided":
@@ -187,6 +216,9 @@ export class RunBook {
     this.flush();
     return true;
   }
+
+  /** Another voyage: a fresh start, except for the pillage, which the tracker decides about. */
+  private next() { const { vessel, battles, pillageId } = this.notes; return newNotes({ vessel, battles, pillageId }); }
 
   private segment(at: number) {
     const n = this.notes;
@@ -215,7 +247,7 @@ export class RunBook {
     const names = new Set([...base.aboard, ...Object.keys(p.crew), ...p.battles.flatMap((b) => Object.keys(b.greedies))]);
     names.delete(this.host.me() ?? "");
     this.notes.runs.pillage = {
-      ...base, id: `${base.id}:pillage`, kind: "pillage", vessel: p.vessel ?? base.vessel, aboard: [...names], paid,
+      ...base, id: this.notes.pillageId, kind: "pillage", vessel: p.vessel ?? base.vessel, aboard: [...names], paid,
       battles: p.battles.map((b) => ({
         at: b.startedAt, enemy: b.enemy, ship: this.notes.battles[b.id]?.ship ?? null, result: b.result, plunder: b.plunder ?? null,
         cut: this.notes.battles[b.id]?.cut ?? null, greedies: { ...b.greedies },
@@ -238,14 +270,14 @@ export class RunBook {
     const base = this.base(startedAt ?? n.startedAt, endedAt, n.divided);
     n.runs.atlantis = {
       ...base, id: `${base.id}:atlantis`, kind: "atlantis", place: n.place, segments: Math.max(clock, n.segments), treasure: n.treasure, gunnerPay,
-      citadel: n.citadel, mercenaries: n.mercenaries,
+      citadel: n.citadel, citadels: n.citadels ?? 0, mercenaries: n.mercenaries,
     };
     this.flush();
   }
 
   kraken(run: KrakenRun, own: string[], endedAt: number) {
     if (!run.entries.length) return;
-    if (this.notes.runs.kraken) this.notes = newNotes({ vessel: this.notes.vessel, battles: this.notes.battles });
+    if (this.notes.runs.kraken) this.notes = this.next();
     const base = this.base(run.entries[0].startedAt, endedAt, this.notes.divided);
     const s = runSummary(run, own, endedAt);
     this.notes.runs.kraken = {
@@ -256,6 +288,13 @@ export class RunBook {
     this.flush();
   }
 
+  /** The Atlantis run going on, or the one that just ended: where its booty is saved. Null: none, or another hunt. */
+  atlantisId(): string | null {
+    const n = this.notes;
+    return n.hunt !== "other" && !n.runs.kraken && (n.segments || n.runs.atlantis) ? `${n.id}:atlantis` : null;
+  }
+  /** Its booty was filled in by hand: Atlantis, then, even if no line has said so yet. */
+  isAtlantis() { this.notes.hunt ??= "atlantis"; this.flush(); }
   /** Counts corrected by hand after the run was over. */
   krakenFixed(run: KrakenRun, own: string[]) {
     const kept = this.notes.runs.kraken;
@@ -280,7 +319,7 @@ export class RunBook {
       const run = n.runs[kind];
       if (run && this.wanted(kind)) {
         Object.assign(run, { runBy: n.runBy, divided: run.divided || n.divided, share: n.share, chests: n.chests, chestPoe: n.chestPoe });
-        if (run.kind === "atlantis") Object.assign(run, { place: n.place, citadel: { ...n.citadel }, mercenaries: { ...n.mercenaries } });
+        if (run.kind === "atlantis") Object.assign(run, { place: n.place, segments: Math.max(run.segments, n.segments), treasure: n.treasure, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
         const now = JSON.stringify(run);
         if (this.last[kind] === now && n.written.includes(kind)) continue;
         this.last[kind] = now;
@@ -288,7 +327,7 @@ export class RunBook {
         this.host.put(structuredClone(run));
       } else if (n.written.includes(kind)) {
         n.written = n.written.filter((k) => k !== kind);
-        this.host.remove(`${n.id}:${kind}`);
+        this.host.remove(kind === "pillage" ? n.pillageId : `${n.id}:${kind}`);
       }
     }
     this.host.keep(n);

@@ -33,6 +33,11 @@ name = "API_LIMIT"
 namespace_id = "1702"
 simple = { limit = 120, period = 60 }
 
+# 2.0: phone notifications (src/phone.ts). The first sends each player's notification for the day; the second looks at one
+# ocean's public market list each time, so at each ocean once an hour, and only if somebody asked for market alerts.
+[triggers]
+crons = ["*/5 * * * *", "7,22,37,52 * * * *"]
+
 [assets]
 directory = "./help-site"
 binding = "ASSETS"
