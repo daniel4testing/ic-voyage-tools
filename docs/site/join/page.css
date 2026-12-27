@@ -1,0 +1,7 @@
+/* barnacle.here/join (2.0): on top of the phone page's look */
+[hidden] { display: none; }
+main { max-width: 36rem; }
+.code { font: 700 1.45rem/1.5 ui-monospace, monospace; letter-spacing: .06em; text-align: center; background: var(--deck-2); border: 1px solid var(--outline); border-radius: 10px; padding: 14px 10px; overflow-wrap: anywhere; user-select: all; }
+.get { display: block; min-height: 50px; padding: 12px; text-align: center; text-decoration: none; font: 700 1.05rem system-ui, sans-serif; color: var(--parchment); border: 1px solid var(--outline); border-radius: 14px; margin-bottom: 12px; }
+.get:hover { background: var(--deck-2); }
+footer { flex-wrap: wrap; }

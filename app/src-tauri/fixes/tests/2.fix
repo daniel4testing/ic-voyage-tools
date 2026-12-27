@@ -1,0 +1,4 @@
+BARNACLE FIX 1
+{"app":"9.9.9-beta.1","edition":"github","n":2,"files":[["assets/a.js",6],["index.html",11]]}
+two()
+<p>two</p>

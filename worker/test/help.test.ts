@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index";
 // @ts-expect-error plain JavaScript build script
-import { DESCRIPTIONS, OUT, anchors, buildSite, siteLink, slug } from "../scripts/build-help.mjs";
+import { DESCRIPTIONS, OUT, TESTING, anchors, buildSite, siteLink, slug } from "../scripts/build-help.mjs";
 
 const files: Record<string, string | Buffer> = buildSite();
 
@@ -86,7 +86,8 @@ describe("guides (1.8)", () => {
 });
 
 describe("search engines", () => {
-  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
+  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("join/")) // barnacle.here/phone and /join ask not to be listed
+    .map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
   const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
 
   it("every page has its own title and description, and names its barnacle.here address as the original", () => {
@@ -106,7 +107,15 @@ describe("search engines", () => {
       expect(await robots.text()).toContain("Sitemap: https://barnacle.here/sitemap.xml");
     }
     const xml = await (await get("https://barnacle.here/sitemap.xml")).text();
-    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => address(n)).sort());
+    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).sort());
+  });
+
+  it("pages about a version still being tested say so, and only a few pages that name that version lead to them", () => {
+    for (const n of TESTING) {
+      expect(files[`${n}.html`], n).toContain("Still being tested");
+      expect(files[`${n}.html`], n).toContain('<meta name="robots" content="noindex">');
+    }
+    for (const [n, html] of pages) if (!TESTING.has(n) && !["roadmap", "pirate-page", "crew"].includes(n)) for (const t of TESTING) expect(html, `${n} links to ${t}`).not.toContain(`href="/${t}`);
   });
 
   it("/download offers the Store and always the newest GitHub version, never one fixed file", async () => {

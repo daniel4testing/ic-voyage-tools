@@ -2,7 +2,7 @@
 // the native side (src-tauri/src/discord.rs) passes it to the Discord app on this PC.
 // Never a pirate, ship, crew, flag or island name: only what you're doing and, if you choose, the ocean and the count.
 
-/** How much to show: only "Playing Barnacle", also what you're doing, or also the ocean, battles and time. */
+/** How much to show: only "Playing Barnacle", also what you're doing, or also the ocean, counts and time. */
 export type PresenceLevel = "name" | "doing" | "all";
 export const presenceLevel = (v: string | null): PresenceLevel => (v === "doing" || v === "all" ? v : "name");
 
@@ -12,6 +12,10 @@ export interface PresenceNow {
   pillage: { startedAt: string | null; won: number; lost: number } | null;
   /** The sea monster hunt going on now, if any. */
   hunt: { startedAt: number | null; segment: number } | null;
+  /** The Kraken Hunt going on now, if any: when its first entry began, and how often the kraken was sunk. */
+  kraken: { startedAt: number; sunk: number } | null;
+  /** The main window is on Shoppes: since when, and how many of yours are on this ocean. Never their names, money or stock. */
+  shoppes: { since: number; count: number } | null;
   /** Blockades being played on your ocean, if any: when they began (0 if not known), and how many. */
   blockade: { start: number; count: number } | null;
 }
@@ -20,7 +24,7 @@ export interface Activity {
   details: string | null;
   state: string | null;
   start: number | null; // seconds since 1970; Discord counts up from it
-  slot: "usual" | "blockade"; // which Barney; the site picks the picture (the admin page's schedule)
+  slot: "usual" | "blockade" | "kraken" | "shoppe"; // which Barney; the site picks the picture (the admin page's schedule)
   stamp: string;              // this PC's date and time, in the picture's address: a new one makes Discord look again
 }
 
@@ -48,19 +52,27 @@ function battleText(won: number, lost: number): string | null {
   return lost ? `${battles(lost)} lost` : null;
 }
 
-/** What to show on Discord now. A hunt or pillage you're on comes before a blockade that's only being watched. */
+/** What to show on Discord now. A hunt or pillage you're on comes before shoppes, and those before a blockade that's only being watched. */
 export function presenceFor(level: PresenceLevel, now: PresenceNow, at: number): Activity {
   const usual = { slot: "usual", stamp: pictureStamp(at) } as const;
   if (level === "name") return { details: null, state: null, start: null, ...usual };
   const all = level === "all";
   const on = all && now.ocean ? ` on ${now.ocean}` : "";
   const secs = (ms: number | null) => (all && ms ? Math.floor(ms / 1000) : null);
+  if (now.kraken) {
+    const { startedAt, sunk } = now.kraken;
+    return { details: all && sunk ? `Kraken Hunt: ${sunk} sunk` : "Kraken Hunt", state: all ? now.ocean : null, start: secs(startedAt), slot: "kraken", stamp: usual.stamp };
+  }
   if (now.hunt) {
     return { details: `SMH${on}`, state: all ? `Segment ${now.hunt.segment}` : null, start: secs(now.hunt.startedAt), ...usual };
   }
   if (now.pillage) {
     const p = now.pillage;
     return { details: `Pillaging${on}`, state: all ? battleText(p.won, p.lost) : null, start: secs(lastTimeAt(p.startedAt, at)), ...usual };
+  }
+  if (now.shoppes?.count) {
+    const { since, count } = now.shoppes;
+    return { details: all ? `Minding ${count} ${count === 1 ? "shoppe" : "shoppes"}` : "Minding shoppes", state: all ? now.ocean : null, start: secs(since), slot: "shoppe", stamp: usual.stamp };
   }
   if (now.blockade) {
     const many = now.blockade.count > 1;

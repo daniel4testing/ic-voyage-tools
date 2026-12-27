@@ -1,6 +1,6 @@
 # Sea monster hunts (SMH mode)
 
-Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
+Click the button at the top of the app and pick **SMH** (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
 
 - **Atlantis**: the segment timer and gunner pay, for hunts played in segments.
 - **Kraken**: the entry clock, who brought what, and the bombing timer, for kraken lairs. It's described [further down](#kraken-hunt).
@@ -56,6 +56,22 @@ Leaving the ship only **pauses** the hunt: the clock stops, no segments end and 
 
 When a hunt ends, a card at the top says why and what was saved. **Undo** (for 10 minutes) puts the hunt back and takes it out of History, in case it ended when it shouldn't have. **End this hunt** ends it yourself.
 
+## Booty before you port
+
+The chat log never says how many boxes are in the booty. After the first segment, **Booty before you port** on the Atlantis tab takes the sunken boxes, ancient lockers, antediluvian chests and the PoE. Type them, or let Barnacle read them:
+
+1. When you aren't in a puzzle, open the booty in the game so the **Inventory** table and the **Coffers** beside it show.
+2. Press **Windows + Shift + S** and select them.
+3. In Barnacle, click **Paste a screenshot** (or press Ctrl + V), check the numbers, then click **Save to this hunt**.
+
+It stays there after the hunt, with the ship set to Evading, until the booty is divided and you move on. After that, add the numbers in [the full history](history.md#atlantis-and-kraken-runs).
+
+The picture is read on your PC and isn't kept. A number Barnacle isn't sure of stays blank for you to type.
+
+## Hunts in the full history
+
+**Your past Atlantis runs** and **Your past kraken runs**, at the bottom of their tabs, open the full history, with the segments, chests, booty and your PoE for each run. See [the full history](history.md). Haunted Seas and Cursed Isles aren't included yet.
+
 ## Kraken hunt
 
 The **Kraken** tab follows a kraken lair by itself, from the moment your lifeboats go out. When SMH mode starts on a voyage to a lair, it opens on this tab.
@@ -88,10 +104,10 @@ The count starts by itself when a keg sinks the head, because the game's own log
 |---|---|
 | 1 and 2 | Safe: no tentacles |
 | 3 | The last safe turn: the tentacles come back when its moves have played out |
-| 4 | The tentacles are back, and the guard tentacles come when it ends |
-| 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
+| 4 | The tentacles are back. This is the turn to get out of the zone (**OOZ next!** in vessel chat): the moves you set now are the last ones played before the head is up |
+| 5 | The guard tentacles are back. The head rises when this turn ends, before your moves are played, and its wave sinks boats still in the zone |
 
-**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list, which has everyone who went out in the boats: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 
@@ -102,7 +118,7 @@ Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
 - **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
-- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+- **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
 
 ### The run summary
 

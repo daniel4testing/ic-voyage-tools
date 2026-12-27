@@ -45,6 +45,14 @@ In **SMH mode** the Pillage and Damage tabs make way for **Atlantis** (the segme
 - **Gunner pay.** Tick who's gunning (anyone aboard, or add a name). At each segment end, a card offers "Pay Blindbob, Jackley 7,000 each"; or turn on **Pay automatically at every break**. Payments are typed one at a time and checked against the game's "Success" lines, and wait if you're mid-puzzle. Gunner pay never counts as greedy pay.
 - **End this hunt** (or switching back to Pillage, or leaving the ship) adds the hunt to History.
 
+### Shoppes and stalls (2.0)
+
+**Barnacle for Business** (rent, orders, staff, restocking, costs and a ledger, in its own window) is in the same code, but a 1.x version is built without it: the version number decides (`app/edition.mjs`). To try it from source, build with `VITE_SHOPPES=1`. See [the help page](docs/help/shoppes.md).
+
+### Your pirate page and full history (1.8)
+
+Click your pirate's name at the top. **Full history** opens every run in a second window; **My page** makes a page at barnacle.here that you can share, only if you switch it on. See [the full history](docs/help/history.md) and [your pirate page](docs/help/pirate-page.md).
+
 ### History
 
 In the Pillage tab, **This pillage | History** shows finished pillages and hunts: the week's totals (pillages, battles won, plunder, average length), the best pillage, and each entry with plunder or treasure, top greedier or gunner pay. **Copy as a table** pastes into a spreadsheet. History stays on your PC. The top greedier is counted like the pay rules at the time (won battles only, by default); entries saved before 1.4.6 counted every battle and say "all battles".

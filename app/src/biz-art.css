@@ -1,0 +1,48 @@
+/* The rooms, the goods and Barney of Barnacle for Business (2.0): biz-art.ts. Used by its window and by the Shoppes tab.
+   A room's picture has 8 frames side by side, 176 by 76 each. Only whole multiples of that, so the pixels stay square. */
+.room { --z: 2; position: relative; height: calc(76px * var(--z)); overflow: hidden; background: linear-gradient(#7a4522 0 calc(5px * var(--z)), #5c3318 0); border: var(--frame); box-shadow: var(--frame-edge); border-radius: 10px; }
+.room.hero { --z: 3; }
+.room-in { position: absolute; top: 0; left: 50%; width: calc(176px * var(--z)); height: 100%; transform: translateX(-50%); box-shadow: 0 0 0 2px #2a1a0e; }
+.room-in i { position: absolute; display: block; }
+.room-pic { inset: 0; background-size: 800% 100%; image-rendering: pixelated; animation: room-play 3.6s steps(8) infinite; }
+@keyframes room-play { to { background-position-x: calc(176px * var(--z) * -8); } }
+.room-sky { inset: 0; background: linear-gradient(#8ccbee 0 calc(26px * var(--z)), #3f86b4 calc(26px * var(--z))); }
+.room.dusk .room-sky { background: linear-gradient(#e88a5a, #f6c06e calc(26px * var(--z)), #6a4a78 calc(26px * var(--z))); }
+.room.night .room-sky { background: linear-gradient(#101c3c, #1c3058 calc(26px * var(--z)), #0c2036 calc(26px * var(--z))); }
+/* A ship passes the window now and then */
+.room-boat { left: calc(118px * var(--z)); top: calc(20px * var(--z)); width: calc(11px * var(--z)); height: calc(9px * var(--z)); background-size: 100% 100%; image-rendering: pixelated; animation: room-boat 48s linear infinite; }
+@keyframes room-boat { 0%, 55% { transform: translateX(0); } 100% { transform: translateX(calc(54px * var(--z))); } }
+/* By night it's dark but for the lantern and the fire */
+.room.night .room-in::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #ffb84a22, #0a143c70 75%); pointer-events: none; }
+.room-mark { z-index: 1; left: calc(var(--barney) * 1px * var(--z)); top: calc(17px * var(--z)); width: 26px; height: 26px; margin-left: -13px; border-radius: 8px; border: 2px solid #2a1a0e; background: var(--yellow); color: #2a1a0e; font: 700 17px/22px var(--head); text-align: center; animation: room-bob 1.6s steps(4) infinite; }
+.room-mark.coin { background: #fff var(--icon-coin) center / 18px no-repeat; image-rendering: pixelated; }
+.room-mark::after { content: ""; position: absolute; left: 7px; bottom: -7px; border: 5px solid transparent; border-top-color: #2a1a0e; border-bottom: 0; }
+@keyframes room-bob { 50% { transform: translateY(-5px); } }
+/* Only Barney at his counter */
+.room.mini { --z: 1; flex: none; width: 58px; height: 50px; border-width: 1px; border-radius: 8px; }
+.room.mini .room-in { left: calc(29px - var(--barney) * 1px); top: -23px; height: 76px; transform: none; }
+
+.bz-face { flex: none; display: block; width: 84px; height: 66px; }
+.bz-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.bz-face .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
+.bz-face .bn-pupil { animation: bn-look 11s infinite; }
+.bz-face.m-cheer svg, .bz-face.m-coin svg { animation: bn-hop 0.9s ease-out 2; }
+.bz-face.m-sad svg { transform-origin: 50% 100%; animation: bn-slump 1.9s ease-in-out 1; }
+.bz-face .zz { animation: bn-zz 4s ease-in-out infinite; }
+.bz-face .coin { transform-box: fill-box; transform-origin: center; animation: bn-flip 1.9s ease-in-out both; }
+.talk { display: flex; align-items: center; gap: 18px; }
+.bubble { position: relative; background: #dcdcc3; color: var(--navy); border: 2px solid #2a2208; border-radius: 12px; padding: 10px 16px; min-width: 0; max-width: 62ch; }
+.bubble::before, .bubble::after { content: ""; position: absolute; top: 50%; right: 100%; border: 9px solid transparent; border-left: 0; border-right: 13px solid #2a2208; transform: translateY(-50%); }
+.bubble::after { border-width: 6px; border-left: 0; border-right: 10px solid #dcdcc3; }
+.talk .bubble p { margin: 0; color: var(--navy); font: 400 1.05rem/1.35 var(--head); }
+.bubble .quiet { display: block; margin-top: 3px; color: #46505c; font-size: .88rem; }
+
+.goods { width: 28px; height: 28px; flex: none; image-rendering: pixelated; }
+.goods.big { width: 42px; height: 42px; margin: -4px 0; }
+.mate { width: 42px; height: 42px; flex: none; image-rendering: pixelated; }
+.thing { vertical-align: middle; display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+
+#shoppes-barney .talk { gap: 14px; margin: .2rem 0 .7rem; } #shoppes-barney .bz-face { width: 62px; height: 49px; } #shoppes-barney .bubble { padding: 7px 11px; } #shoppes-barney .bubble p { font-size: .92rem; }
+.shoppes [data-my-page] { margin-top: .6rem; }
+#shoppes-barney > .room { margin: .2rem 0 .7rem; }
+body.barney-still .room i, body.barney-still .bz-face *, body.barney-still .waves *, body.barney-still .sign { animation: none !important; }

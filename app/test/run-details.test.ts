@@ -145,6 +145,36 @@ describe("an Atlantis run", () => {
     expect(runs()).toHaveLength(2);
     expect(runs()[1]).toMatchObject({ segments: 2, treasure: 2000 });
   });
+  const LEAVING = "\n[20:50:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.";
+  it("leaving sets the ship to Pillaging, then Evading: the booty can still be added, and the division belongs to the run", () => {
+    read(`[20:08:00] This vessel is now Exploring the Sunken Citadel.${SEGMENTS}`);
+    const id = book.atlantisId();
+    book.atlantis(2, 0, NOW); // main.ts ends the hunt at the first of the two lines
+    read(`${LEAVING}\n[20:50:05] This vessel is now Evading.`);
+    expect(id).toBeTruthy();
+    expect(book.atlantisId()).toBe(id);
+    read(`[20:55:00] You have been intercepted by the Xebec 'Grim Eel'!`);
+    expect(book.atlantisId()).toBe(id); // on the way home
+    read(`${HUNT_END}\n[21:00:20] The crew opens 12 chests and finds 9 items and 45,000 pieces of eight.  3 chests are set aside for the vessel owner.`);
+    expect(runs()).toHaveLength(1);
+    expect(runs()[0]).toMatchObject({ id, runBy: "Pengybr", divided: true, chests: { opened: 12 } });
+  });
+  it("the last segment's lines can come after the ship has left", () => {
+    read(`[20:08:00] This vessel is now Exploring the Sunken Citadel.${SEGMENTS}`);
+    const id = book.atlantisId();
+    book.atlantis(2, 0, NOW);
+    read(`${LEAVING}\n[20:50:05] This vessel is now Evading.\n[20:52:00] Ye received 7 pieces of eight from treasure recently hauled aboard!`);
+    expect(book.atlantisId()).toBe(id);
+    read(HUNT_END);
+    expect(runs()).toHaveLength(1);
+    expect(runs()[0]).toMatchObject({ segments: 3, treasure: 2007, divided: true });
+  });
+  it("a real pillage after the hunt is still its own", () => {
+    read(`[20:08:00] This vessel is now Exploring the Sunken Citadel.${SEGMENTS}${LEAVING}${WIN.replaceAll("20:0", "20:5")}`);
+    expect(book.atlantisId()).toBeNull();
+    read(HUNT_END);
+    expect(runs().map((r) => [r.kind, r.divided])).toEqual([["atlantis", false], ["pillage", true]]);
+  });
   it("left before the division: kept, without a runner", () => {
     read(`[20:08:00] This vessel is now Exploring the Sunken Citadel.${SEGMENTS}\n[20:50:00] Ye hop on the ferry and are whisked away to Admiral Island.`);
     expect(runs()).toHaveLength(1);

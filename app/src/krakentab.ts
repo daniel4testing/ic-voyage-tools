@@ -6,7 +6,7 @@ import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
+  BOATS_OUT_MS, BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
   mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry,
   type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
 } from "./kraken";
@@ -49,9 +49,15 @@ interface Reader { who: Who; chat: Reading | null; game: (Reading & { log: GameL
 
 /** How far back to look when the tab starts reading: one whole entry. */
 const LOOK_BACK_MS = 35 * 60_000;
+/** The next entry usually begins within a few minutes. */
+const BETWEEN_ENTRIES_MS = 15 * 60_000;
 const NEW_RUN_AFTER_MS = 2 * 60 * 60_000;
-/** A warning is only typed this soon after its turn begins: a late one would mislead. */
+/** A keg's or a sinking's warning is only typed this soon after it: a late one would mislead. */
 const WARN_WITHIN_MS = 8_000;
+/** A turn's warning waits until the last moves have played, or this long if the log doesn't say (they take 6 to 12 s): said before that, it sounds like the turn still on screen. */
+const PLAYED_BY_MS = 12_000;
+/** With less than this left in the turn, its warning comes too late. */
+const WARN_LEFT_MS = 3_000;
 /** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
 const POST_AFTER_PRESS_MS = 800;
 const CALL_AGAIN_MS = 2_000;
@@ -69,6 +75,7 @@ export function setupKraken(host: KrakenHost) {
   let view: "entry" | "run" = "entry";
   const readers = new Map<string, Reader>();
   const turns = new Map<string, number[]>();
+  const playedAt = new Map<string, number>();
   const kits = new Map<string, string>();
   /**
    * The count that's going on. `pirate`: whose game log it follows. `auto`: that log said the head went down, rather
@@ -159,12 +166,13 @@ export function setupKraken(host: KrakenHost) {
     const recent = (t: number) => t > Date.now() - LOOK_BACK_MS;
     const last = run.entries.at(-1);
     const from = last && recent(last.startedAt) ? last.startedAt : events.filter((e) => e.kind === "start" && recent(e.t)).at(-1)?.t;
-    if (from !== undefined) for (const e of events) if (e.t >= from && e.kind !== "lair") take(e, true);
+    if (from !== undefined) for (const e of events) if (e.kind !== "lair" && e.t >= (e.kind === "left" ? from - BOATS_OUT_MS : from)) take(e, true);
     return true;
   }
 
   function take(e: KrakenEvent, old: boolean) {
     if (e.kind === "turn") { turns.set(e.pirate, [...(turns.get(e.pirate) ?? []), e.t].slice(-12)); return; }
+    if (e.kind === "played") { playedAt.set(e.pirate, e.t); return; }
     if (e.kind === "boat") { kits.set(e.pirate, e.code); return; }
     if (e.kind === "over") {
       const last = run.entries.at(-1);
@@ -285,9 +293,10 @@ export function setupKraken(host: KrakenHost) {
       li.className = v.late || n < v.turn ? "done" : n === v.turn ? "now" : "";
       if (n === v.turn && !v.late) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
     }
-    if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn) {
+    const into = TURN_MS - v.leftMs, played = (playedAt.get(bomb.pirate) ?? 0) > Date.now() - into;
+    if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn && (played || into >= PLAYED_BY_MS)) {
       bomb.warned = v.turn;
-      if (bomb.mine && TURN_MS - v.leftMs <= WARN_WITHIN_MS) warn(BOMB_TEXT[v.turn]);
+      if (bomb.mine && v.leftMs >= WARN_LEFT_MS) warn(BOMB_TEXT[v.turn]);
     }
   }
 
@@ -298,7 +307,7 @@ export function setupKraken(host: KrakenHost) {
     $("kr-post").setAttribute("aria-pressed", String(auto));
     $("kr-copy").setAttribute("aria-pressed", String(!auto));
     $("kr-chat-how").textContent = auto
-      ? "Barnacle types each of these with /vessel at its turn, only while the game or Barnacle is in front."
+      ? "Barnacle types each of these with /vessel at its turn, once the last moves have played, and only while the game or Barnacle is in front."
       : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
     $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
@@ -370,7 +379,7 @@ export function setupKraken(host: KrakenHost) {
   /** The list to pick the bomber from: everyone aboard or in the table. */
   function bomberList(entry: KrakenEntry) {
     const now = bomberOf(entry) ?? "";
-    const names = new Set([...host.crew(), ...tallyEntry(entry, own(), Date.now()).rows.map((r) => r.pirate), ...own(), ...(now ? [now] : [])]);
+    const names = new Set([...host.crew(), ...(entry.crew ?? []), ...tallyEntry(entry, own(), Date.now()).rows.map((r) => r.pirate), ...own(), ...(now ? [now] : [])]);
     const list = document.createElement("select");
     list.ariaLabel = "The bomber in this entry";
     list.append(new Option("Not picked", ""), ...[...names].sort((a, b) => a.localeCompare(b)).map((p) => new Option(p, p)));
@@ -635,5 +644,12 @@ export function setupKraken(host: KrakenHost) {
     if (now !== drawn) { drawn = now; render(); }
   }, 1000);
 
-  return { render, down: () => down(true), inLair: () => !!openEntry(run) };
+  /** The run that's going on, for your Discord profile: between two entries too, but not long after the last one. */
+  const going = () => {
+    const first = run.entries[0], last = run.entries.at(-1);
+    if (!first || !last || run.over || Date.now() - (last.endedAt ?? entryEnds(last)) > BETWEEN_ENTRIES_MS) return null;
+    return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
+  };
+
+  return { render, down: () => down(true), inLair: () => !!openEntry(run), going };
 }

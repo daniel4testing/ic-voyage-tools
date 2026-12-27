@@ -46,14 +46,14 @@ Did Windows warn you about the GitHub installer? See [what to do](install.md#if-
 <!-- barney:sign -->
 </div>
 
-## What's new in 1.7
+## What's new in 1.8
 
-- **Quick block and plank:** Block and Plank next to a pirate on the Crew tab.
-- **Damage counter:** Barnacle fills in your ship's type when you board. A post says "Posted" only once it shows in your chat, and a double click posts once.
-- **Discord profile:** friends see "Playing Barnacle", with a moving Barney. [Choose how much it shows](discord-profile.md).
-- **Thank-you message:** when you divide the booty, Barnacle thanks your jobbers in vessel chat and mentions Barnacle. Untick it at the bottom of the Pillage tab if you'd rather not.
-- **Your own tab order:** drag the tabs where you want them.
-- **Docked window:** it stays with the game instead of on top of everything, and minimises and comes back with it.
-- **Sign out everywhere**, plus more security fixes.
+- **Kraken Hunt:** the [Kraken tab](smh.md#kraken-hunt) in SMH mode runs the 30 minute clock, counts who brought what, and follows the bombing turns.
+- **Your pirate page:** [a page on the web](pirate-page.md) you can share, only if you switch it on, with only what you choose.
+- **Full history:** your pillages, Atlantis runs and kraken runs [in one window](history.md), with your PoE and routes.
+- **Easier setup:** Barnacle looks for your chat log by itself, and Barney can play you a pretend pillage.
+- **Move or mute a list:** save a blocklist as a file for another PC, or [mute everyone on it](warnings.md) in the game.
+- **Small fixes by themselves:** many fixes now reach you [without a new version](install.md#from-github).
+- **New terms:** pirate pages are new in them, so Barnacle asks you to accept them again.
 
 Every version and its files are on the [Releases page](https://github.com/daniel4testing/ic-voyage-tools/releases). See also [what's coming next](roadmap.md).
