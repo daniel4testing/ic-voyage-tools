@@ -75,6 +75,18 @@ The game takes the rent from the coffers by itself, so it's only among what need
 
 **Delete this shoppe** also deletes its orders and records. It takes a second click, and you can undo it for a few seconds. **Delete** is on each card in **All shoppes** too.
 
+## When a shoppe gets a new name
+
+You can give a shoppe another name in the game. In Barnacle it stays the same shoppe, with its records, orders, staff, goals and sharing:
+
+- **While Barnacle watches the game:** when you walk into a shoppe with a name it doesn't know, and one of yours has the same type and the same people, it asks **Was this** and the old name. **Yes, rename it** gives yours the new name. **No, add it as new** adds another shoppe.
+- **With Add my shoppes:** beside a new name you can pick the shoppe it was. Barnacle picks it already when there's only one it can be.
+- **By hand:** click **Settings**, then **Edit**, and change the name.
+
+Barnacle remembers the old names. The game can show one until the next reboot, in the orders for example, and what the Building Records said before doesn't change. All of it still counts for the same shoppe. The old names are under **Settings**, **Edit**, where you can take one out, or add one if you renamed a shoppe before Barnacle remembered them.
+
+If you added the new name as another shoppe by mistake, delete that one and rename the old one.
+
 ## More than one ocean
 
 Shoppes on different oceans have nothing to do with each other, so the window shows one ocean at a time. If you have shoppes on more than one, pick the ocean at the top.

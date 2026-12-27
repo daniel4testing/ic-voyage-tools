@@ -7,8 +7,9 @@ import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
 import { readDuty } from "./duty-stats";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
 import { NOTHING, shownFields } from "./biz-show";
+import { namesOf } from "./biz-names";
 import type { Shoppe } from "./biz-types";
-import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
+import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, underNewNames, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
 import { talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
@@ -134,6 +135,7 @@ async function edit() {
   keep(who!, mine);
   shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
   if (now !== turn) return;
+  mine = { ...mine, shoppes: underNewNames(mine.shoppes, shoppes) };
   drawEditor();
   await count();
 }
@@ -280,7 +282,7 @@ function dutyCard(): HTMLElement {
 
 /** Which shoppes show, and what the page says about each. */
 function shops(): HTMLElement {
-  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => shoppeKey(x) === shoppeKey(s)))];
+  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => x.trade === s.trade && namesOf(x, shoppes).includes(s.name)))];
   const business = small("Open my shoppes", () => { localStorage.setItem(BUSINESS_WHO, who!); void invoke("open_business_window").catch((e) => say(`That window couldn't be opened (${String(e)}).`)); });
   const c = card("Shoppes on your page", ...(all.length ? [] : [hint("Do you own or manage a shoppe or a stall? Add it to Barnacle for Business, and it can be on your page too.")]), ...all.map((s) => {
     const key = shoppeKey(s), k = check(s.name, key in mine.shoppes), body = el("div");

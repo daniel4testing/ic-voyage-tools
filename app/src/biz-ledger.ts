@@ -117,9 +117,9 @@ const name = (s: string) => s.trim().toLowerCase();
 /** The thing itself: one of what's made to order is written "a Skintone elixir", without a number. */
 const thing = (qty: string | undefined, item: string) => (qty ? item : item.replace(/^an? (?=\S)/i, ""));
 
-/** Every line with what it is. `people` are the owner and managers: their orders with no beginning in the records count as the shoppe's own. */
-export function entries(lines: Line[], shoppe: string, people: string[], choices: Choices = {}): Entry[] {
-  const waiting = new Map<string, { own: boolean; placed: Entry | null }[]>(), mine = new Set(people.map(name));
+/** Every line with what it is. `shoppe`: its name, with the ones it had before. `people` are the owner and managers: their orders with no beginning in the records count as the shoppe's own. */
+export function entries(lines: Line[], shoppe: string | string[], people: string[], choices: Choices = {}): Entry[] {
+  const waiting = new Map<string, { own: boolean; placed: Entry | null }[]>(), mine = new Set(people.map(name)), here = new Set([shoppe].flat().map(name));
   const orderKey = (who: string, qty: string | undefined, item: string) => `${name(who)}|${count(qty)}|${name(thing(qty, item))}`;
   const list = (k: string) => { const l = waiting.get(k) ?? []; waiting.set(k, l); return l; };
   const out: Entry[] = [];
@@ -130,7 +130,7 @@ export function entries(lines: Line[], shoppe: string, people: string[], choices
     else if ((m = BOUGHT.exec(l.text))) out.push({ ...l, kind: "bought", item: m[2], qty: count(m[1]) });
     else if ((m = BID.exec(l.text))) out.push({ ...l, kind: "bought", item: m[3], qty: count(m[2]) });
     else if ((m = SHOPPE_ORDER.exec(l.text))) {
-      if (name(m[2]) !== name(shoppe)) { out.push({ ...l, kind: "bought", item: thing(m[3], m[4]), qty: count(m[3]) }); continue; } // ordered at another shoppe
+      if (!here.has(name(m[2]))) { out.push({ ...l, kind: "bought", item: thing(m[3], m[4]), qty: count(m[3]) }); continue; } // ordered at another shoppe
       const e: Entry = { ...l, kind: "own", item: thing(m[3], m[4]), qty: count(m[3]) }, k = orderKey(m[1], m[3], m[4]);
       out.push(e);
       // The game writes "placed an order" in the same minute, before or after this line

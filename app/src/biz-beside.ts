@@ -7,7 +7,8 @@ import { BUSINESS_SIDE } from "./biz-db";
 import type { PageRead } from "./biz-read";
 import { SAYINGS } from "./biz-sayings";
 import { setupSteps, type SetupStep, type StepKey } from "./biz-setup";
-import { shoppeById, staff } from "./biz-state";
+import { shoppeById, shoppes, staff } from "./biz-state";
+import { nameNow } from "./biz-names";
 import { ordersNews, staffNews, wagesNews } from "./biz-news";
 import { LABORS, type Order, type Shoppe } from "./biz-types";
 import { button, clock, num, shortDay } from "./history-look";
@@ -35,6 +36,8 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
   /** The names of the staff are shown. */
   let names = false;
   const seen = new Map<string, Seen>();
+  /** After a reboot, orders of a renamed shoppe get its new name: that's not a new order. */
+  const under = (l: Order[]) => l.map((o) => ({ ...o, buyer: nameNow(o.buyer, shoppes()) }));
   /** Keeps what was new a moment longer: scrolling back, or clicking a pirate, reads the same page once more. */
   const put = (g: Seen, key: StepKey, f: Fresh) => { const was = g.fresh[key]; g.fresh[key] = was?.news?.length && f.news && !f.news.length && f.at - was.at < 60_000 ? { ...f, at: was.at, news: was.news } : f; };
   const of = (id: string) => { const g: Seen = seen.get(id) ?? { at: 0, fresh: {}, staff: new Map(), orders: null }; seen.set(id, g); g.at = Date.now(); return g; };
@@ -97,7 +100,7 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
       // While a long table is being scrolled, what's saved is only part of it: compare with the whole one from before
       if (before && before.ordersAt !== null && before.orders.length === before.ordersTotal) g.orders = before.orders;
       here = s.id;
-      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; put(g, "orders", { at, news: n < all || !g.orders ? null : ordersNews(g.orders, s.orders), more: n < all || whole === false, text: !all ? "No orders right now" : n < all ? `${num(n)} of ${num(all)}. Scroll down for the rest` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }); }
+      if (r.orders) { const n = r.orders.rows.filter(Boolean).length, all = r.orders.rows.length; put(g, "orders", { at, news: n < all || !g.orders ? null : ordersNews(under(g.orders), under(s.orders)), more: n < all || whole === false, text: !all ? "No orders right now" : n < all ? `${num(n)} of ${num(all)}. Scroll down for the rest` : `${num(n)} read${whole ? ", and they add up" : whole === false ? ", but they don't add up. Check them" : ""}` }); }
       if (r.wages) put(g, "wages", { at, news: before && LABORS.some((l) => before.wages[l] !== null) ? wagesNews(before, s) : null, more: Object.values(r.wages).some((w) => w === null), text: Object.values(r.wages).map((w) => w ?? "?").join(" / ") });
       if (r.staff) put(g, "staff", { at, news: crew.length ? staffNews(crew, staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id)).map((h) => h.pirate)) : null, ...staffSaid(g.staff, r.staff) });
       draw();

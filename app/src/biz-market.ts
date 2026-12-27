@@ -3,6 +3,7 @@
 // it's read again after an hour while you look at prices. Nothing about your shoppes is sent.
 import { invoke } from "@tauri-apps/api/core";
 import { sameIsland } from "../../worker/src/phone-news";
+import { namesOf } from "./biz-names";
 import type { Shoppe } from "./biz-types";
 import { ISLANDS } from "./islands";
 
@@ -45,8 +46,9 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** `mine`: all your shoppes on the ocean, which aren't rivals. `at`: when the list was read. What's newer counts for your own
  *  prices: the list, or what you copied out of the game since. Your prices without the list's say so still show what's sold out. */
 export function compare(s: Shoppe, offers: Offer[], at: number, mine: Shoppe[]): Compared {
-  const own = new Set(mine.filter((x) => sameIsland(x.island, s.island)).map((x) => x.name.trim().toLowerCase())).add(s.name.trim().toLowerCase());
-  const ours = offers.filter((o) => same(o.store, s.name)), others = offers.filter((o) => !own.has(o.store.toLowerCase()));
+  const own = new Set(mine.filter((x) => sameIsland(x.island, s.island)).concat(s).flatMap((x) => namesOf(x, mine)).map((n) => n.trim().toLowerCase()));
+  // Just renamed: the list can have the old name for a while
+  const ours = namesOf(s, mine).map((n) => offers.filter((o) => same(o.store, n))).find((l) => l.length) ?? [], others = offers.filter((o) => !own.has(o.store.toLowerCase()));
   const skip = new Set(s.uncompared ?? []), pasted = s.stock.filter((l) => l.buy !== null || l.sell !== null), fromList = ours.length > 0 && at >= (s.stockAt ?? 0);
   const best = (item: string, side: "sell" | "buy") => others.filter((o) => same(o.item, item) && o[side] > 0 && o[`${side}Qty`] > 0).sort((a, b) => (side === "sell" ? a.sell - b.sell : b.buy - a.buy) || b[`${side}Qty`] - a[`${side}Qty`])[0] ?? null;
   const match = (side: "sell" | "buy") => ({ item, price }: { item: string; price: number }): Match => { const b = best(item, side); return { item, mine: price, best: b, gap: b ? (side === "sell" ? price - b.sell : b.buy - price) : -Infinity }; };

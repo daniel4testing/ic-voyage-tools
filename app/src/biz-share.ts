@@ -3,6 +3,7 @@
 import { addLines, joinSpans, type Choices, type Ledger, type Line } from "./biz-ledger";
 import type { Everything, Usual } from "./biz-db";
 import { optionsOf } from "./biz-colors";
+import { renamed } from "./biz-names";
 import { RECIPES } from "./biz-tree";
 import { SIZES, TRADES, newShoppe, type Goal, type Helper, type Job, type Product, type Shoppe } from "./biz-types";
 
@@ -67,7 +68,7 @@ export interface Person { id: string; name: string; owner: boolean; you: boolean
 export interface Link { id: string; shared: string; key: string; /** Which Discord account, without saying which. */ account: string; owner: boolean; people: Person[]; versions: Rec<number>; base: Doc | null; records: Records | null;
   checkedAt: number; /** Why it isn't up to date. */ trouble: "" | "account" | "signin" | "offline" | "big" | "newer" | "key"; /** It isn't shared any more; the shoppe is only yours again. */ ended?: true }
 
-const ABOUT = ["ocean", "name", "trade", "size", "island", "owner", "managers", "notes", "wages", "charged", "throughput", "rent", "rentDue", "recordsAt", "ignored", "uncompared"] as const;
+const ABOUT = ["ocean", "name", "was", "trade", "size", "island", "owner", "managers", "notes", "wages", "charged", "throughput", "rent", "rentDue", "recordsAt", "ignored", "uncompared"] as const;
 const low = (s: string) => s.trim().toLowerCase();
 /** The same words for the same thing, whatever order it was put together in. */
 export function words(v: unknown): string {
@@ -134,7 +135,7 @@ export function mergeDocs(base: Doc | null, mine: Doc, theirs: Doc): Doc {
   about.recordsAt = Math.max(Number(mine.about.recordsAt ?? 0), Number(theirs.about.recordsAt ?? 0)) || null;
   // An older Barnacle leaves these out: that isn't deleting them
   const products = mine.products && theirs.products ? read(b?.products, mine.products, theirs.products, "at") : theirs.products ?? mine.products;
-  for (const k of ["charged", "ignored", "uncompared"]) if (!about[k] && mine.about[k]) about[k] = mine.about[k];
+  for (const k of ["was", "charged", "ignored", "uncompared"]) if (!about[k] && mine.about[k]) about[k] = mine.about[k];
   const told = [...theirs.told, ...mine.told.filter((m) => !theirs.told.some((t) => eq(m, t)))].sort((x, y) => y.at - x.at).slice(0, TOLD);
   return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, ...(products ? { products } : {}), at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
     reminders: each(b?.reminders, mine.reminders, theirs.reminders, newer), needs: each(b?.needs, mine.needs, theirs.needs, newer), staff: each(b?.staff, mine.staff, theirs.staff, newer, true),
@@ -167,6 +168,8 @@ export interface Put { shoppe: Shoppe; staff: Helper[]; goals: Goal[]; noGoals: 
 /** What changes on this PC for a shoppe to say what `d` says. `old` is what it said before, so what's gone from it goes here too. */
 export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
   const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, ...(d.products ? { products: d.products.products, productsAt: d.products.at } : {}), reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
+  // Renamed by somebody whose Barnacle doesn't keep the old names yet
+  if (!d.about.was && shoppe.name !== s.name) shoppe.was = renamed(s, shoppe.name).was;
   shoppe.reminders.sort((a, b) => a.at - b.at); shoppe.needs.sort((a, b) => a.at - b.at);
   const staff: Helper[] = [];
   for (const [key, m] of Object.entries(d.staff)) {
@@ -192,6 +195,7 @@ export function checkDoc(v: unknown): Doc | "newer" | null {
   if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return null;
   if (a.charged !== undefined && (!rec(a.charged) || !Object.values(a.charged).every(num))) return null;
   if ([a.ignored, a.uncompared].some((l) => l !== undefined && (!Array.isArray(l) || l.length > 5000 || !l.every((i) => typeof i === "string" && i.length <= 80)))) return null;
+  if (a.was !== undefined && (!Array.isArray(a.was) || a.was.length > 20 || !a.was.every((n) => typeof n === "string" && n.length <= 80))) return null;
   if (d.products !== undefined && (!rec(d.products) || typeof d.products.at !== "number" || !Array.isArray(d.products.products) || d.products.products.length > 5000 || !d.products.products.every((p) => rec(p) && typeof p.key === "string" && typeof p.name === "string" && p.name.length <= 80 && typeof p.on === "boolean" && typeof p.adjust === "number"))) return null;
   if (!rec(d.stock) || !rec(d.coffers) || !rec(d.orders) || !num(d.stock.stockAt) || !num(d.coffers.coffers) || !num(d.coffers.coffersAt) || !num(d.orders.ordersAt) || typeof d.orders.ordersTotal !== "number") return null;
   if (!Array.isArray(d.stock.stock) || !d.stock.stock.every((l) => rec(l) && typeof l.item === "string" && [l.have, l.min, l.max].every((n) => typeof n === "number") && [l.buy, l.sell, l.use].every(num))) return null;

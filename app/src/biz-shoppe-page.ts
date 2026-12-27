@@ -21,6 +21,7 @@ import { doubloonCard, doubloonCell } from "./biz-doubloon-card";
 import { optionsOf } from "./biz-colors";
 import { orderPrice, productOf, unknownProducts } from "./biz-products";
 import { taxesOf } from "./biz-tax";
+import { nameNow, renamed } from "./biz-names";
 import { followShoppe, showCard } from "./biz-show";
 import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
@@ -143,6 +144,7 @@ function notesForm(s: Shoppe): HTMLElement {
 function details(s: Shoppe | null): HTMLElement {
   const name = text(s?.name ?? "", "Name"), kind = pick("Type", TRADES.map((t): [string, string] => [t, t]), s?.trade ?? "Apothecary"), size = pick("Size", Object.entries(SIZES).map(([k, v]): [string, string] => [k, v.name]), s?.size ?? "shoppe");
   const island = text(s?.island ?? "", "Island"), role = pick("You are the", [["owner", "Owner"], ["manager", "Manager"]], s?.role ?? "owner"), owner = text(s?.owner ?? "", "Owner", 30), managers = text(s?.managers.join(", ") ?? "", "Managers", 200);
+  const was = text(s?.was?.join(", ") ?? "", "Old names", 400);
   const coffers = number(s?.coffers ?? null, "PoE in the coffers"), rent = number(s?.rent ?? null, "Weekly rent"), due = date(s?.rentDue ?? null, "Rent due on"), through = number(s?.throughput ?? null, "Most labor an hour");
   const usually = () => { through.placeholder = String(limitOf(kind.value as Trade, size.value as Size).basic || ""); };
   for (const x of [kind, size]) x.addEventListener("change", usually);
@@ -153,13 +155,13 @@ function details(s: Shoppe | null): HTMLElement {
   const save = () => {
     const n = name.value.trim();
     if (!n) return "Give it a name.";
-    if (shoppes().some((x) => x.id !== s?.id && x.name.toLowerCase() === n.toLowerCase() && x.trade === kind.value)) return `You already have ${n}.`;
+    if (shoppes().some((x) => x.id !== s?.id && x.name.toLowerCase() === n.toLowerCase() && x.trade === kind.value)) return `You already have ${n}.${s ? " If that's this one under its new name, delete the other one first." : ""}`;
     if (kind.value === "Estate agent" && isStall({ size: size.value as Size })) return "An estate agent can't be a stall.";
     const nums = [rent, through, ...wages.map((w) => w.input), coffers].map(numberOf);
     if (nums.some((x) => x === undefined)) return "Use whole numbers for the PoE and the labor.";
     const people = managers.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean), most = SIZES[size.value as Size].managers;
     if (people.length > most) return most ? `A ${SIZES[size.value as Size].name.toLowerCase()} can have ${most} ${most === 1 ? "manager" : "managers"}.` : "A small stall can't have managers.";
-    const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { name: n, trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! }, ...(nums[5]! !== (s?.coffers ?? null) ? { coffers: nums[5]!, coffersAt: nums[5]! === null ? null : Date.now() } : {}) };
+    const v: Partial<Shoppe> & Pick<Shoppe, "name" | "trade"> = { ...(s ? renamed(s, n, was.value.split(",")) : { name: n }), trade: kind.value as Trade, size: size.value as Size, island: island.value.trim(), role: role.value as Shoppe["role"], owner: owner.value.trim(), managers: people, rent: nums[0]!, rentDue: dateOf(due), throughput: nums[1]!, wages: { basic: nums[2]!, skilled: nums[3]!, expert: nums[4]! }, ...(nums[5]! !== (s?.coffers ?? null) ? { coffers: nums[5]!, coffersAt: nums[5]! === null ? null : Date.now() } : {}) };
     const next = s ? { ...(shoppeById(s.id) ?? s), ...v } : newShoppe({ ocean: state.ocean, ...v });
     state.form = null;
     if (s) followShoppe(s, next);
@@ -168,14 +170,25 @@ function details(s: Shoppe | null): HTMLElement {
     return null;
   };
   const gone = s ? [small("Delete this shoppe", () => erase(s))] : [];
-  return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
+  return card(s ? "About this shoppe" : "", form([el("div", { className: "bz-fields" }, field("Name", name), ...(s ? [field("Old names, with commas between them", was)] : []), field("Type", kind), field("Size", size), field("Island", suggest(island, (t) => findIslands(state.ocean, t), (v) => { island.value = v; })),
     field("You are the", role), field("Owner", owner), field("Managers, with commas between them", managers), field("Weekly rent", rent), field("Rent due on", due), field("PoE in the coffers", coffers), field("Most labor an hour", through), ...wages.map((w) => field(`${w.l.charAt(0).toUpperCase()}${w.l.slice(1)} labor, an hour`, w.input)))], save, () => open(null), "Save", ...gone));
 }
 
-/** A shoppe Barnacle saw in the game and doesn't have yet. */
-export function foundCard(p: PanelRead, add: (s: Shoppe) => void, no: () => void): HTMLElement {
+/** The old name picked for a new one: the card is drawn again while the game is watched. */
+let oldName = { name: "", id: "" };
+/** A shoppe Barnacle saw in the game and doesn't have yet. It can be one of yours that got another name there (`like`). */
+export function foundCard(p: PanelRead, like: Shoppe[], add: (s: Shoppe) => void, rename: (s: Shoppe) => void, no: () => void): HTMLElement {
+  const fresh = () => add(fromPanel(p, state.ocean, state.me)), seen = `Barnacle read a shoppe called ${p.name}. It has the same type and people as`, keeps = "Its records, orders, staff, goals and sharing stay.";
+  if (like.length === 1) return card(`Was this ${like[0].name}?`, el("p", { textContent: `${seen} ${like[0].name}. If you gave it a new name in the game, rename it here too. ${keeps}` }),
+    row(small("Yes, rename it", () => rename(like[0]), "found:rename"), small("No, add it as new", fresh, "found:add"), link("Not mine", no)));
+  if (like.length) {
+    const which = pick("Its name before", [["", "None, it's a new one"], ...like.map((s): [string, string] => [s.id, s.name])], oldName.name === p.name && like.some((s) => s.id === oldName.id) ? oldName.id : ""), go = main(which.value ? "Rename it" : "Add it", () => { const s = like.find((x) => x.id === which.value); if (s) rename(s); else fresh(); }, "found:go");
+    which.dataset.k = "found:which";
+    which.addEventListener("change", () => { oldName = { name: p.name, id: which.value }; go.textContent = which.value ? "Rename it" : "Add it"; });
+    return card(`Is ${p.name} yours?`, el("p", { textContent: `${seen} ${like.length} of yours. If one of them got this name in the game, pick it. ${keeps}` }), field("Its name before", which), row(go, link("Not mine", no)));
+  }
   return card(`Is ${p.name} yours?`, el("p", { textContent: `Barnacle read an ${p.trade.toLowerCase()} called ${p.name}${p.owner ? `, owned by ${p.owner}` : ""}. Add it to your shoppes?`.replace("an distillery", "a distillery").replace(/an (furnisher|shipyard|tailor|weavery)/, "a $1") }),
-    row(main("Add it", () => add(fromPanel(p, state.ocean, state.me))), link("Not mine", no)));
+    row(main("Add it", fresh), link("Not mine", no)));
 }
 
 // ---------- Orders ----------
@@ -200,7 +213,9 @@ function orders(s: Shoppe): Node[] {
   if (unsure) out.push(hint(`${unsure} ${unsure === 1 ? "line" : "lines"} marked with ? may be read wrong. Check them in the game.`));
   for (const [title, is] of kinds) {
     const groups = new Map<string, { o: Order; n: number; qty: number; escrow: number; soonest: Order; unsure: boolean }>();
-    for (const o of s.orders.filter(is)) {
+    for (const read of s.orders.filter(is)) {
+      // Until the next reboot the game can show a renamed shoppe under its old name
+      const o = { ...read, buyer: nameNow(read.buyer, shoppes()) };
       const k = `${o.item}|${o.buyer}`, g = groups.get(k);
       if (!g) groups.set(k, { o, n: 1, qty: o.qty, escrow: o.escrow ?? 0, soonest: o, unsure: !!o.unsure });
       else { g.n++; g.qty += o.qty; g.escrow += o.escrow ?? 0; g.unsure ||= !!o.unsure; if ((hoursLeft(o.ready) ?? Infinity) < (hoursLeft(g.soonest.ready) ?? Infinity)) g.soonest = o; }

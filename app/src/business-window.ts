@@ -4,7 +4,9 @@ import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, b
 // things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts),
 // and its market list, at most once an hour while you look at a shoppe's prices, or when you click for it (biz-market.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
-import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
+import { applyPage, applyPaste, shoppeSeen, type Change } from "./biz-apply";
+import { couldBe, namesOf, renamed } from "./biz-names";
+import { followShoppe } from "./biz-show";
 import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, removeHelper, type BusinessGo } from "./biz-db";
 import { parsePaste, type PanelRead } from "./biz-parse";
 import { pasteNews } from "./biz-news";
@@ -59,7 +61,7 @@ function keepMarket() {
 setInterval(keepMarket, 5 * 60_000);
 void freshLimited().then((news) => { if (news) { takeNewRecipes(); if (!state.form && document.body.dataset.ready) render(); } });
 
-const askFound = () => foundCard(found!.panel!, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); });
+const askFound = () => foundCard(found!.panel!, couldBe(found!.panel!, shoppes(), state.me), (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, (s) => { const p = found!; found = null; void rename(p, s); }, () => { notMine.add(found!.panel!.name); found = null; render(); });
 function draw() {
   const at = (document.activeElement as HTMLElement | null)?.dataset?.k;
   const shoppe = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
@@ -96,21 +98,33 @@ wire(draw, (words, undo) => {
 
 // ---------- What was read or pasted ----------
 
-const known = (): Known => ({ items: ITEMS, names: [...new Set(state.all.shoppes.filter((s) => s.ocean === state.ocean).flatMap((s) => [s.name, s.owner, ...s.managers]).concat(staff().map((h) => h.pirate)).filter(Boolean))] });
+const known = (): Known => ({ items: ITEMS, names: [...new Set(state.all.shoppes.filter((s) => s.ocean === state.ocean).flatMap((s) => [...namesOf(s), s.owner, ...s.managers]).concat(staff().map((h) => h.pirate)).filter(Boolean))] });
 
 /** Saves a change and offers to take it back. */
-async function keep(change: Change, before: Shoppe[], also = "") {
+async function keep(change: Change, before: Shoppe[], also = "", back = () => {}) {
   const had = change.staff.map((h) => state.all.staff.find((x) => x.id === h.id) ?? null), fresh = change.staff.filter((_, i) => !had[i]);
   await store(change);
   say(`${change.shoppes[0].name}: ${change.said || "added"}.${also}`, () => { void (async () => {
+    back();
     for (const h of fresh) await removeHelper(h.id);
     await store({ shoppes: before, staff: had.filter((h) => !!h) });
   })(); });
 }
 
+/** The shoppe in the game is this one, under a new name: it gets that name, with what was read. */
+async function rename(read: PageRead, old: Shoppe) {
+  const now = shoppeById(old.id);
+  if (!now) return;
+  const change = applyPage(read, { ...now, ...renamed(now, read.panel!.name) }, staff(), Date.now());
+  const back = followShoppe(now, change.shoppes[0]);
+  await keep({ ...change, said: [`renamed from ${now.name}`, change.said].filter(Boolean).join(", ") }, [{ ...now, was: now.was ?? [] }], "", back);
+  side.read(change.shoppes[0], read, foundWhole, now, staff().filter((h) => h.jobs.some((j) => j.shoppe === now.id)).map((h) => h.pirate));
+  side.at(change.shoppes[0]);
+  side.draw();
+}
 /** Puts a page that was read into its shoppe. `fresh`: a shoppe being added with it. */
 async function take(read: PageRead, fresh: Shoppe | null = null, whole: boolean | null = null) {
-  const p = read.panel!, s = fresh ?? shoppeCalled(p.name, p.trade, shoppes());
+  const p = read.panel!, s = fresh ?? shoppeSeen(p, shoppes());
   if (!s) {
     if (notMine.has(p.name)) return;
     found = read; foundWhole = whole;
@@ -193,7 +207,7 @@ function showSaid() { clearTimeout(saidTimer); document.body.classList.add("said
 
 /** You're in a shoppe in the game. `page`: one of its pages is open, and read next: a new shoppe is only asked about then. */
 function at(p: PanelRead, page: boolean): string {
-  const s = shoppeCalled(p.name, p.trade, shoppes()), only = { panel: p, orders: null, staff: null };
+  const s = shoppeSeen(p, shoppes()), only = { panel: p, orders: null, staff: null };
   if (found && !found.orders && !found.staff && !found.wages) { found = null; if (!state.form) render(); } // you left without adding it
   if (s) {
     const next = applyPage(only, s, staff(), Date.now()).shoppes[0];
@@ -207,18 +221,18 @@ function at(p: PanelRead, page: boolean): string {
 
 const watch = watcher({
   reader, picture: (p) => tips.picture(p), known, where: at, moving: () => side.at(null),
-  page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
-  same: (p, page) => { const s = shoppeCalled(p.name, p.trade, shoppes()); if (s) side.again(s, page); },
+  page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${shoppeSeen(read.panel!, shoppes())?.name ?? read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
+  same: (p, page) => { const s = shoppeSeen(p, shoppes()); if (s) side.again(s, page); },
   status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
 /** What the game copies while it's watched. The Paste buttons and Ctrl+V do the same by hand. */
 const copied = copies({
   known: (t) => !!parseRecords(t) || !!parsePaste(t), place: () => watch.place(),
   take: (t, p) => {
-    const s = shoppeCalled(p.name, p.trade, shoppes());
+    const s = shoppeSeen(p, shoppes());
     if (s) { pasteText(t, s); return; }
     if (side.on()) showSaid();
-    say(`${p.name} isn't on your list, so what you copied wasn't added. Add it first, then copy it again.`);
+    say(`${p.name} isn't on your list, so what you copied wasn't added. Add it first, or rename the one it was, then copy it again.`);
   },
   lost: () => { if (side.on()) showSaid(); say("I couldn't see which shoppe you copied that in. Click Shoppe on the game's wheel, then copy it again."); },
 });

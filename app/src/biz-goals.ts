@@ -1,18 +1,19 @@
 // Barnacle for Business: how far a goal is, from what the shoppes that help have in the hold and in their orders.
 import { isAbandoned, isReady } from "./biz-due";
+import { namesOf } from "./biz-names";
 import { daysTo, type Goal, type Shoppe } from "./biz-types";
 
 /** One thing of a goal. What's counted stops at what's needed, in this order: in the hold, ready, being made. */
 export interface Aim { item: string; qty: number; hold: number; ready: number; making: number; /** Still to order. */ left: number; /** What each shoppe has of it, in the hold or ready. */ by: { shoppe: Shoppe; has: number }[] }
 export interface Progress { aims: Aim[]; /** The PoE to save, with what's in the coffers. */ poe: { want: number; have: number; unknown: Shoppe[] } | null; /** 0 to 1. */ part: number; done: boolean; helpers: Shoppe[] }
 
-/** An order counts when the shoppe's own people placed it: the others' goods go to them. */
+/** An order counts when the shoppe or its own people placed it: the others' goods go to them. */
 export function progress(g: Goal, shoppes: Shoppe[], me: string): Progress {
   const helpers = shoppes.filter((s) => g.shoppes.includes(s.id)), low = (t: string) => t.trim().toLowerCase();
   const aims = g.items.map(({ item, qty }): Aim => {
     let hold = 0, ready = 0, making = 0;
     const by = helpers.map((shoppe) => {
-      const own = new Set([shoppe.owner, ...shoppe.managers, me].filter(Boolean).map(low)), here = shoppe.stock.find((l) => l.item === item)?.have ?? 0;
+      const own = new Set([...namesOf(shoppe, shoppes), shoppe.owner, ...shoppe.managers, me].filter(Boolean).map(low)), here = shoppe.stock.find((l) => l.item === item)?.have ?? 0;
       let done = 0;
       for (const o of shoppe.orders) if (o.item === item && own.has(low(o.buyer)) && !isAbandoned(o)) { if (isReady(o)) done += o.qty; else making += o.qty; }
       hold += here; ready += done;

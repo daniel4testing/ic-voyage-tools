@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, loadAll, loadLedgers, loadLinks, removeLink, saveLink, within } from "./biz-db";
 import type { Choices } from "./biz-ledger";
+import { namesOf } from "./biz-names";
 import { checkDoc, checkRecords, codeKey, codePrint, docOf, inviteLink, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, recordsOf, sameDoc, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
 import { newShoppe, type Shoppe } from "./biz-types";
 import { WORKER_URL } from "./config";
@@ -170,7 +171,7 @@ export const join = (code: string, name: string): Promise<Joined> => alone(async
   try { doc = (await fetchPart(l, "shoppe")).value as Doc; } catch (e) { return out(e instanceof Trouble && e.what === "newer" ? "This shoppe was shared from a newer Barnacle. Update yours, then ask for a new invite." : "That shoppe couldn't be opened. Ask for a new invite."); }
   // One island can't have two shoppes with the same name, so the same name there is the same shoppe
   const about = doc.about as unknown as Shoppe, low = (t: string) => t.trim().toLowerCase(), all = await loadAll();
-  const mine = all.shoppes.find((s) => s.ocean === about.ocean && low(s.name) === low(about.name) && (!s.island || !about.island || low(s.island) === low(about.island)));
+  const mine = all.shoppes.find((s) => s.ocean === about.ocean && namesOf(s).some((n) => namesOf(about).some((x) => low(x) === low(n))) && (!s.island || !about.island || low(s.island) === low(about.island)));
   if (mine && links.some((x) => x.id === mine.id && !x.ended)) return out(`You already share ${mine.name} yourself. One of you has to stop sharing it first, on its Sharing tab.`);
   const list = good(await api<Listed>("GET", "")), row = list.shoppes.find((x) => x.id === l.shared);
   if (!row) return out("That didn't work. Ask for a new invite.");

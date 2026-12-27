@@ -218,3 +218,4 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 
 /* Prices on the island: the other shoppe's name goes under its price, on as many lines as it needs */
 .business-window .grid td.rival { white-space: normal; min-width: 110px; overflow-wrap: anywhere; }
+.bz-right:has(.was) { flex: 0 1 auto; max-width: 100%; } .bz-right .was { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; } .bz-right .was select { max-width: 100%; }

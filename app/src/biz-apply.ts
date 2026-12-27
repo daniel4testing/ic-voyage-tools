@@ -2,15 +2,19 @@
 import { coffersNow, addLines, lastRent, type Ledger, type Line } from "./biz-ledger";
 import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import { keepPay, ownPay, withPay } from "./biz-labor";
+import { namesOf } from "./biz-names";
 import type { PageRead } from "./biz-read";
 import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type PerLabor, type Reminder, type Shoppe } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
-export const shoppeCalled = (name: string, trade: string, shoppes: Shoppe[]) => {
-  const same = shoppes.filter((s) => s.trade === trade), found = closest(name, same.map((s) => s.name));
-  return same.find((s) => s.name === name) ?? same.find((s) => s.name === found) ?? null;
+/** Your shoppe with that name, or with that name before. `people`: who runs the one that was seen; an old name can be somebody else's by now. */
+export const shoppeCalled = (name: string, trade: string, shoppes: Shoppe[], people: (string | null)[] = []) => {
+  const same = shoppes.filter((s) => s.trade === trade), found = closest(name, same.map((s) => s.name)), low = (t: string) => t.toLowerCase(), seen = people.flatMap((n) => (n ? [low(n)] : []));
+  const old = same.filter((s) => { const known = [s.owner, ...s.managers].filter(Boolean).map(low); return !seen.length || !known.length || known.some((n) => seen.includes(n)); }).flatMap((s) => namesOf(s, same).slice(1).map((n) => ({ s, n })));
+  return same.find((s) => s.name === name) ?? old.find((o) => low(o.n) === low(name))?.s ?? same.find((s) => s.name === found) ?? (() => { const n = closest(name, old.map((o) => o.n)); return old.find((o) => o.n === n)?.s; })() ?? null;
 };
+export const shoppeSeen = (p: PanelRead, shoppes: Shoppe[]) => shoppeCalled(p.name, p.trade, shoppes, [p.owner, ...p.managers]);
 /** A shoppe seen for the first time, as its own panel describes it. */
 export const fromPanel = (p: PanelRead, ocean: string, me: string): Shoppe => newShoppe({ ocean, name: p.name, trade: p.trade, owner: p.owner ?? "", managers: p.managers, role: p.owner && p.owner.toLowerCase() === me.toLowerCase() ? "owner" : "manager", rent: p.rent, rentDue: p.rentDue });
 

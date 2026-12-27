@@ -2,6 +2,7 @@
 import { choices, costs, ledgerOf, shoppes, state, usual } from "./biz-state";
 import { entries, type Entry, type Known, type Ledger } from "./biz-ledger";
 import { follow, type Network } from "./biz-moves";
+import { namesOf } from "./biz-names";
 import { madeAs } from "./biz-products";
 import { materials } from "./biz-share";
 import { WAYS, makersOf } from "./biz-tree";
@@ -28,9 +29,9 @@ export function knownFor(s: Shoppe): Known {
 export interface Book { s: Shoppe; ledger: Ledger; all: Entry[]; known: Known }
 const read = new WeakMap<Ledger, { key: string; all: Entry[] }>();
 function entriesOf(s: Shoppe): Entry[] {
-  const ledger = ledgerOf(s.id), key = JSON.stringify([s.name, s.owner, s.managers, s.role === "owner" ? state.me : "", choices()]);
+  const ledger = ledgerOf(s.id), names = namesOf(s, shoppes()), key = JSON.stringify([names, s.owner, s.managers, s.role === "owner" ? state.me : "", choices()]);
   let was = read.get(ledger);
-  if (was?.key !== key) read.set(ledger, (was = { key, all: entries(ledger.lines, s.name, [s.owner, ...s.managers, state.me].filter(Boolean), choices()) }));
+  if (was?.key !== key) read.set(ledger, (was = { key, all: entries(ledger.lines, names, [s.owner, ...s.managers, state.me].filter(Boolean), choices()) }));
   return was.all;
 }
 export function bookOf(s: Shoppe): Book {

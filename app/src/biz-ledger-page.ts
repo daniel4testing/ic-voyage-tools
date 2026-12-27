@@ -9,6 +9,7 @@ import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
 import { coffersNow, entries, foreign, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, twoRents, weeksOf, without, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
 import { materials } from "./biz-share";
+import { namesOf } from "./biz-names";
 import { WAYS, makersOf } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
 import { clock, day, headRow, num, quiet, short, shortDay, table, td } from "./history-look";
@@ -27,20 +28,20 @@ let waiting: Line[] | null = null, doubt = ""; // pasted, and it isn't clear whi
  *  has some of them already, or else the one that's open. When they don't fit there, it asks. */
 export async function takeRecords(lines: Line[], inside: Shoppe | null = null, copied = false): Promise<{ shoppe: Shoppe; added: number } | null> {
   await reloadLedgers(true);
-  const all = shoppes(), [had, next] = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n), named = shoppeIn(lines)?.toLowerCase();
-  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (!copied && had && had.n >= 3 && had.n > (next?.n ?? 0) ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
+  const all = shoppes(), [had, next] = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n), called = shoppeIn(lines), named = called?.toLowerCase();
+  const home = (named && (all.find((s) => s.name.toLowerCase() === named) ?? all.find((s) => namesOf(s, all).some((n) => n.toLowerCase() === named)))) || (!copied && had && had.n >= 3 && had.n > (next?.n ?? 0) ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
   const fits = here && !copied && all.length > 1 && foreign(ledgerOf(here.id), lines) ? null : here, to = home ?? fits ?? (all.length === 1 ? all[0] : null);
   if (!to) {
     if (!all.length) { say("Add your shoppe first, then paste again."); return null; }
     waiting = lines; doubt = here && !fits ? here.name : ""; state.page = "ledger"; state.shoppe = null; open("ledger:where");
     return null;
   }
-  return { shoppe: to, added: await put(lines, to, home !== null && here !== null && home.id !== here.id) };
+  return { shoppe: to, added: await put(lines, to, home !== null && here !== null && home.id !== here.id, called && !all.some((s) => namesOf(s, all).some((n) => n.toLowerCase() === named)) ? called : "") };
 }
-async function put(lines: Line[], s: Shoppe, moved = false): Promise<number> {
+async function put(lines: Line[], s: Shoppe, moved = false, unknown = ""): Promise<number> {
   const old = ledgerOf(s.id), change = applyRecords(lines, old, s);
   await storeLedger(change.ledger, change.shoppe);
-  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue, coffers: s.coffers, coffersAt: s.coffersAt }) : undefined);
+  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}${unknown ? ` They call it ${unknown}. If that's its new name, change it in Settings.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue, coffers: s.coffers, coffersAt: s.coffersAt }) : undefined);
   return change.added;
 }
 function whereCard(): HTMLElement {

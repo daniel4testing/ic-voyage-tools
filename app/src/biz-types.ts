@@ -40,6 +40,8 @@ export interface Shoppe {
   id: string;
   ocean: string;
   name: string;
+  /** What it was called before it got another name in the game. */
+  was?: string[];
   trade: Trade;
   size: Size;
   island: string;

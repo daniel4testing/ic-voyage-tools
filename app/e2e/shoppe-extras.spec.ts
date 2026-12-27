@@ -38,7 +38,8 @@ test("two tailors with the same rent: what's copied goes to the one you're in", 
   for (const [i, shoppe] of ["Test Needle", "Grand Wardrobe"].entries()) {
     await drawGame(page, { ...PANEL, shoppe, trade: "Tailor", rows: [], total: "" });
     await expect(side).toContainText(shoppe, slow);
-    await side.getByRole("button", { name: "Add it" }).click(slow);
+    // The second one could be the first with a new name, so it asks
+    await side.getByRole("button", { name: i ? "No, add it as new" : "Add it" }).click(slow);
     await drawGame(page, { ...PANEL, shoppe, trade: "Tailor", records: ["December 25, 2026, 8:10 AM"] });
     await page.waitForTimeout(1500);
     await copy(page, i + 5, `${rent}\nDecember 3, 2026, 9:0${i} AM\t500\tSold 5 units of Red cloth to Buyerbee at Proper Carp.`);
@@ -237,4 +238,93 @@ test("every shoppe type has a price for each of its materials in Costs, also whe
     await page.getByRole("button", { name: "Prices of materials" }).click();
     await page.screenshot({ path: `${process.env.SHOTS}/materials.png` });
   }
+});
+
+const kept = (page: Page) => page.evaluate(async () => {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => ok(r.result); });
+  return new Promise<{ id: string; name: string; was?: string[] }[]>((ok) => { const r = db.transaction("shoppes").objectStore("shoppes").getAll(); r.onsuccess = () => ok(r.result.map(({ id, name, was }: any) => ({ id, name, was }))); });
+});
+test("a shoppe with a new name in the game is renamed, keeps everything, and Undo takes it back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.click("#watch");
+  await drawGame(page, { ...PANEL });
+  await expect(page.locator("#page")).toContainText("Is Test Forge yours?", slow);
+  await page.locator("#page").getByRole("button", { name: "Add it", exact: true }).click();
+  const [before] = await kept(page);
+  await drawGame(page, { ...PANEL, shoppe: "Copper Kettle" });
+  await expect(page.locator("#page")).toContainText("Was this Test Forge?", slow);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ask.png` });
+  await page.locator("#page").getByRole("button", { name: "Yes, rename it" }).click();
+  await expect(page.locator("#undo")).toContainText("Copper Kettle: renamed from Test Forge");
+  expect(await kept(page)).toEqual([{ id: before.id, name: "Copper Kettle", was: ["Test Forge"] }]);
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => kept(page)).toEqual([{ id: before.id, name: "Test Forge", was: [] }]);
+  await drawGame(page, { ...PANEL, shoppe: "Somebody Else's", owner: "Stranger", managers: [] });
+  await expect(page.locator("#watch-text")).toContainText("isn't on your list", slow);
+  await drawGame(page, { ...PANEL, shoppe: "Copper Kettle" }); // walked in again
+  await expect(page.locator("#page")).toContainText("Was this Test Forge?", slow);
+  await page.locator("#page").getByRole("button", { name: "Yes, rename it" }).click();
+  // Until the next reboot the game can still say the old name
+  await drawGame(page, { ...PANEL, rows: [{ ...row("Iron", "10"), buyer: "Test Forge" }, { ...row("Iron", "20"), buyer: "Copper Kettle" }], total: "200" });
+  await expect(page.locator("#watch-text")).toContainText("Read Copper Kettle", slow);
+  expect(await kept(page)).toEqual([{ id: before.id, name: "Copper Kettle", was: ["Test Forge"] }]);
+  await page.locator(".bz-tabs").getByRole("button", { name: "Orders" }).click();
+  const line = page.locator("#page tbody tr");
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText("Copper Kettle");
+  await expect(line).toContainText("30");
+});
+
+test("add my shoppes: a new name for one you have already", async ({ page }) => {
+  await fakeNative(page, { pages: { "emerald:Pengybr": '<p><img src="/i/shop-weavery.png" title="Silver Spindle on Admiral Island" alt="Silver Spindle on Admiral Island"></p>' }, settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(seedShoppes);
+  await page.reload();
+  await expect(page.locator(".shop")).toHaveCount(3);
+  await page.locator("#page").getByRole("button", { name: "Add my shoppes" }).click();
+  const which = page.getByLabel("What Silver Spindle is");
+  await expect(which.locator("option:checked")).toHaveText("The Loose Thread, renamed");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mine.png` });
+  await page.locator("#page").getByRole("button", { name: "Add them" }).click();
+  await expect(page.locator("#undo")).toContainText("1 shoppe renamed.");
+  await expect(page.locator(".shop")).toHaveCount(3);
+  await expect(page.locator(".shop", { hasText: "Silver Spindle" })).toHaveCount(1);
+  expect((await kept(page)).find((s) => s.id === "3")).toEqual({ id: "3", name: "Silver Spindle", was: ["The Loose Thread"] });
+  // By hand: the old name can be taken out again
+  await page.locator(".shop", { hasText: "Silver Spindle" }).getByRole("button", { name: "Open" }).click();
+  await page.locator("#page").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#page").getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Old names")).toHaveValue("The Loose Thread");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit.png` });
+  await page.getByLabel("Old names").fill("");
+  await page.locator("#page").getByRole("button", { name: "Save" }).click();
+  await expect.poll(async () => (await kept(page)).find((s) => s.id === "3")!.was).toEqual([]);
+});
+
+test("a new name while you have two shoppes of that type: you pick the one it was", async ({ page }) => {
+  test.setTimeout(100_000);
+  await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
+  await page.goto("/business.html");
+  await expect(page.locator("body[data-ready]")).toBeAttached();
+  await page.evaluate(seedShoppes);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => ok(r.result); }), t = db.transaction("shoppes", "readwrite").objectStore("shoppes");
+    const s = await new Promise<any>((ok) => { const r = t.get("1"); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { t.put({ ...s, rentDue: null }); t.put({ ...s, id: "4", name: "Second Anvil", rentDue: null }).onsuccess = ok; });
+  });
+  await page.reload();
+  await page.click("#watch");
+  await drawGame(page, { ...PANEL, shoppe: "Copper Kettle", owner: "Pengybr", managers: [] });
+  const main = page.locator("#page"), which = main.getByLabel("Its name before");
+  await expect(which).toBeVisible(slow);
+  await which.selectOption("Second Anvil");
+  await page.locator(".bz-nav").getByRole("button", { name: "Staff" }).click(); // drawn again: it's still picked
+  await expect(which.locator("option:checked")).toHaveText("Second Anvil");
+  await main.getByRole("button", { name: "Rename it" }).click();
+  await expect.poll(async () => (await kept(page)).find((s) => s.id === "4")).toEqual({ id: "4", name: "Copper Kettle", was: ["Second Anvil"] });
+  expect(await kept(page)).toHaveLength(4);
 });
