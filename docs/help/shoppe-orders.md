@@ -63,7 +63,7 @@ When you go into a shoppe you own or manage that isn't on your list, or open one
 
 - **Ready** can be delivered or picked up.
 - **Being made** has work done on it. **Not started** doesn't yet.
-- **Abandoned** orders weren't picked up for 40 days.
+- **Abandoned** orders weren't picked up for 40 days. The owner or a manager can deliver them now, so they're also under **Needs you**. If one takes doubloons, whoever delivers it pays them.
 
 The same thing for the same buyer is on one line. **Next one ready** comes from what the game said when Barnacle read it, like "8 hours", so it's about right and not exact. A line with **?** may be read wrong: check it in the game.
 

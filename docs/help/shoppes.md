@@ -60,7 +60,7 @@ Everything Barnacle fills in by itself can also be typed: look for **Edit**, or 
 
 Click **Open** on a shoppe. Its **Overview** shows what matters first, and every block has a link to the tab with the rest:
 
-- **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
+- **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, things down to their minimum, abandoned orders you can deliver, and prices that are [less than they cost you](shoppe-costs.md#selling-at-a-loss). **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
 - **Profit:** what the shoppe earned in the last 7 days, next to the 7 days before and up to six weeks back, with what's in the coffers and when the rent comes out of them. It needs the [Building Records](shoppe-ledger.md). If you last copied them days ago, it counts up to that day and says so.
 - **Others sell cheaper** and **Others pay more:** your prices next to those of [the other shoppes on the island](shoppe-prices.md).
 - **Best sellers:** the three things that earned the most in 4 weeks, on the dock and in orders together.
