@@ -18,6 +18,7 @@ export interface World {
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
+  duty?: Record<string, string>; // 2.0: the game's duty report files: "emerald:pengybr" → lines of JSON
   taxes?: Record<string, string>; // the Tax Rates page of each ocean
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
@@ -94,6 +95,7 @@ export async function fakeNative(page: Page, world: World) {
               .filter((p) => /^[a-z]+(-(east|west))?_(cerulean|emerald|meridian|obsidian)_/i.test(p.split("\\").pop() ?? ""))
               .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: Date.now(), size: g.__files[path].length }));
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
+          case "read_duty_reports": return (w.duty ?? {})[`${a.ocean}:${a.pirate.toLowerCase()}`] ?? null; // 2.0
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {
             if (w.slowReads) await new Promise((r) => setTimeout(r, w.slowReads));

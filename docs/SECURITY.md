@@ -103,6 +103,7 @@ The native part only exposes these functions to the app window (`app/src-tauri/s
 | `open_enemy_window`, `close_enemy_window` | Opens or closes the second window used by the Split damage layout | It's the same app, with the same permissions. Never more than one at a time. |
 | `open_history_window` | Opens the full history in a second window (2.0), or brings it to the front | It's the same app, with the same permissions and the same content policy. Never more than one at a time. |
 | `open_business_window` | Opens Barnacle for Business in its own window (2.0), or brings it to the front | It's the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time. |
+| `read_duty_reports` | Reads the game's own file of one pirate's duty reports, for **On duty** on a pirate page (2.0) | Only `exported_data\<ocean>\duty_reports_<Pirate>.jsonl` in the folders the game can be installed in, or one you chose yourself. It's given an ocean and a pirate's name, both checked, never a path. The app asks for it only while **Read my duty reports** is ticked, and only totals leave your PC. |
 | `open_page_window` | Opens **My page** in its own window (2.0), or brings it to the front | It's the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time. |
 | `watch_beside`, `watch_full` | Puts the Barnacle for Business window beside the game, small, while **Watch the game** is on (2.0), and back to how it was | Moves only that window, never the game's. They take nothing but which side to use. |
 | `game_picture` | Takes a picture of the game's window, for **Watch the game** (2.0) | Only the game's own window, never the screen or what lies over it, and only while the game is in front and the keyboard or mouse was used in the last 2 minutes. Only the Barnacle for Business window gets it, and only while you have Watch the game switched on. It goes straight to that window's memory: nothing is written to disk. |
@@ -280,6 +281,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/biz-limited.ts` | Limited edition ships and paints (2.0): asks the server which can be ordered now, and goes by the month without it |
 | `src/biz-levels.ts` | Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page |
 | `src/biz-art.ts`, `src/biz-art.css`, `src/biz-sayings.ts`, `src/shoppe-pics/`, `scripts/shoppe-scenes.py` | How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet |
+| `src/duty-stats.ts` | Adds up the game's duty reports for a pirate page (2.0) |
 | `mypage.html`, `src/page-window.ts`, `src/page-window.css` | My page (2.0): the phrase, the editor and the preview |
 | `src/page-stats.ts`, `src/page-api.ts` | Working out what the page shows, from runs you led, and sending it |
 | `src/pagetab.ts` | The main window's part: listening for the phrase in the chat log, and sending a page that's on again after a pillage |
@@ -326,6 +328,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src-tauri/src/main.rs` | Starts the app |
 | `src-tauri/src/lib.rs` | The native part: reading the chat log, finding the game window, idle time, typing the allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener |
 | `src-tauri/src/listfile.rs` | Saves and opens blocklist files, and checks what's in them (1.8) |
+| `src-tauri/src/dutyfile.rs` | Finds and reads the game's duty report file of one pirate, for a pirate page (2.0) |
 | `src-tauri/src/logpath.rs` | Which files the app may open: only the game's logs, only on this PC (1.7) |
 | `src-tauri/src/discord.rs` | Barnacle on your Discord profile: talks to the Discord app on your PC |
 | `src-tauri/icons/` | The app's icons at different sizes |

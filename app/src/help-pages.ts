@@ -30,7 +30,7 @@ export const HISTORY_HELP: Pages = {
 };
 export const PAGE_HELP: Pages = {
   "My page": "pirate-page", "Open the game first": "pirate-page#making-it", "Sign in first": "pirate-page#making-it", "That didn't work": "pirate-page#making-it", "That's you!": "pirate-page#making-it",
-  "New here?": "pirate-page#making-it", "What shows, in this order": "pirate-page#what-it-can-show", "Shoppes on your page": "pirate-page#your-shoppes-on-it", "Picture": "pirate-page#what-it-can-show", "Look": "pirate-page#what-it-can-show",
+  "New here?": "pirate-page#making-it", "What shows, in this order": "pirate-page#what-it-can-show", "Duty stats": "pirate-page#your-duty-stats", "Shoppes on your page": "pirate-page#your-shoppes-on-it", "Picture": "pirate-page#what-it-can-show", "Look": "pirate-page#what-it-can-show",
 };
 /** Headings with a name in them: "Is Test Forge yours?" */
 export const NAMED: [RegExp, string][] = [

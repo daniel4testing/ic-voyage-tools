@@ -1,4 +1,5 @@
 mod discord;
+mod dutyfile;
 mod fix;
 mod listfile;
 mod logpath;
@@ -1768,6 +1769,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             read_log,
+            dutyfile::read_duty_reports,
             find_client_windows,
             start_login_listener,
             idle_seconds,

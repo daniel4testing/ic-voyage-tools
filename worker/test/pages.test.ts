@@ -227,7 +227,7 @@ describe("what can be on a page", () => {
     const c = cleanContent({ ...content(), mates: [{ pirate: "Goodmate", n: 1 }], shoppes: [{ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "", coffers: 5000, orders: [1] }], secret: 1 }, ["month", "shoppes"])!;
     expect(Object.keys(c).sort()).toEqual(["month", "pc", "runs", "shoppes"]);
     expect(c.shoppes![0]).toEqual({ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "" });
-    expect(cleanLook({ order: ["mates", "mates", "x"], on: ["x", "month"] })).toMatchObject({ order: ["mates", ...DEFAULT_LOOK.order.filter((s) => s !== "mates")], on: ["month"], picture: "cheer" });
+    expect(cleanLook({ order: ["mates", "mates", "x"], on: ["x", "month"] })).toMatchObject({ order: ["mates", ...DEFAULT_LOOK.order.filter((s) => s !== "mates" && s !== "duty")], on: ["month"], picture: "cheer" });
     expect(cleanContent({ month: { perHour: Infinity, won: -5, battles: "7" } }, ["month"])!.month).toEqual({ perHour: null, won: 0, battles: 0, kb: 0, pillages: 0 });
   });
   it("a shoppe shows what it sells and that it's hiring, and nothing else", () => {
@@ -258,4 +258,47 @@ it("pages nobody touched for two years go, with their claims", async () => {
   await cleanup(o.db, now());
   expect(o.raw.prepare("SELECT key FROM pirate_pages").all()).toEqual([{ key: "emerald/second" }]);
   expect(o.raw.prepare("SELECT * FROM pirate_page_claims").all()).toEqual([]);
+});
+
+describe("on duty", () => {
+  const duty = (more: object = {}) => ({ pc: "pc1", reports: 600, since: Date.UTC(2026, 10, 9, 12), stations: [{ id: "gunnery", n: 400, usual: 4, best: 5, bestN: 77, strong: 390 }, { id: "sail", n: 50, usual: 4, best: 5, bestN: 5, strong: 40, tokens: [10, 20, 30, 40] }], cannons: 12_345, weeks: [{ at: Date.UTC(2026, 11, 21, 12), n: 1750 }], haul: [30, 20, 10], isle: [100, 50, 5], other: 12, ...more });
+  const on = (more: Partial<Look> = {}) => look({ on: ["month", "duty"], ...more });
+  it("has its own tab, and its best numbers on the first one", async () => {
+    const o = setup();
+    await o.claim(ann);
+    expect((await save(o, ann, { look: on(), content: content({ duty: duty() as never }) })).status).toBe(200);
+    const front = await (await o.open("/emerald/testmate")).text(), tab = await (await o.open("/emerald/testmate?tab=duty")).text();
+    for (const has of ["On duty", "12,345", "maneuver tokens", "227", "best station"]) expect(front).toContain(has);
+    expect(front).not.toContain("wolf boxes");
+    for (const has of ["Excellent", "77 Incredible", "flotsam", "antediluvian chests", "wolf boxes", "1,750", "since 9 Nov"]) expect(tab).toContain(has);
+    expect(tab).not.toMatch(/ style=/); // the page's policy would drop it
+  });
+  it("keeps only what it knows, as plain numbers", () => {
+    const c = cleanContent(content({ duty: duty({ secret: "x", cannons: "<b>9</b>", haul: ["<i>"], stations: [{ id: "gunnery", n: 5, usual: 99, best: -1 }, { id: "gunnery", n: 6 }, { id: "<script>", n: 5 }] }) as never }), ["duty"])!;
+    expect(c.duty).toEqual({ pc: "pc1", reports: 600, since: Date.UTC(2026, 10, 9, 12), stations: [{ id: "gunnery", n: 5, usual: 5, best: 0, bestN: 0, strong: 0 }], isle: [100, 50, 5], other: 12 });
+    expect(cleanContent(content({ duty: duty() as never }), ["month"])!.duty).toBeUndefined();
+  });
+  it("a PC with fewer reports doesn't replace them, and a station left out later goes from the page", async () => {
+    const o = setup();
+    await o.claim(ann);
+    await save(o, ann, { look: on(), content: content({ duty: duty() as never }) });
+    const less = duty({ pc: "pc2", reports: 3, cannons: 7, stations: [] });
+    const kept = await save(o, ann, { look: on({ hide: ["gunnery"] }), content: content({ pc: "pc2", runs: 90, duty: less as never }) });
+    expect(kept.data.page.content.duty).toMatchObject({ pc: "pc1", reports: 600 });
+    expect(kept.data.page.content.duty.cannons).toBeUndefined();
+    expect(kept.data.page.content.duty.stations.map((s: any) => s.id)).toEqual(["sail"]);
+  });
+  it("isn't listed for a Barnacle from before it, which has no name for it", () => {
+    expect(cleanLook({ order: ["month"], on: ["month"] })!.order).not.toContain("duty");
+    expect(cleanLook({ order: ["month"], on: ["duty"] })!.order).toContain("duty");
+    expect(cleanLook({ order: [], on: [], hide: ["rigging", "<b>"] })!.hide).toEqual(["rigging"]);
+  });
+  it("the kraken's loot is on the first tab too, with the player's own part on the monsters' tab", async () => {
+    const o = setup();
+    await o.claim(ann);
+    await save(o, ann, { look: look({ on: ["month", "monsters"] }), content: content({ monsters: { atlantis: null, kraken: { runs: 3, entries: 9, eggs: 4, pods: 20, ink: 311, mine: { eggs: 2, pods: 5, ink: 88 }, most: { ink: 150, at: Date.UTC(2026, 11, 25, 12) } } } }) });
+    const front = await (await o.open("/emerald/testmate")).text(), tab = await (await o.open("/emerald/testmate?tab=monsters")).text();
+    for (const has of ["Kraken Hunt", "311", "most ink in a run, 25 Dec"]) expect(front).toContain(has);
+    for (const has of ["ink I brought", "88"]) expect(tab).toContain(has);
+  });
 });

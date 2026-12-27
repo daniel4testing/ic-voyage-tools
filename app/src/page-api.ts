@@ -1,10 +1,11 @@
 // My page (2.0): talking to the server, and putting the page together. Used by the My page window, and by the main window,
 // which sends a page that's on again after each pillage.
 import { invoke } from "@tauri-apps/api/core";
-import { cleanContent, type Content, type Look, type ShoppeCard } from "../../worker/src/page-view";
+import { cleanContent, dutyWithout, type Content, type Look, type ShoppeCard } from "../../worker/src/page-view";
 import { getToken } from "./auth";
 import { loadAll } from "./biz-db";
 import type { Shoppe } from "./biz-types";
+import { dutyStats, readDuty } from "./duty-stats";
 import { historyWorker } from "./history-ask";
 import { load, save } from "./util";
 import { WORKER_URL } from "./config";
@@ -59,6 +60,11 @@ export async function buildContent(who: string, k: Kept, before: Content | null)
     await w.ask({ ask: "load", who });
     const counted = (await w.ask({ ask: "page", on: k.look.on })).page!;
     const out: Content = { ...counted, pc: pcName() };
+    if (k.look.on.includes("duty")) {
+      const text = await readDuty(who).catch(() => null), hide = k.look.hide ?? [];
+      // None on this PC: the page keeps what another one sent
+      out.duty = (text && dutyStats(text, hide, pcName(), Date.now())) || (before?.duty && dutyWithout(before.duty, hide));
+    }
     if (k.look.on.includes("shoppes")) {
       const here = (await loadAll()).shoppes.filter((s) => s.ocean === who.split("@")[1]);
       // One that was put on the page from another PC stays as it was
