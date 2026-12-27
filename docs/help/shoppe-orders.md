@@ -6,7 +6,7 @@ The game has no way to copy a shoppe's orders. Barnacle can read them from the s
 
 ## Watching the game
 
-Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes** in the main window. While it's on, Barnacle looks at the game's window every two seconds. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
+Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes** in the main window. While it's on, Barnacle looks at the game's window about twice a second. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
 
 - **Which shoppe:** elsewhere in a shoppe, it reads only that panel on the right, so what you copy goes to the right one.
 - **What you copy:** double-click the tab of a table in the game, and it's in Barnacle a moment later. You don't have to paste it.
@@ -47,7 +47,7 @@ While Barnacle watches and you're in a shoppe on your list, Barney shows up over
 3. **Products:** double-click that tab, on the same page.
 4. **Building Records:** click the button on the right, under Arrange furniture. On the page that opens, click **Download older entries** until there are no more (the first time, or after a week or more). Then select a bit of the list and press **Ctrl+A** and **Ctrl+C**.
 
-When something came in, he goes on to the next. When he has it all, he leaves. He asks again for the inventory, the prices and the records after a day, and for the products after a week.
+When something came in, he goes on to the next. When he has it all, he leaves. He tells you how to copy the records whenever you open them. He asks again for the inventory, the prices and the records after a day, and for the products after a week.
 
 - **He's never in the way:** he's a small window of Barnacle's own, and your clicks go straight through him to the game. He doesn't click or change anything there.
 - **He comes and goes with the game:** he's gone when you use another program, start a puzzle or stop watching.
