@@ -1,6 +1,6 @@
 # Sign in with Discord
 
-You don't need an account for most of the app, **My list** included. Signing in with Discord lets you:
+Signing in is **optional**. Pillages, hunts and **My list** all work without an account. Signing in with Discord lets you:
 
 - **share your blocklist** with people you invite, and **join lists** others share with you;
 - get [tells and alerts in your Discord DMs](discord-dms.md);

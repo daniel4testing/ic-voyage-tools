@@ -25,6 +25,13 @@ test("a new officer is walked through setup, each step working as it goes", asyn
   await page.goto("/");
   await expect(page.locator("#guide")).toBeVisible();
   await expect(page.locator("#guide-title")).toHaveText("Welcome aboard");
+  await expect(page.locator("#guide-body")).toContainText("No account needed");
+  await page.click("#guide-next");
+  // What it reads and never does, before it looks for anything
+  await expect(page.locator("#guide-title")).toHaveText("What Barnacle reads");
+  await expect(page.locator("#guide-body")).toContainText("Never records what you type.");
+  await page.locator("#guide-body button", { hasText: "Privacy page" }).click();
+  await expect.poll(async () => JSON.stringify(await calls(page, "plugin:opener|open_url"))).toContain("/privacy");
   await page.click("#guide-next");
   // The chat log is found by itself (the game is open, and the file is in Documents)
   await expect(page.locator("#guide-title")).toHaveText("Your chat log");
@@ -47,7 +54,9 @@ test("a new officer is walked through setup, each step working as it goes", asyn
   await expect(page.locator("#guide-title")).toHaveText("Join the crew on Discord");
   await expect(page.locator("#guide-join")).toBeChecked();
   await expect(page.locator("#guide-body button", { hasText: "Join and sign in" })).toBeVisible();
-  await expect(page.locator("#guide-next")).toHaveText("Not now");
+  await expect(page.locator("#guide-step")).toContainText("optional");
+  await expect(page.locator("#guide-body")).toContainText("You don't need this.");
+  await expect(page.locator("#guide-next")).toHaveText("Skip this step");
   await page.click("#guide-next");
   // Docking
   await page.locator("#guide-body button", { hasText: "Right of the game" }).click();
@@ -82,6 +91,7 @@ test("before the game is open: asks who you are, and shows that pirate's last pi
     [CHAT]: PLAYED, "C:\\Users\\me\\Tange_emerald_t": "[20:00:00] Hello\n", "C:\\Users\\me\\Seaspray_emerald_notes": "not a log\n" } });
   await page.goto("/");
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await expect(page.locator("#guide-title")).toHaveText("Is this you?");
   await expect(page.locator(".who-list li")).toHaveCount(2); // the file that isn't a chat log is left out
   await expect(page.locator(".who-list li").first()).toContainText("PengybrEmerald, last used today");
@@ -99,6 +109,7 @@ test("one pirate found, but it's someone else's: carries on by waiting for the g
   await fakeNative(page, { windows: [], showGuide: true, files: { [CHAT]: PLAYED } });
   await page.goto("/");
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await expect(page.locator(".who-list button")).toHaveText("Yes, that's me");
   await page.locator("#guide-body button", { hasText: "That's not me" }).click();
   await expect(page.locator("#guide-body")).toContainText("Waiting for the game");
@@ -110,6 +121,7 @@ test("the Discord step: the tick decides whether signing in joins the server", a
   await page.goto("/");
   await page.click("#guide-next");
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await page.locator("#guide-body button", { hasText: "Just look around" }).click();
   await expect.poll(async () => JSON.stringify(await calls(page, "plugin:opener|open_url"))).toContain("discord.gg/");
   await page.locator("#guide-join").click();
@@ -117,4 +129,18 @@ test("the Discord step: the tick decides whether signing in joins the server", a
   await expect(page.locator("#guide-body button", { hasText: "Waiting for Discord" })).toBeDisabled();
   await expect.poll(async () => JSON.stringify(await calls(page, "plugin:opener|open_url"))).toContain("/auth/app?");
   expect(JSON.stringify(await calls(page, "plugin:opener|open_url"))).not.toContain("join=1");
+});
+
+test("in a small window, every step's buttons are in sight and a step starts at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 300, height: 420 });
+  await fakeNative(page, { windows: [PENGYBR], showGuide: true, files: { [CHAT]: PLAYED } });
+  await page.goto("/");
+  for (let i = 0; i < 6; i++) {
+    await expect(page.locator("#guide-step")).toContainText(`step ${i + 1} of 6`);
+    for (const id of ["#guide-title", "#guide-next"]) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    expect(await page.locator("#guide-body").evaluate((e) => e.scrollTop)).toBe(0);
+    await page.locator("#guide-body").evaluate((e) => { e.scrollTop = 9999; });
+    await page.click("#guide-next");
+  }
+  await expect(page.locator("#guide")).toBeHidden();
 });

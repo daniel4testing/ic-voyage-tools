@@ -1700,7 +1700,7 @@ function renderChecklist() {
   const items = [
     { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
-    { done: !!getToken(), text: "Join us on Discord and sign in (optional)", how: "Meet the other players, share blocklists, and get your tells as Discord DMs.",
+    { done: !!getToken(), text: "Join us on Discord (optional)", how: "Barnacle works without it. Signing in is for sharing blocklists and getting your tells as Discord DMs.",
       action: "Join", run: () => openGuide(GUIDE_STEPS.indexOf("community")), page: "sign-in" },
     { done: !!settings.logPath, text: client ? `Find ${client.pirate}'s chat log` : "Find your chat log",
       how: client ? "Found by itself once chat logging is on. Saved somewhere unusual? Choose it." : "Found by itself once the game is open and chat logging is on.",
@@ -3916,7 +3916,7 @@ function signOut() {
   joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
   saveLists();
   rebuildBlocklist();
-  $("signin-text").textContent = "Sign in with Discord to meet the other players, share your list, or join other people's. Your own list works without signing in.";
+  $("signin-text").textContent = "You don't need this: Barnacle works without an account. Sign in with Discord only to share your list, join other people's, or get Discord DMs.";
   renderStatus();
   showTab("warnings");
 }
@@ -4531,7 +4531,7 @@ renderForward();
 // Walks a new person through the setup, doing each step with the app's own controls. 1.8: the chat log is found even
 // before the game is open, their last pillage shows straight away, and the Discord invitation comes right after it.
 let guideStep = 0;
-const ALL_GUIDE_STEPS = ["welcome", "chatlog", "community", "dock", "done"] as const;
+const ALL_GUIDE_STEPS = ["welcome", "reads", "chatlog", "community", "dock", "done"] as const;
 /** What Barnacle is for (2.0). Someone who only keeps shoppes doesn't need a chat log or lists. */
 let usedFor: "pillage" | "shoppes" | "both" = "pillage";
 let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
@@ -4550,6 +4550,11 @@ function helpLink(page: string, label = "How?") {
   const url = help(page);
   return url ? guideButton(label, () => void openUrl(url)) : el("span");
 }
+function linkTo(label: string, page: string) {
+  const b = el("button", { className: "link", textContent: label });
+  b.addEventListener("click", () => void openUrl(help(page)));
+  return b;
+}
 const practiceButton = () => guideButton("Show me a pretend pillage", () => practice.open());
 
 /** What's in the log already: their last pillage, or at least that it can be read. */
@@ -4559,7 +4564,7 @@ function firstLookCard(path: string): HTMLElement {
   const p = seen.pillage;
   if (!p) {
     return el("p", { textContent: seen.lines
-      ? `Barnacle can read it: ${poe(seen.lines)} lines${seen.lastDay ? `, the last ones from ${logDayText(seen.lastDay)}` : ""}. There's no pillage in it yet, so your next one will be the first.`
+      ? `Barnacle can read it: ${seen.lines === 1 ? "1 line" : `${poe(seen.lines)} lines`}${seen.lastDay ? `, the last from ${logDayText(seen.lastDay)}` : ""}. There's no pillage in it yet, so your next one will be the first.`
       : "It's empty for now. It fills up as soon as someone talks in the game." });
   }
   const n = (count: number, one: string, many: string) => el("li", {}, el("b", { textContent: String(count) }), ` ${count === 1 ? one : many}`);
@@ -4583,11 +4588,11 @@ function guideFill(...nodes: HTMLElement[]) {
 function renderGuide() {
   if ($("guide").hidden) return;
   const step = GUIDE_STEPS[guideStep];
-  $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}`;
+  $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}${step === "community" ? " · optional" : ""}`;
   $<HTMLButtonElement>("guide-back").hidden = guideStep === 0;
-  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : step === "community" && !getToken() ? "Not now" : "Next";
+  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : step === "community" && !getToken() ? "Skip this step" : "Next";
   $("guide-next").className = step === "community" && !getToken() ? "secondary" : "primary"; // joining is the main button there
-  $<HTMLButtonElement>("guide-skip").hidden = step === "done";
+  $<HTMLButtonElement>("guide-skip").hidden = step === "done" || step === "community"; // that step has its own skip: two would be a puzzle
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   switch (step) {
     case "welcome":
@@ -4595,20 +4600,36 @@ function renderGuide() {
       guideFill(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         ...(SHOPPES ? [el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." })] : []),
-        el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about a minute." }),
+        guideState(true, "No account needed, and you can skip any step"),
         ...(SHOPPES ? [el("h2", { textContent: "What do you want to use it for?" }), el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
           const b = guideButton(label, () => {
             usedFor = use;
-            GUIDE_STEPS = use === "shoppes" ? ["welcome", "dock", "done"] : ALL_GUIDE_STEPS;
+            GUIDE_STEPS = use === "shoppes" ? ["welcome", "reads", "dock", "done"] : ALL_GUIDE_STEPS;
             if (use === "shoppes") showShoppes(); else if (settings.shoppesView) setMode(settings.mode);
             renderGuide();
           }, usedFor === use);
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
         })), el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." })] : []),
-        el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
+    // Said early and plainly: players have been burned by bots that logged their keys. Only what PRIVACY.md and SECURITY.md say.
+    case "reads": {
+      $("guide-title").textContent = "What Barnacle reads";
+      const line = (what: string, more: string) => el("li", {}, el("b", { textContent: what }), ` ${more}`);
+      guideFill(
+        el("ul", { className: "reads" },
+          line("Reads", "the chat log and game log that Puzzle Pirates writes on your PC. They're never uploaded."),
+          ...(SHOPPES ? [line("Looks at", "the game's window, and what you copy in the game, only while you have Watch the game on, for shoppes. The pictures aren't saved or sent.")] : []),
+          line("Types", "four chat commands in the game, for you: /plank, /pay, /mute and /vessel.")),
+        el("h2", { textContent: "What it never does" }),
+        el("ul", { className: "reads never" },
+          line("Never", "asks for or sees your game password."),
+          line("Never", "records what you type."),
+          line("Never", "tracks you. There are no ads either.")),
+        el("p", { className: "hint" }, "All of its code is public. ", linkTo("Privacy page", "privacy"), " · ", linkTo("Security guide", "security")));
+      break;
+    }
     case "chatlog": {
       $("guide-title").textContent = "Your chat log";
       const choose = (label: string, primary = false) => guideButton(label, () => void chooseLog().then(renderGuide), primary);
@@ -4669,7 +4690,7 @@ function renderGuide() {
       const perks = el("ul", {},
         el("li", { textContent: "Ask for help, and get it from other players." }),
         el("li", { textContent: "Hear about new versions first, and say what Barnacle should do next." }),
-        el("li", { textContent: "Signed in, you can share a blocklist with your crew and get your tells as Discord DMs." }));
+        el("li", { textContent: `Signed in, you can share ${SHOPPES ? "a blocklist or a shoppe" : "a blocklist"}, and get your tells as Discord DMs.` }));
       const visit = (label: string) => guideButton(label, () => void openUrl(DISCORD_INVITE));
       const note = signInNote ? [el("p", { className: "state bad", textContent: signInNote })] : [];
       const waiting = $<HTMLButtonElement>("signin-btn").disabled;
@@ -4684,10 +4705,11 @@ function renderGuide() {
         tick.addEventListener("change", () => { $<HTMLInputElement>("signin-join").checked = tick.checked; renderGuide(); });
         const go = guideButton(waiting ? "Waiting for Discord…" : tick.checked ? "Join and sign in" : "Sign in with Discord", () => { $("signin-btn").click(); renderGuide(); }, true);
         go.toggleAttribute("disabled", waiting);
-        guideFill(el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks, ...note,
+        guideFill(guideState(true, `You don't need this. ${SHOPPES ? "Pillages, hunts and shoppes" : "Pillages and hunts"} all work without signing in.`),
+          el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks, ...note,
           labelWith("check", tick, " Join the Barnacle Discord server"),
           el("div", { className: "choices" }, go, visit("Just look around")),
-          el("p", { className: "hint", textContent: "Optional. Your browser opens Discord; come back here afterwards. Barnacle only learns your Discord name and ID, and with the tick it adds you to its server, once." }));
+          el("p", { className: "hint", textContent: "Your browser opens Discord; come back here afterwards. Barnacle only learns your Discord name and ID, not your email. With the tick, it adds you to its server, once." }));
       }
       break;
     }
@@ -4708,7 +4730,8 @@ function renderGuide() {
       $("guide-title").textContent = "You're set";
       if (usedFor === "shoppes") {
         guideFill(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
-          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
+          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }),
+          el("p", { className: "hint", textContent: "No account needed. Signing in with Discord is only for extras, like sharing a shoppe with your managers." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
         break;
       }
       const coffeeLink = el("button", { className: "link", textContent: "buy Barney a coffee" });
@@ -4717,7 +4740,7 @@ function renderGuide() {
         el("ul", { className: "done" },
           el("li", { textContent: `${settings.logPath ? "✓" : "–"} Chat log ${settings.logPath ? "chosen" : "not chosen yet (Settings › Chat log)"}` }),
           el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
-          el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
+          el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in. That's fine: it's only for sharing and Discord DMs"}` }),
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
         el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
         el("p", { textContent: SHOPPES ? "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." : "Your runs are saved under Pillage, in History. SMH, at the top, is for Atlantis and the Kraken Hunt." }),
@@ -4729,6 +4752,7 @@ function renderGuide() {
 }
 
 function openGuide(start = 0) {
+  $("guide-body").scrollTop = 0;
   guideStep = Math.max(0, start);
   whoAreYou.refused = false;
   look = null; // read again: there may be a newer pillage
@@ -4741,8 +4765,8 @@ function closeGuide() {
   localStorage.setItem("ivt_guide_done", "1");
   renderStatus();
 }
-$("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] === "done") closeGuide(); else { guideStep++; renderGuide(); } });
-$("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
+$("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] === "done") closeGuide(); else { guideStep++; renderGuide(); $("guide-body").scrollTop = 0; } });
+$("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); $("guide-body").scrollTop = 0; });
 $("guide-skip").addEventListener("click", closeGuide);
 $("guide-btn").addEventListener("click", () => openGuide());
 $("status-dot").addEventListener("click", () => showTab("settings"));
