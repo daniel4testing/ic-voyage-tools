@@ -18,6 +18,13 @@ Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
 | **SMH hand-off** | SMH mode: pass a hunt to the pirate taking over with a code, like a pillage hand-off: gunners, segments, who's been paid, pay settings and the crew list | Planned |
 
+## After that: 2.2 or later
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Tells and alerts on your phone** | Settings: tells, pillage alerts and the logoff warning as phone notifications, with no sign-in. Discord DMs stay as a choice | Planned |
+| **Sharing without a Discord sign-in** | Share a blocklist, a shoppe or a hand-off code without an account. If you already use Discord for it, nothing changes | Planned |
+
 ## Also on the list
 
 | What | Where in the app | Status |
