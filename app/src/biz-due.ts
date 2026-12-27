@@ -5,7 +5,7 @@ import { tooMuch } from "./biz-labor";
 import { shortDay } from "./history-look";
 
 export type Level = "bad" | "soon" | "good" | "info";
-export interface Due { shoppe: string; /** Which page of the shoppe it's about. */ page: "overview" | "orders" | "staff" | "restock"; level: Level; text: string; /** The most urgent first. */ rank: number }
+export interface Due { shoppe: string; /** Which page of the shoppe it's about. */ page: "overview" | "orders" | "staff" | "restock" | "costs"; level: Level; text: string; /** The most urgent first. */ rank: number }
 
 const days = (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 const ago = (n: number) => (n === 1 ? "yesterday" : `${n} days ago`);
@@ -39,8 +39,8 @@ export function rentOf(s: Shoppe, now: number): Rent | null {
   return { day: d.getTime(), missed: false, short, readAt };
 }
 
-/** `all`: every shoppe of the ocean, when only some of them are asked about; staff share their hours between them. */
-export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number, all = shoppes): Due[] {
+/** `all`: every shoppe of the ocean, when only some of them are asked about; staff share their hours between them. `losses`: how many of a shoppe's prices are under what they cost. */
+export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number, all = shoppes, losses: (s: Shoppe) => number = () => 0): Due[] {
   const out: Due[] = [], extra = tooMuch(all, staff, now);
   for (const s of shoppes) {
     const add = (page: Due["page"], level: Level, text: string, rank: number) => out.push({ shoppe: s.id, page, level, text, rank });
@@ -52,6 +52,10 @@ export function dueNow(shoppes: Shoppe[], staff: Helper[], now: number, all = sh
     }
     const ready = s.orders.filter(isReady).length;
     if (ready) add("orders", "good", `${ready} ${ready === 1 ? "order" : "orders"} ready`, 20);
+    const left = s.orders.filter(isAbandoned).length;
+    if (left) add("orders", "good", `${left} abandoned ${left === 1 ? "order" : "orders"} you can deliver`, 21);
+    const under = losses(s);
+    if (under) add("costs", "soon", under === 1 ? "1 price is less than it costs you" : `${under} prices are less than they cost you`, 13);
     if (s.reminders.length) add("orders", "soon", `${s.reminders.length} to order`, 12);
     const short = shortOf(s).length;
     if (short) add("restock", "soon", `${short} ${short === 1 ? "thing" : "things"} to restock`, 14);

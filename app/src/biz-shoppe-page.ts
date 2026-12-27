@@ -6,8 +6,8 @@ import type { PanelRead } from "./biz-parse";
 import { kindIn, kindsOf } from "./biz-kinds";
 import { orderable } from "./biz-limited";
 import { recipeOf, WAYS, paidFor, type MadeCost, type Recipe, type Way } from "./biz-tree";
-import { LABORS, SIZES, TRADES, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
-import { card, cardWith, check, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
+import { LABORS, SIZES, TRADES, hasBadges, isStall, limitOf, newShoppe, type Order, type Shoppe, type Size, type Trade } from "./biz-types";
+import { byKind, card, cardWith, check, date, dateOf, dueDay, field, form, head, hint, kpi, levelClass, line, link, main, number, numberOf, pick, poe, price, priceOf, row, sizeName, small, text, two } from "./biz-look";
 import { clock, day, headRow, num, quiet, table, td } from "./history-look";
 import { costs, goals, open, patch, paySaid, reload, needRecords, reloadLedgers, render, say, setPrice, setWay, tickets, shoppeById, shoppes, staff, state, store, storeLedger, taxNote, usual, type Tab } from "./biz-state";
 import { loadLedgers, removeShoppe } from "./biz-db";
@@ -17,6 +17,9 @@ import { shoppeStaff, wagesCard } from "./biz-staff-page";
 import { goalsTab } from "./biz-goals-page";
 import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
 import { showRecipe } from "./biz-recipe-page";
+import { bidCard } from "./biz-bid";
+import { lossCount } from "./biz-loss";
+import { lossCard } from "./biz-loss-card";
 import { doubloonCard, doubloonCell } from "./biz-doubloon-card";
 import { optionsOf } from "./biz-colors";
 import { orderPrice, productOf, unknownProducts } from "./biz-products";
@@ -49,7 +52,8 @@ const when = (t: number) => (new Date(t).toDateString() === new Date().toDateStr
 // ---------- All shoppes ----------
 
 export function listPage(): Node[] {
-  const now = Date.now(), all = shoppes(), due = dueNow(all, staff(), now);
+  needRecords();
+  const now = Date.now(), all = shoppes(), due = dueNow(all, staff(), now, all, lossCount);
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See what you earn, what's ready, who has to renew their labor and what everything costs you to make." }),
@@ -110,9 +114,10 @@ const dueLine = (d: Due) => el("span", { className: levelClass[d.level], textCon
 // ---------- One shoppe ----------
 
 export function shoppePage(s: Shoppe): Node[] {
+  needRecords();
   const others = pick("Switch shoppe", shoppes().map((x): [string, string] => [x.id, x.name]), s.id);
   others.addEventListener("change", () => go(others.value, state.tab));
-  const due = dueNow([s], staff(), Date.now(), shoppes()), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
+  const due = dueNow([s], staff(), Date.now(), shoppes(), lossCount), said = saying(due, s.trade, s.id), urgent = due.some((d) => d.level === "bad" || d.level === "soon");
   const gear = small("Settings", () => go(s.id, "settings"), "settings");
   gear.classList.add("gear"); gear.setAttribute("aria-pressed", String(state.tab === "settings"));
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
@@ -222,7 +227,7 @@ function orders(s: Shoppe): Node[] {
     }
     if (!groups.size) continue;
     const later = title === "Being made" || title === "Not started";
-    out.push(card(title, table(headRow("Order", "For", "#Orders", "#Quantity", ...(later ? ["Next one ready", "#Escrow"] : [])), [...groups.values()].map((g) => el("tr", {}, el("td", {}, thing(g.o.item, `${g.o.item}${g.unsure ? " ?" : ""}`)), td(g.o.buyer), td(num(g.n), "num"), td(num(g.qty), "num"), ...(later ? [td(readyBy(g.soonest, s.ordersAt!, now)), td(poe(g.escrow), "num")] : []))))));
+    out.push(card(title, table(headRow("Order", "For", "#Orders", "#Quantity", ...(later ? ["Next one ready", "#Escrow"] : [])), [...groups.values()].map((g) => el("tr", {}, el("td", {}, thing(g.o.item, `${g.o.item}${g.unsure ? " ?" : ""}`)), td(g.o.buyer), td(num(g.n), "num"), td(num(g.qty), "num"), ...(later ? [td(readyBy(g.soonest, s.ordersAt!, now)), td(poe(g.escrow), "num")] : [])))), ...(title === "Abandoned" ? [hint(`Nobody picked these up for 40 days. The owner or a manager can deliver them now: open Manage Orders in the game.${hasBadges(s.ocean) ? " If one takes doubloons, whoever delivers it pays them." : ""}`)] : [])));
   }
   return out;
 }
@@ -279,19 +284,16 @@ let search = "", offered = false, allOrders = false;
 const MANY = 30;
 /** Which kinds are picked, for each type of shoppe. None: all of them. */
 const picked = new Map<Trade, Set<string>>();
-/** A row above each kind, when there's more than one. `list` is in the order of the kinds. */
-function byKind<T>(list: T[], kind: (x: T) => string, wide: number, rowOf: (x: T) => HTMLElement): HTMLElement[] {
-  const more = new Set(list.map(kind)).size > 1;
-  return list.flatMap((x, i) => { const k = kind(x); return [...(more && (!i || kind(list[i - 1]) !== k) ? [el("tr", { className: "kind" }, el("th", { colSpan: wide, scope: "colgroup", textContent: k }))] : []), rowOf(x)]; });
-}
 function costPage(s: Shoppe): Node[] {
   needRecords();
-  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", row(...(list.length ? [small("Prices of materials", () => $("material-prices").scrollIntoView({ block: "start" }), "materials")] : []), small("Write down a bid ticket", () => open("record:new"), "ticket")))];
+  const list = costs(s), taxes = taxesOf(s.ocean), out: Node[] = [head("Costs", "What each thing costs you to make here", row(...(list.length ? [small("Prices of materials", () => $("material-prices").scrollIntoView({ block: "start" }), "materials")] : []), small("Work out a bid", () => open("bid"), "bid"), small("Write down a bid ticket", () => open("record:new"), "ticket")))];
   if (state.form === "record:new") out.push(recordForm(s, "bid"));
+  if (state.form === "bid") out.push(bidCard(s));
   if (!list.length) return [...out, el("section", { className: "hp empty" }, el("p", { textContent: `Barnacle has no recipes for ${/^[AEIOU]/.test(s.trade) ? "an" : "a"} ${s.trade.toLowerCase()}.` }))];
   const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
   if (LABORS.some((l) => paid[l] === null)) out.push(wagesCard(s));
   if (!s.stock.length) out.push(card("Your prices", line("Paste them from the prices page in the game, all at once", small("Paste prices", () => clip.paste())), hint("Or type them one by one below.")));
+  if (state.ledgers) out.push(...lossCard(s));
   const recipes = list.map((c) => c.recipe), waiting = list.some((c) => c.missing.some((m) => !/ wage$/.test(m)));
   // With nothing to show yet, the prices come first
   const first = waiting && list.every((c) => c.missing.length);
