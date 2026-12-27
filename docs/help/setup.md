@@ -43,7 +43,7 @@ Each of their windows has its own short start the first time you open it. The li
 
 While it's docked, the app stays with the game (from 1.7): other programs cover both, and when you minimise the game, the app minimises too and comes back with it. It keeps reading the log and warning you meanwhile, with the sound and a flash in the taskbar. To look at it while the game is minimised, click it in the taskbar.
 
-With **Don't dock**, the app stays on top of other programs.
+With **Don't dock**, it's a normal window: whatever you click comes in front of it. To keep it in front of everything instead, tick **Stay in front of other programs** under Dock.
 
 ## More than one game open
 
