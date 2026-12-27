@@ -5,7 +5,7 @@
 import type { Db } from "./db";
 import { dmAdmin, esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
 import { OCEANS, isOcean, normalizePirateName, type Ocean } from "./names";
-import { PAGE_CSS, SECTIONS, cleanContent, cleanLook, joinContent, pageBody, type Content, type Tab } from "./page-view";
+import { PAGE_CSS, SECTIONS, cleanContent, cleanLook, dutyWithout, joinContent, pageBody, type Content, type Tab } from "./page-view";
 import { PHRASE_SECONDS, newPhrase, wordsOf } from "./phrases";
 
 const MOST_PAGES = 12; // for each account
@@ -87,6 +87,7 @@ export async function handlePages(request: Request, env: ModEnv, pathname: strin
     }
     // Off: the layout stays and everything that was shown is deleted
     const content = sent ? joinContent(read<Content>(page.content), sent) : null;
+    if (content?.duty) content.duty = dutyWithout(content.duty, look.hide); // what another PC sent before a station was left out
     await db.prepare("UPDATE pirate_pages SET is_on = ?, look = ?, content = ?, owner_name = ?, updated_at = ? WHERE key = ? AND owner = ?")
       .bind(on ? 1 : 0, JSON.stringify(look), content && JSON.stringify(content), s.name, now, page.key, s.uid).run();
     return json({ ok: true, page: mine((await pageOf(db, page.key))!) });

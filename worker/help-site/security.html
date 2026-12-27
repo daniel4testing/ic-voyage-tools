@@ -246,6 +246,11 @@
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
 </tr>
 <tr>
+<td><code>read_duty_reports</code></td>
+<td>Reads the game&#39;s own file of one pirate&#39;s duty reports, for <strong>On duty</strong> on a pirate page (2.0)</td>
+<td>Only <code>exported_data\&lt;ocean&gt;\duty_reports_&lt;Pirate&gt;.jsonl</code> in the folders the game can be installed in, or one you chose yourself. It&#39;s given an ocean and a pirate&#39;s name, both checked, never a path. The app asks for it only while <strong>Read my duty reports</strong> is ticked, and only totals leave your PC.</td>
+</tr>
+<tr>
 <td><code>open_page_window</code></td>
 <td>Opens <strong>My page</strong> in its own window (2.0), or brings it to the front</td>
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
@@ -734,6 +739,10 @@
 <td>How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet</td>
 </tr>
 <tr>
+<td><code>src/duty-stats.ts</code></td>
+<td>Adds up the game&#39;s duty reports for a pirate page (2.0)</td>
+</tr>
+<tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>
 <td>My page (2.0): the phrase, the editor and the preview</td>
 </tr>
@@ -904,6 +913,10 @@
 <tr>
 <td><code>src-tauri/src/lib.rs</code></td>
 <td>The native part: reading the chat log, finding the game window, idle time, typing the three allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/dutyfile.rs</code></td>
+<td>Finds and reads the game&#39;s duty report file of one pirate, for a pirate page (2.0)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>
