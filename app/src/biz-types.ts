@@ -75,6 +75,8 @@ export interface Shoppe {
   needs: Need[];
   /** What isn't kept in stock on purpose, whatever its minimum says. */
   ignored?: string[];
+  /** What isn't compared with other shoppes' prices, like something you keep for yourself behind a high price. */
+  uncompared?: string[];
   changedAt: number;
 }
 

@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { calls, fakeNative } from "./fake-native";
 import { seedRuns } from "./history-seed";
+import { MARKET } from "./business-seed";
 import { seedShoppes } from "./shoppe-world";
 
 const WHO = "pengybr@emerald";
@@ -16,11 +17,11 @@ async function business(page: Page, more: object = {}, seed = true) {
 }
 
 test("every heading in the three windows has a ?", async ({ page }) => {
-  await business(page, { signedIn: true });
+  await business(page, { signedIn: true, market: { emerald: MARKET } });
   const nav = (p: string) => page.click(`.bz-nav [data-page=${p}]`);
   expect(await bare(page)).toEqual([]);
   await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
-  for (const t of ["overview", "orders", "staff", "restock", "costs", "settings"]) { await page.click(t === "settings" ? `[data-k="settings"]` : `[data-k="tab:${t}"]`); await page.waitForTimeout(50); expect(await bare(page), t).toEqual([]); }
+  for (const t of ["overview", "orders", "staff", "restock", "prices", "costs", "settings"]) { await page.click(t === "settings" ? `[data-k="settings"]` : `[data-k="tab:${t}"]`); await page.waitForTimeout(50); expect(await bare(page), t).toEqual([]); }
   await nav("recipes");
   expect(await bare(page)).toEqual([]);
   await page.locator("button.chip", { hasText: "Large cannon balls" }).first().click();

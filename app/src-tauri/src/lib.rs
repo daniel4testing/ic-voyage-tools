@@ -1,4 +1,5 @@
 mod discord;
+mod dutyfile;
 mod fix;
 mod listfile;
 mod logpath;
@@ -206,6 +207,34 @@ async fn fetch_tax_page(ocean: String) -> Result<String, String> {
         return Err("That isn't a known ocean.".into());
     }
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
+}
+
+/// The longest market list the app takes. Emerald's was 2.5 MB in December 2026.
+const MOST_MARKET: usize = 12_000_000;
+
+/// 2.0: downloads an ocean's public market list (https://<ocean>.puzzlepirates.com/yoweb/econ/buysell.wm), for what
+/// other shoppes on an island sell and buy things for in Barnacle for Business. At most once an hour while you look at
+/// a shoppe's prices, for all your shoppes together, or when you click for it. Nothing about you is sent.
+#[tauri::command]
+async fn fetch_market_list(ocean: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) {
+        return Err("That isn't a known ocean.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .user_agent("Barnacle/2 (helper app for Puzzle Pirates; one look an hour at most)")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(format!("https://{ocean}.puzzlepirates.com/yoweb/econ/buysell.wm")).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("Yoweb answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    if body.len() > MOST_MARKET {
+        return Err("That's too long for the list.".into());
+    }
+    Ok(body)
 }
 
 /// 2.0: which limited edition ships and paints can be ordered now, with their recipes, from our own server
@@ -1768,6 +1797,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             read_log,
+            dutyfile::read_duty_reports,
             find_client_windows,
             start_login_listener,
             idle_seconds,
@@ -1796,6 +1826,7 @@ pub fn run() {
             find_client_logs,
             fetch_pirate_page,
             fetch_tax_page,
+            fetch_market_list,
             fetch_limited,
             fetch_trophy_page,
             show_app,

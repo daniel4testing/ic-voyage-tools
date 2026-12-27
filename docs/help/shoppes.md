@@ -34,6 +34,7 @@ What needs you is on the **Shoppes** tab, never here.
 
 - [Orders, and watching the game](shoppe-orders.md)
 - [Stock, prices and rent](shoppe-stock.md)
+- [Prices on your island](shoppe-prices.md)
 - [What things cost you to make](shoppe-costs.md)
 - [Goals](shoppe-goals.md)
 - [The ledger: what your shoppes earn](shoppe-ledger.md)
@@ -61,6 +62,7 @@ Click **Open** on a shoppe. Its **Overview** shows what matters first, and every
 
 - **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
 - **Profit:** what the shoppe earned in the last 7 days, next to the 7 days before and up to six weeks back, with what's in the coffers and when the rent comes out of them. It needs the [Building Records](shoppe-ledger.md). If you last copied them days ago, it counts up to that day and says so.
+- **Others sell cheaper** and **Others pay more:** your prices next to those of [the other shoppes on the island](shoppe-prices.md).
 - **Best sellers:** the three things that earned the most in 4 weeks, on the dock and in orders together.
 - **Orders**, **To restock** and **Closest goal:** the short version of those tabs.
 - **Notes:** your own words about the shoppe. If you [share it](shoppe-sharing.md), its managers read them too.

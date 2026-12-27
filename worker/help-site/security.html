@@ -245,6 +245,11 @@
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
 </tr>
 <tr>
+<td><code>read_duty_reports</code></td>
+<td>Reads the game&#39;s own file of one pirate&#39;s duty reports, for <strong>On duty</strong> on a pirate page (2.0)</td>
+<td>Only <code>exported_data\&lt;ocean&gt;\duty_reports_&lt;Pirate&gt;.jsonl</code> in the folders the game can be installed in, or one you chose yourself. It&#39;s given an ocean and a pirate&#39;s name, both checked, never a path. The app asks for it only while <strong>Read my duty reports</strong> is ticked, and only totals leave your PC.</td>
+</tr>
+<tr>
 <td><code>open_page_window</code></td>
 <td>Opens <strong>My page</strong> in its own window (2.0), or brings it to the front</td>
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
@@ -288,6 +293,11 @@
 <td><code>fetch_tax_page</code></td>
 <td>Downloads an ocean&#39;s public Tax Rates page (from 2.0), for the costs in Barnacle for Business</td>
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/taxrates.wm</code>, for the four oceans, at most once an hour while you look at costs or recipes, or when you click <strong>Check again</strong> (not twice in a minute). Nothing about you is sent.</td>
+</tr>
+<tr>
+<td><code>fetch_market_list</code></td>
+<td>Downloads an ocean&#39;s public market list (from 2.0), to compare a shoppe&#39;s prices with the others on its island in Barnacle for Business</td>
+<td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/buysell.wm</code>, for the four oceans, at most once an hour while you look at a shoppe&#39;s Overview or Prices, once for all your shoppes there, or when you click <strong>Check again</strong> (not twice in five minutes). The last list is kept on your PC (IndexedDB <code>barnacle-market</code>). Nothing about you is sent.</td>
 </tr>
 <tr>
 <td><code>fetch_limited</code></td>
@@ -763,6 +773,10 @@
 <td>The game&#39;s sales tax (2.0): reads the values from the ocean&#39;s public Tax Rates page and works out the tax on an order</td>
 </tr>
 <tr>
+<td><code>src/biz-market.ts</code>, <code>src/biz-prices.ts</code></td>
+<td>Prices on your island (2.0): reads the ocean&#39;s public market list, keeps the last one on this PC, compares your prices with it, and shows that on the Overview and the Prices tab</td>
+</tr>
+<tr>
 <td><code>src/biz-doubloons.ts</code>, <code>src/biz-doubloon-data.ts</code></td>
 <td>How many doubloons an order takes to deliver (2.0): a list from YPPedia that comes with the app, your own price for a doubloon and your own numbers, kept on this PC. Nothing is downloaded</td>
 </tr>
@@ -777,6 +791,10 @@
 <tr>
 <td><code>src/biz-art.ts</code>, <code>src/biz-art.css</code>, <code>src/biz-sayings.ts</code>, <code>src/shoppe-pics/</code>, <code>scripts/shoppe-scenes.py</code></td>
 <td>How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet</td>
+</tr>
+<tr>
+<td><code>src/duty-stats.ts</code></td>
+<td>Adds up the game&#39;s duty reports for a pirate page (2.0)</td>
 </tr>
 <tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>
@@ -961,6 +979,10 @@
 <tr>
 <td><code>src-tauri/src/listfile.rs</code></td>
 <td>Saves and opens blocklist files, and checks what&#39;s in them (1.8)</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/dutyfile.rs</code></td>
+<td>Finds and reads the game&#39;s duty report file of one pirate, for a pirate page (2.0)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/logpath.rs</code></td>

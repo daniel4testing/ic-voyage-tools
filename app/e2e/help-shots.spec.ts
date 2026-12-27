@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
-import { TAXES } from "./business-seed";
+import { MARKET, TAXES } from "./business-seed";
 import { drawGame } from "./business-seed";
 import { seedGoals, seedMoves, seedSharing, seedShoppes } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
@@ -261,7 +261,7 @@ async function wide(page: Page, path: string, settings: Record<string, string>, 
   await page.goto(path);
 }
 async function shoppes(page: Page, more: World = {}) {
-  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, ...more });
+  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, market: { emerald: MARKET }, ...more });
   await page.evaluate(seedShoppes);
   await page.reload();
   await expect(page.locator(".shop")).toHaveCount(3);
@@ -275,7 +275,7 @@ async function until(page: Page, name: string, last: string, most = 760) {
   await shot(page, name);
 }
 test("shoppes", async ({ page }) => { await shoppes(page); await until(page, "shoppes", ".shops", 655); });
-for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
+for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-prices", "prices"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
   await shoppes(page);
   await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
   await page.click(`[data-k="tab:${tab}"]`);
