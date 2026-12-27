@@ -57,7 +57,7 @@ If you play in full screen, Windows may not show him over the game.
 
 ## Is this shoppe yours?
 
-When you go into a shoppe you own or manage that isn't on your list, or open one's orders, wages or staff, Barnacle asks if it's yours. **Add it** adds it with what it read. **Not mine** forgets it, and it won't ask again until you open the window again.
+When you go into a shoppe you own or manage that isn't on your list, or open one's orders, wages or staff, Barnacle asks if it's yours. **Add it** adds it with what it read. If it could be one of yours with [a new name](shoppes.md#when-a-shoppe-gets-a-new-name), it asks that first. **Not mine** forgets it, and it won't ask again until you open the window again.
 
 ## What the Orders tab shows
 
