@@ -2958,6 +2958,8 @@ async function readLog() {
           break;
         case "voyageChange":
           krakenVoyage = false;
+          // Leaving a hunt sets the ship to Pillaging for a few seconds first: no longer worth asking about
+          if ($("mode-banner-yes").dataset.mode === "pillage" && !$("mode-banner").hidden) { $("mode-banner").hidden = true; offeredFor = null; }
           // "This vessel is now Evading." and the like: the hunt is over (it used to keep counting segments).
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt(`The ship is now ${event.voyage}`, true);
           break;
