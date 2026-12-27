@@ -290,6 +290,11 @@
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/taxrates.wm</code>, for the four oceans, at most once an hour while you look at costs or recipes, or when you click <strong>Check again</strong> (not twice in a minute). Nothing about you is sent.</td>
 </tr>
 <tr>
+<td><code>fetch_market_list</code></td>
+<td>Downloads an ocean&#39;s public market list (from 2.0), to compare a shoppe&#39;s prices with the others on its island in Barnacle for Business</td>
+<td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/buysell.wm</code>, for the four oceans, at most once an hour while you look at a shoppe&#39;s Overview or Prices, once for all your shoppes there, or when you click <strong>Check again</strong> (not twice in five minutes). The last list is kept on your PC (IndexedDB <code>barnacle-market</code>). Nothing about you is sent.</td>
+</tr>
+<tr>
 <td><code>fetch_limited</code></td>
 <td>Asks which limited edition ships and paints can be ordered now, with their recipes (from 2.0)</td>
 <td>Only <code>https://lists.barnacle.here/api/limited</code>, once each time Barnacle for Business opens. No sign-in and nothing about you is sent. The answer is checked: only names, amounts and hours are used.</td>
@@ -761,6 +766,10 @@
 <tr>
 <td><code>src/biz-tax.ts</code></td>
 <td>The game&#39;s sales tax (2.0): reads the values from the ocean&#39;s public Tax Rates page and works out the tax on an order</td>
+</tr>
+<tr>
+<td><code>src/biz-market.ts</code>, <code>src/biz-prices.ts</code></td>
+<td>Prices on your island (2.0): reads the ocean&#39;s public market list, keeps the last one on this PC, compares your prices with it, and shows that on the Overview and the Prices tab</td>
 </tr>
 <tr>
 <td><code>src/biz-doubloons.ts</code>, <code>src/biz-doubloon-data.ts</code></td>

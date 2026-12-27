@@ -15,6 +15,14 @@ export const TAXES = (() => {
   return `<html><body><table><tr valign="top"><td>${table("Commodity", [["Iron", "1.5"], ["Wood", "2.0"], ["Hemp", "0.5"], ["Kraken's ink", "1,058.1"], ...more])}</td><td>&nbsp;</td><td>${table("Labor type", [["basic", "3.0"], ["skilled", "4.0"], ["expert", "5.0"]])}</td></tr></table></body></html>`;
 })();
 
+/** The ocean's public market list, laid out like the real one, with made-up shoppes. It goes with the shoppes of shoppe-world.ts. */
+export const MARKET = ["island,commodity,store,buy_price,buy_quantity,sell_price,sell_quantity",
+  "Admiral Island,Large cannon balls,The Stubborn Anvil,0,0,48,340", "Admiral Island,Large cannon balls,Barnacle Bill's Forge ,0,0,41,1001", "Admiral Island,Large cannon balls,Half a Horseshoe,0,0,39,0",
+  "Admiral Island,Medium cannon balls,The Stubborn Anvil,0,0,31,910", "Admiral Island,Medium cannon balls,\"Hammer, Tongs and Co\",0,0,24,220", "Admiral Island,Small cannon balls,The Stubborn Anvil,0,0,19,600", "Admiral Island,Small cannon balls,Half a Horseshoe,0,0,19,75",
+  "Admiral Island,Iron,The Stubborn Anvil,11,1001,0,0", "Admiral Island,Iron,Half a Horseshoe,13,1001,0,0", "Admiral Island,Wood,The Stubborn Anvil,5,200,0,0", "Admiral Island,Wood,Knotty Business,4,1001,9,300",
+  "Alpha Island,Red dye,Kelp and Colour,0,0,28,90", "Alpha Island,Red dye,Vat's That,0,0,31,400",
+  ...Array.from({ length: 60 }, (_, i) => `Barbary Island,Sugar cane,Rum Stall ${i},${3 + (i % 5)},1001,0,0`)].join("\r\n");
+
 export interface Row { buyer: string; item: string; qty: string; last: string; ready: string; escrow: string }
 export interface Drawn { /** A small game window: its panel is this wide, and a long name goes on two lines. */ narrow?: number; /** The black frame of the island's picture at the top of the panel, as big as it is in a middle-sized window. */ island?: boolean; shoppe: string; trade: string; owner: string; managers: string[]; tax: string[]; rows?: Row[]; /** The other tab of Manage Orders: what the shoppe ordered elsewhere. No escrow, and a shoppe in the place of a buyer. */ forShoppe?: true; first?: number; total?: string; staff?: { names: string[]; open: string; wages: [string, string, string]; can: [boolean, boolean, boolean]; throughput: number }; wages?: { pay: string[]; charge: string[] }; /** The tabs of a page the game can copy, instead of a page Barnacle reads. */ tabs?: string[]; /** Walking around in the shoppe, with no page open. */ scene?: true; /** The Building Records, open. */ records?: string[]; /** The buttons under the panel. */ buttons?: string[] }
 

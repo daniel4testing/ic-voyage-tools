@@ -11,7 +11,7 @@ import { makersOf, shoppeCosts, type Context, type Source, type Doubs, type Way 
 import { counted, deliveryOf, doubloonPrice } from "./biz-doubloons";
 import { keepPay, paidAt } from "./biz-labor";
 
-export type Tab = "overview" | "orders" | "staff" | "restock" | "costs" | "goals" | "ledger" | "sharing" | /** Behind its own button, not among the tabs. */ "settings";
+export type Tab = "overview" | "orders" | "staff" | "restock" | "prices" | "costs" | "goals" | "ledger" | "sharing" | /** Behind its own button, not among the tabs. */ "settings";
 export const state = {
   me: "", ocean: "emerald",
   page: "shoppes" as "shoppes" | "recipes" | "staff" | "goals" | "ledger" | "phone",

@@ -19,6 +19,7 @@ export interface World {
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
   limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
   taxes?: Record<string, string>; // the Tax Rates page of each ocean
+  market?: Record<string, string>; // each ocean's market list
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
@@ -260,6 +261,11 @@ export async function fakeNative(page: Page, world: World) {
             const page = (w.taxes ?? {})[a.ocean];
             if (!page) throw new Error("Yoweb answered 404");
             return page;
+          }
+          case "fetch_market_list": {
+            const list = (w.market ?? {})[a.ocean];
+            if (!list) throw new Error("Yoweb answered 503");
+            return list;
           }
           case "fetch_limited": { // 2.0: the server's list of limited editions
             if (!w.limited) throw new Error("The server answered 503");

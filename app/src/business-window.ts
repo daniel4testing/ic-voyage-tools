@@ -1,7 +1,8 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
-// Everything is kept on this PC (biz-db.ts). When it opens it asks barnacle.here which limited editions can be ordered now (biz-limited.ts). It asks the game's website for two
-// things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts).
+// Everything is kept on this PC (biz-db.ts). When it opens it asks barnacle.here which limited editions can be ordered now (biz-limited.ts). It asks the game's website for three
+// things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts),
+// and its market list, at most once an hour while you look at a shoppe's prices, or when you click for it (biz-market.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, shoppeCalled, type Change } from "./biz-apply";
 import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, removeHelper, type BusinessGo } from "./biz-db";
@@ -20,6 +21,7 @@ import { askSync } from "./biz-share-sync";
 import { setup } from "./biz-setup";
 import { startAgain } from "./biz-start";
 import { freshTaxes } from "./biz-tax";
+import { freshMarket } from "./biz-market";
 import { freshLimited } from "./biz-limited";
 import { ITEMS, takeNewRecipes } from "./biz-tree";
 import { face, light } from "./biz-art";
@@ -43,11 +45,18 @@ const notMine = new Set<string>();
 
 /** While costs are showing: reads the tax values again when they're too old (biz-tax.ts decides). */
 function keepTaxes() {
-  const showing = state.page === "recipes" || state.page === "ledger" || (state.page === "shoppes" && state.shoppe && (state.tab === "costs" || state.tab === "ledger"));
+  const showing = state.page === "recipes" || state.page === "ledger" || (state.page === "shoppes" && state.shoppe && (state.tab === "costs" || state.tab === "prices" || state.tab === "ledger"));
   if (document.hidden || !showing) return;
   void freshTaxes(state.ocean).then((news) => { if ((news === "new" || news === "same") && !state.form) render(); });
 }
 setInterval(keepTaxes, 5 * 60_000);
+/** While a shoppe's prices are showing: the same for the ocean's market list (biz-market.ts). */
+function keepMarket() {
+  const s = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
+  if (document.hidden || side.on() || !s?.island || (state.tab !== "overview" && state.tab !== "prices")) return;
+  void freshMarket(s.ocean).then((news) => { if (news !== "not yet" && !state.form) render(); });
+}
+setInterval(keepMarket, 5 * 60_000);
 void freshLimited().then((news) => { if (news) { takeNewRecipes(); if (!state.form && document.body.dataset.ready) render(); } });
 
 const askFound = () => foundCard(found!.panel!, (s) => { const p = found!; found = null; void take(p, s, foundWhole); }, () => { notMine.add(found!.panel!.name); found = null; render(); });
@@ -71,6 +80,7 @@ function draw() {
   if (state.form) $("page").querySelector<HTMLElement>(".bz-form input, .bz-form textarea")?.focus({ preventScroll: true });
   if (shoppe) freshen(shoppe);
   keepTaxes();
+  keepMarket();
   document.body.dataset.ready = "1";
 }
 
