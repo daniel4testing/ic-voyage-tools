@@ -54,6 +54,11 @@ export interface RunNotes {
   place: string | null;
   startedAt: number | null;
   lastAt: number | null;
+  /** Set to Pillaging after a hunt, booty not divided yet. The game does that by itself when the ship leaves, seconds
+   * before "Evading": it's only another voyage once there's a battle. */
+  pillageSet?: boolean;
+  /** When the ship left the hunt. The last segment's lines can still come a few minutes later. */
+  leftAt?: number;
   segments: number;
   segmentAt: number | null;
   treasure: number;
@@ -98,6 +103,8 @@ export function pastTime(time: string, now: number): number {
 /** A segment writes up to three lines (treasure, the mercenaries' share, restocking) within moments of each other. */
 const SAME_SEGMENT_MS = 3 * 60_000;
 const SAME_CITADEL_MS = 60_000;
+/** Longer than a segment is left to run, shorter than sailing out and hauling again. */
+const LAST_SEGMENT_MS = 12 * 60_000;
 /** After the division, these mean another voyage has begun. */
 const NEXT_VOYAGE = new Set<LogEvent["kind"]>(["pillageStart", "huntStart", "voyageChange", "battleStart", "melee", "greedy", "treasure", "segmentEnd", "boxesAboard", "goingAboard", "jobAccepted", "ferry", "session"]);
 const HUNT_LINE = new Set<LogEvent["kind"]>(["treasure", "segmentEnd", "boxesAboard"]);
@@ -151,12 +158,14 @@ export class RunBook {
     const n = this.notes;
     const onHunt = n.voyage === "hunt" || n.segments > 0;
     const next = n.divided ? NEXT_VOYAGE.has(e.kind)
-      : (n.runs.atlantis && HUNT_LINE.has(e.kind))
-      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || e.kind === "pillageStart" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
+      : (n.runs.atlantis && HUNT_LINE.has(e.kind) && !(n.leftAt !== undefined && Math.abs(at - n.leftAt) < LAST_SEGMENT_MS))
+      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
+      || (!!n.pillageSet && (e.kind === "battleStart" || e.kind === "melee" || e.kind === "huntStart"))
       || (e.kind === "huntStart" && n.voyage === "pillage");
     if (next) {
       if (!n.divided && n.segments && !n.runs.atlantis) this.atlantis(0, 0, n.lastAt ?? at); // left before the division
       this.notes = this.next();
+      if (n.pillageSet && e.kind !== "huntStart") this.notes.voyage = "pillage";
       changed = true;
     }
     return this.take(e, after, at) || changed;
@@ -167,8 +176,15 @@ export class RunBook {
     const battle = () => { const b = pillage.battles.at(-1); return b ? (n.battles[b.id] ??= {}) : null; };
     switch (e.kind) {
       case "goingAboard": n.vessel = e.vessel; break;
-      case "pillageStart": n.voyage = "pillage"; break;
-      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; break;
+      case "pillageStart":
+        if (n.voyage === "hunt" || n.segments) { n.pillageSet = true; n.leftAt = at; } else n.voyage = "pillage";
+        break;
+      case "voyageChange":
+        if (n.voyage !== "hunt" && !n.segments) return false;
+        delete n.pillageSet;
+        n.leftAt ??= at;
+        break;
+      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; delete n.leftAt; break;
       case "battleStart": { const b = battle(); if (b) b.ship = e.shipType; break; }
       case "initialCut": { const b = battle(); if (b && e.amount !== undefined) b.cut = e.amount; break; }
       case "treasure": n.treasure += e.amount; this.segment(at); break;
@@ -303,7 +319,7 @@ export class RunBook {
       const run = n.runs[kind];
       if (run && this.wanted(kind)) {
         Object.assign(run, { runBy: n.runBy, divided: run.divided || n.divided, share: n.share, chests: n.chests, chestPoe: n.chestPoe });
-        if (run.kind === "atlantis") Object.assign(run, { place: n.place, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
+        if (run.kind === "atlantis") Object.assign(run, { place: n.place, segments: Math.max(run.segments, n.segments), treasure: n.treasure, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
         const now = JSON.stringify(run);
         if (this.last[kind] === now && n.written.includes(kind)) continue;
         this.last[kind] = now;

@@ -1,6 +1,6 @@
 // The Edit form of the history window. Every field can be changed; the game's own value stays saved and can be put back.
 import type { RunRecord } from "./run-details";
-import { editLabel, shipName, shown, type EditPatch, type RunEdit } from "./run-edits";
+import { BOXES, BOX_NAMES, editLabel, shipName, shown, type Booty, type EditPatch, type RunEdit } from "./run-edits";
 import { SHIPS } from "./ships";
 import { routeFields, rememberRoute } from "./suggest";
 import { el, selectEl } from "./util";
@@ -8,6 +8,8 @@ import { hm, num, tagFor, dayFormat } from "./history-look";
 
 type Value = string | number | string[] | null;
 /** One field: how it's shown, how it's read back (undefined: not something that can be saved), and the game's own value. */
+/** Numbers the game never gives: they're added, not corrected. */
+const ADDED = /^booty\.|\.(us|them)$/;
 interface Field { key: string; game: Value; box: HTMLElement; input: HTMLInputElement | HTMLSelectElement; read(): Value | undefined; note: HTMLElement }
 
 export const readNumber = (t: string): number | null | undefined => {
@@ -37,14 +39,14 @@ export function editForm(run: RunRecord, edit: RunEdit | null, save: (patch: Edi
     f.box.classList.toggle("chg", changed);
     f.input.setAttribute("aria-invalid", String(v === undefined));
     f.note.replaceChildren();
-    if (!changed || f.key.endsWith(".us") || f.key.endsWith(".them")) return;
+    if (!changed || ADDED.test(f.key)) return;
     const back = el("button", { type: "button", className: "link", textContent: "Put back" });
     back.addEventListener("click", () => { f.input.value = f.input.dataset.game!; update(); f.input.focus(); });
     f.note.append(`Game: ${f.input.dataset.game ? (f.input instanceof HTMLSelectElement ? f.input.selectedOptions.length && [...f.input.options].find((o) => o.value === f.input.dataset.game)?.textContent : f.input.dataset.game) : "no number"}`, back);
   };
   const changes = () => {
     const set: NonNullable<RunEdit["set"]> = {};
-    for (const f of fields) { const v = f.read(); if (v !== undefined && !same(v, f.game) && !/\.(us|them)$/.test(f.key)) set[f.key] = v ?? 0; }
+    for (const f of fields) { const v = f.read(); if (v !== undefined && !same(v, f.game) && !ADDED.test(f.key)) set[f.key] = v ?? 0; }
     return set;
   };
   const update = () => { fields.forEach(show); tag.replaceChildren(...tagFor(editLabel(run, { id: run.id, who: run.who, set: changes() }))); };
@@ -102,6 +104,8 @@ export function editForm(run: RunRecord, edit: RunEdit | null, save: (patch: Edi
     if (run.kind === "atlantis" && now.kind === "atlantis") {
       body.push(el("div", { className: "fr" }, labelled("Outpost", text("place", now.place, run.place, "Outpost", "div")), ship(), lengthBox, runByBox,
         n("segments", "Segments", now.segments, run.segments), n("citadels", "Citadels won", now.citadels, run.citadels), n("treasure", "Treasure Haul, all segments", now.treasure, run.treasure), ...own, ...chests, aboardBox));
+      const b = now.booty;
+      body.push(el("h3", { textContent: "The booty before porting" }), el("div", { className: "fr" }, ...BOXES.map((k) => n(`booty.${k}`, BOX_NAMES[k], b?.[k], null)), n("booty.poe", "PoE in the booty", b?.poe, null)));
     } else if (run.kind === "kraken" && now.kind === "kraken") {
       body.push(el("div", { className: "fr" }, labelled("Lair", text("lair", now.lair, run.lair, "Lair", "div")), ship(), lengthBox, runByBox,
         n("entryCount", "Entries", now.entryCount, run.entries.length), n("lairMinutes", "Minutes in the lair", now.lairMinutes, run.lairMinutes), n("bombs", "Heads you bombed", now.bombs, run.bombs), ...own, ...chests, aboardBox));
@@ -116,7 +120,7 @@ export function editForm(run: RunRecord, edit: RunEdit | null, save: (patch: Edi
   stop.addEventListener("click", cancel);
   const form = el("form", { className: "hp editing" }, el("h2", {}, `Edit ${dayFormat.format(run.endedAt)}`, el("small", { textContent: "The game's own numbers are kept, and you can put them back" })), ...body,
     el("div", { className: "rt" }, go, stop, tag, problem),
-    el("p", { className: "quiet small", textContent: "A changed number adds a label to the run: \"Some numbers edited\", or \"Manually edited\" when every number the game gave was changed. Names, routes, Kraken's blood and notes never add one." }));
+    el("p", { className: "quiet small", textContent: "A changed number adds a label to the run: \"Some numbers edited\", or \"Manually edited\" when every number the game gave was changed. Names, routes, the booty before porting, Kraken's blood and notes never add one." }));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const bad = fields.find((f) => f.read() === undefined);
@@ -126,6 +130,10 @@ export function editForm(run: RunRecord, edit: RunEdit | null, save: (patch: Edi
     for (const side of ["us", "them"] as const) {
       const v = Object.fromEntries(fields.filter((f) => f.key.endsWith(`.${side}`)).map((f): [string, Value | undefined] => [f.key.split(".")[1], f.read()]).filter((x) => x[1] !== null)) as Record<number, number>;
       if (run.kind === "pillage") patch[side] = Object.keys(v).length ? v : undefined;
+    }
+    if (run.kind === "atlantis") {
+      const booty = Object.fromEntries(fields.filter((f) => f.key.startsWith("booty.")).map((f) => [f.key.slice(6), f.read()])) as unknown as Booty;
+      patch.booty = Object.values(booty).some((v) => v !== null) ? booty : undefined;
     }
     if (route) { const r = route.value(); Object.assign(patch, { route: r.name || undefined, from: r.from || undefined, to: r.to || undefined }); rememberRoute(run.who, r); }
     save(patch);

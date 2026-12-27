@@ -6,6 +6,7 @@ import type { AtlantisRun, KrakenRunRecord, PillageRun, RunBattle, RunRecord } f
 /** What was in the booty before porting: the chat log never says, so it's typed in or read from a screenshot. */
 export interface Booty { sunken: number | null; ancient: number | null; antediluvian: number | null; poe: number | null }
 export const BOXES = ["sunken", "ancient", "antediluvian"] as const;
+export const BOX_NAMES = { sunken: "Sunken boxes", ancient: "Ancient lockers", antediluvian: "Antediluvian chests" } as const;
 
 export interface RunEdit {
   id: string;
