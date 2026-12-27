@@ -46,7 +46,7 @@ export const talk = (mood: Mood, words: string, ...more: Node[]) => el("div", { 
 const today = <T>(list: T[], key: string): T => { const d = new Date(); let n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); for (const c of key) n = (n * 31 + c.charCodeAt(0)) >>> 0; return list[n % list.length]; };
 /** What Barney makes of a shoppe, or of all of them (no trade). The most urgent thing decides. */
 export function saying(due: Due[], trade: Trade | null, key = ""): { mood: Mood; words: string } {
-  const d = due[0], kind = !d ? null : d.page === "overview" ? (/was due/.test(d.text) ? "late" : "rent") : d.page === "staff" ? "staff" : d.page === "restock" ? "restock" : d.level === "good" ? "ready" : "order";
+  const d = due[0], kind = !d ? null : d.page === "overview" ? (/was due/.test(d.text) ? "late" : "rent") : d.page === "staff" ? "staff" : d.page === "restock" ? "restock" : d.page === "costs" ? "loss" : d.level === "good" ? "ready" : "order";
   if (!kind) return trade ? today([...SAYINGS.fine, { mood: "calm" as const, words: SAYINGS.trade[trade] }, { mood: "calm" as const, words: SAYINGS.trade[trade] }], key) : today(SAYINGS.fine, key);
   return today(SAYINGS[kind], key);
 }

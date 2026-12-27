@@ -11,6 +11,7 @@ export const SAYINGS = {
   rent: line("sad", "Rent day's close. I checked under the counter: two buttons and a fish.", "Rent's coming up. I'd chip in, but I have no pockets."),
   staff: line("grumpy", "Staff trouble. I'd fill in, but I don't do shifts. I do sticking.", "Somebody on the staff needs a nudge. I'm not tall enough to nudge."),
   restock: line("hungry", "The shelves look thin. I've started eyeing the furniture.", "We're running low. I counted twice. I had time."),
+  loss: line("grumpy", "We're paying people to take this. I checked the sums on my shell. Twice.", "Something here sells for less than it costs. I'm a barnacle and even I noticed."),
   order: line("calm", "There are orders to place. I'd do it, but the quill's taller than me.", "You said you'd order some things. I wrote it on my shell."),
   ready: line("cheer", "Orders are ready! I guarded them all night. By sitting on them.", "Fresh off the workbench! Come and get it before I stick to it."),
   fine: [...line("calm", "All good here. I'm open, I'm awake, I'm stuck to the counter.", "Nothing needs you. I've got this. I've got nowhere else to be."), ...line("sleepy", "So quiet that I had a nap. Shoppe's still here. I checked.")],

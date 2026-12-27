@@ -47,3 +47,8 @@ export function form(body: Node[], save: () => string | null, cancel: () => void
   f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } });
   return f;
 }
+/** A row above each kind, when there's more than one. `list` is in the order of the kinds. */
+export function byKind<T>(list: T[], kind: (x: T) => string, wide: number, rowOf: (x: T) => HTMLElement): HTMLElement[] {
+  const more = new Set(list.map(kind)).size > 1;
+  return list.flatMap((x, i) => { const k = kind(x); return [...(more && (!i || kind(list[i - 1]) !== k) ? [el("tr", { className: "kind" }, el("th", { colSpan: wide, scope: "colgroup", textContent: k }))] : []), rowOf(x)]; });
+}

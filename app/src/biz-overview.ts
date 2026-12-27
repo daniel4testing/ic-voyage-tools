@@ -9,6 +9,7 @@ import { cardWith, dueDay, hint, levelClass, line, link, poe, row, small, two } 
 import { hoursLeft } from "./biz-parse";
 import { needsSetup, setupCard } from "./biz-setup";
 import { priceCards } from "./biz-prices";
+import { lossCount } from "./biz-loss";
 import { goals, needRecords, open, patch, render, say, shoppes, staff, state, type Tab } from "./biz-state";
 import { daysTo, isStall, type Shoppe } from "./biz-types";
 import { clock, day, num, quiet, shortDay } from "./history-look";
@@ -43,7 +44,7 @@ export function overview(s: Shoppe, notes: HTMLElement): Node[] {
 
 let all = "";
 function needs(s: Shoppe, now: number): HTMLElement {
-  const due = dueNow([s], staff(), now, shoppes()), seen = all === s.id ? due : due.slice(0, MOST_DUE), rent = rentOf(s, now), low = due.some((d) => d.page === "overview");
+  const due = dueNow([s], staff(), now, shoppes(), lossCount), seen = all === s.id ? due : due.slice(0, MOST_DUE), rent = rentOf(s, now), low = due.some((d) => d.page === "overview");
   const paid = () => { const d = new Date(s.rentDue!); do d.setDate(d.getDate() + 7); while (d.getTime() < now); void patch(s, { rentDue: d.getTime() }).then(() => say("Next rent day set a week later.", () => void patch(s, { rentDue: s.rentDue }))); };
   const c = cardWith("Needs you", quiet(due.length ? `${due.length} ${due.length === 1 ? "thing" : "things"}` : ""), ...(due.length ? seen.map((d) => line(el("span", { className: levelClass[d.level], textContent: d.text }), d.page === "overview" ? small("Rent is paid", paid, "rent-paid") : small("Look", () => overviewLinks.go(s.id, d.page), `look:${d.text}`))) : [hint("Nothing right now.")]),
     ...(due.length > seen.length ? [row(link(`Show ${due.length - seen.length} more`, () => { all = s.id; render(); }, "due-all"))] : []),

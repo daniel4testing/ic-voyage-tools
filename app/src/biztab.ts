@@ -1,7 +1,9 @@
 // The main window's part of Barnacle for Business (2.0): what your shoppes need, and the way into their window.
 // It only reads what's saved, and only while it's showing or something changed, so it costs a pillage nothing.
 import { dueNow, type Due } from "./biz-due";
-import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, loadAll, type BusinessGo } from "./biz-db";
+import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, loadAll, loadLedgers, type BusinessGo } from "./biz-db";
+import { lossCount } from "./biz-loss";
+import { state } from "./biz-state";
 import { highlightsTab } from "./biz-highlights-tab";
 import { room, saying, talk } from "./biz-art";
 import type { Trade } from "./biz-types";
@@ -34,7 +36,11 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
       if (mine !== turn) return;
       const here = all.shoppes.filter((s) => !ocean || s.ocean === ocean);
       names = new Map(here.map((s) => [s.id, { name: s.name, trade: s.trade }]));
-      due = dueNow(here, all.staff, Date.now());
+      // What bid tickets cost is in the records. The Highlights tab uses the same state
+      const books = here.length ? await loadLedgers() : new Map();
+      if (mine !== turn) return;
+      state.all = all; state.ledgers = books; state.ocean = ocean ?? here[0]?.ocean ?? state.ocean;
+      due = dueNow(here, all.staff, Date.now(), here, lossCount);
       draw();
       if (high.showing()) await high.draw(all, o.who()?.split("@")[0] ?? "", ocean);
     } catch (e) { o.error("shoppes", String(e)); }

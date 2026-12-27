@@ -25,7 +25,7 @@ async function start(page: Page, ocean = "emerald") {
   await page.reload();
   return errors;
 }
-const row = (page: Page, item: string) => page.locator("#page tr", { has: page.locator("td:first-child", { hasText: item }) }).first();
+const row = (page: Page, item: string) => page.locator("#page tr:not(:has(td.ignore))", { has: page.locator("td:first-child", { hasText: item }) }).first();
 
 test("doubloons count once they're switched on: in the cost on the dock, apart for what's ordered", async ({ page }) => {
   const errors = await start(page);
