@@ -273,7 +273,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (phone) return phone;
       const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
       if (join) return join;
-      const play = await handlePlayPage(request, env); // barnacle.here/play: the kids' game
+      const play = await handlePlayPage(request, env); // barnacle.here/play and /wait: Barney's games
       if (play) return play;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;

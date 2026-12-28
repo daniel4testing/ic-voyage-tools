@@ -491,7 +491,7 @@
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
-<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone, barnacle.here/join and barnacle.here/play run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
+<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone, barnacle.here/join, barnacle.here/play and barnacle.here/wait run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
 </tr>
 <tr>
 <td><code>help-site/</code></td>
@@ -930,6 +930,10 @@
 <tr>
 <td><code>docs/site/play/</code></td>
 <td>The kids&#39; game at barnacle.here/play (<code>worker/src/play.ts</code>). It sends nothing, may not connect to anything (<code>connect-src &#39;none&#39;</code>), and keeps only its sound switch, in the browser</td>
+</tr>
+<tr>
+<td><code>docs/site/wait/</code></td>
+<td>Barney&#39;s game for long waits at barnacle.here/wait, served and limited the same way. It keeps its best score, the endings found and its sound switch, in the browser</td>
 </tr>
 <tr>
 <td><code>docs/site/phone/</code></td>
