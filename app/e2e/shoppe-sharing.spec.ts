@@ -69,6 +69,9 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await ann.add("Test Forge", "Iron monger");
   await ann.paste(PRICES); await ann.paste(INVENTORY);
   await expect(ann.page.locator("#undo")).toContainText("Test Forge");
+  // A name with -East or -West in it once kept everybody from joining
+  await ann.tab("Staff"); await ann.button("Add staff").first().click(); await ann.page.getByLabel("Pirate", { exact: true }).fill("Testmate-East"); await ann.button("Save").click();
+  await expect(ann.page.locator("#page")).toContainText("Testmate-East");
   const invite = await share(ann);
   expect(invite).toMatch(/join#([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/);
   await expect(ann.page.locator(".hp", { hasText: "Who runs it" })).toContainText("Ann (you)");
@@ -82,6 +85,7 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
   await expect(bob.page.locator(".bz-title h1")).toContainText("you manage it");
   await expect(bob.page.locator(".ov")).toContainText("120,500");
+  await bob.tab("Staff"); await expect(bob.page.locator("#page")).toContainText("Testmate-East"); await bob.tab("Overview");
   // Bob adds a pirate and a note; Ann sees both, with who did it
   await bob.button("notes").or(bob.page.locator("[data-k=notes]")).first().click();
   await bob.page.locator("textarea").fill("Buy iron on Mondays");

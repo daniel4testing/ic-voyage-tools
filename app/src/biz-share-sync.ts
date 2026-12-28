@@ -33,15 +33,16 @@ const place = (l: Pick<Link, "shared">, part: string) => `${l.shared}/${part}`;
 /** Nobody's app can lock their name but their own; one that can't be read is still somebody. */
 const named = (l: Pick<Link, "shared" | "key">, people: Person[]) => Promise.all(people.map(async (p) => ({ ...p, name: await unlock<string>(l.key, place(l, "name"), p.name).then((n) => String(n).slice(0, 30)).catch(() => "Somebody") })));
 
-class Trouble extends Error { constructor(readonly what: Link["trouble"]) { super(what); } }
+class Trouble extends Error { constructor(readonly what: Link["trouble"], /** Which part of the shoppe couldn't be read. */ readonly part = "") { super(part ? `${what}: ${part}` : what); } }
 async function fetchPart(l: Link, part: "shoppe" | "ledger"): Promise<{ version: number; value: Doc | Records | null }> {
   const { version, data } = good(await api<{ version: number; data: string | null }>("GET", `/${l.shared}/${part}`));
   if (!data) return { version, value: null };
   let open: unknown;
   try { open = await unlock(l.key, place(l, part), data); } catch { throw new Trouble("key"); }
   if (part === "ledger") { const r = checkRecords(open); if (!r) throw new Trouble("key"); return { version, value: r }; }
-  const d = checkDoc(open);
-  if (!d || d === "newer") throw new Trouble(d ? "newer" : "key");
+  let wrong = "";
+  const d = checkDoc(open, (p) => { wrong = p; });
+  if (!d || d === "newer") throw new Trouble(d ? "newer" : "key", wrong);
   return { version, value: d };
 }
 
@@ -101,7 +102,7 @@ export const syncAll = (error: (what: string, why: string) => void = () => {}) =
       const people = await named(l, row.people);
       if (words(people) !== words(l.people) || l.owner !== row.owner) await within(l.id, (now) => (now.link ? { link: { ...now.link, people, owner: row.owner } } : {}));
       await level(l.id, row);
-    } catch (e) { await mark(l, e instanceof Trouble ? e.what : "offline"); error("shared shoppe", e instanceof Trouble ? e.what : String(e)); }
+    } catch (e) { await mark(l, e instanceof Trouble ? e.what : "offline"); error("shared shoppe", e instanceof Trouble ? e.message : String(e)); }
   }
 });
 
@@ -168,7 +169,9 @@ export const join = (code: string, name: string): Promise<Joined> => alone(async
   good(await api("POST", "/join", { code: print, name: await lock(key, place(l, "name"), name) }));
   const out = async (why: string): Promise<never> => { if (!before) await api("POST", `/${l.shared}/leave`, {}).catch(() => undefined); throw new Wrong(why); };
   let doc: Doc;
-  try { doc = (await fetchPart(l, "shoppe")).value as Doc; } catch (e) { return out(e instanceof Trouble && e.what === "newer" ? "This shoppe was shared from a newer Barnacle. Update yours, then ask for a new invite." : "That shoppe couldn't be opened. Ask for a new invite."); }
+  try { doc = (await fetchPart(l, "shoppe")).value as Doc; } catch (e) { return out(e instanceof Trouble && e.what === "newer" ? "This shoppe was shared from a newer Barnacle. Update yours, then ask for a new invite."
+    : e instanceof Trouble && e.part ? `Barnacle couldn't read this shoppe's ${e.part}. A new invite won't help until that's fixed: please tell us on Discord.`
+    : e instanceof Trouble ? "That shoppe couldn't be opened. Ask for a new invite." : `${whyNot(e)} The invite is used up, so ask for a new one.`); }
   // One island can't have two shoppes with the same name, so the same name there is the same shoppe
   const about = doc.about as unknown as Shoppe, low = (t: string) => t.trim().toLowerCase(), all = await loadAll();
   const mine = all.shoppes.find((s) => s.ocean === about.ocean && namesOf(s).some((n) => namesOf(about).some((x) => low(x) === low(n))) && (!s.island || !about.island || low(s.island) === low(about.island)));
