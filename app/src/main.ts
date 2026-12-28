@@ -15,7 +15,7 @@ import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent, type ChatChannel } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
-import { playDock, playTick, playWarning } from "./sound";
+import { onWarning, playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 import { startSantaHat } from "./santa-hat";
@@ -30,6 +30,7 @@ import { $, el, load, save } from "./util";
 import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { DISCORD_INVITE, help } from "./links";
 import { startMusicBar, type Playing } from "./music";
+import { loadSong, startSurprise } from "./surprise";
 import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
 import { SHOPPES } from "./edition";
 import { setupPractice } from "./practice";
@@ -93,6 +94,9 @@ const settings = {
   /** 2.0: the music bar at the bottom of the window. */
   get musicBar() { return localStorage.getItem("ivt_music_bar") !== "off"; },
   set musicBar(v: boolean) { localStorage.setItem("ivt_music_bar", v ? "on" : "off"); },
+  /** 2.0: Barney's own songs, now and then between two of yours. */
+  get surpriseSongs() { return localStorage.getItem("ivt_surprise_songs") !== "off"; },
+  set surpriseSongs(v: boolean) { localStorage.setItem("ivt_surprise_songs", v ? "on" : "off"); },
   /** 1.7: how much Barnacle shows on your Discord profile. */
   get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
@@ -4018,11 +4022,34 @@ barneyBox.addEventListener("change", () => {
 const musicBox = $<HTMLInputElement>("music-bar");
 musicBox.checked = settings.musicBar;
 const musicBar = startMusicBar($("music"), {
-  watch: (on) => invoke("music_watch", { on }), press: (button) => invoke("music_press", { button }),
-  listen: (cb) => listen<Playing | null>("music", (e) => cb(e.payload)),
+  watch: (on) => invoke("music_watch", { on }), press: async (button) => surprise.press(button),
+  listen: (cb) => { showMusic = cb; return listen<Playing | null>("music", (e) => surprise.feed(e.payload)); },
 });
+// Barney's surprise songs, between Windows' news and the bar
+let showMusic: (now: Playing | null, says?: string) => void = () => {}, warnedAt = 0;
+const surprise = startSurprise({
+  press: (button) => void invoke("music_press", { button }).catch(() => {}), // the player answers by changing, or it doesn't
+  load: loadSong,
+  free: () => settings.musicBar && settings.surpriseSongs && settings.sound && !clientState.inBattle && !kraken.inLair() && Date.now() - warnedAt > 60_000,
+  where: () => (settings.shoppesView ? "shoppes" : settings.mode),
+  show: (now, says) => showMusic(now, says),
+  last: () => load<{ at: number; song: string } | null>("ivt_surprise_last", null),
+  played: (at, song) => save("ivt_surprise_last", { at, song }),
+});
+onWarning(() => { warnedAt = Date.now(); surprise.stop(); });
+window.addEventListener("beforeunload", () => surprise.stop()); // the music isn't left paused
+const surpriseBox = $<HTMLInputElement>("surprise-songs"), surpriseNow = $<HTMLButtonElement>("surprise-now");
+const drawSurprise = () => { surpriseBox.checked = settings.surpriseSongs; surpriseBox.disabled = surpriseNow.disabled = !settings.musicBar; };
+drawSurprise();
+surpriseBox.addEventListener("change", () => { settings.surpriseSongs = surpriseBox.checked; if (!surpriseBox.checked) surprise.stop(); });
+surpriseNow.addEventListener("click", () => surprise.hear());
 void musicBar.show(settings.musicBar);
-musicBox.addEventListener("change", () => { settings.musicBar = musicBox.checked; void musicBar.show(musicBox.checked); });
+musicBox.addEventListener("change", () => {
+  if (!musicBox.checked) surprise.stop(); // before the bar goes, so your music comes back
+  settings.musicBar = musicBox.checked;
+  drawSurprise();
+  void musicBar.show(musicBox.checked);
+});
 
 $("test-btn").addEventListener("click", () => {
   raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",

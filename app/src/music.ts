@@ -11,7 +11,7 @@ export interface Playing {
   toggle: boolean; next: boolean; previous: boolean;
 }
 export type Press = "toggle" | "next" | "previous";
-interface Native { watch(on: boolean): Promise<unknown>; press(button: Press): Promise<unknown>; listen(cb: (now: Playing | null) => void): Promise<unknown> }
+interface Native { watch(on: boolean): Promise<unknown>; press(button: Press): Promise<unknown>; listen(cb: (now: Playing | null, says?: string) => void): Promise<unknown> }
 
 /** How far into the song, 0 to 1, `ms` after the player said so. */
 export function progress(now: Playing, ms: number): number {
@@ -33,7 +33,7 @@ const BAR = `<div class="mus-line"></div><div class="mus-barney"><div class="mus
 <div class="mus-buttons"><button type="button" data-press="previous" aria-label="Previous song" title="Previous">${icon("M3 3h2.6v12H3zM15 3v12L6.4 9z")}</button><button type="button" class="mus-toggle" data-press="toggle"></button><button type="button" data-press="next" aria-label="Next song" title="Next">${icon("M12.4 3H15v12h-2.6zM3 3v12l8.6-6z")}</button></div>`;
 
 export function startMusicBar(bar: HTMLElement, native: Native) {
-  let now: Playing | null = null, at = 0, timer = 0, on = false, listening: Promise<unknown> | null = null;
+  let now: Playing | null = null, says = "", at = 0, timer = 0, on = false, listening: Promise<unknown> | null = null;
   const q = <T extends HTMLElement>(s: string) => bar.querySelector<T>(s)!;
   const line = () => { if (now) q(".mus-line").style.transform = `scaleX(${progress(now, performance.now() - at).toFixed(4)})`; };
   const draw = () => {
@@ -48,7 +48,8 @@ export function startMusicBar(bar: HTMLElement, native: Native) {
       });
     }
     bar.classList.toggle("playing", now.playing);
-    const [song, by] = lines(now), title = q(".mus-song b");
+    bar.classList.toggle("says", !!says);
+    const [song, by] = says ? [says, ""] : lines(now), title = q(".mus-song b");
     title.textContent = song;
     q(".mus-song").title = [song, now.artist.trim()].filter(Boolean).join(", ");
     q(".mus-song span").textContent = by;
@@ -67,7 +68,7 @@ export function startMusicBar(bar: HTMLElement, native: Native) {
       if (!want) { now = null; draw(); }
       try {
         // listen first, so the first answer isn't missed
-        if (want) await (listening ??= native.listen((p) => { now = on ? p : null; at = performance.now(); draw(); }));
+        if (want) await (listening ??= native.listen((p, words = "") => { now = on ? p : null; says = words; at = performance.now(); draw(); }));
         await native.watch(on);
       } catch { /* a version of Barnacle without the native part, or not Windows: no bar */ }
     },

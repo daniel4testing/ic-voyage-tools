@@ -1,0 +1,9 @@
+{
+  "secret": [{"at": 0.35, "to": 2.03, "text": "Hello! This is a normal song."}, {"at": 2.53, "to": 4.32, "text": "There is no secret message."}, {"at": 5.07, "to": 6.58, "text": "Barnacle is the best!"}, {"at": 7.03, "to": 8.07, "text": "Tell your friends!"}, {"at": 8.43, "to": 9.67, "text": "See? Totally normal."}, {"at": 10.07, "to": 11.91, "text": "Okay, back to your music! Bye!"}],
+  "salsa": [{"at": 2.04, "to": 3.44, "text": "Dance, Barney! Dance!"}, {"at": 4.34, "to": 5.53, "text": "Baila, baila!"}, {"at": 11.39, "to": 12.21, "text": "Barnacle!"}],
+  "theme": [{"at": 11.19, "to": 12.11, "text": "BARNACLE!"}],
+  "kraken": [{"at": 1.7, "to": 3.04, "text": "Captain? What is that?"}, {"at": 5.6, "to": 6.94, "text": "It has too many arms!"}, {"at": 10.87, "to": 12.32, "text": "Captain, can we keep it?"}],
+  "shoppes": [{"at": 1.0, "to": 2.3, "text": "Welcome to my shoppe!"}, {"at": 5.0, "to": 6.02, "text": "Rum for sale!"}, {"at": 7.0, "to": 8.1, "text": "Swords for sale!"}, {"at": 12.69, "to": 13.64, "text": "No refunds!"}],
+  "pillage": [{"at": 1.3, "to": 2.48, "text": "Grapple that ship!"}, {"at": 5.4, "to": 6.38, "text": "Get them, mates!"}, {"at": 10.59, "to": 11.28, "text": "Greedy!"}, {"at": 11.57, "to": 12.23, "text": "Greedy!"}, {"at": 12.55, "to": 13.18, "text": "Greedy!"}, {"at": 13.72, "to": 14.96, "text": "So, where is my cut?"}],
+  "gunning": [{"at": 1.64, "to": 2.27, "text": "Powder!"}, {"at": 3.26, "to": 3.92, "text": "Wadding!"}, {"at": 4.88, "to": 5.73, "text": "Cannonball!"}, {"at": 10.25, "to": 10.86, "text": "Fire!"}, {"at": 12.3, "to": 13.75, "text": "Oops. I forgot the water."}]
+}
