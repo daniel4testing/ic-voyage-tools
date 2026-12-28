@@ -25,4 +25,18 @@
     Delete "$R1\uninstall.exe"
     RMDir "$R1"
   ${EndIf}
+  ; 2.0: "Open Barnacle" on an invite's page (barnacle.here/join) opens barnacle://join#...
+  WriteRegStr HKCU "Software\Classes\barnacle" "" "URL:Barnacle"
+  WriteRegStr HKCU "Software\Classes\barnacle" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\barnacle\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr HKCU "Software\Classes\barnacle\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Not while it's only being updated, and not when it's another copy's by now
+  ReadRegStr $R1 HKCU "Software\Classes\barnacle\shell\open\command" ""
+  ${If} $UpdateMode <> 1
+  ${AndIf} $R1 == '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+    DeleteRegKey HKCU "Software\Classes\barnacle"
+  ${EndIf}
 !macroend

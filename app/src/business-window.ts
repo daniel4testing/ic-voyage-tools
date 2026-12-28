@@ -19,6 +19,7 @@ import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
 import { reload, reloadLedgers, render, say, shoppeById, shoppes, staff, state, store, wire } from "./biz-state";
+import { keepAgo, openJoin } from "./biz-share-page";
 import { askSync } from "./biz-share-sync";
 import { setup } from "./biz-setup";
 import { startAgain } from "./biz-start";
@@ -260,6 +261,7 @@ window.addEventListener("storage", still);
 const outside = () => { document.querySelector(".bz-head")!.className = `bz-head ${light()}`; };
 outside();
 setInterval(outside, 10 * 60_000);
+keepAgo();
 
 for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) b.addEventListener("click", () => { state.page = b.dataset.page as typeof state.page; if (state.page === "phone") openPhone(); state.shoppe = null; state.form = null; render(); });
 $<HTMLSelectElement>("ocean").addEventListener("change", (e) => { state.ocean = (e.target as HTMLSelectElement).value; state.shoppe = null; state.form = null; render(); });
@@ -283,6 +285,7 @@ function asked() {
   localStorage.removeItem(BUSINESS_GO);
   if (!go || Date.now() - go.at > 60_000) return;
   if (go.page) { if (side.on()) side.stop(); state.page = go.page; state.shoppe = null; state.form = null; render(); scrollTo(0, 0); }
+  if (go.invite) { if (side.on()) side.stop(); openJoin(go.invite); scrollTo(0, 0); }
   if (go.watch) { if (watch.on()) side.start(); else startWatch(); }
 }
 window.addEventListener("storage", (e) => { if (e.key === BUSINESS_GO && e.newValue) asked(); });

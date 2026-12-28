@@ -134,4 +134,4 @@ export const BUSINESS_TIP = "ivt_business_tip";
 export const PUZZLE_NOW = "ivt_in_puzzle";
 /** Where the main window wants Barnacle for Business to open: on a page, or watching the game. Used once, and only right away. */
 export const BUSINESS_GO = "ivt_business_go";
-export interface BusinessGo { page: "shoppes" | "goals" | "ledger" | null; watch: boolean; at: number }
+export interface BusinessGo { page: "shoppes" | "goals" | "ledger" | null; watch: boolean; at: number; /** An invite that was opened from its page on barnacle.here. */ invite?: string }

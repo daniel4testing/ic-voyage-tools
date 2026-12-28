@@ -27,7 +27,7 @@ import { orderPrice, productOf, unknownProducts } from "./biz-products";
 import { taxesOf } from "./biz-tax";
 import { nameNow, renamed } from "./biz-names";
 import { followShoppe, showCard } from "./biz-show";
-import { joinCard, openJoin, sharedLine, sharingTab } from "./biz-share-page";
+import { canInvite, invitesCard, joinCard, openInvites, openJoin, sharedLine, sharedTop, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
 import { healthBadge, healthSaying, suppliesBox } from "./biz-health-card";
 import { needsSetup, setupLeft } from "./biz-setup";
@@ -59,7 +59,7 @@ export function listPage(): Node[] {
   if (!all.length) {
     return [...(state.form ? [] : [el("section", { className: "hp empty first" }, el("div", { className: "street" }, room("Apothecary", "card"), room("Iron monger", "card"), room("Weavery", "card")), talk("cheer", SAYINGS.first), el("h2", { textContent: "Your shoppes and stalls, in one place" }),
       el("p", { textContent: "See what you earn, what's ready, who has to renew their labor and what everything costs you to make." }),
-      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then click Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", openJoin, "join"))), ...startCard()]),
+      el("p", { textContent: "Barnacle finds the shoppes and stalls you own or manage on your public pirate page. Then click Watch the game above, go to a shoppe and open its orders, wages or staff: Barnacle reads the rest." }), row(main("Add my shoppes", openMine), small("Add a shoppe", () => open("shoppe:new")), small("Join a shoppe", () => openJoin(), "join"))), ...startCard()]),
       ...(state.form === "shoppe:new" ? [head("Add a shoppe", ""), details(null)] : state.form === "shoppe:mine" ? [mineCard()] : state.form === "shoppe:join" ? [joinCard()] : [])];
   }
   const kinds = [...new Set(all.map((s) => s.trade))].sort();
@@ -72,10 +72,11 @@ export function listPage(): Node[] {
   where.addEventListener("change", () => { island = where.value; render(); });
   const showing = all.filter((s) => (!trade || s.trade === trade) && (!island || s.island === island));
   type.dataset.k = "filter:type"; where.dataset.k = "filter:island";
-  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(isles.length > 1 ? [where] : []), ...(kinds.length > 1 ? [type] : []), small("Join a shoppe", openJoin, "join"), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
+  const out: Node[] = [head("All shoppes", `${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} on ${state.ocean.charAt(0).toUpperCase()}${state.ocean.slice(1)}`, ...(isles.length > 1 ? [where] : []), ...(kinds.length > 1 ? [type] : []), small("Join a shoppe", () => openJoin(), "join"), ...(canInvite() ? [small("Invite somebody", openInvites, "invites")] : []), small("Add my shoppes", openMine, "mine"), main("Add shoppe", () => open("shoppe:new")))];
   if (state.form === "shoppe:new") out.push(details(null));
   else if (state.form === "shoppe:mine") out.push(mineCard());
   else if (state.form === "shoppe:join") out.push(joinCard());
+  else if (state.form === "shoppe:invite") out.push(invitesCard());
   else { const said = saying(due, null, state.ocean), many = new Set(due.filter((d) => d.level === "bad" || d.level === "soon").map((d) => d.shoppe)).size; out.push(talk(said.mood, said.words, quiet(many ? `${many} of ${all.length} ${all.length === 1 ? "needs" : "need"} you.` : "Nothing urgent anywhere."))); }
   if (!state.form) out.push(...startCard());
   if (!showing.length) out.push(row(hint(`You have no ${trade.toLowerCase()} on ${shortIsland(island)}.`), link("Show all of them", () => { trade = island = ""; render(); })));
@@ -123,7 +124,7 @@ export function shoppePage(s: Shoppe): Node[] {
   const gear = small("Settings", () => go(s.id, "settings"), "settings");
   gear.classList.add("gear"); gear.setAttribute("aria-pressed", String(state.tab === "settings"));
   const top = el("section", { className: "hero" }, room(s.trade, "hero", urgent ? "!" : due.length ? "coin" : ""), el("div", { className: "hero-side" },
-    head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : []), gear), talk(said.mood, said.words)));
+    head(s.name, [sizeName(s), s.island, s.role === "owner" ? "you own it" : "you manage it"].filter(Boolean).join(" · "), ...(shoppes().length > 1 ? [others] : []), gear), ...sharedTop(s), talk(said.mood, said.words)));
   const tabs = el("nav", { className: "bz-tabs", ariaLabel: s.name }, ...TABS.map(([t, name, icon]) => { const b = el("button", { type: "button", textContent: name, className: state.tab === t ? "on" : "" }); b.dataset.k = `tab:${t}`; b.dataset.icon = icon; if (state.tab === t) b.setAttribute("aria-current", "page"); b.addEventListener("click", () => go(s.id, t)); return b; }));
   const page = { overview: first, settings, orders, staff: shoppeStaff, restock, prices: pricesTab, costs: costPage, goals: goalsTab, ledger: ledgerTab, sharing: sharingTab }[state.tab];
   return [row(link("‹ All shoppes", () => go(null))), top, tabs, ...page(s)];

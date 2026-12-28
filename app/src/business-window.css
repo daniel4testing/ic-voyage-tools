@@ -156,6 +156,10 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .sh-link { background: #dcdcc3; color: var(--navy); font: 700 1rem/1.5 ui-monospace, Consolas, monospace; border: 2px solid var(--edge, #3a2f0c); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; overflow-wrap: anywhere; user-select: all; }
 .shop-shared { margin: 0 0 4px; font-size: .88rem; color: var(--salt); }
 .shop-shared + .shop-note { margin-top: 6px; }
+.shared-top { margin: 0 0 8px; font-size: .92rem; color: var(--salt); }
+.sh-pick { margin: 4px 0 12px; } .sh-pick .bz-line { padding: 6px 0; }
+.sh-for, .sh-failed ul { margin: 4px 0 10px; padding-left: 1.2rem; } .sh-for li, .sh-failed li { margin: 3px 0; overflow-wrap: anywhere; }
+.sh-about:empty { display: none; } .sh-failed { margin: 0 0 10px; }
 .hp > .hint + .bz-row, .hp > .bz-row + .bz-row { margin-top: 10px; }
 
 /* Goals */

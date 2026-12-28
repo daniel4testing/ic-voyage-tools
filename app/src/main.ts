@@ -240,6 +240,8 @@ let typingQueue: Promise<unknown> = Promise.resolve();
 /** Raise this when the terms change: everyone is asked to accept them again. */
 export const TERMS_VERSION = "2";
 const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_VERSION;
+let sayTerms = () => {};
+const termsSaid = new Promise<void>((ok) => { if (termsAccepted()) ok(); else sayTerms = ok; });
 
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
   // Nothing is typed into the game before the terms are accepted.
@@ -1492,7 +1494,7 @@ const extras = setupExtras({
   logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
-const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), error: noteError });
+const businessTab = setupBusinessTab({ who: clientKey, openWindow: () => invoke("open_business_window"), ready: termsSaid, error: noteError });
 const pages = setupPages({ who: clientKey, error: noteError, signIn: async () => {
   const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
   renderStatus();
@@ -5054,7 +5056,7 @@ function showTerms() {
   $("terms-yes").focus();
   $("terms-read").onclick = () => void openUrl(help("terms"));
   $("terms-privacy").onclick = () => void openUrl(help("privacy"));
-  $("terms-yes").onclick = () => { localStorage.setItem("ivt_terms_version", TERMS_VERSION); box.hidden = true; };
+  $("terms-yes").onclick = () => { localStorage.setItem("ivt_terms_version", TERMS_VERSION); box.hidden = true; sayTerms(); };
   $("terms-no").onclick = () => void exit(0);
 }
 showTerms();

@@ -5,7 +5,7 @@ import type { Everything, Usual } from "./biz-db";
 import { optionsOf } from "./biz-colors";
 import { renamed } from "./biz-names";
 import { RECIPES } from "./biz-tree";
-import { SIZES, TRADES, newShoppe, type Goal, type Helper, type Job, type Product, type Shoppe } from "./biz-types";
+import { SIZES, TRADES, isStall, newShoppe, type Goal, type Helper, type Job, type Product, type Shoppe } from "./biz-types";
 
 // ---------- Locking ----------
 
@@ -23,7 +23,32 @@ export function codeIn(text: string): string | null {
   const m = /(?:^|[^A-Z0-9])((?:[2-9A-HJ-NP-Z]{4}[-\s]?){5})(?![A-Z0-9])/.exec(after.toUpperCase());
   return m ? m[1].replace(/[-\s]/g, "").match(/.{4}/g)!.join("-") : null;
 }
-export const inviteLink = (code: string) => `https://barnacle.here/join#${code}`;
+/** What an invite says about its shoppe, for whoever opens it: the name, the type and the island. */
+export interface Invite { code: string; name?: string; what?: string; island?: string }
+/** Safe in a link, also where a chat ends the link at a bracket or a quote. */
+const inLink = (t: string) => encodeURIComponent(t.trim().replace(/_/g, " ").replace(/\s+/g, "_")).replace(/[!'()*~.]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const outOf = (t = "") => { try { return decodeURIComponent(t).replace(/_/g, " ").trim().slice(0, 80) || undefined; } catch { return undefined; } };
+/** The most a Discord message can hold is 2,000 letters, and somebody may write a few words with it. */
+const LONGEST = 1900;
+/** One link for all of them. All of it is after the #, which a browser never sends, so the server can't read the names either.
+ *  Where it would get too long for a message, the islands go first, and then the names. */
+export function inviteLink(list: Invite[]): string {
+  const make = (parts: (i: Invite) => (string | undefined)[]) => `https://barnacle.here/join#${list.map((i) => [i.code, ...parts(i).map((p) => inLink(p ?? ""))].join("~").replace(/~+$/, "")).join(",")}`;
+  const ways = [make((i) => [i.name, i.what, i.island]), make((i) => [i.name, i.what]), make(() => [])];
+  return ways.find((w) => w.length <= LONGEST) ?? ways[2];
+}
+/** Every invite in whatever was pasted: a code, a link, or a message with several of them. */
+export function invitesIn(text: string): Invite[] {
+  const out: Invite[] = [];
+  for (const m of text.matchAll(/#(\S+)/g)) for (const part of m[1].split(",")) {
+    const [c, name, what, island] = part.split("~"), code = codeIn(c);
+    if (code && !out.some((x) => x.code === code)) out.push({ code, name: outOf(name), what: outOf(what), island: outOf(island) });
+  }
+  const alone = out.length ? null : codeIn(text);
+  return alone ? [{ code: alone }] : out;
+}
+/** What it is, in a word or two. */
+export const whatIs = (s: Pick<Shoppe, "trade" | "size">) => (isStall(s) ? `${s.trade} stall` : s.trade);
 /** What the server finds an invite by. */
 export const codePrint = async (code: string) => [...(await digest(`barnacle invite ${code}`)).subarray(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
 export const codeKey = async (code: string) => to64(await digest(`barnacle key ${code}`));

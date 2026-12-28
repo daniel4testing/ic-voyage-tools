@@ -945,6 +945,29 @@ async fn open_business_window(app: AppHandle) -> Result<(), String> {
     result
 }
 
+/// 2.0: "Open Barnacle" on barnacle.here/join starts Barnacle with barnacle://join#<the invite>. Any web page can do that, so
+/// it's only kept here until the main window asks for it, and all that window does with it is fill in the form to join.
+static INVITE: Mutex<Option<String>> = Mutex::new(None);
+fn invite_in(args: &[String]) -> Option<String> {
+    let rest = args.iter().skip(1).find_map(|a| a.strip_prefix("barnacle://join"))?;
+    let text = rest.strip_prefix('/').unwrap_or(rest).strip_prefix('#')?;
+    let fine = !text.is_empty() && text.len() <= 4000 && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_~%,".contains(c));
+    fine.then(|| format!("#{text}"))
+}
+fn keep_invite(args: &[String]) -> bool {
+    let Some(i) = invite_in(args) else { return false };
+    *INVITE.lock().unwrap_or_else(|e| e.into_inner()) = Some(i);
+    true
+}
+/// The invite Barnacle was opened with, once.
+#[tauri::command]
+fn take_invite(window: tauri::WebviewWindow) -> Option<String> {
+    if window.label() != "main" {
+        return None;
+    }
+    INVITE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 /// A picture of the game's window, for reading shoppe pages while the player has "Watch the game" switched on.
 /// Only the game's own window, only while it's the window being used and a key or the mouse was touched in the last two
 /// minutes, and only for the business window: anywhere else the answer is empty. The picture goes straight to that
@@ -1761,11 +1784,15 @@ fn show_app(app: tauri::AppHandle) {
 pub fn run() {
     let mut context = tauri::generate_context!();
     let fixes = fix::load(&mut context);
+    keep_invite(&std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>());
     tauri::Builder::default()
         // Only one copy of the app: starting it again just brings the running one to the front.
         // (Must be the first plugin.)
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             bring_forward(app);
+            if keep_invite(&args) {
+                let _ = app.emit("invite", ());
+            }
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
@@ -1812,6 +1839,7 @@ pub fn run() {
             close_enemy_window,
             open_history_window,
             open_business_window,
+            take_invite,
             open_page_window,
             game_picture,
             game_copy,
@@ -1846,6 +1874,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_invite_is_only_taken_when_it_looks_like_one() {
+        let given = |a: &str| super::invite_in(&["barnacle.exe".to_string(), a.to_string()]);
+        assert_eq!(given("barnacle://join#ABCD-EFGH~Test_Forge~Iron_monger,JKLM").as_deref(), Some("#ABCD-EFGH~Test_Forge~Iron_monger,JKLM"));
+        assert_eq!(given("barnacle://join/#AB%27C").as_deref(), Some("#AB%27C")); // some browsers add the slash
+        for bad in ["", "barnacle://join", "barnacle://join#", "barnacle://other#ABCD", "https://barnacle.here/join#ABCD", "barnacle://join#A B", "barnacle://join#<script>", "barnacle://join#A\"B"] {
+            assert_eq!(given(bad), None, "{bad}");
+        }
+        assert_eq!(given(&format!("barnacle://join#{}", "A".repeat(4001))), None);
+        assert_eq!(super::invite_in(&["barnacle://join#ABCD".to_string()]), None); // the program's own name
+    }
     #[test]
     fn history_window_stays_on_barnacles_screen() {
         let place = super::history_place;

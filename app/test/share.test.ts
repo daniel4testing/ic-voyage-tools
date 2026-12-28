@@ -1,7 +1,7 @@
 // 2.0: shoppes several people run together: the locking, and two people's changes becoming one. All made up.
 import { describe, expect, it } from "vitest";
 import { addLines, type Ledger, type Line } from "../src/biz-ledger";
-import { checkDoc, codeIn, codeKey, codePrint, docOf, inviteLink, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, sameDoc, tell, unlock, type Doc } from "../src/biz-share";
+import { checkDoc, codeIn, codeKey, codePrint, docOf, inviteLink, invitesIn, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, sameDoc, tell, unlock, type Doc } from "../src/biz-share";
 import { newShoppe, type Helper, type Shoppe } from "../src/biz-types";
 
 const shoppe = (more: Partial<Shoppe> = {}) => newShoppe({ id: "a", ocean: "emerald", name: "Test Forge", trade: "Iron monger", island: "Admiral Island", owner: "Testmate", changedAt: 1, ...more });
@@ -13,11 +13,23 @@ describe("the invite and the lock", () => {
   it("a code is found alone, in the link or in a message", async () => {
     const code = newCode();
     expect(code).toMatch(/^([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/);
-    for (const t of [code, code.toLowerCase(), code.replaceAll("-", ""), code.replaceAll("-", " "), inviteLink(code), `Join my shoppe! ${inviteLink(code)} see you there`, `code: ${code}.`]) expect(codeIn(t), t).toBe(code);
+    for (const t of [code, code.toLowerCase(), code.replaceAll("-", ""), code.replaceAll("-", " "), inviteLink([{ code }]), `Join my shoppe! ${inviteLink([{ code }])} see you there`, `code: ${code}.`]) expect(codeIn(t), t).toBe(code);
     for (const t of ["", "hello", "ABCD-EFGH", "https://barnacle.here/join"]) expect(codeIn(t), t).toBeNull();
-    expect(new URL(inviteLink(code)).pathname + new URL(inviteLink(code)).search).toBe("/join"); // the code is never sent
+    expect(new URL(inviteLink([{ code }])).pathname + new URL(inviteLink([{ code }])).search).toBe("/join"); // the code is never sent
     expect(await codePrint(code)).toMatch(/^[0-9a-f]{32}$/);
     expect(await codeKey(code)).not.toContain(await codePrint(code));
+  });
+  it("says which shoppe it is, for several in one link, and older apps still find the code", () => {
+    const some = [{ code: newCode(), name: "Bob's (Best) Forge, no. 2~", what: "Iron monger stall", island: "Admiral Island" }, { code: newCode(), name: "Été_Tailor", what: "Tailor", island: undefined }], url = inviteLink(some);
+    expect(url).toMatch(/^https:\/\/barnacle\.here\/join#[\w%~,-]+$/); // nothing a chat would end the link at
+    expect(invitesIn(`Join us: ${url} see you`)).toEqual([some[0], { ...some[1], name: "Été Tailor" }]);
+    expect(codeIn(url)).toBe(some[0].code);
+    expect(invitesIn(`${inviteLink([some[0]])}\n${inviteLink([{ code: some[1].code }])}`).map((x) => x.code)).toEqual(some.map((x) => x.code));
+    expect(invitesIn(some[0].code.toLowerCase())).toEqual([{ code: some[0].code }]);
+    for (const t of ["", "#", "https://barnacle.here/join#ABCD~x", "#%E0%A4%A~%"]) expect(invitesIn(t), t).toEqual([]);
+    const many = inviteLink(Array.from({ length: 30 }, () => ({ ...some[0], code: newCode() })));
+    expect(many.length).toBeLessThanOrEqual(1900);
+    expect(invitesIn(many)).toHaveLength(30);
   });
   it("only the right key opens it, and only as what it is", async () => {
     const key = newKey(), text = await lock(key, "x/shoppe", { coffers: 120500, notes: "my secret" });
