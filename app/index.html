@@ -824,6 +824,14 @@
             <button id="surprise-now" type="button" class="secondary small-btn">Hear one now</button>
           </dd>
         </div>
+        <div>
+          <dt>Barney's boat</dt>
+          <dd>
+            <label class="check"><input id="wait-boat-on" type="checkbox" checked> Barney sails by when it's quiet</label>
+            <p class="hint keep">Now and then, at the bottom of the window. Never in a battle, a puzzle or near a warning.</p>
+            <button id="wait-play" type="button" class="secondary small-btn" hidden>Play Barney's game</button>
+          </dd>
+        </div>
       </dl>
       <h2 class="group-title" data-icon="bottle">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
       <dl class="status">
@@ -904,6 +912,10 @@
 
   <!-- 2.0: what's playing on this PC, on every tab (music.ts). Gone when nothing is. -->
   <footer id="music" class="mus" aria-label="Music" hidden></footer>
+
+  <!-- 2.0: Barney's waiting game, and the little boat that leads to it (waiting.ts) -->
+  <button id="wait-boat" class="wait-boat" type="button" hidden></button>
+  <div id="wait" class="wait-over" role="dialog" aria-modal="true" aria-label="Barney's long wait" hidden></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
