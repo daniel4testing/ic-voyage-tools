@@ -97,6 +97,9 @@ const settings = {
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
+  /** Not docked: stay in front of every other program. */
+  get onTop() { return localStorage.getItem("ivt_on_top") === "on"; },
+  set onTop(v: boolean) { localStorage.setItem("ivt_on_top", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
   get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
@@ -2807,6 +2810,20 @@ function renderFollowing() {
 let docking = false;
 /** Docked: not always on top, but just above the game, minimising and coming back with it (the native side does it). */
 let followingGame = false;
+/** Not docked: whether the window was last put on top of everything (the way it opens) or among the other windows. */
+let onTop = true;
+/** Docking to a pirate no game window has takes the window off the top and does nothing else. No real pirate has this name. */
+const NOBODY = "Nobodyplaysapiratecalledthis";
+/** Not docked: a normal window, or in front of everything if you want that. */
+function letGo() {
+  if (!followingGame && onTop === settings.onTop) return;
+  const was = followingGame;
+  followingGame = false; onTop = settings.onTop;
+  void (async () => {
+    if (was || onTop) await invoke("undock");
+    if (!onTop) await invoke("dock_to_client", { side: "right", pirate: NOBODY });
+  })().catch(() => { onTop = !settings.onTop; }); // again at the next look
+}
 /** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
  *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
 let dockedAt = 0;
@@ -2815,7 +2832,7 @@ async function dock() {
   const side = mainDockSide(), free = side === "right" ? "left" : "right";
   if (SHOPPES && localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
   if (side === "off") {
-    if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
+    if (!docking) letGo();
     if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
     return;
   }
@@ -3959,7 +3976,13 @@ $<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => { setting
 
 const dockSelect = $<HTMLSelectElement>("dock");
 dockSelect.value = settings.dock;
-dockSelect.addEventListener("change", () => { settings.dock = dockSelect.value as typeof settings.dock; void dock(); });
+dockSelect.addEventListener("change", () => { settings.dock = dockSelect.value as typeof settings.dock; drawOnTop(); void dock(); });
+const onTopBox = $<HTMLInputElement>("on-top");
+/** Docked, it's always just above the game, so there's nothing to choose. */
+function drawOnTop() { $("on-top-row").hidden = settings.dock !== "off"; }
+onTopBox.checked = settings.onTop;
+drawOnTop();
+onTopBox.addEventListener("change", () => { settings.onTop = onTopBox.checked; void dock(); });
 
 const plankBox = $<HTMLInputElement>("autoplank");
 const renderPlankToggle = () => { $("autoplank-label").textContent = plankBox.checked ? "On" : "Off"; };
