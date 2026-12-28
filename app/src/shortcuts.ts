@@ -1,11 +1,12 @@
 // Keyboard shortcuts for the damage counter, the kraken bombing timer and the trophy lookup. They work while the game is in front, so the
 // officer never has to leave the battle board. Each one can be changed in Settings.
 import type { DamageAction } from "./damage";
+import { CALL_MOVES, type Said } from "./kraken";
 
 export interface ShortcutDef {
   id: string;
   label: string;
-  action: DamageAction | { type: "krakenDown" } | { type: "lookUp" };
+  action: DamageAction | { type: "krakenDown" } | { type: "krakenSay"; what: Said } | { type: "lookUp" };
   defaultKeys: string;
 }
 
@@ -20,6 +21,13 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "usRam", label: "Ram (both ships take it, second key)", action: { type: "hit", side: "us", kind: "ram", count: 1 }, defaultKeys: "Ctrl+Alt+Shift+Digit4" },
   { id: "undo", label: "Undo the last click", action: { type: "undoLast" }, defaultKeys: "Ctrl+Alt+KeyZ" },
   { id: "krakenDown", label: "Kraken: head down", action: { type: "krakenDown" }, defaultKeys: "Ctrl+Alt+KeyB" },
+  // These type a line into vessel chat. Each is a key that AltGr (= Ctrl + Alt) doesn't need on a Brazilian or US keyboard.
+  { id: "sayDown", label: "Kraken: say “Kraken down!”", action: { type: "krakenSay", what: "down" }, defaultKeys: "Ctrl+Alt+KeyK" },
+  { id: "sayOoz", label: "Kraken: say “OOZ next!”", action: { type: "krakenSay", what: 4 }, defaultKeys: "Ctrl+Alt+KeyO" },
+  { id: "sayHeadUp", label: "Kraken: say “Head up next!”", action: { type: "krakenSay", what: 5 }, defaultKeys: "Ctrl+Alt+KeyH" },
+  { id: "saySunk", label: "Kraken: say “Bomber sunk!”", action: { type: "krakenSay", what: "sunk" }, defaultKeys: "Ctrl+Alt+KeyS" },
+  ...CALL_MOVES.map((move): ShortcutDef => (
+    { id: `sayMove${move}`, label: `Kraken: say “Down ${move}!”`, action: { type: "krakenSay", what: `move${move}` }, defaultKeys: `Ctrl+Shift+Digit${move}` })),
   { id: "lookUp", label: "Look up a pirate (SMH mode)", action: { type: "lookUp" }, defaultKeys: "Ctrl+Alt+KeyL" },
 ];
 

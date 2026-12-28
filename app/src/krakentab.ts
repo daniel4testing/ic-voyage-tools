@@ -7,8 +7,8 @@ import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
   BOATS_OUT_MS, BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
-  mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry,
-  type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
+  mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, saidText, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry,
+  type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Said, type Tally,
 } from "./kraken";
 import { cleanPirate } from "./lists";
 import { splitLines } from "./matcher";
@@ -41,7 +41,8 @@ export interface KrakenHost {
   /** An entry has just started, or Head down was pressed from the game. */
   show(why: "entry" | "bomb"): void;
   confirm(text: string): Promise<boolean>;
-  shortcut(): string | null;
+  /** The keys of one of the shortcuts (shortcuts.ts), if they work now. */
+  shortcut(id: string): string | null;
 }
 
 interface Reading { path: string; offset: number }
@@ -58,8 +59,6 @@ const WARN_WITHIN_MS = 8_000;
 const PLAYED_BY_MS = 12_000;
 /** With less than this left in the turn, its warning comes too late. */
 const WARN_LEFT_MS = 3_000;
-/** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
-const POST_AFTER_PRESS_MS = 800;
 const CALL_AGAIN_MS = 2_000;
 const TAIL = 1024 * 1024;
 
@@ -212,17 +211,31 @@ export function setupKraken(host: KrakenHost) {
 
   // ---------- Bombing ----------
 
-  function warn(text: string, afterPress = false) {
-    if (!autoPost()) return;
-    const send = async () => { $("kr-chat-status").textContent = `"${text}" ${await host.post([text], false)}`; };
-    if (afterPress) setTimeout(() => void send(), POST_AFTER_PRESS_MS); else void send();
+  /** Lines said with a shortcut, and when. */
+  const said = new Map<string, number>();
+  async function post(text: string, manual: boolean): Promise<string> {
+    const how = await host.post([text], manual);
+    $("kr-chat-status").textContent = `"${text}" ${how}`;
+    return how;
+  }
+  function warn(text: string) {
+    if (!autoPost() || Date.now() - (said.get(text) ?? 0) < TURN_MS) return; // the ship has just heard it from you
+    void post(text, false);
+  }
+  /** A line's own shortcut, for when Barnacle's call is wrong, late or off: it goes out at once, with "I copy them" too. */
+  async function say(what: Said) {
+    if (!host.active()) return;
+    const text = saidText(what), now = Date.now();
+    if (now - (said.get(text) ?? 0) < CALL_AGAIN_MS) return;
+    said.set(text, now);
+    if ((await post(text, true)).startsWith("Not posted") && said.get(text) === now) said.delete(text);
   }
   let calledAt = 0;
   /** "Down 1": the bomber's own call before the keg lands. The count still starts when the head really goes down. */
   async function call(move: number) {
     if (Date.now() - calledAt < CALL_AGAIN_MS) return; // a double click calls once
     calledAt = Date.now();
-    if (autoPost()) { warn(callText(move), true); return; }
+    if (autoPost()) { warn(callText(move)); return; }
     await copyWarning(callText(move));
   }
   async function copyWarning(text: string) {
@@ -262,13 +275,13 @@ export function setupKraken(host: KrakenHost) {
     if (fromGame) host.show("bomb");
     $("kr-chat-status").textContent = "";
     renderBomb();
-    warn(BOMB_TEXT.down, true);
+    warn(BOMB_TEXT.down);
   }
   function sank() {
     if (!bomb) return;
     bomb = null;
     renderBomb();
-    warn(BOMB_TEXT.sunk, true);
+    warn(BOMB_TEXT.sunk);
   }
 
   function renderBomb() {
@@ -277,7 +290,7 @@ export function setupKraken(host: KrakenHost) {
     // Five turns and the game hasn't said the head is back: another keg hit it, in a turn with no tentacles to show it
     const still = !!v && v.late && v.synced && bomb!.auto && !bomb!.up;
     const kit = kits.get(me() ?? "") === "powderboat";
-    const keys = host.shortcut();
+    const keys = host.shortcut("krakenDown");
     $("kr-bomb-on").hidden = $("kr-sank").hidden = !v;
     $("kr-bomb-hint").hidden = !!v;
     $("kr-down").textContent = v ? "Head down again" : "Head down";
@@ -308,12 +321,17 @@ export function setupKraken(host: KrakenHost) {
     $("kr-copy").setAttribute("aria-pressed", String(!auto));
     $("kr-chat-how").textContent = auto
       ? "Barnacle types each of these with /vessel at its turn, once the last moves have played, and only while the game or Barnacle is in front."
-      : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
-    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
+      : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing by itself.";
+    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down, "sayDown"], ["Turn 4", BOMB_TEXT[4], "sayOoz"], ["Turn 5", BOMB_TEXT[5], "sayHeadUp"], ["You sank", BOMB_TEXT.sunk, "saySunk"]] as const).map(([when, text, id]) => {
+      const keys = host.shortcut(id);
       const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
       b.addEventListener("click", () => void copyWarning(text));
-      return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", { textContent: text }), b);
+      return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", {}, text, ...(keys ? [" ", el("span", { className: "quiet small kr-keys", textContent: keys })] : [])), b);
     }));
+    for (const [i, b] of [...$("kr-calls").querySelectorAll("button")].entries()) {
+      const keys = host.shortcut(`sayMove${CALL_MOVES[i]}`);
+      b.title = keys ? `Say it from the game: ${keys}` : "";
+    }
   }
 
   // ---------- Drawing ----------
@@ -651,5 +669,5 @@ export function setupKraken(host: KrakenHost) {
     return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
   };
 
-  return { render, down: () => down(true), inLair: () => !!openEntry(run), going };
+  return { render, down: () => down(true), say: (what: Said) => void say(what), renderKeys: renderChat, inLair: () => !!openEntry(run), going };
 }

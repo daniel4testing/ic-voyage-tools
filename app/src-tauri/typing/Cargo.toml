@@ -1,0 +1,18 @@
+[package]
+name = "barnacle-typing"
+version = "0.1.0"
+description = "Barnacle: one line into the game's chat box, without mixing with what the player is writing there"
+license-file = "../../../LICENSE.md"
+edition = "2021"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_TextServices",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_Graphics_Gdi",
+] }
