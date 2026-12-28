@@ -812,6 +812,16 @@
           </dd>
         </div>
       </dl>
+      <h2 class="group-title" data-icon="note">Music <button class="qhelp" data-help="music-bar" aria-label="Help: the music bar" title="How does this work?"></button></h2>
+      <dl class="status">
+        <div>
+          <dt>Music bar</dt>
+          <dd>
+            <label class="check"><input id="music-bar" type="checkbox" checked> Show what's playing at the bottom of the window</label>
+            <p class="hint keep">Barney shows the song and lets you pause or skip it, for Spotify, YouTube in a browser and most other players. Barnacle asks Windows what's playing, and it stays on this PC.</p>
+          </dd>
+        </div>
+      </dl>
       <h2 class="group-title" data-icon="bottle">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
       <dl class="status">
         <div>
@@ -888,6 +898,9 @@
       </dl>
     </section>
   </main>
+
+  <!-- 2.0: what's playing on this PC, on every tab (music.ts). Gone when nothing is. -->
+  <footer id="music" class="mus" aria-label="Music" hidden></footer>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

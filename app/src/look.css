@@ -44,7 +44,7 @@ h1, h2 { color: var(--sun); }
 [data-icon="swords"] { --icon: var(--icon-swords); } [data-icon="kraken"] { --icon: var(--icon-kraken); }
 [data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
 [data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
-[data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
+[data-icon="note"] { --icon: var(--icon-note); } [data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
 [data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
 [data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
 [data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
@@ -1042,3 +1042,36 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .high-goals .goal-bar { height: 12px; margin-top: 0.35rem; border-radius: 6px; overflow: hidden; background: var(--deck-2); } .high-goals .goal-bar i { display: block; height: 100%; background: var(--brass); } .high-goals .done .goal-bar i { background: var(--good); }
 .high-list li { display: flex; gap: 0.7rem; align-items: center; } .high-list li > div { min-width: 0; overflow-wrap: anywhere; }
 .high-icon { flex: none; width: 28px; height: 28px; background: var(--icon-coin) center / contain no-repeat; image-rendering: pixelated; } .high-icon.week { background-image: var(--icon-star); } .high-icon.shoppe { background-image: var(--icon-flag); }
+
+/* ---- 2.0: the music bar (music.ts), at the bottom of the main window on every tab ---- */
+.mus { position: relative; flex: none; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 0.55rem; height: 56px; padding: 0 0.6rem 0 0.55rem; background: var(--deck-2); border-top: 1px solid var(--gold); }
+.mus-line { position: absolute; left: 0; top: -1px; width: 100%; height: 3px; background: var(--steel); transform-origin: 0 50%; pointer-events: none; }
+.mus.playing .mus-line { background: var(--sun); }
+.mus-barney { position: relative; width: 50px; height: 45px; align-self: end; margin-bottom: 3px; }
+.mus-dance { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.mus-dance svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mus.playing .bn-music-sleepy, .mus:not(.playing) .bn-music, .mus:not(.playing) .mus-note { display: none; }
+.mus-note { position: absolute; left: -4px; top: 12px; width: 11px; height: 13px; opacity: 0; }
+.mus-note + .mus-note { left: 42px; }
+.mus-song { min-width: 0; }
+.mus-song b, .mus-song span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-song b { font: 400 0.98rem/1.4 var(--head); color: var(--parchment); }
+.mus-song span { font-size: 0.8rem; line-height: 1.25; color: var(--salt); }
+.mus-song span:empty { display: none; }
+.mus-buttons { display: flex; align-items: center; gap: 2px; }
+.mus-buttons button { display: grid; place-items: center; width: 32px; height: 36px; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; color: var(--sage); }
+.mus-buttons button:hover:not(:disabled) { color: var(--yellow); }
+.mus-buttons button:disabled { opacity: 0.35; cursor: default; }
+.mus-buttons .mus-toggle { width: 36px; border-radius: 50%; background: var(--sun); color: var(--navy); }
+.mus-buttons .mus-toggle:hover:not(:disabled) { background: var(--yellow); color: var(--navy); }
+.mus-buttons svg { width: 18px; height: 18px; fill: currentColor; }
+/* The dance goes in about 12 steps a second, not 60: measured on Windows, that takes about a third of the work (0.25% of a PC, not 0.6%) */
+.mus.playing .mus-dance { animation: mus-dance 1.04s steps(3) infinite; }
+.mus.playing .mus-note { animation: mus-note 2.08s steps(4) infinite; }
+.mus.playing .mus-note + .mus-note { animation-delay: -1.04s; }
+.mus .zz { animation: bn-zz 4s steps(6) infinite; }
+@keyframes mus-dance { 0%, 50%, 100% { transform: translateY(0) rotate(0) scaleY(0.95); } 25% { transform: translateY(-3px) rotate(5deg); } 75% { transform: translateY(-3px) rotate(-5deg); } }
+@keyframes mus-note { 0% { opacity: 0; transform: translateY(0); } 17%, 67% { opacity: 1; } 100% { opacity: 0; transform: translateY(-17px); } }
+body.barney-still .mus-dance, body.barney-still .mus-note, body.barney-still .mus .zz { animation: none !important; }
+body.barney-still .mus .zz { opacity: 0.6; }
+@media (max-width: 320px) { .mus { gap: 0.4rem; } .mus-buttons [data-press="previous"] { display: none; } }

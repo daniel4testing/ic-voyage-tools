@@ -43,6 +43,7 @@ export const DESCRIPTIONS = {
   crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
   "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
+  "music-bar": "See what's playing and pause or skip it from Barnacle, the free Puzzle Pirates app: works with Spotify, YouTube in a browser and most players.",
   quartermaster: "QuarterMaster (QM) for Puzzle Pirates no longer works. See which of its jobs Barnacle, a free Windows app, does today: planking, pay, damage and crew.",
   shoppes: "Keep your Puzzle Pirates shoppes and stalls in order: rent, orders, staff, restocking, production costs and recipes, in Barnacle for Business.",
   "shoppe-orders": "Keep track of a Puzzle Pirates shoppe's orders in Barnacle: it reads the Manage Orders and Staff pages while you look at them.",

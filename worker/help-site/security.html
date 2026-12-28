@@ -325,6 +325,11 @@
 <td>The window can only choose two lines of up to 128 characters, a start time, the date and hour, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship, crew or shoppe name, and never money or stock. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
 </tr>
 <tr>
+<td><code>music_watch</code>, <code>music_press</code></td>
+<td>The music bar (from 2.0, <code>src/music.rs</code>): asks Windows&#39; own media controls for the title, artist and length of what&#39;s playing, and asks that player to play, pause or skip</td>
+<td>Only &quot;toggle&quot;, &quot;next&quot; and &quot;previous&quot; can be pressed. What&#39;s playing goes to the main window only: never saved, never sent. Switched off in Settings, it stops asking</td>
+</tr>
+<tr>
 <td><code>find_chat_log</code></td>
 <td>When you switch to another pirate, looks for that pirate&#39;s chat log next to the log you chose before</td>
 <td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
@@ -995,6 +1000,10 @@
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>
 <td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/music.rs</code>, <code>src/music.ts</code></td>
+<td>The music bar: what&#39;s playing on your PC, from Windows&#39; own media controls</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>

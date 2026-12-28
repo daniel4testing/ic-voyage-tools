@@ -20,6 +20,7 @@ Short guides for pillages, sea monster hunts and shoppes with Barnacle. No techn
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
+- [The music bar](music-bar.md): see, pause and skip your music without leaving Barnacle (from 2.0)
 
 **Your history and your page** (from 2.0)
 

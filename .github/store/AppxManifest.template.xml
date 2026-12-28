@@ -6,8 +6,9 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 rescap">
+  IgnorableNamespaces="uap uap3 uap7 rescap">
 
   <Identity Name="{{IDENTITY_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
@@ -47,6 +48,8 @@
   <Capabilities>
     <!-- Internet: sign-in, the blocklist, Yoweb pages, optional Discord DMs -->
     <Capability Name="internetClient" />
+    <!-- 2.0: the music bar asks Windows what's playing on this PC, and pauses or skips it -->
+    <uap7:Capability Name="globalMediaControl" />
     <!-- A normal desktop app (reads the game's logs, types the allowed chat commands into it) -->
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>
