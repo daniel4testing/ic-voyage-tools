@@ -1,6 +1,9 @@
 // The main window's part of Barnacle for Business (2.0): what your shoppes need, and the way into their window.
 // It only reads what's saved, and only while it's showing or something changed, so it costs a pillage nothing.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { dueNow, type Due } from "./biz-due";
+import { invitesIn } from "./biz-share";
 import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, loadAll, loadLedgers, type BusinessGo } from "./biz-db";
 import { lossCount } from "./biz-loss";
 import { state } from "./biz-state";
@@ -9,7 +12,7 @@ import { room, saying, talk } from "./biz-art";
 import type { Trade } from "./biz-types";
 import { $, el } from "./util";
 
-export function setupBusinessTab(o: { who: () => string | null; openWindow: () => Promise<unknown>; error: (what: string, why: string) => void }) {
+export function setupBusinessTab(o: { who: () => string | null; openWindow: () => Promise<unknown>; /** The terms are accepted. */ ready: Promise<void>; error: (what: string, why: string) => void }) {
   let due: Due[] = [], names = new Map<string, { name: string; trade: Trade }>(), turn = 0;
   const level = { bad: "lost", soon: "kb", good: "won", info: "quiet" } as const;
 
@@ -52,6 +55,17 @@ export function setupBusinessTab(o: { who: () => string | null; openWindow: () =
     if (page || watch) localStorage.setItem(BUSINESS_GO, JSON.stringify(go));
     o.openWindow().catch((e) => { $("shoppes-status").textContent = "The window couldn't be opened."; o.error("shoppes window", String(e)); });
   };
+  /** "Open Barnacle" on an invite's page. It only fills in the form: joining is still a click. */
+  const invited = async () => {
+    const invite = await invoke<string | null>("take_invite").catch(() => null); // a version from before 2.0.0-beta.5.2 doesn't know it
+    if (!invite || !invitesIn(invite).length) return;
+    const who = o.who();
+    if (who) localStorage.setItem(BUSINESS_WHO, who);
+    localStorage.setItem(BUSINESS_GO, JSON.stringify({ page: null, watch: false, at: Date.now(), invite } satisfies BusinessGo));
+    o.openWindow().catch((e) => o.error("shoppes window", String(e)));
+  };
+  void listen("invite", () => void invited());
+  void o.ready.then(invited);
   const high = highlightsTab({ open });
   $("shoppes-open").addEventListener("click", () => open(null));
   $("shoppes-watch").addEventListener("click", () => open(null, true));

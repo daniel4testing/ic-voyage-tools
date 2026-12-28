@@ -73,7 +73,7 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await ann.tab("Staff"); await ann.button("Add staff").first().click(); await ann.page.getByLabel("Pirate", { exact: true }).fill("Testmate-East"); await ann.button("Save").click();
   await expect(ann.page.locator("#page")).toContainText("Testmate-East");
   const invite = await share(ann);
-  expect(invite).toMatch(/join#([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/);
+  expect(invite).toMatch(/join#([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}~Test_Forge~Iron_monger~Admiral_Island$/);
   await expect(ann.page.locator(".hp", { hasText: "Who runs it" })).toContainText("Ann (you)");
   // Nothing the server got can be read, and it never saw the code
   const kept = JSON.stringify(s.all);
@@ -84,6 +84,7 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await join(bob, `Come run it with me: ${invite}`);
   await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
   await expect(bob.page.locator(".bz-title h1")).toContainText("you manage it");
+  await expect(bob.page.locator(".shared-top")).toContainText("Updated just now by");
   await expect(bob.page.locator(".ov")).toContainText("120,500");
   await bob.tab("Staff"); await expect(bob.page.locator("#page")).toContainText("Testmate-East"); await bob.tab("Overview");
   // Bob adds a pirate and a note; Ann sees both, with who did it
@@ -97,7 +98,7 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await ann.tab("Overview");
   await expect(ann.page.locator(".note")).toHaveText("Buy iron on Mondays");
   await ann.button("‹ All shoppes").click();
-  await expect(ann.page.locator(".shop-shared")).toHaveText("Shared with Bob");
+  await expect(ann.page.locator(".shop-shared")).toHaveText(["Shared with Bob", "Updated just now by Bob"]);
   // The code worked once
   await bob.button("‹ All shoppes").click();
   await join(bob, invite);
@@ -172,6 +173,48 @@ test("without a connection nothing is lost: both people's changes meet afterward
   await ann.close(); await bob.close();
 });
 
+test("one invite for several shoppes: what works is joined, and what doesn't is named", async ({ browser }) => {
+  test.slow();
+  const s = server(), ann = await pirate(browser, s, "ann"), bob = await pirate(browser, s, "bob");
+  for (const [n, t] of [["Test Forge", "Iron monger"], ["Test Threads", "Tailor"], ["Test Looms", "Weavery"], ["Test Rum", "Distillery"]]) { await ann.add(n, t); await ann.button("‹ All shoppes").click(); }
+  const box = (n: string) => ann.page.getByRole("checkbox", { name: n });
+  await ann.button("Invite somebody").click();
+  await ann.button("Make the invite").click();
+  await expect(ann.page.getByRole("alert")).toContainText("Pick the shoppes first");
+  await ann.button("Pick all of them").click();
+  await box("Test Rum").uncheck();
+  if (process.env.SHOTS) await ann.page.screenshot({ path: `${process.env.SHOTS}/pick.png` });
+  await ann.button("Make an invite for 3 shoppes").click();
+  const link = ann.page.locator(".sh-link");
+  await expect(link).toContainText("barnacle.here/join#", { timeout: 20_000 });
+  if (process.env.SHOTS) await ann.page.screenshot({ path: `${process.env.SHOTS}/made.png` });
+  const invite = (await link.textContent())!;
+  expect(s.all).toHaveLength(3);
+  expect(JSON.stringify(s.all)).not.toMatch(/Forge|Threads|Looms/); // the server doesn't get the names
+  await ann.button("Done").click();
+  await expect(ann.page.locator(".shop", { hasText: "Test Rum" })).not.toContainText("Shared");
+  await expect(ann.page.locator(".shop", { hasText: "Test Forge" })).toContainText("Shared, nobody joined yet");
+  // One of them is taken back before Bob gets to it
+  s.all[1].invite = null;
+  await bob.button("Join a shoppe").click();
+  await bob.page.getByLabel("Invite code or link").fill(`For you: ${invite}`);
+  await expect(bob.page.locator(".sh-for li")).toHaveCount(3);
+  await expect(bob.page.locator(".sh-for")).toContainText("Test Forge Iron monger, Admiral Island");
+  if (process.env.SHOTS) await bob.page.screenshot({ path: `${process.env.SHOTS}/join.png` });
+  await bob.button("Join it").click();
+  await expect(bob.page.getByRole("alert")).toContainText(/Test (Forge|Threads|Looms): That invite isn't right/, { timeout: 20_000 });
+  await expect(bob.page.locator("#page")).toContainText("You're in 2 of them");
+  if (process.env.SHOTS) await bob.page.screenshot({ path: `${process.env.SHOTS}/some.png` });
+  await bob.button("OK").click();
+  await expect(bob.page.locator(".shop")).toHaveCount(2);
+  if (process.env.SHOTS) { await bob.page.screenshot({ path: `${process.env.SHOTS}/cards.png` }); await bob.button("Open").first().click(); await bob.page.screenshot({ path: `${process.env.SHOTS}/top.png` }); }
+  // Bob can't invite to what Ann shares
+  await expect(bob.button("Invite somebody")).toHaveCount(0);
+  for (const width of [700, 480]) { await ann.button("Invite somebody").click(); await ann.page.setViewportSize({ width, height: 860 }); expect(await ann.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0); await ann.button("Cancel").click(); }
+  expect([...ann.errors, ...bob.errors]).toEqual([]);
+  await ann.close(); await bob.close();
+});
+
 test("signed out it asks for Discord; the page is whole at any width", async ({ browser }) => {
   const s = server(), ann = await pirate(browser, s, "ann", false);
   await ann.add("Test Forge", "Iron monger");
@@ -196,10 +239,34 @@ test("barnacle.here/join shows the code, and says so when there's none", async (
   await expect(page.locator("#code")).toHaveText("ABCD-EFGH-JKLM-NPQR-2345");
   await expect(page.locator("#none")).toBeHidden();
   expect(asked.join()).not.toMatch(/ABCD/);
+  await expect(page.locator("#shoppes")).toBeHidden(); // an invite from before it said which shoppe it is
+  await page.goto(`${at}#ABCD-EFGH-JKLM-NPQR-2345~Bob%27s_Forge~Iron_monger_stall~Admiral_Island`);
+  await expect(page.locator("#shoppes")).toHaveText("Bob's ForgeIron monger stall · Admiral Island");
+  await expect(page.locator("#code")).toHaveText("ABCD-EFGH-JKLM-NPQR-2345");
+  await expect(page.getByRole("link", { name: "Open Barnacle" })).toHaveAttribute("href", "barnacle://join#ABCD-EFGH-JKLM-NPQR-2345~Bob%27s_Forge~Iron_monger_stall~Admiral_Island");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page1.png`, fullPage: true });
+  await page.goto(`${at}#ABCD-EFGH-JKLM-NPQR-2345~%3Cb%3EForge~Tailor~Admiral_Island,ABCD-EFGH-JKLM-NPQR-2346~Test_Rum~Distillery~Admiral_Island`);
+  await expect(page.locator("#has-title")).toHaveText("You're invited to 2 shoppes");
+  await expect(page.locator("#shoppes")).toContainText("<b>Forge");
+  await expect(page.locator("#code")).toBeHidden();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page2.png`, fullPage: true });
+  expect(asked.join()).not.toMatch(/ABCD|Forge|Rum/);
   await page.goto(`${at}#ABCD`); await page.reload();
   await expect(page.locator("#none")).toBeVisible();
   await expect(page.locator("#has")).toBeHidden();
   await page.setViewportSize({ width: 360, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   web.close();
+});
+
+test("Open Barnacle on the invite's page fills in the form, and joins nothing by itself", async ({ browser }) => {
+  const s = server(), bob = await pirate(browser, s, "bob"), code = "ABCD-EFGH-JKLM-NPQR-2345";
+  await bob.home.evaluate((c) => { const g = window as any, was = g.__TAURI_INTERNALS__.invoke; g.__TAURI_INTERNALS__.invoke = (cmd: string, a: unknown, o: unknown) => (cmd === "take_invite" ? Promise.resolve(`#${c}~Test_Forge~Iron_monger~Admiral_Island`) : was(cmd, a, o)); g.__deliver("invite", null); }, code);
+  await expect(bob.page.getByLabel("Invite code or link")).toHaveValue(new RegExp(code));
+  await expect(bob.page.locator(".sh-for")).toHaveText("Test Forge Iron monger, Admiral Island");
+  await expect(bob.button("Join it")).toBeEnabled();
+  expect(await bob.home.evaluate(() => (window as any).__calls.some(([c]: [string]) => c === "open_business_window"))).toBe(true);
+  expect(s.all).toEqual([]);
+  expect(bob.errors).toEqual([]);
+  await bob.close();
 });

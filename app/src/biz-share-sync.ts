@@ -5,7 +5,7 @@ import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, loadAll, loadLedgers, loadLinks, removeLink, saveLink, within } from "./biz-db";
 import type { Choices } from "./biz-ledger";
 import { namesOf } from "./biz-names";
-import { checkDoc, checkRecords, codeKey, codePrint, docOf, inviteLink, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, recordsOf, sameDoc, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
+import { checkDoc, checkRecords, codeKey, codePrint, docOf, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, recordsOf, sameDoc, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
 import { newShoppe, type Shoppe } from "./biz-types";
 import { WORKER_URL } from "./config";
 import { load, save } from "./util";
@@ -14,7 +14,10 @@ interface Reply<T> { status: number; data: T & { error?: string; gone?: true; ag
 async function api<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<Reply<T>> {
   const token = getToken();
   if (!token) return { status: 401, data: { error: "Sign in with Discord first." } as never };
-  const res = await invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/shoppes${path}`, method, token, json: body === undefined ? null : JSON.stringify(body), etag: null });
+  const ask = () => invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/shoppes${path}`, method, token, json: body === undefined ? null : JSON.stringify(body), etag: null });
+  let res = await ask();
+  // Many shoppes at once can be more than the server takes in a minute. It did nothing with this one yet, so it can be asked again
+  for (let i = 0; res.status === 429 && i < 8; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); res = await ask(); }
   let data = null;
   try { data = JSON.parse(res.body); } catch { /* not JSON */ }
   return { status: res.status, data: data ?? { error: `The server answered ${res.status}.` } };
@@ -22,6 +25,8 @@ async function api<T>(method: "GET" | "POST", path: string, body?: unknown): Pro
 /** What went wrong, in words to show. */
 class Wrong extends Error {}
 const good = <T>(r: Reply<T>): T => { if (r.status !== 200) throw new Wrong(r.data.error ?? `The server answered ${r.status}.`); return r.data; };
+/** It never got an answer, so the next one won't either. */
+export const lostTouch = (e: unknown) => !(e instanceof Wrong);
 export const whyNot = (e: unknown) => (e instanceof Wrong ? e.message : `The server can't be reached (${e instanceof Error ? e.message : String(e)}).`);
 
 interface Row { id: string; owner: boolean; versions: Record<string, number>; people: Person[] }
@@ -152,10 +157,10 @@ export async function share(s: Shoppe, name: string): Promise<void> {
     } catch (e) { await api("POST", `/${l.shared}/leave`, {}).catch(() => undefined); throw e; }
   });
 }
-/** A new invite: the link to send, and when it runs out. The one before stops working. */
-export async function invite(l: Link): Promise<{ code: string; link: string; until: number }> {
+/** A new invite: its code, and when it runs out. The one before stops working. */
+export async function invite(l: Link): Promise<{ code: string; until: number }> {
   const code = newCode(), r = good(await api<{ until: number }>("POST", `/${l.shared}/invite`, { code: await codePrint(code), key: await lock(await codeKey(code), "key", l.key) }));
-  return { code, link: inviteLink(code), until: r.until * 1000 };
+  return { code, until: r.until * 1000 };
 }
 export interface Joined { id: string; name: string; ocean: string; /** It became one with a copy that was here. */ met: boolean }
 export const join = (code: string, name: string): Promise<Joined> => alone(async () => {
