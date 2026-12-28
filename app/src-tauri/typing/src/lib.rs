@@ -51,7 +51,9 @@ pub fn type_line(game: HWND, own: HWND, line: &str) -> Result<(), String> {
     send(&burst)?;
 
     let Some(before) = before else { return Ok(()) };
-    let Some(cut) = wait_for_cut(game, mark) else { return Ok(()) };
+    if !cut_came(game, mark) {
+        return Ok(());
+    }
     // In front of whatever was written since, with the cursor at the end again. In another window it stays on the
     // clipboard, where the player can still paste it from.
     // The line itself was sent, so none of this counts as an error.
@@ -64,7 +66,7 @@ pub fn type_line(game: HWND, own: HWND, line: &str) -> Result<(), String> {
     back.extend(press(VK_END));
     if send(&back).is_ok() {
         sleep(PASTED_BY);
-        before.put_back(own, cut);
+        before.put_back(own, game);
     }
     Ok(())
 }
@@ -145,20 +147,23 @@ fn program_of(window: HWND) -> u32 {
     program
 }
 
-/// The number of the game's new copy, once it's there. None: there was nothing in the chat box.
-fn wait_for_cut(game: HWND, mark: u32) -> Option<u32> {
+/// What's on the clipboard was put there by the game.
+fn is_the_games(game: HWND) -> bool {
+    let owner = unsafe { GetClipboardOwner() }.map(program_of).unwrap_or(0);
+    owner != 0 && owner == program_of(game)
+}
+
+/// Waits for the game's cut. False: there was nothing in the chat box.
+fn cut_came(game: HWND, mark: u32) -> bool {
     let until = Instant::now() + CUT_WITHIN;
     while Instant::now() < until {
-        let now = unsafe { GetClipboardSequenceNumber() };
-        if now != mark {
-            // It counts up several times during one copy
-            sleep(Duration::from_millis(30));
-            let owner = unsafe { GetClipboardOwner() }.map(program_of).unwrap_or(0);
-            return (owner != 0 && owner == program_of(game)).then(|| unsafe { GetClipboardSequenceNumber() });
+        if unsafe { GetClipboardSequenceNumber() } != mark {
+            sleep(Duration::from_millis(30)); // it's emptied first, then filled
+            return is_the_games(game);
         }
         sleep(Duration::from_millis(10));
     }
-    None
+    false
 }
 
 /// Another program may have it open for a moment.
@@ -208,9 +213,10 @@ impl Clipboard {
         whole.then_some(Clipboard(all))
     }
 
-    /// `cut`: the copy these come in place of. If something newer was copied, that stays.
-    fn put_back(self, own: HWND, cut: u32) {
-        if unsafe { GetClipboardSequenceNumber() } != cut || !open_clipboard(own) {
+    /// In place of the game's cut. If another program copied something since, that stays. (Windows' count of changes can't
+    /// tell: Java only hands over the text when it's pasted, and that counts as one.)
+    fn put_back(self, own: HWND, game: HWND) {
+        if !is_the_games(game) || !open_clipboard(own) {
             return;
         }
         unsafe {
