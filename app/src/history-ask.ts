@@ -27,3 +27,12 @@ export async function askSummary(who: string): Promise<Summary> {
     return (await w.ask({ ask: "summary" })).summary!;
   } finally { w.end(); }
 }
+
+/** The number for each badge (1.9), the same way. */
+export async function askBadges(who: string): Promise<Record<string, number>> {
+  const w = historyWorker();
+  try {
+    await w.ask({ ask: "load", who });
+    return (await w.ask({ ask: "badges" })).badges!;
+  } finally { w.end(); }
+}

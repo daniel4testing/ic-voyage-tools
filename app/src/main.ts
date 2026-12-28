@@ -48,6 +48,7 @@ import { SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
+import { setupBadges } from "./badge-card";
 import { setupPhone } from "./phonetab";
 import { setupSharing } from "./biz-share-sync";
 import { setupNew } from "./newtab";
@@ -269,6 +270,7 @@ function showTab(name: string) {
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
   if (name === "highlights") void businessTab?.refresh();
+  badges.tab(name);
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -1513,6 +1515,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
 if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
+const badges = setupBadges({ who: clientKey, busy: () => battleInProgress(), sendPage: pages.send, openPage: () => document.querySelector<HTMLElement>("#you-page")!.click(), error: noteError });
 const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
@@ -1804,6 +1807,7 @@ function renderCoffee() {
   if (!card || !coffeeReady) return;
   const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
   newIn20.busy(busy);
+  badges.tab();
   const show = coffeeDue(coffee, Date.now()) && !busy && $("new20").hidden;
   if (show) {
     const note = coffeeNote(coffee);
@@ -2766,6 +2770,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  badges.pirate();
   void businessTab?.refresh();
   runBook.load(loadRunNotes());
   extras.switched();
@@ -4978,6 +4983,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+badges.pirate();
 void businessTab?.refresh();
 extras.refresh(4000);
 

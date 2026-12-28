@@ -6,6 +6,7 @@ import { editRun, editsOf, eraseRuns, putRuns, runsOf } from "./run-db";
 import { mergeEdit, type EditPatch, type RunEdit, type Shown } from "./run-edits";
 import type { RunRecord } from "./run-details";
 import type { Section } from "../../worker/src/page-view";
+import { countBadges } from "./badge-count";
 import { pageContent } from "./page-stats";
 
 export type Ask =
@@ -18,8 +19,9 @@ export type Ask =
   | { ask: "summary" }
   | { ask: "old"; text: string; ships?: Record<string, string> }
   | { ask: "old-done" }
+  | { ask: "badges" }
   | { ask: "page"; on: Section[] };
-export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary; added?: number; page?: ReturnType<typeof pageContent> };
+export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary; added?: number; page?: ReturnType<typeof pageContent>; badges?: Record<string, number> };
 
 let who = "", runs: RunRecord[] = [], edits: RunEdit[] = [];
 let list: Shown[] | null = null;
@@ -63,6 +65,7 @@ self.onmessage = async (e: MessageEvent<Ask & { n: number }>) => {
       case "old": (old ??= new OldLog(who, m.ships ?? {})).read(m.text.split(/\r?\n/)); reply({}); break;
       case "old-done": { const found = old?.runs(runs) ?? []; await putRuns(found); reply({ added: found.length }); break; }
       case "page": reply({ page: pageContent(all(), m.on, Date.now()) }); break;
+      case "badges": reply({ badges: countBadges(runs, edits) }); break;
       case "summary": reply({ summary: summary(all(), Date.now()) }); break;
     }
   } catch (err) { reply({ error: String(err) }); }

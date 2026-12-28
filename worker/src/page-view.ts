@@ -1,10 +1,12 @@
 // 2.0: a pirate page: what can be on it, and how it's drawn. The server uses it for the page people see, and the app for the
 // preview in "My page", so both are always the same. Nothing here is trusted: every field is checked, and all text escaped.
 
-export const SECTIONS = { month: "Last 30 days", proud: "Proudest moments", fav: "Favourites", latest: "Latest pillages", groups: "By ship and by day", mates: "Pirates who sailed with you", monsters: "Sea monsters", duty: "On duty", shoppes: "Shoppes" } as const;
+import { BADGES, FIRST, badge, badgeLine, badgeName, inOrder, levelOf, medalFile, type Earned } from "./badges";
+
+export const SECTIONS = { badges: "Badges", month: "Last 30 days", proud: "Proudest moments", fav: "Favourites", latest: "Latest pillages", groups: "By ship and by day", mates: "Pirates who sailed with you", monsters: "Sea monsters", duty: "On duty", shoppes: "Shoppes" } as const;
 export type Section = keyof typeof SECTIONS;
-/** Sections from after 2.0.0-beta.5, which has no name for them. */
-const NEWER: Section[] = ["duty"];
+/** Sections that an older Barnacle has no name for: "duty" from after 2.0.0-beta.5, "badges" from 1.9. */
+const NEWER: Section[] = ["duty", "badges"];
 /** The stations of a duty report, in the game's own order, and the chests from foraging. */
 export const STATIONS = { navigation: "Navigation", sail: "Sails", rigging: "Rigging", gunnery: "Gunnery", carpentry: "Carpentry", patching: "Patching", bilge: "Bilge", haul: "Treasure haul", forage: "Foraged chests" } as const;
 export type Station = keyof typeof STATIONS;
@@ -30,8 +32,10 @@ export interface Look {
   motto: string;
   /** Stations left out of "On duty". */
   hide?: Station[];
+  /** Badges left out of "Badges". */
+  hideBadges?: string[];
 }
-export const DEFAULT_LOOK: Look = { order: Object.keys(SECTIONS) as Section[], on: ["month", "proud", "fav", "latest"], picture: "cheer", colour: "sea", motto: "" };
+export const DEFAULT_LOOK: Look = { order: Object.keys(SECTIONS) as Section[], on: ["badges", "month", "proud", "fav", "latest"], picture: "cheer", colour: "sea", motto: "" };
 
 export interface Best { value: number; at: number; ship: string | null }
 export interface Latest { at: number; route: string | null; from: string | null; to: string | null; ship: string | null; won: number; battles: number; poe: number; kb: number | null; edited: "all" | "some" | null }
@@ -65,6 +69,7 @@ export interface Content {
   mates?: { pirate: string; n: number }[];
   monsters?: { atlantis: { runs: number; citadels: number; chests: number } | null; kraken: { runs: number; entries: number; eggs: number; pods: number; ink: number; /** What the player brought aboard themselves, of the crew's totals. */ mine?: { eggs: number; pods: number; ink: number }; /** The run with the most ink. */ most?: { ink: number; at: number } } | null };
   duty?: Duty;
+  badges?: Earned[];
   shoppes?: ShoppeCard[];
 }
 
@@ -86,9 +91,9 @@ export function cleanLook(raw: unknown): Look | null {
   const r = obj(raw), all = Object.keys(SECTIONS) as Section[], motto = ownWords(r.motto);
   if (motto === null) return null;
   const known = (v: unknown) => [...new Set(Array.isArray(v) ? v : [])].filter((x): x is Section => all.includes(x as Section));
-  const order = known(r.order), on = known(r.on), hide = STATION_IDS.filter((x) => Array.isArray(r.hide) && r.hide.includes(x));
+  const order = known(r.order), on = known(r.on), hide = STATION_IDS.filter((x) => Array.isArray(r.hide) && r.hide.includes(x)), hideBadges = BADGES.map((b) => b.id).filter((x) => Array.isArray(r.hideBadges) && r.hideBadges.includes(x));
   return {
-    order: [...order, ...all.filter((x) => !order.includes(x) && (on.includes(x) || !NEWER.includes(x)))], on, motto, ...(hide.length ? { hide } : {}),
+    order: [...order, ...all.filter((x) => !order.includes(x) && (on.includes(x) || !NEWER.includes(x)))], on, motto, ...(hide.length ? { hide } : {}), ...(hideBadges.length ? { hideBadges } : {}),
     picture: PICTURE_IDS.includes(String(r.picture)) ? String(r.picture) : DEFAULT_LOOK.picture,
     colour: Object.hasOwn(COLOURS, String(r.colour)) ? (r.colour as Look["colour"]) : "sea",
   };
@@ -122,6 +127,18 @@ export function dutyWithout(d: Duty, hide: Station[] = []): Duty {
   return out;
 }
 
+/** Known badges that are really earned, once each. Never the server's own one. */
+function earned(v: unknown): Earned[] {
+  const out = new Map<string, Earned>();
+  for (const r of list(v, BADGES.length)) { const b = badge(r.id), n = count(r.n); if (b && b.id !== FIRST && levelOf(b, n)) out.set(b.id, { id: b.id, n }); }
+  return [...out.values()];
+}
+/** The badges that show: without the ones the player leaves out, and with the server's own (`first`). */
+export function badgesShown(look: Look, content: Content | null, first: boolean): Earned[] {
+  if (!look.on.includes("badges")) return [];
+  return [...(first ? [{ id: FIRST, n: 1 }] : []), ...(content?.badges ?? []).filter((b) => b.id !== FIRST)].filter((b) => !look.hideBadges?.includes(b.id));
+}
+
 /** What's sent, with only the sections that show. Null: something in it can't be on a page. */
 export function cleanContent(raw: unknown, on: Section[]): Content | null {
   const r = obj(raw), out: Content = { pc: name(r.pc, 40), runs: count(r.runs) }, has = (s: Section) => on.includes(s) && r[s] !== undefined;
@@ -140,6 +157,7 @@ export function cleanContent(raw: unknown, on: Section[]): Content | null {
       kraken: count(k.runs) ? { runs: count(k.runs), entries: count(k.entries), eggs: count(k.eggs), pods: count(k.pods), ink: count(k.ink), ...(k.mine ? { mine: { eggs: count(obj(k.mine).eggs), pods: count(obj(k.mine).pods), ink: count(obj(k.mine).ink) } } : {}), ...(count(obj(k.most).ink) ? { most: { ink: count(obj(k.most).ink), at: count(obj(k.most).at, 1e14) } } : {}) } : null };
   }
   if (has("duty")) out.duty = duty(r.duty);
+  if (has("badges")) out.badges = earned(r.badges);
   if (has("shoppes")) {
     out.shoppes = [];
     for (const s of list(r.shoppes, 12)) {
@@ -158,6 +176,13 @@ export function cleanContent(raw: unknown, on: Section[]): Content | null {
 export function joinContent(old: Content | null, now: Content): Content {
   // The duty reports have a PC of their own: the one with the most of them
   if (now.duty && old?.duty && old.duty.pc !== now.duty.pc && old.duty.reports > now.duty.reports) now = { ...now, duty: old.duty };
+  // A badge earned on another PC stays; one of this PC's own is always counted again
+  if (old?.badges && !now.badges) now = { ...now, badges: old.badges }; // sent by a Barnacle from before 1.9
+  else if (old?.badges && now.badges && old.pc !== now.pc) {
+    const all = new Map(old.badges.map((b) => [b.id, b]));
+    for (const b of now.badges) if (b.n > (all.get(b.id)?.n ?? 0)) all.set(b.id, b);
+    now = { ...now, badges: [...all.values()] };
+  }
   if (!old || old.pc === now.pc || now.runs >= old.runs) return now;
   const more = (a: Best | null | undefined, b: Best | null | undefined) => (!a ? b ?? null : !b ? a : b.value > a.value ? b : a);
   const out: Content = { ...now, pc: old.pc, runs: old.runs };
@@ -205,7 +230,9 @@ type Hunts = NonNullable<NonNullable<Content["monsters"]>["kraken"]>;
 /** The crew's kraken loot, for the page's first tab. */
 const krakenTop = (k: Hunts) => (k.eggs + k.pods + k.ink ? `<div class="k">${tile(num(k.ink), "ink")}${tile(num(k.eggs), k.eggs === 1 ? "egg" : "eggs")}${tile(num(k.pods), k.pods === 1 ? "pod" : "pods")}${k.most ? tile(num(k.most.ink), `most ink in a run, ${day(k.most.at)}`) : tile(num(k.runs), k.runs === 1 ? "run" : "runs")}</div>` : "");
 
-const DRAW: Record<Section, (c: Content) => string> = {
+const badgeTiles = (l: Earned[], pic: View["pic"], lit: string | null) => `<div class="bd">${inOrder(l).map((e) => `<div class="t${e.badge.id === lit ? " lit" : ""}"><img src="${esc(pic(medalFile(e.badge, e.level)))}" alt="${esc(badgeName(e.badge, e.level))}"><b>${esc(e.badge.name)}</b><span>${esc(badgeLine(e.badge, e.n))}</span></div>`).join("")}</div>`;
+
+const DRAW: Record<Exclude<Section, "badges">, (c: Content) => string> = {
   month: ({ month: m }) => (m ? `<div class="k">${tile(short(m.perHour), "PoE an hour, own cut")}${tile(pct(m.won, m.battles), "battles won")}${tile(num(m.kb), "Kraken's blood")}${tile(num(m.pillages), m.pillages === 1 ? "pillage" : "pillages")}</div>` : ""),
   proud: ({ proud: p }) => {
     const l = p ? [p.haul && record("Biggest cut from a pillage", `${num(p.haul.value)} PoE`, day(p.haul.at) + ship(p.haul.ship)), p.kb && record("Most Kraken's blood in a pillage", num(p.kb.value), day(p.kb.at) + ship(p.kb.ship)), p.hour && record("Best PoE an hour", `${short(p.hour.value)} PoE`, day(p.hour.at) + ship(p.hour.ship))].filter(Boolean) : [];
@@ -246,20 +273,26 @@ const DRAW: Record<Section, (c: Content) => string> = {
 
 export type Tab = "pillages" | "monsters" | "duty" | "shoppes";
 const TABS: Record<Tab, string> = { pillages: "Pillages", monsters: "Sea monsters", duty: "On duty", shoppes: "Shoppes" };
-export interface View { /** After barnacle.here/. */ address: string; ocean: string; pirate: string; look: Look; content: Content; tab: Tab | null; /** Where a picture is. */ pic: (file: string) => string; /** Address of a tab; the app's preview has none, and listens for data-tab instead. */ link: (t: Tab) => string | null }
+export interface View { /** After barnacle.here/. */ address: string; ocean: string; pirate: string; look: Look; content: Content; tab: Tab | null; /** The page was made before 2.0. */ first?: boolean; /** The badge a link was about. */ badge?: string | null; /** Where a picture is. */ pic: (file: string) => string; /** Address of a tab; the app's preview has none, and listens for data-tab instead. */ link: (t: Tab) => string | null }
 
 /** The page's body. */
 export function pageBody(v: View): string {
-  const { look, content } = v;
+  const { look, content } = v, badges = badgesShown(look, content, !!v.first), sea = badges.filter((b) => badge(b.id)?.sea);
   const body: Record<Tab, string> = { pillages: "", monsters: "", duty: "", shoppes: "" };
   let first = false; // something of the first tab's own
   for (const s of look.order) {
     if (!look.on.includes(s)) continue;
+    if (s === "badges") {
+      if (!badges.length) continue;
+      first = true;
+      body.pillages += `<section><h2>${SECTIONS.badges}</h2>${badgeTiles(badges, v.pic, v.badge ?? null)}<p class="none">Pillaging already? Barnacle can find badges in your old chat log. <a href="/badges">Get yours</a></p></section>`;
+      continue;
+    }
     const html = DRAW[s](content);
     if (!html) continue;
     if (s === "duty" && content.duty) { const top = dutyTop(content.duty); if (top) body.pillages += `<section><h2>${SECTIONS.duty}</h2>${top}</section>`; }
     if (s === "monsters" && content.monsters?.kraken) { const top = krakenTop(content.monsters.kraken); if (top) body.pillages += `<section><h2>Kraken Hunt, whole crew</h2>${top}</section>`; }
-    if (s === "monsters" || s === "duty" || s === "shoppes") { body[s] = `<section>${html}</section>`; continue; }
+    if (s === "monsters" || s === "duty" || s === "shoppes") { body[s] = `<section>${s === "monsters" && sea.length ? `<h2>${SECTIONS.badges}</h2>${badgeTiles(sea, v.pic, v.badge ?? null)}` : ""}${html}</section>`; continue; }
     first = true;
     body.pillages += `<section><h2>${s === "mates" ? "Sailed with" : SECTIONS[s]}</h2>${html}</section>`;
   }
@@ -290,4 +323,5 @@ export const PAGE_CSS = `.pf{--harbor:#142f3d;--deck:#1b3d4f;--deck-2:#0f2633;--
 .pf .shop{position:relative}.pf .shop>b{color:var(--parchment);padding-right:86px}.pf .shop i{position:absolute;right:14px;top:14px;font-style:normal;font-size:.8rem;background:var(--deck-2);border:1px solid #4a6878;border-radius:12px;padding:2px 10px}.pf .shop p{margin:8px 0 0}.pf .shop .hiring{width:fit-content;margin:8px 0 0;background:var(--brass);color:var(--navy);border-radius:12px;padding:2px 12px}.pf .shop ul{list-style:none;margin:10px 0 0;padding:0}.pf .shop li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--rule)}.pf .shop li b{color:var(--yellow);white-space:nowrap}.pf .shop small{display:block;color:var(--salt);margin-top:6px}
 .pf footer{margin-top:32px;border-top:1px solid var(--rule);padding-top:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pf footer img{width:56px}.pf footer div{flex:1 1 280px;font-size:.86rem;color:var(--salt)}.pf footer div b{display:block;color:var(--parchment);font-size:1rem}.pf .button{background:var(--brass);color:var(--navy);font-weight:700;border-radius:14px;padding:9px 18px;text-decoration:none}
 .pf .sta p{margin:6px 0 0;font-size:.9rem}.pf .wk{display:flex;gap:10px;align-items:flex-end}.pf .wk>div{flex:1;min-width:0;text-align:center}.pf .wk span{font-size:.85rem}.pf .wk svg{display:block;width:100%;max-width:64px;height:110px;margin:4px auto 6px}.pf .wk rect{fill:var(--brass)}.pf .wk small{color:var(--salt);font-size:.78rem}.pf .t~.none,.pf .k~.none{margin:14px 0 0}
-@media (max-width:640px){.pf .in{padding:0 14px 24px}.pf .por{width:112px;height:112px}.pf .por img{width:92px;height:92px}.pf .por.icon img{width:72px;height:72px}.pf .top{gap:14px;margin-top:-40px;align-items:flex-start}.pf .who{padding-top:48px}.pf h1{font-size:1.6rem}.pf .k,.pf .k3{grid-template-columns:repeat(2,minmax(0,1fr))}.pf .k2{grid-template-columns:minmax(0,1fr)}.pf .wk{gap:3px;padding:12px 6px}.pf .wk span,.pf .wk small{font-size:.62rem;white-space:nowrap}}`;
+.pf .bd{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.pf .bd .t{text-align:center;padding:16px 8px 14px}.pf .bd img{width:92px;margin:0 auto 8px}.pf .bd .t>b{font-size:1.05rem;color:var(--parchment)}.pf .bd .t>span{display:block;font-size:.85rem}.pf .bd .lit{border-color:var(--sun);background:#24506a}.pf .bd~.none{margin:12px 0 0}
+@media (max-width:640px){.pf .bd{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pf .bd .t{padding:12px 4px 10px}.pf .bd img{width:64px}.pf .bd .t>b{font-size:.9rem}.pf .bd .t>span{font-size:.75rem}.pf .in{padding:0 14px 24px}.pf .por{width:112px;height:112px}.pf .por img{width:92px;height:92px}.pf .por.icon img{width:72px;height:72px}.pf .top{gap:14px;margin-top:-40px;align-items:flex-start}.pf .who{padding-top:48px}.pf h1{font-size:1.6rem}.pf .k,.pf .k3{grid-template-columns:repeat(2,minmax(0,1fr))}.pf .k2{grid-template-columns:minmax(0,1fr)}.pf .wk{gap:3px;padding:12px 6px}.pf .wk span,.pf .wk small{font-size:.62rem;white-space:nowrap}}`;

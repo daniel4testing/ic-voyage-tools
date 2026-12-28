@@ -50,7 +50,7 @@ test("My page and the full history have no shoppes, and a page made with 2.0 kee
       content: { pc: "other", runs: 0, shoppes: [{ name: "Test Still", trade: "Distillery", island: "Admiral Island", role: "owner", about: "" }] } }]));
   }, WHO);
   await page.reload();
-  await expect(page.locator(".order li")).toHaveCount(8);
+  await expect(page.locator(".order li")).toHaveCount(9);
   expect(await page.locator(".order, .stack").first().innerText()).not.toMatch(/shoppe/i);
   await page.getByLabel("Motto").fill("Ahoy");
   await expect(page.locator("#saved")).toContainText("Saved.");

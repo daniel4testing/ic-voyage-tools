@@ -14,6 +14,7 @@
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
+import { EVERY, medal, medalFile } from "../src/badges.ts";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
@@ -57,6 +58,7 @@ export const DESCRIPTIONS = {
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages and sea monster hunts, showing only what you choose.",
+  badges: "Badges for your Puzzle Pirates pirate page: what each one takes, bronze, silver and gold, and how to show one in Discord.",
   roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: shoppe keeping, Evade mode, expeditions and shared live pillages.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
@@ -67,8 +69,8 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing"]);
-const TESTING_NOTE = `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle 2.0, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
+export const TESTING = new Set(["badges", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing"]);
+const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${name === "badges" ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
 const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
@@ -169,7 +171,7 @@ ${searchTags(name, head, DESCRIPTIONS[name] ?? "")}${TESTING.has(name) ? '\n<met
 <header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
 <main>
 ${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
-${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${TESTING_NOTE}`) : body}</article>
+${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${testingNote(name)}`) : body}</article>
 </main>
 <footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
 </body>
@@ -266,6 +268,10 @@ export function buildSite() {
   for (const [id, icon] of Object.entries({ skull: "skull", pirate: "pirate", anchorlight: "anchorlight", compass: "compass", chest: "chest", coins: "coin", kraken: "kraken", keg: "keg", flag: "flag", bottle: "bottle" }))
     files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
+  // 1.9: the badges' medals, drawn around those same pictures, and the picture each one has under a link (badge-cards.mjs)
+  const inMedal = (f) => (f.endsWith(".png") ? `data:image/png;base64,${files[`img/pirate/${f}`].toString("base64")}` : files[`img/pirate/${f}`]);
+  for (const { badge, level } of EVERY) files[`img/pirate/${medalFile(badge, level)}`] = medal(badge, level, inMedal(badge.icon));
+  for (const img of readdirSync(join(DOCS, "site", "badge"))) files[`img/badge/${img}`] = readFileSync(join(DOCS, "site", "badge", img));
   // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
   // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
