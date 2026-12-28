@@ -222,9 +222,9 @@ function at(p: PanelRead, page: boolean): string {
 
 const watch = watcher({
   reader, picture: (p) => tips.picture(p), known, where: at, moving: () => side.at(null),
-  page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${shoppeSeen(read.panel!, shoppes())?.name ?? read.panel!.name}.`; $("watch-text").textContent = said; side.status(said, false, watch.on()); },
+  page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${shoppeSeen(read.panel!, shoppes())?.name ?? read.panel!.name}.`; $("watch-text").textContent = said; $("watch-text").classList.remove("reading"); side.status(said, false, watch.on()); },
   same: (p, page) => { const s = shoppeSeen(p, shoppes()); if (s) side.again(s, page); },
-  status: (t, reading = false) => { $("watch-text").textContent = t; side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
+  status: (t, reading = false) => { $("watch-text").textContent = t; $("watch-text").classList.toggle("reading", reading); side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
 /** What the game copies while it's watched. The Paste buttons and Ctrl+V do the same by hand. */
 const copied = copies({

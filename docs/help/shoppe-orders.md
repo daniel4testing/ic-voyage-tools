@@ -6,7 +6,7 @@ The game has no way to copy a shoppe's orders. Barnacle can read them from the s
 
 ## Watching the game
 
-Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes** in the main window. While it's on, Barnacle looks at the game's window about twice a second. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't.
+Click **Watch the game**, at the top of Barnacle for Business or under **Shoppes** in the main window. While it's on, Barnacle looks at the game's window about twice a second. When a shoppe's orders, staff or wages page is open, it reads it, like you would. For the shoppe's name, the panel on the right of the game has to show it: click **Shoppe** on the wheel if it doesn't. While it reads, the top of the small window flashes yellow and asks you to hold still: don't click, scroll or leave that page until it's done.
 
 - **Which shoppe:** elsewhere in a shoppe, it reads only that panel on the right, so what you copy goes to the right one.
 - **What you copy:** double-click the tab of a table in the game, and it's in Barnacle a moment later. You don't have to paste it.

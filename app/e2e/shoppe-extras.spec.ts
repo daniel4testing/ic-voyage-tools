@@ -20,10 +20,17 @@ test("a small game window: the panel is narrow and a long name is on two lines",
   await page.setViewportSize({ width: 340, height: 860 });
   await drawGame(page, { ...PANEL, shoppe: "The Good Old Test Forge", narrow: 143, rows: [row("Iron", "10")], total: "100" });
   const side = page.locator("#beside");
+  // While it reads, it stands out and asks you to stay there
+  await expect(side).toHaveClass(/reading/, slow);
+  await expect(side.locator(".beside-now")).toContainText("Hold still");
+  await expect(side.locator(".beside-now")).toContainText("until I'm done", slow);
+  if (process.env.SHOTS) for (const i of [1, 2, 3]) await page.screenshot({ path: `${process.env.SHOTS}/reading-${i}.png` });
   await expect(side).toContainText("The Good Old Test Forge", slow);
+  await expect(side).not.toHaveClass(/reading/, slow);
   await side.getByRole("button", { name: "Add it" }).click();
   await expect(side).not.toContainText("can't see which shoppe");
   await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reading-done.png` });
 });
 
 test("two tailors with the same rent: what's copied goes to the one you're in", async ({ page }) => {

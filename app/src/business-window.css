@@ -182,10 +182,15 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .is-beside:not(.said) #undo { display: none; }
 .beside { padding: 14px; display: grid; gap: 12px; align-content: start; } .beside[hidden] { display: none; }
 .beside-top { display: flex; align-items: center; gap: 12px; } .beside-top .bz-face { flex: none; width: 74px; height: 58px; } .beside-top > div:last-child { min-width: 0; }
+/* The same height whether it reads or not, so what's below stays where it is */
+.beside-top { box-sizing: border-box; min-height: 118px; padding: 8px 12px; border: 2px solid transparent; border-radius: 10px; }
+.beside.reading .beside-top, #watch-text.reading { background: var(--yellow); border-color: var(--yellow); color: var(--deck-2); font-weight: 700; }
 .beside-now { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
 .beside-light { font: 400 1.15rem var(--head); color: var(--salt); } .beside-light::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; background: var(--salt); }
-.beside.on .beside-light, .beside.reading .beside-light { color: var(--yellow); } .beside.on .beside-light::before { background: var(--good); } .beside.reading .beside-light::before { background: var(--yellow); }
+.beside.on .beside-light { color: var(--yellow); } .beside.reading .beside-light { color: var(--deck-2); font-size: 1.3rem; } .beside.on .beside-light::before { background: var(--good); } .beside.reading .beside-light::before { background: var(--deck-2); }
 @media (prefers-reduced-motion: no-preference) { body:not(.barney-still) .beside:not(.off) .beside-light::before { animation: beside-blink 1.6s ease-in-out infinite; } }
+@media (prefers-reduced-motion: no-preference) { body:not(.barney-still) :is(.beside.reading .beside-top, #watch-text.reading) { animation: beside-flash 1.1s ease-in-out infinite; } }
+@keyframes beside-flash { 50% { background: var(--brass); border-color: #fff; } }
 @keyframes beside-blink { 50% { opacity: .35; } }
 .beside-tip { margin: 0; font: 400 1rem var(--head); }
 .beside-shoppe { background: var(--deck); border: var(--frame); border-radius: 10px; padding: 10px 14px; } .beside-shoppe h2 { margin: 0 0 4px; font: 400 1.08rem var(--head); overflow-wrap: anywhere; }

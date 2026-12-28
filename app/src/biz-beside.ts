@@ -68,7 +68,7 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     pops.dataset.k = "beside:tips";
     const at = (document.activeElement as HTMLElement | null)?.dataset?.k;
     box.replaceChildren(
-      el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading" : "Watching") : "Not watching" }), words)),
+      el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading…" : "Watching") : "Not watching" }), words)),
       ...(found ? [found] : []),
       ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))), ...(watching ? [el("p", { className: "hint keep", textContent: "What you copy in the game comes in by itself. Paste does it by hand." })] : []))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
       ...(others.length ? [el("p", { className: "beside-others hint" }, "Also read: ", ...others.flatMap((x, i) => [...(i ? [", "] : []), button(x.name, "link", () => { here = x.id; draw(); }, `beside:at:${x.id}`)]))] : []),

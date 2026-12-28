@@ -16,6 +16,9 @@ import type { StepKey } from "./biz-setup";
 /** Twice a second, so Barney is there almost at once. On a slow PC it takes longer breaks: at most a fifth of the time is spent looking. */
 const EVERY_MS = 500, STOP_AFTER_MS = 15 * 60_000, EMPTY_MS = 1500;
 
+/** While it reads a page. Barney asks for it, so the page isn't gone or moved before he's sure of it. */
+const HOLD = "Hold still! Don't click, scroll or leave this screen until I'm done.";
+
 /** The picture as it comes from the app: width, height, pixels. Null: the game isn't being used right now. */
 export function unpack(b: ArrayBuffer): Pixels | null {
   if (b.byteLength < 8) return null;
@@ -42,7 +45,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     if (at === lastPanel) return false;
     sure = 0; // until it's known, nothing you copy goes to the shoppe from before
     o.moving();
-    o.status("Reading which shoppe this is…", true);
+    o.status("Seeing which shoppe this is. Hold still, stay on this screen.", true);
     const read = await o.reader.where(p, panel, o.known());
     if (mine !== turn) return true;
     lastPanel = at; here = read; back = false;
@@ -109,7 +112,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
     away = false;
     if (seen.key === lastKey && again && here && lastWas) o.same(here, lastWas);
     if (seen.key === lastKey) { if (other && place) o.status(place); return; }
-    o.status("Reading…", true);
+    o.status(HOLD, true);
     const more: { p: Pixels; seen: Seen }[] = [];
     let done = false;
     const going = gather(p, seen, more, mine, () => done).catch(() => undefined);
@@ -124,7 +127,7 @@ export function watcher(o: { reader: ShoppeReader; /** What was seen, before it'
         if (!(await took(read, next.seen, began, show))) return;
         if (show) shown = Date.now();
         if (mine !== turn) return;
-        if (more.length) o.status("Reading…", true);
+        if (more.length) o.status(HOLD, true);
       }
     } finally { done = true; void going; }
   }
