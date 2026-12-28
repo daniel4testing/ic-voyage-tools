@@ -13,8 +13,9 @@ const BODY = `<div class="wg-stage" tabindex="-1">
   <div class="wg-count" hidden></div>
 </div>`;
 
-/** Puts the game in `root` and starts it. `pause` is for when something in the real game needs you; `sleep` and `wakeUp` are for a window that hides it. */
-export function waitGame(root) {
+/** Puts the game in `root` and starts it. `pause` is for when something in the real game needs you; `sleep` and `wakeUp` are for a window that hides it.
+ *  `host.silent`: whether the app's own sounds are off. */
+export function waitGame(root, host = {}) {
   root.classList.add('wait-game');
   root.insertAdjacentHTML('afterbegin', BODY);
   const $ = name => root.querySelector(`.wg-${name}`);
@@ -419,7 +420,7 @@ export function waitGame(root) {
     if (audio.state !== 'running') audio.resume().catch(() => {});
   }
   function note(from, to, wait, len, type = 'triangle', vol = .5) {
-    if (!audio || !loud) return;
+    if (!audio || !loud || host.silent?.()) return;
     const t = audio.currentTime + wait, o = audio.createOscillator(), v = audio.createGain();
     o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
     v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .01); v.gain.exponentialRampToValueAtTime(.0001, t + len);
