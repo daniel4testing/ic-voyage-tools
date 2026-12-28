@@ -93,3 +93,39 @@ test("a song's name is only text, and a long one is cut short even at 280 px", a
   await expect(page.getByRole("button", { name: "Previous song" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 });
+
+test("Barney's surprise song: your music pauses, his song is in the bar, and yours comes back", async ({ page }) => {
+  await open(page);
+  await play(page, song);
+  await page.click('.tabs [data-tab="settings"]');
+  await page.getByRole("button", { name: "Hear one now" }).click();
+  await expect.poll(() => calls(page, "music_press")).toEqual([{ button: "toggle" }]); // his song could be read, and the sound is on
+  await play(page, { ...song, playing: false });
+  await expect(bar(page)).toContainText("Barney. Your music comes right back.");
+  await expect(page.locator(".mus .bn-music")).toBeVisible();
+  await page.locator("#music").getByRole("button", { name: "Next song" }).click(); // enough
+  expect(await calls(page, "music_press")).toHaveLength(2);
+  await play(page, song);
+  await expect(bar(page)).toContainText("Leave Her, Johnny");
+});
+
+test("a surprise song plays to its end by itself", async ({ page }) => {
+  await open(page);
+  await page.click('.tabs [data-tab="settings"]');
+  await page.getByRole("button", { name: "Hear one now" }).click();
+  await expect(bar(page)).toContainText("Barney");
+  await expect(bar(page)).toBeHidden({ timeout: 25_000 });
+  expect(await calls(page, "music_press")).toEqual([]); // nothing was playing, so nothing starts
+});
+
+test("the switch for the surprise songs is remembered, and rests while the bar is off", async ({ page }) => {
+  await open(page);
+  await page.click('.tabs [data-tab="settings"]');
+  await page.getByLabel("Barney's surprise songs").uncheck();
+  await page.reload();
+  await page.click('.tabs [data-tab="settings"]');
+  await expect(page.getByLabel("Barney's surprise songs")).not.toBeChecked();
+  await page.locator("#music-bar").uncheck();
+  await expect(page.getByLabel("Barney's surprise songs")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Hear one now" })).toBeDisabled();
+});

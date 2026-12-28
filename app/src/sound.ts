@@ -1,7 +1,11 @@
 // A short two-note warning, generated so there's no sound file to ship.
 let ctx: AudioContext | null = null;
+/** Told when a warning sounds, so nothing else plays over it (Barney's surprise songs). */
+let warned = () => {};
+export function onWarning(cb: () => void) { warned = cb; }
 
 export function playWarning() {
+  warned();
   ctx ??= new AudioContext();
   if (ctx.state === "suspended") void ctx.resume();
   const start = ctx.currentTime;

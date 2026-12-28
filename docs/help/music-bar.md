@@ -16,6 +16,17 @@ Spotify, YouTube and other sites in a browser, and most other music and video pl
 
 Volume, playlists and searching stay in your player.
 
+## Barney's surprise songs
+
+Very rarely, when one of your songs ends and the next one begins, Barney pauses your music, plays a silly song of his own (about 15 seconds), and puts yours back on where it was. Some of them fit what you're doing.
+
+- **It's rare:** a 1 in 25 chance at each new song, and never twice in half an hour.
+- **It won't get in the way:** never in a battle, in a kraken's lair, or within a minute of a warning. If a warning comes while he's singing, he stops.
+- **Had enough?** Press any button on the bar, or play your music yourself, and he's gone.
+- **Your player decides what's a song:** Windows can't always tell songs from videos, so a playlist of short videos can get one too. Films and live streams don't.
+
+**Settings › Music**: untick **Barney's surprise songs** to stop them, or click **Hear one now**. They're also quiet when Barnacle's own sounds are off.
+
 ## Switching it off
 
 **Settings › Music**: untick **Show what's playing at the bottom of the window**. To keep the bar but stop the dancing, untick **Animate Barney** (under **Sound**).
