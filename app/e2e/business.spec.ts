@@ -354,11 +354,14 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await button(page, "Save").click();
   await expect(cell(page, "Testmate")).toContainText("Pengybr's alt");
   await expect(cell(page, "Testmate")).not.toContainText("their own pay");
+  await expect(page.locator("#page")).toContainText("Everyone here already gets what the shoppe pays.");
   // The shoppe pays more now: only somebody who takes the job again gets it
   await page.getByLabel("Basic labor at Test Forge, an hour").fill("15");
   await page.getByLabel("Basic labor at Test Forge, an hour").press("Tab");
   await expect(page.locator("#undo")).toContainText("One pirate already there keeps the pay");
   await expect(cell(page, "Testmate")).toContainText("10their own pay");
+  await expect(page.locator("#page")).not.toContainText("Everyone here already gets");
+  if (process.env.PAY_SHOTS) await page.screenshot({ path: `${process.env.PAY_SHOTS}/pay-button.png`, fullPage: true });
   await button(page, "Pay everyone the same").click();
   await expect(page.locator("#undo")).toContainText("Everyone at Test Forge gets what the shoppe pays now");
   await expect(cell(page, "Testmate")).not.toContainText("their own pay");
