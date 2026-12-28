@@ -26,6 +26,8 @@ Tick who's gunning, then choose how they're paid:
 
 The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
+**You're in the list too**, at the top. Tick yourself when you're gunning, so the list and **This hunt** show everyone on the guns. Barnacle never types a `/pay` to yourself, and you're not counted in the pay card's total or the pay report.
+
 ### Gunner pay limits
 
 Like greedy pay, gunner pay has limits: **up to 20,000 per segment** or **200,000 for a hunt**. Typing more lowers it to the limit. **Allow higher pay** (the same switch as in the Pillage pay rules) raises them to 50,000 and 1,000,000.
