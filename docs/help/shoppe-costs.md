@@ -79,11 +79,24 @@ Not everything comes from the dock. Under **What you pay for materials**, pick h
 
 - **Barnacle works it out:** your own price if you typed one, otherwise what the shoppe buys it for. If this shoppe's ledger only has bid tickets for it, those count.
 - **Bought dockside:** what the shoppe offers for it.
-- **Bid ticket:** what your tickets really cost, on average, in the last eight weeks of this shoppe's [ledger](shoppe-ledger.md). The game writes a line in the Building Records when a bid is placed, so pasting those is enough. **Write down a bid ticket** adds one by hand.
+- **Bid ticket:** what your tickets really cost, on average, in the last eight weeks of this shoppe's [ledger](shoppe-ledger.md). The game writes a line in the Building Records when a bid is placed, and when somebody takes a ticket out of the shoppe, so pasting those is enough. **Write down a bid ticket** adds one by hand.
 - **Plundered:** counts at 0.
 - **Traded:** type what it cost you under **Your own price**.
 
 What you pick counts at this shoppe only, and in [Recipes](shoppe-recipes.md) for what this shoppe makes. Each of your shoppes has its own. A price you type yourself counts before the average of your tickets.
+
+## Prices from your bid tickets
+
+When the Building Records have a new ticket for a material, and it cost something else than what that material counts at, **Prices from your bid tickets** shows up at the top of Costs. It says what was bid, and what each one really cost with the game's fee. You pick what counts from now on:
+
+- **Use** the price of that ticket.
+- **Average of your tickets**, from the last eight weeks.
+- **Dock price**, what the shoppe buys it for.
+- **Keep** what it counts at now.
+
+Barnacle asks once for each new ticket. To change it later, use **What you pay for materials**, further down.
+
+A ticket counts once, also when the records have it both as placed and as taken. When they only say that somebody took it, Barnacle works out the fee, and in the average it counts for what had filled by then. Barnacle doesn't keep a list of open tickets: the records don't say when one fills up. See those in the game, under **Market Bidding**.
 
 ## Your own prices
 

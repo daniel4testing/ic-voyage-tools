@@ -1,6 +1,6 @@
 // Prices under what they cost, abandoned orders, and what a bid ticket costs. All names are made up.
 import { expect, it } from "vitest";
-import { bidFor } from "../src/biz-bid";
+import { bidFor } from "../src/biz-tickets";
 import { optionsOf } from "../src/biz-colors";
 import { dueNow } from "../src/biz-due";
 import { losses } from "../src/biz-loss";

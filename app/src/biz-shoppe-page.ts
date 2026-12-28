@@ -13,6 +13,7 @@ import { costs, goals, open, patch, paySaid, reload, needRecords, reloadLedgers,
 import { loadLedgers, removeShoppe } from "./biz-db";
 import { ledgerLinks, ledgerTab } from "./biz-ledger-page";
 import { keepPay, ownPay, paidAt } from "./biz-labor";
+import { otherPrice, ticketCard, useTicket } from "./biz-ticket-card";
 import { samePay, shoppeStaff, wagesCard } from "./biz-staff-page";
 import { goalsTab } from "./biz-goals-page";
 import { ordersForm, recordForm, reminderForm, stockForm } from "./biz-hand";
@@ -294,7 +295,7 @@ function costPage(s: Shoppe): Node[] {
   const paid = paidAt(s, staff()), here = staff().filter((h) => ownPay(s, h));
   if (LABORS.some((l) => paid[l] === null)) out.push(wagesCard(s));
   if (!s.stock.length) out.push(card("Your prices", line("Paste them from the prices page in the game, all at once", small("Paste prices", () => clip.paste())), hint("Or type them one by one below.")));
-  if (state.ledgers) out.push(...lossCard(s));
+  if (state.ledgers) out.push(...ticketCard(s, [...new Set(list.flatMap((c) => c.recipe.materials.flatMap(([m]) => optionsOf(m) ?? [m])))]), ...lossCard(s));
   const recipes = list.map((c) => c.recipe), waiting = list.some((c) => c.missing.some((m) => !/ wage$/.test(m)));
   // With nothing to show yet, the prices come first
   const first = waiting && list.every((c) => c.missing.length);
@@ -371,8 +372,8 @@ function pricesCard(s: Shoppe, recipes: Recipe[]): HTMLElement {
     const ways: [string, string][] = [["", "Barnacle works it out"], ...(["bid", "dock", "plunder", "trade", ...(m.own?.way === "make" ? ["make"] : [])] as Way[]).map((w): [string, string] => [w, WAYS[w]])], how = pick(`How you get ${m.item}`, ways, m.own?.way ?? "");
     how.dataset.k = `way:${m.item}`;
     how.addEventListener("change", () => void setWay(s, m.item, (how.value || null) as Way | null));
-    const b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in this shoppe's records yet. " : ""}${from[m.from]}` : "";
-    return el("tr", {}, td(thing(m.item)), td(i), td(m.price === null ? quiet("–") : price(m.price), "num"), td(why || quiet("Not known yet"), "quiet wrap"), td(how));
+    const t = otherPrice(s, m.item), b = m.bids?.bid, why = m.from === "bid" && b ? `Your bid tickets lately: ${num(b.qty)} for ${poe(b.paid)}, the last on ${day(b.last)}` : m.from ? `${m.own?.way === "bid" && m.from !== "own" ? "No bid ticket in this shoppe's records yet. " : ""}${from[m.from]}` : "";
+    return el("tr", {}, td(thing(m.item)), td(i), td(m.price === null ? quiet("–") : price(m.price), "num"), el("td", { className: "quiet wrap" }, why || quiet("Not known yet"), ...(t ? [" ", link(`Use your last ticket, ${price(t.each)}`, () => useTicket(s, m.item, t), `last-ticket:${m.item}`)] : [])), td(how));
   })), hint("How you get it and your own price count at this shoppe only. A price you type counts first. Without one, a bid ticket counts at what this shoppe's tickets cost in the last eight weeks of its ledger, and dockside at what the shoppe offers."));
   card.id = "material-prices";
   return card;

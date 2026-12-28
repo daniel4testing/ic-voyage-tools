@@ -1,5 +1,6 @@
 // Barnacle for Business: the ledger. The game writes everything that changes a shoppe's coffers in its Building Records; you
 // copy them there and paste them here. This file reads those lines and adds them up. Nothing is saved or drawn here.
+import { BID, ticketsIn, type Ticket } from "./biz-tickets";
 
 /** One line of the Building Records, as the game wrote it. `poe` is 0 when no PoE changed hands. */
 export interface Line { at: number; poe: number; text: string;
@@ -108,8 +109,6 @@ export interface Entry extends Line {
 const count = (s: string | undefined) => (s ? amount(s) : 1);
 // With a pirate in front when they moved it by hand between two shoppes
 const SOLD = /^(?:\S+ )?Sold ([\d,]+) units? of (.+?) to /i, BOUGHT = /^(?:\S+ )?Bought ([\d,]+) units? of (.+?) from /i, AWAY = /^(\S+) transferred away ([\d,]+) units? of (.+?) to (.+?)\.?$/i, IN = /^(\S+) transferred in ([\d,]+) units? of (.+?) from (.+?)\.?$/i;
-/** A ticket at the market is paid when it's placed. What comes in later ("delivered a bid") moves no PoE. */
-const BID = /^(\S+) placed a bid for ([\d,]+) units? of (.+?) at [\d,]+ (?:PoE|pieces? of eight)/i;
 const WHAT = "(?:([\\d,]+) units? of )?(.+?)\\.?$";
 const SHOPPE_ORDER = new RegExp(`^(\\S+) placed a shoppe order at (.+?) for ${WHAT}`, "i"), PLACED = new RegExp(`^(\\S+) placed an order for ${WHAT}`, "i");
 const DONE = new RegExp(`^(Work completed on|Reserve labor used for) (\\S+?)['’]s? order for ${WHAT}`, "i");
@@ -199,21 +198,25 @@ export function without(l: Ledger, other: Ledger): Ledger {
 }
 
 /** What was paid for a material, on bid tickets and on the dock. */
-export interface Tickets { bid: { qty: number; paid: number; /** The newest one. */ last: number } | null; dock: { qty: number; paid: number; last: number } | null }
+export interface Tickets { bid: { qty: number; paid: number; /** The newest one. */ last: number } | null; dock: { qty: number; paid: number; last: number } | null; /** The last ticket by itself, also when nothing had filled yet. */ newest?: Ticket }
 const lately = new WeakMap<Ledger, { day: number; got: Map<string, Tickets> }>();
 /** For each material, by its name in small letters: what the last eight weeks of records say was paid for it. */
 export function boughtLately(l: Ledger, now = Date.now()): Map<string, Tickets> {
   const day = Math.floor(now / 86_400_000), was = lately.get(l);
   if (was?.day === day) return was.got;
   const got = new Map<string, Tickets>();
-  for (const x of seen(l.lines)) {
-    if (x.at < now - 56 * 86_400_000 || x.poe >= 0) continue;
-    const bid = BID.exec(x.text), dock = bid ? null : BOUGHT.exec(x.text), item = name(bid?.[3] ?? dock?.[2] ?? ""), n = count(bid?.[2] ?? dock?.[1]);
-    if (!item || !n) continue;
-    const t = got.get(item) ?? { bid: null, dock: null }, k = bid ? "bid" : "dock", had = t[k];
-    t[k] = { qty: (had?.qty ?? 0) + n, paid: (had?.paid ?? 0) - x.poe, last: Math.max(had?.last ?? 0, x.at) };
-    got.set(item, t);
+  const since = now - 56 * 86_400_000, lines = seen(l.lines), put = (item: string, k: "bid" | "dock", qty: number, paid: number, at: number) => {
+    const t = got.get(name(item)) ?? { bid: null, dock: null }, had = t[k];
+    if (qty) t[k] = { qty: (had?.qty ?? 0) + qty, paid: (had?.paid ?? 0) + paid, last: Math.max(had?.last ?? 0, at) };
+    got.set(name(item), t);
+    return t;
+  };
+  for (const x of lines) {
+    const dock = x.at >= since && x.poe < 0 ? BOUGHT.exec(x.text) : null, n = count(dock?.[1]);
+    if (dock && n) put(dock[2], "dock", n, -x.poe, x.at);
   }
+  // Looked for in all of it: a ticket placed long ago can still be there
+  for (const t of ticketsIn(lines)) if (t.at >= since) put(t.item, "bid", t.qty, t.paid, t.at).newest = t;
   lately.set(l, { day, got });
   return got;
 }

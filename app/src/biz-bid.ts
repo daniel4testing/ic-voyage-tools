@@ -1,6 +1,5 @@
 // Barnacle for Business: what a bid ticket would really cost, before you place it in the game, next to what the same thing
-// costs on the dock. The fee is the game's (YPPedia, Market bidding): 5% of the cost, plus 5% of the price of one or 10 PoE,
-// whichever is more, rounded up.
+// costs on the dock.
 import { cardWith, field, hint, line, link, number, numberOf, poe, price, row, text, two } from "./biz-look";
 import { freshMarket, marketAt } from "./biz-market";
 import { namesOf } from "./biz-names";
@@ -10,15 +9,9 @@ import type { Shoppe } from "./biz-types";
 import { num, quiet } from "./history-look";
 import { shortIsland } from "./islands";
 import { suggest } from "./suggest";
+import { bidFor } from "./biz-tickets";
 import { findItem, spelled } from "./biz-hand";
 import { el } from "./util";
-
-export interface Bid { cost: number; fee: number; total: number; /** With the fee in it. */ each: number }
-/** In twentieths, so it's whole numbers all the way. */
-export function bidFor(units: number, bid: number): Bid {
-  const cost = units * bid, fee = Math.ceil((cost + Math.max(bid, 200)) / 20);
-  return { cost, fee, total: cost + fee, each: (cost + fee) / units };
-}
 
 /** The cheapest one selling it on the shoppe's island now, by the game's public list. Your own shoppes don't count. */
 function cheapestAt(s: Shoppe, item: string): { store: string; sell: number; qty: number } | null {

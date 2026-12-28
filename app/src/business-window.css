@@ -33,6 +33,7 @@ body.watching #keeper .bn-pupil { animation: bn-search 2.4s ease-in-out infinite
 .business-window .hw select { width: auto; max-width: 100%; }
 .bz-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--rule); }
 .bz-line:first-of-type { border-top: 0; }
+.bz-ask { display: grid; gap: 10px; padding: 12px 0; } .bz-ask + .bz-ask { border-top: 1px solid var(--rule); } .bz-ask .hint { margin: 0; }
 .bz-line > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .bz-right { text-align: right; flex: none; max-width: 55%; }
 .bz-form { display: grid; gap: 12px; }

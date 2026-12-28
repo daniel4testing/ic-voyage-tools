@@ -215,6 +215,53 @@ test("bid tickets count in the costs: written down, picked, or at a price you ty
   expect(errors).toEqual([]);
 });
 
+test("the price of your last ticket is offered, and you pick what counts", async ({ page }) => {
+  const errors = await world(page);
+  await openShoppe(page, "Stubborn", "Costs");
+  const iron = page.locator("tr", { has: page.getByLabel("How you get Iron") }), ask = page.locator(".hp", { has: page.locator("h2", { hasText: "Prices from your bid tickets" }) }), counts = iron.locator("td").nth(2);
+  await expect(counts).toHaveText("11");
+  await expect(ask).toHaveCount(0);
+  // Copied from the Building Records
+  const taken = async (days: number, bid: number) => {
+    const d = new Date(Date.now() - days * 86_400_000).toLocaleString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    await page.evaluate((t) => { const c = new DataTransfer(); c.setData("text/plain", t); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: c, bubbles: true })); }, `${d}, 12:05 PM\t\tTestmate has taken a Ticket for 1000 units of Iron, at Admiral Island for ${bid} pieces of eight. (100% filled).\n${d}, 12:01 PM\t-50\tPaid for labor.`);
+  };
+  await taken(3, 8);
+  await expect(ask).toContainText("Your last ticket: 1,000 at 8 on Admiral");
+  await expect(ask).toContainText("That's 8.4 each with the fee. It counts at 11 now, what this shoppe buys it for.");
+  await expect(counts).toHaveText("11"); // nothing changes by itself
+  await button(page, "Use 8.4").click();
+  await expect(counts).toHaveText("8.4");
+  await expect(ask).toHaveCount(0);
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(counts).toHaveText("11");
+  await button(page, "Keep 11").click();
+  await expect(ask).toHaveCount(0);
+  await expect(counts).toHaveText("11");
+  // You can still change your mind in the table. The next ticket asks again, with the average beside it
+  await iron.getByRole("button", { name: "Use your last ticket, 8.4" }).click();
+  await expect(counts).toHaveText("8.4");
+  await taken(1, 10);
+  await expect(ask).toContainText("It counts at 8.4 now, your own price.");
+  for (const name of ["Use 10.5", "Average of your tickets, 9.5", "Dock price, 11", "Keep 8.4"]) await expect(ask.getByRole("button", { name })).toBeVisible();
+  for (const width of [480, 1180]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+    if (process.env.TICKET_SHOTS) await ask.screenshot({ path: `${process.env.TICKET_SHOTS}/ticket-${width}.png` });
+  }
+  await button(page, "Average of your tickets, 9.5").click();
+  await expect(counts).toHaveText("9.5");
+  await expect(iron).toContainText("Your bid tickets lately: 2,000");
+  // The average has the next one in it, so there's nothing to ask
+  await taken(0, 14);
+  await expect(iron).toContainText("Your bid tickets lately: 3,000");
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await openShoppe(page, "Stubborn", "Costs");
+  await expect(iron).toContainText("Your bid tickets lately: 3,000");
+  expect(errors).toEqual([]);
+});
+
 test("your own price and how you get it are each shoppe's own", async ({ page }) => {
   const errors = await world(page);
   // Saved by an older Barnacle, where they counted at every shoppe: each starts with a copy
