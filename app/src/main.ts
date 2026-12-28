@@ -31,6 +31,7 @@ import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState
 import { DISCORD_INVITE, help } from "./links";
 import { startMusicBar, type Playing } from "./music";
 import { loadSong, startSurprise } from "./surprise";
+import { startWaiting } from "./waiting";
 import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
 import { SHOPPES } from "./edition";
 import { setupPractice } from "./practice";
@@ -1591,7 +1592,11 @@ type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt" | "blockade";
 let away: { since: number | null; items: { kind: AwayKind; text: string }[] } = { since: null, items: [] };
 const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt", blockade: "Blockade" };
 
+/** What Barney's waiting game says when it stops for the real one (waiting.ts). A finished battle can wait. */
+const NEEDS_YOU: Partial<Record<AwayKind, string>> = { tell: "A tell came in", job: "Somebody wants to job", warn: "Blocklist warning", hunt: "News from the hunt", blockade: "A blockade is coming up" };
 function noteAway(kind: AwayKind, text: string) {
+  const needs = NEEDS_YOU[kind];
+  if (needs && !catchingUp) waiting.needsYou(needs, text, (kind === "warn" || kind === "blockade") && settings.sound); // those two sound by themselves
   if (away.since === null || catchingUp) return;
   away.items.push({ kind, text });
   away.items.splice(0, Math.max(0, away.items.length - 40));
@@ -2977,7 +2982,7 @@ async function readLog() {
           break;
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
-          if (!catchingUp) autoTab("damage");
+          if (!catchingUp) { autoTab("damage"); waiting.needsYou("Battle stations!", `${event.enemy} is alongside.`); }
           break;
         case "session":
         case "ferry":
@@ -2988,6 +2993,7 @@ async function readLog() {
         case "huntStart":
           krakenVoyage = lairName(/Exploring (.+)\.\s*$/.exec(line)?.[1] ?? "") !== null;
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
+          if (!catchingUp) waiting.needsYou("It's starting!", event.place ? `Your ship is now exploring ${event.place}.` : "Your ship is now exploring."); // Atlantis, a lair...
           break;
         case "pillageStart":
           krakenVoyage = false;
@@ -4048,6 +4054,13 @@ const surprise = startSurprise({
 });
 onWarning(() => { warnedAt = Date.now(); surprise.stop(); });
 window.addEventListener("beforeunload", () => surprise.stop()); // the music isn't left paused
+
+// Barney's waiting game (2.0), and the little boat that leads to it
+const waiting = startWaiting({
+  quiet: () => !clientState.inBattle && !inPuzzle() && !kraken.inLair() && !hunt.clock && Date.now() - warnedAt > 5 * 60_000 && !document.querySelector(".modal:not([hidden])"),
+  here: async () => (await invoke<number>("idle_seconds").catch(() => 999)) < 60,
+  sound: () => settings.sound,
+});
 const surpriseBox = $<HTMLInputElement>("surprise-songs"), surpriseNow = $<HTMLButtonElement>("surprise-now");
 const drawSurprise = () => { surpriseBox.checked = settings.surpriseSongs; surpriseBox.disabled = surpriseNow.disabled = !settings.musicBar; };
 drawSurprise();
