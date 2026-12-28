@@ -29,7 +29,7 @@ import { nameNow, renamed } from "./biz-names";
 import { followShoppe, showCard } from "./biz-show";
 import { canInvite, invitesCard, joinCard, openInvites, openJoin, sharedLine, sharedTop, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
-import { healthBadge, healthSaying, suppliesBox } from "./biz-health-card";
+import { healthBadge, healthSaying, losing, suppliesBox } from "./biz-health-card";
 import { needsSetup, setupLeft } from "./biz-setup";
 import { overview, overviewLinks } from "./biz-overview";
 import { pricesTab } from "./biz-prices";
@@ -81,11 +81,11 @@ export function listPage(): Node[] {
   if (!state.form) out.push(...startCard());
   if (!showing.length) out.push(row(hint(`You have no ${trade.toLowerCase()} on ${shortIsland(island)}.`), link("Show all of them", () => { trade = island = ""; render(); })));
   out.push(el("div", { className: "shops" }, ...showing.map((s) => {
-    const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : "");
+    const mine = due.filter((d) => d.shoppe === s.id), urgent = mine.some((d) => d.level === "bad" || d.level === "soon"), inside = room(s.trade, "card", urgent ? "!" : mine.length ? "coin" : ""), loses = losing(s);
     inside.addEventListener("click", () => go(s.id)); // the Open button does the same
     return el("article", { className: "shop" }, inside, ...healthBadge(s), el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
-      el("ul", { className: "shop-due" }, ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : []), ...rentLine(s, now)),
+      el("ul", { className: "shop-due" }, ...(loses ? [el("li", { textContent: "Costs more than it earns" })] : []), ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : loses ? [] : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : []), ...rentLine(s, now)),
       ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;

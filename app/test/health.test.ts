@@ -28,6 +28,25 @@ describe("a shoppe's score", () => {
     ["good", "it only supplies the others, without records", but({ supplies: true, profit: null })],
   ])("%s: %s", (want, _, f) => expect(word(f)).toBe(want));
 
+  it("hardly any shoppe gets 99 or 100, however well it does", () => {
+    const best = (rents: number) => scoreOf({ profit: { week: rents * 5000, before: rents * 5000, rent: 5000 }, coffers: coffers({ have: 600_000 }), stock: { things: 5, short: 0, best: 3, bestShort: 0 }, prices: { things: 8, losses: 0, compared: 8, rivals: 0 }, work: { orders: 4, idle: 0, staff: 5, stopped: 0 } })!;
+    expect(best(1)).toBeGreaterThan(80); expect(best(1)).toBeLessThan(92);
+    expect(best(10)).toBeLessThan(99); expect(best(10)).toBeGreaterThan(best(3)); expect(best(3)).toBeGreaterThan(best(1));
+  });
+  it("a small loss costs a little and a big one a lot, without a sudden drop", () => {
+    const at = (week: number) => scoreOf(but({ profit: { week, before: null, rent: 5000 } }))!;
+    for (let w = -6000; w < 6000; w += 100) { const up = at(w + 100) - at(w); expect(up).toBeGreaterThanOrEqual(0); expect(up).toBeLessThanOrEqual(2); }
+    expect(at(-5000)).toBeLessThan(at(-500) - 25);
+  });
+  it("others changing their prices moves it by a few points at most, also with few things for sale", () => {
+    const f = (rivals: number) => scoreOf({ profit: { week: 25_000, before: null, rent: 3500 }, coffers: coffers({ have: 500_000, rent: 3500 }), stock: null, prices: { things: 3, losses: 2, compared: 3, rivals }, work: { orders: 0, idle: 0, staff: 9, stopped: 0 } })!;
+    expect(f(0) - f(3)).toBeLessThanOrEqual(4);
+  });
+  it("what isn't known brings a high score down, and never a low one up", () => {
+    const rich = but({ prices: null }), poor: Facts = { profit: { week: -9000, before: null, rent: 13_500 }, coffers: coffers({ have: 200_000, rent: 13_500 }), stock: null, prices: null, work: null };
+    expect(scoreOf(rich)!).toBeLessThan(scoreOf(good)!);
+    expect(scoreOf(poor)!).toBeLessThan(50); expect(scoreOf(poor)!).toBeGreaterThanOrEqual(40);
+  });
   it("a rent that can't be paid is said even when little else is known", () => {
     const f: Facts = { profit: null, coffers: coffers({ have: 0, days: 1, flow: null }), stock: null, prices: null, work: null };
     expect(scoreOf(f)).toBe(0);
