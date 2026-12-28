@@ -1,7 +1,9 @@
-"""Barney's surprise songs (app/src/songs). Our own tunes, played with FluidR3 (MIT) and spoken by SVOX Pico and espeak-ng.
-Needs: fluidsynth, fluid-soundfont-gm, espeak-ng, libttspico-utils, ffmpeg, numpy, scipy, mido.  Run: python3 make-songs.py <out folder>
-It writes MP3s to listen to; the app's copies: ffmpeg -i in.mp3 -map_metadata -1 -c:a libopus -b:a 72k out.ogg"""
-import subprocess, sys, tempfile, os
+"""Barney's surprise songs (app/src/songs). Our own tunes, played with FluidR3 (MIT) and spoken by Kokoro-82M (Apache 2.0).
+Needs: fluidsynth, fluid-soundfont-gm, ffmpeg; numpy, scipy, mido, kokoro-onnx; and in $KOKORO the files onnx/model.onnx (as model.onnx) and
+voices/<name>.bin from huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX.
+Run: python3 make-songs.py <out folder> [message salsa theme kraken shoppe pillage gunning]. For each song: an MP3 to listen to, the app's .ogg, and Barney's words with their times,
+which go in app/src/songs/lines.json."""
+import json, os, subprocess, sys, tempfile
 import numpy as np, mido
 from scipy.io import wavfile
 from scipy.signal import resample_poly, butter, sosfilt, fftconvolve
@@ -32,11 +34,19 @@ class Song:
         a = wavfile.read(TMP + "/a.wav")[1].astype(float) / 32768; L = int(seconds * SR)
         return np.pad(a, ((0, max(0, L - len(a))), (0, 0)))[:L]
 
-def say(text, voice="en-us", speed=140, pitch=50, up=1.0):
-    """One spoken line, mono, silence trimmed; `up` makes it smaller and squeakier (and faster)."""
-    subprocess.run(["espeak-ng", "-v", voice, "-s", str(speed), "-p", str(pitch), "-w", TMP + "/v.wav", text], check=True)
-    r, v = wavfile.read(TMP + "/v.wav"); v = resample_poly(v.astype(float) / 32768, SR, int(r * up))
-    on = np.where(np.abs(v) > 0.01)[0]; v = v[on[0]:on[-1]]; return v / np.abs(v).max()
+KOKORO = os.environ.get("KOKORO", "/tmp/kokoro"); _k = None
+def clear(text, up=1.08, speed=.76, voice="am_puck"):
+    """Barney speaking: slow and clear, only a little squeaky. `up` makes him smaller."""
+    global _k
+    if _k is None:
+        from kokoro_onnx import Kokoro
+        names = ("am_puck", "am_fenrir", "am_michael", "em_alex")
+        np.savez(TMP + "/voices.npz", **{n: np.fromfile(f"{KOKORO}/{n}.bin", np.float32).reshape(-1, 1, 256) for n in names}); _k = Kokoro(KOKORO + "/model.onnx", TMP + "/voices.npz")
+    v, r = _k.create(text, voice=voice, speed=speed, lang="es" if voice[0] == "e" else "en-us")
+    v = resample_poly(v.astype(float), SR, int(r * up)); on = np.where(np.abs(v) > .012)[0]; v = v[max(0, on[0] - 400):on[-1] + 900]
+    v = np.tanh(v / np.abs(v).max() * 1.6); return v / np.abs(v).max()
+WORDS = []
+def words(text, at, v): WORDS.append({"at": round(float(at), 2), "to": round(float(at + len(v) / SR), 2), "text": text})
 def put(mix, v, at, gain=0.5, pan=0.0):
     i = int(at * SR); v = v[:len(mix) - i]; a = (pan + 1) * np.pi / 4
     mix[i:i + len(v), 0] += v * gain * np.cos(a) * 1.41; mix[i:i + len(v), 1] += v * gain * np.sin(a) * 1.41
@@ -52,6 +62,9 @@ def save(name, x, fade=0.6):
     wavfile.write(TMP + "/o.wav", SR, (x * 32767).astype(np.int16))
     # All three equally loud, close to what music players use
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", TMP + "/o.wav", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", "-b:a", "160k", f"{OUT}/{name}.mp3"], check=True)
+    short = {"1": "secret", "2": "salsa", "3": "theme", "4": "kraken", "5": "shoppes", "6": "pillage", "7": "gunning"}[name[0]]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/{name}.mp3", "-map_metadata", "-1", "-c:a", "libopus", "-b:a", "72k", f"{OUT}/{short}.ogg"], check=True)
+    json.dump(WORDS, open(f"{OUT}/{short}.json", "w"))
 
 def theme():
     """The Barnacle theme: a stomping 6/8 shanty in D minor on concertina and fiddle, the crew shouts the name."""
@@ -87,9 +100,10 @@ def theme():
         s.n("bass", "D2", x, d, 118); s.n("drums", 36, x, .2, 122); s.n("drums", 39, x, .2, 116); s.n("drums", 38, x, .2, 100)
     s.n("drums", 49, end + 2, 1, 105); s.n("drums", 57, 0, 1, 70)
     b = 60 / 118; x = s.render(end * b + 3.6); peak = np.abs(x).max(); x /= peak
-    for i, syl in enumerate(("bar", "nuh", "cull!")):
-        for up, pan, p in ((.8, -.6, 25), (.95, .5, 45), (1.12, -.2, 60), (1.3, .7, 75)):
-            put(x, say(syl, "en-us", 150, p, up), (end + i) * b + rng.uniform(0, .02), .2, pan)
+    x[int(end * b * SR):] *= .5
+    for voice, up, pan in (("am_puck", 1.1, 0), ("am_fenrir", .95, -.6), ("am_michael", 1.0, .6), ("am_puck", 1.25, .3)):
+        w = clear("Barnacle!", up, .62, voice); put(x, w, end * b + .02, .8 if voice == "am_puck" and up == 1.1 else .33, pan)
+        if up == 1.1: words("BARNACLE!", end * b, w)
     save("3 Barnacle theme", room(x, 1.1, .16))
 
 def salsa():
@@ -125,21 +139,12 @@ def salsa():
         for k in (36, 65, 56, 75): s.n("drums", k, at, .1, 116, .003)
     s.n("drums", 49, 34.5, 1, 110)
     b = 60 / bpm; x = s.render(34.5 * b + 2.6); x /= np.abs(x).max()
-    put(x, say("Eh, Barney!", "es-419", 150, 70, 1.25), 7.9 * b, .6, -.25)
-    put(x, say("Baila, baila!", "es-419", 175, 75, 1.25), 15.7 * b - .75, .55, .3)
-    put(x, say("Barnacle!", "en-us", 150, 75, 1.25), 35.6 * b, .62, 0)
+    x, _ = speak(x, [("Dance, Barney! Dance!", 6.4 * b), ("Baila, baila!", 13.6 * b, 1.08, "em_alex"), ("Barnacle!", 35.7 * b)], .3, 1)
     save("2 Barney salsa", room(x, .9, .12))
-
-def clear(text, up=1.1, speed=90):
-    """Barney speaking clearly (SVOX Pico, Apache 2.0), a bit small and squeaky; spoken slower first so it doesn't rush."""
-    subprocess.run(["pico2wave", "-l", "en-US", "-w", TMP + "/v.wav", f'<speed level="{speed}">{text}</speed>'], check=True)
-    r, v = wavfile.read(TMP + "/v.wav"); v = resample_poly(v.astype(float) / 32768, SR, int(r * up))
-    on = np.where(np.abs(v) > 0.01)[0]; v = v[on[0]:on[-1]]
-    v = np.tanh(v / np.abs(v).max() * 1.5); return v / np.abs(v).max()                       # squeezed, so quiet syllables are heard too
 
 def message():
     """Barney's secret message: cheesy elevator music, a voice that insists there's no message, and then the message."""
-    bpm = 126; s = Song(bpm); b = 60 / bpm; L = 15
+    bpm = 126; s = Song(bpm); b = 60 / bpm; L = 17
     for t in (("uke", 24, 92, 44, 30), ("glock", 9, 84, 84, 45), ("bass", 32, 108, 64, 15), ("organ", 16, 40, 70, 30), ("drums", 0, 92, 64, 25)): s.track(*t)
     prog = [("C2", "G2", "C4 E4 G4 A4"), ("A1", "E2", "C4 E4 G4 A4"), ("D2", "A1", "C4 D4 F4 A4"), ("G1", "D2", "B3 D4 F4 A4")]
     tune = [(0, "E5"), (.5, "G5"), (1.5, "A5"), (2, "G5"), (3, "E5"), (4, "C5"), (4.5, "E5"), (5.5, "G5"), (6, "E5"), (8, "F5"), (8.5, "A5"), (9.5, "C6"), (10, "A5"), (11, "F5"), (12, "B5"), (12.5, "A5"), (13.5, "G5"), (14, "D5")]
@@ -158,17 +163,17 @@ def message():
     v = np.zeros_like(x); at = .35; marks = {}
     def talk(name, text, gap, gain=.9, **k):
         nonlocal at
-        w = clear(text, **k); put(v, w, at, gain); marks[name] = (at, at + len(w) / SR); at += len(w) / SR + gap
-    talk("hello", "Hello! This is a normal song.", .3)
+        w = clear(text, **k); put(v, w, at, gain); words(text, at, w); marks[name] = (at, at + len(w) / SR); at += len(w) / SR + gap
+    talk("hello", "Hello! This is a normal song.", .5)
     talk("none", "There is no secret message.", .75)
-    talk("best", "Barnacle is the best!", .3, gain=1.0, up=1.02, speed=92)
+    talk("best", "Barnacle is the best!", .45, gain=1.0, up=1.0)
     talk("tell", "Tell your friends!", .36)
     talk("see", "See? Totally normal.", .4)
     talk("bye", "Okay, back to your music! Bye!", .1)
     # the music stops dead for the message and comes back as if nothing happened
     stop, back = marks["best"][0] - .62, marks["tell"][1] + .12
     t = np.arange(len(x)) / SR; duck = np.ones(len(x))
-    for a0, a1 in marks.values(): duck[(t > a0 - .08) & (t < a1 + .05)] = .25
+    for a0, a1 in marks.values(): duck[(t > a0 - .08) & (t < a1 + .05)] = .24
     k = int(.03 * SR); duck = np.convolve(duck, np.ones(k) / k, "same"); gate = np.convolve(((t < stop) | (t > back)).astype(float), np.ones(300) / 300, "same")
     x *= (duck * gate * .95)[:, None]
     # a boom, home-made: a falling low note with a click
@@ -184,18 +189,16 @@ def message():
     end = marks["bye"][1] + .05; x[int(end * SR):] = 0
     r = d.render(1.6); put(fx, (r / np.abs(r).max()).mean(1), end, .7)
     x = (x + v + room(fx, .7, .12))[:int((end + 1.5) * SR)]
-    print({k: tuple(round(float(q), 2) for q in w) for k, w in marks.items()})
-    save("1 Barney secret message v2", x, .3)
+    save("1 Barney secret message", x, .3)
 
 # ---------- The themed ones ----------
 def speak(x, lines, low=.3, music=.9):
     """Puts Barney's lines (text, second, squeak) over the music, which goes down while he talks."""
     t = np.arange(len(x)) / SR; duck = np.ones(len(x)); v = np.zeros_like(x); marks = {}
-    for text, at, *up in lines:
-        w = clear(text, up=up[0] if up else 1.1); put(v, w, at, .9); marks[text] = (round(at, 2), round(at + len(w) / SR, 2))
+    for text, at, *more in lines:
+        w = clear(text, *([more[0], .8, more[1]] if len(more) > 1 else more)); put(v, w, at, .9); words(text, at, w); marks[text] = (round(at, 2), round(at + len(w) / SR, 2))
         duck[(t > at - .06) & (t < marks[text][1] + .05)] = low
-    k = int(.03 * SR); print(marks)
-    return x * (np.convolve(duck, np.ones(k) / k, "same") * music)[:, None] + v, marks
+    k = int(.03 * SR); return x * (np.convolve(duck, np.ones(k) / k, "same") * music)[:, None] + v, marks
 def boom(secs=1.4, fall=4.0, low=45):
     n = int(secs * SR); u = np.arange(n) / SR; f = low + 120 * np.exp(-u * 18)
     b = np.tanh(2.6 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-u * fall)); crack = rng.normal(size=n) * np.exp(-u * 11) * .55
@@ -245,7 +248,7 @@ def kraken():
     for q in "D2 A2 D3 A3 D4 F4 A4 D5".split(): s.n("brass", q, 24, .5, 122, 0); s.n("organ", q, 24, .5, 120, 0); s.n("choir", q, 24, .5, 118, 0)
     end = 24 * b; x = norm(s.render(15)); t = np.arange(len(x)) / SR
     x *= np.interp(t, [end + .5, end + 1.0], [1, 0])[:, None]; put(x, boom(), end, .8)
-    x, mk = speak(x, [("Captain? What is that?", 1.7), ("It has too many arms!", 5.6), ("Aww. Can we keep it?", end + 1.5, 1.16)], .25, 1)
+    x, mk = speak(x, [("Captain? What is that?", 1.7), ("It has too many arms!", 5.6), ("Captain, can we keep it?", end + 1.4, 1.12)], .2, 1)
     stop = list(mk.values())[-1][1]; fx = np.zeros_like(x); put(fx, outro(), stop + .05, .7)
     save("4 Kraken", room(x + fx, 1.4, .14)[:int((stop + 1.6) * SR)], .3)
 
@@ -272,7 +275,7 @@ def shoppe():
     end = 41 * b; x = norm(s.render(16)); fx = np.zeros_like(x)
     x[int((end + .5) * SR):] = 0
     for i, at in enumerate((14, 14.5, 15, 30, 30.5, 31)): put(fx, coin(i % 3 * 2), at * b, .3, (-.5, 0, .5)[i % 3])
-    x, mk = speak(x, [("Welcome to my shoppe!".replace("shoppe", "shop"), 1.0), ("Rum for sale! Swords for sale!", 5.2), ("No refunds!", end + .75, 1.14)], .24, .95)
+    x, mk = speak(x, [("Welcome to my shoppe!", 1.0), ("Rum for sale!", 5.0), ("Swords for sale!", 7.0), ("No refunds!", end + .75, 1.14)], .2, .95)
     stop = list(mk.values())[-1][1]; put(fx, till(), stop + .08, .75)
     save("5 Shoppes", (room(x, .6, .1) + fx)[:int((stop + 1.3) * SR)], .3)
 
@@ -292,15 +295,15 @@ def pillage():
             for q in ch.split(): s.n("banjo", m(q) + 12, t + o + .5, .3, 92, .005)
             s.n("drums", 38 if o % 2 else 54, t + o, .1, 88); s.n("drums", 54, t + o + .5, .1, 74)
             if i > 3 and o % 2: s.n("drums", 39, t + o, .1, 100)
-    hits = [32, 34, 36]                                                          # one hit for each "Greedy!"
+    hits = [32, 35, 38]                                                          # one hit for each "Greedy!"
     for j, at in enumerate(hits):
         for q in ("G4 B4 D5 G5", "A4 C5 E5 A5", "B4 D5 F#5 B5")[j].split(): s.n("fiddle", q, at, .4, 114); s.n("squeeze", q, at, .4, 110); s.n("banjo", q, at, .4, 110)
         s.n("bass", ("G1", "A1", "B1")[j], at, .5, 116)
         for k in (36, 38, 49): s.n("drums", k, at, .1, 108)
-    end = 38 * b; x = norm(s.render(16.5)); x[int((end + .2) * SR):] = 0; fx = np.zeros_like(x)
+    end = 41 * b; x = norm(s.render(18)); x[int((end + .2) * SR):] = 0; fx = np.zeros_like(x)
     for j, at in enumerate(hits):
         for z in range(3): put(fx, coin(j * 3 + z), at * b + z * .09, .34, (-.6, 0, .6)[z])
-    x, mk = speak(x, [("Grapple that ship!", 1.3), ("Get them, mates!", 5.6)] + [("Greedy!", at * b + .1, 1.08 + .07 * j) for j, at in enumerate(hits)] + [("So, where is my cut?", end + .35)], .24, .95)
+    x, mk = speak(x, [("Grapple that ship!", 1.3), ("Get them, mates!", 5.4)] + [("Greedy!", at * b + .16, 1.08 + .05 * j) for j, at in enumerate(hits)] + [("So, where is my cut?", end + .35)], .2, .95)
     stop = list(mk.values())[-1][1]; put(fx, coin(-7), stop + .15, .5)
     save("6 Pillage and greedies", (room(x, .8, .12) + fx)[:int((stop + 1.0) * SR)], .3)
 
@@ -324,7 +327,7 @@ def gunning():
     for j in range(12): s.n("drums", 38, 24 + j / 4, .1, 34 + 6 * j, .003)       # drum roll before the shot
     end = 27 * b; x = norm(s.render(16.5)); x[int(end * SR):] = 0; t = np.arange(len(x)) / SR
     fuse = sosfilt(butter(2, 4000, "high", fs=SR, output="sos"), rng.normal(size=int(3 * b * SR))) * .06; put(x, fuse, 24 * b, 1)
-    x, mk = speak(x, [("Powder!", 4 * b + .02), ("Wadding!", 8 * b + .02), ("Cannonball!", 12 * b + .02), ("Fire!", end - .62, 1.05), ("Oops. I forgot the water.", end + 1.35, 1.14)], .24, .95)
+    x, mk = speak(x, [("Powder!", 4 * b + .02), ("Wadding!", 8 * b + .02), ("Cannonball!", 12 * b + .02), ("Fire!", end - .7, 1.05), ("Oops. I forgot the water.", end + 1.35, 1.14)], .2, .95)
     put(x, boom(1.8, 3.0, 40), end, 1.15); stop = list(mk.values())[-1][1]; fx = np.zeros_like(x)
     d = Song(120); d.track("tb", 57, 112, 64, 40)
     for j, q in enumerate(("E3", "Eb3", "D3")): d.n("tb", q, j * .5, .45 if j < 2 else 1.3, 100, 0)
@@ -333,4 +336,4 @@ def gunning():
 
 os.makedirs(OUT, exist_ok=True)
 for f in (message, salsa, theme, kraken, shoppe, pillage, gunning):
-    if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]: f()
+    if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]: WORDS.clear(); f()

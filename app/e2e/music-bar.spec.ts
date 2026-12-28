@@ -101,7 +101,9 @@ test("Barney's surprise song: your music pauses, his song is in the bar, and you
   await page.getByRole("button", { name: "Hear one now" }).click();
   await expect.poll(() => calls(page, "music_press")).toEqual([{ button: "toggle" }]); // his song could be read, and the sound is on
   await play(page, { ...song, playing: false });
-  await expect(bar(page)).toContainText("Barney. Your music comes right back.");
+  await expect(bar(page)).toContainText("Barney (yours is next)");
+  await expect(bar(page)).toHaveClass(/says/, { timeout: 12_000 }); // his words, while he says them
+  await expect(page.locator(".mus-song span")).toBeHidden();
   await expect(page.locator(".mus .bn-music")).toBeVisible();
   await page.locator("#music").getByRole("button", { name: "Next song" }).click(); // enough
   expect(await calls(page, "music_press")).toHaveLength(2);

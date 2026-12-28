@@ -1058,6 +1058,7 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .mus-song b { font: 400 0.98rem/1.4 var(--head); color: var(--parchment); }
 .mus-song span { font-size: 0.8rem; line-height: 1.25; color: var(--salt); }
 .mus-song span:empty { display: none; }
+.mus.says .mus-song b { white-space: normal; line-height: 1.2; color: var(--yellow); }
 .mus-buttons { display: flex; align-items: center; gap: 2px; }
 .mus-buttons button { display: grid; place-items: center; width: 32px; height: 36px; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; color: var(--sage); }
 .mus-buttons button:hover:not(:disabled) { color: var(--yellow); }

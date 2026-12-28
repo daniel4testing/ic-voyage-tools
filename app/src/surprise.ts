@@ -2,14 +2,15 @@
 // song of his own, and the music goes on where it was. Our own tunes and voices (scripts/make-songs.py). It sits between Windows'
 // news about the music and the bar (music.ts), so the bar shows Barney's song while it plays.
 import { progress, type Playing, type Press } from "./music";
+import LINES from "./songs/lines.json"; // what Barney says and when, in seconds, by make-songs.py
 
 export const SONGS = {
-  secret: "Barney's secret message",
+  secret: "A normal song",
   salsa: "Barney's salsa",
   theme: "The Barnacle theme",
   kraken: "Can we keep it?",
   shoppes: "No refunds!",
-  pillage: "Greedy! Greedy! Greedy!",
+  pillage: "Greedy! Greedy!",
   gunning: "I forgot the water",
 } as const;
 export type SongId = keyof typeof SONGS;
@@ -41,7 +42,8 @@ interface Host {
   /** Switched on, and nothing going on that needs quiet (a battle, a warning) */
   free(): boolean;
   where(): Where;
-  show(now: Playing | null): void;
+  /** `says`: Barney's words, shown while he says them */
+  show(now: Playing | null, says?: string): void;
   last(): { at: number; song: string } | null;
   played(at: number, song: SongId): void;
   random?: () => number;
@@ -53,19 +55,22 @@ export function startSurprise(host: Host) {
   let step: "off" | "loading" | "pausing" | "undo" | "song" = "off";
   /** The music was playing when Barney came in, so it's put back on after */
   let resume = false;
-  let sound: Sound | null = null, id: SongId = "secret", giveUp: ReturnType<typeof setTimeout> | undefined;
+  let sound: Sound | null = null, id: SongId = "secret", words: ReturnType<typeof setTimeout>[] = [], giveUp: ReturnType<typeof setTimeout> | undefined;
 
   function begin() {
     step = "song";
     clearTimeout(giveUp);
     host.played(Date.now(), id);
-    host.show({ title: SONGS[id], artist: resume ? "Barney. Your music comes right back." : "Barney", playing: true, pos: 0, len: 0, toggle: true, next: true, previous: false });
+    const barney: Playing = { title: SONGS[id], artist: resume ? "Barney (yours is next)" : "Barney", playing: true, pos: 0, len: 0, toggle: true, next: true, previous: false };
+    host.show(barney);
     sound!.start(() => end(true));
+    words = LINES[id].flatMap(({ at, to, text }) => [setTimeout(() => host.show(barney, text), at * 1000), setTimeout(() => host.show(barney), to * 1000)]);
   }
   /** Barney's done. `back`: the music goes on, unless you've already done something with it yourself. */
   function end(back: boolean) {
     if (step !== "song") return;
     step = "off";
+    words.forEach(clearTimeout);
     sound?.stop();
     sound = null;
     if (back && resume && now && !now.playing) host.press("toggle");

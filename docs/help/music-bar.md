@@ -18,7 +18,7 @@ Volume, playlists and searching stay in your player.
 
 ## Barney's surprise songs
 
-Very rarely, when one of your songs ends and the next one begins, Barney pauses your music, plays a silly song of his own (about 15 seconds), and puts yours back on where it was. Some of them fit what you're doing.
+Very rarely, when one of your songs ends and the next one begins, Barney pauses your music, plays a silly song of his own (about 15 seconds), and puts yours back on where it was. Some of them fit what you're doing. What Barney says is shown in the bar while he says it.
 
 - **It's rare:** a 1 in 25 chance at each new song, and never twice in half an hour.
 - **It won't get in the way:** never in a battle, in a kraken's lair, or within a minute of a warning. If a warning comes while he's singing, he stops.

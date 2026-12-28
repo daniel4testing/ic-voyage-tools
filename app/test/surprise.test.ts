@@ -1,12 +1,13 @@
 // 2.0: Barney's surprise songs, when they come and that your music always comes back (src/surprise.ts)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Playing } from "../src/music";
+import LINES from "../src/songs/lines.json";
 import { CHANCE, SONGS, pick, startSurprise, type SongId } from "../src/surprise";
 
 const song = (over: Partial<Playing> = {}): Playing => ({ title: "One", artist: "Rats", playing: true, pos: 0, len: 200, toggle: true, next: true, previous: true, ...over });
-let presses: string[], shown: (Playing | null)[], played: SongId[], free: boolean, dice: number, last: { at: number; song: string } | null, done: () => void, stopped: number, loads: boolean;
+let presses: string[], shown: (Playing | null)[], said: string[], played: SongId[], free: boolean, dice: number, last: { at: number; song: string } | null, done: () => void, stopped: number, loads: boolean;
 const setup = () => startSurprise({
-  press: (b) => presses.push(b), show: (n) => shown.push(n), free: () => free, where: () => "pillage", last: () => last, random: () => dice,
+  press: (b) => presses.push(b), show: (n, says) => { shown.push(n); if (says) said.push(says); }, free: () => free, where: () => "pillage", last: () => last, random: () => dice,
   played: (at, s) => { played.push(s); last = { at, song: s }; },
   load: async () => (loads ? { start: (e) => { done = e; }, stop: () => { stopped++; } } : null),
 });
@@ -18,7 +19,7 @@ const nextSong = async (s: ReturnType<typeof setup>, over: Partial<Playing> = {}
   s.feed(song({ title: "Two", ...over }));
   await settle();
 };
-beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-28T12:00:00Z")); presses = []; shown = []; played = []; free = true; dice = 0; last = null; stopped = 0; loads = true; });
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-28T12:00:00Z")); presses = []; shown = []; said = []; played = []; free = true; dice = 0; last = null; stopped = 0; loads = true; });
 afterEach(() => vi.useRealTimers());
 
 describe("Barney's surprise songs", () => {
@@ -34,6 +35,18 @@ describe("Barney's surprise songs", () => {
     expect(presses).toEqual(["toggle", "toggle"]);
     s.feed(song({ title: "Two", pos: 0.5 }));
     expect(shown.at(-1)).toMatchObject({ title: "Two", playing: true });
+  });
+  it("shows Barney's words while he says them, and none after he's sent off", async () => {
+    const s = setup();
+    await nextSong(s); // the first one that fits a pillage
+    s.feed(song({ title: "Two", playing: false }));
+    const words = LINES[played[0]].map((l) => l.text);
+    expect(words.length).toBeGreaterThan(1);
+    await vi.advanceTimersByTimeAsync(LINES[played[0]][0].to * 1000 - 10);
+    expect(said).toEqual(words.slice(0, 1));
+    s.press("next");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(said).toEqual(words.slice(0, 1));
   });
   it("is rare", async () => {
     dice = CHANCE;

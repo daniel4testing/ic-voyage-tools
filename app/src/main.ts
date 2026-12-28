@@ -4026,13 +4026,13 @@ const musicBar = startMusicBar($("music"), {
   listen: (cb) => { showMusic = cb; return listen<Playing | null>("music", (e) => surprise.feed(e.payload)); },
 });
 // Barney's surprise songs, between Windows' news and the bar
-let showMusic: (now: Playing | null) => void = () => {}, warnedAt = 0;
+let showMusic: (now: Playing | null, says?: string) => void = () => {}, warnedAt = 0;
 const surprise = startSurprise({
   press: (button) => void invoke("music_press", { button }).catch(() => {}), // the player answers by changing, or it doesn't
   load: loadSong,
   free: () => settings.musicBar && settings.surpriseSongs && settings.sound && !clientState.inBattle && !kraken.inLair() && Date.now() - warnedAt > 60_000,
   where: () => (settings.shoppesView ? "shoppes" : settings.mode),
-  show: (now) => showMusic(now),
+  show: (now, says) => showMusic(now, says),
   last: () => load<{ at: number; song: string } | null>("ivt_surprise_last", null),
   played: (at, song) => save("ivt_surprise_last", { at, song }),
 });
