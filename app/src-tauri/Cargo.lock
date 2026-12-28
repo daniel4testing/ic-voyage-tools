@@ -224,6 +224,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "barnacle-typing"
+version = "0.1.0"
+dependencies = [
+ "windows 0.58.0",
+]
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1609,9 +1616,10 @@ dependencies = [
 
 [[package]]
 name = "ic-voyage-tools"
-version = "1.8.0-beta.5"
+version = "1.8.0-beta.5.1"
 dependencies = [
  "barnacle-fixes",
+ "barnacle-typing",
  "reqwest",
  "serde",
  "serde_json",

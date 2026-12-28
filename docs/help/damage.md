@@ -20,4 +20,4 @@ The **Damage** tab counts damage in the other ship's cannonballs, like "8 / 15 t
 
 ## Keyboard shortcuts
 
-**Settings › Shortcuts** lets you count hits without leaving the game (for example Ctrl + Alt + 2 for two shots on the enemy). Click a shortcut to change its keys.
+**Settings › Shortcuts** lets you count hits without leaving the game (for example Ctrl + Alt + 2 for two shots on the enemy). Click a shortcut to change its keys. The ones that start with **Kraken: say** [post a line for the bomber](smh.md#bombing).

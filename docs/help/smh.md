@@ -117,8 +117,22 @@ Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
-- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
+- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing by itself.
 - **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+
+If you're writing in the chat box when Barnacle posts, your text is set aside for a moment and put back, so the two don't mix.
+
+**Say it yourself:** with keyboard shortcuts on in Settings, each line has its own keys in the game. It goes out at once, whichever choice you made above, and Barnacle doesn't repeat it for that turn.
+
+| Line | Keys |
+|---|---|
+| Kraken down! Tentacles back in 3 turns. | Ctrl + Alt + K |
+| OOZ next! | Ctrl + Alt + O |
+| Head up next! | Ctrl + Alt + H |
+| Bomber sunk! No bombing for now. | Ctrl + Alt + S |
+| Down 1! to Down 4! | Ctrl + Shift + 1 to 4 |
+
+They only post the line: they don't start or stop the count. Change the keys in **Settings › Shortcuts**.
 
 ### The run summary
 
