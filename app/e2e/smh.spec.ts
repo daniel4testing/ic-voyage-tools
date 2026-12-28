@@ -27,7 +27,7 @@ test("a monster hunt offers SMH mode, which swaps Pillage and Damage for Hunt", 
 });
 
 test("sync the clock, a segment ends, gunners are paid; Pete holds the break", async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 11, 28, 21, 3) }); // the time in the chat lines below: with the real one it failed for some minutes a day
+  await page.clock.install({ time: new Date(2026, 11, 28, 12, 0) }); // hours from the times in the chat lines below, so they count as "now". With the real clock it failed for some minutes a day.
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
