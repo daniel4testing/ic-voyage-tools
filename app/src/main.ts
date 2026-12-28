@@ -977,12 +977,13 @@ function offerMode(mode: "pillage" | "smh") {
 
 // confirmed: the game wrote its segment-end line. Only then may gunners be paid automatically (1.5.7):
 // the clock alone kept "ending" segments after a run was over.
-// gunners: who was ticked when it ended (fixed pay counts segments from these).
-interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[] }
+// gunners: who was ticked when it ended (fixed pay counts segments from these). me: you were ticked too.
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[]; me?: boolean }
 interface HuntState {
   clock: HuntClock | null;
   startedAt: number | null;
   gunners: string[];
+  meGunning?: boolean; // you ticked yourself. Kept out of `gunners`, so no pay code can ever /pay you
   amount: number;
   auto: boolean;
   log: SegmentLog[];
@@ -1102,7 +1103,7 @@ function segmentEnded(segment: number, confirmed: boolean) {
     if (confirmed && !known.confirmed) { known.confirmed = true; saveHunt(); maybeAutoPay(segment); }
     return;
   }
-  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners() });
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners(), me: !!hunt.meGunning });
   if (!fixedPay()) hunt.pending = segment; // fixed pay: nothing to pay until the hunt ends
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
@@ -1335,8 +1336,16 @@ function renderHunt() {
     det.open = wasOpen;
     items.push(el("li", { className: "others-wrap" }, det));
   }
+  if (!names.length && !fold) items.push(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
+  // You, always first: ticking yourself only says you're gunning, nobody is paid for it
+  if (client) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!hunt.meGunning;
+    box.addEventListener("change", () => { hunt.meGunning = box.checked; saveHunt(); renderHunt(); });
+    items.unshift(el("li", {}, labelWith("check", box, ` ${client.pirate} (you, not paid)`)));
+  }
   $("gunner-list").replaceChildren(...items);
-  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
   renderGunnerNames(names);
 
   renderGunnerPayRules();
@@ -1364,6 +1373,7 @@ function renderHunt() {
     $("paycard-title").textContent = `Segment ${pending.segment} ended`;
     $("paycard-who").textContent = who.length
       ? `Pay ${who.join(", ")} ${poe(pending.amount)} each (${poe(pending.amount * who.length)} PoE).`
+      : hunt.meGunning && !payableGunners().length ? "Only you are ticked, so there's nobody to pay."
       : "No gunners ticked yet. Tick them below, then pay.";
     $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
@@ -1375,9 +1385,9 @@ function renderHunt() {
     const ok = l.results.filter((r) => r.ok);
     const bad = l.results.filter((r) => !r.ok);
     const text = l.skipped ? `Segment ${l.segment}: not paid` : l.results.length
-      ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}`
+      ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}${l.me ? "; you gunned too" : ""}`
       : hunt.pending === l.segment ? `Segment ${l.segment}: waiting to pay`
-      : `Segment ${l.segment}: ${l.gunners?.length ? `gunned by ${l.gunners.join(", ")}` : "no gunners ticked"}`;
+      : `Segment ${l.segment}: ${l.me || l.gunners?.length ? `gunned by ${[...(l.me ? ["you"] : []), ...(l.gunners ?? [])].join(", ")}` : "no gunners ticked"}`;
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
@@ -4407,7 +4417,8 @@ const addGunner = () => {
   const n = $<HTMLInputElement>("gunner-add").value.trim();
   if (!/^[A-Za-z]+(?:-(?:East|West))?$/.test(n)) return;
   const name = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
-  hunt.gunners = [...new Set([...hunt.gunners, name])];
+  if (name.toLowerCase() === client?.pirate.toLowerCase()) hunt.meGunning = true;
+  else hunt.gunners = [...new Set([...hunt.gunners, name])];
   $<HTMLInputElement>("gunner-add").value = "";
   saveHunt();
   renderHunt();
