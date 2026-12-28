@@ -80,6 +80,12 @@ describe("two people's changes", () => {
     expect(tell(once, "Ann", ["changed the wages"], 2000)).toEqual([{ at: 2000, who: "Ann", what: "changed the wages" }]);
     expect(tell(once, "Bob", ["changed the wages"], 2000)).toHaveLength(2);
   });
+  it("takes staff whose names end in -East or -West, and says which part it can't read", () => {
+    const d = wire(doc(shoppe(), [helper("Bob"), helper("Bob-East"), helper("Ann-West")])), parts: string[] = [];
+    expect(checkDoc(d)).toEqual(d);
+    for (const bad of ["-east", "bob-", "b", "bob east", "__proto__"]) expect(checkDoc({ ...d, staff: JSON.parse(`{"${bad}":${JSON.stringify({ ...d.staff.bob, pirate: bad })}}`) }, (p) => parts.push(p)), bad).toBeNull();
+    expect(parts).toEqual(Array(5).fill("staff"));
+  });
   it("doesn't believe what isn't a shoppe", () => {
     expect(checkDoc(wire(base))).toEqual(wire(base));
     expect(checkDoc({ ...wire(base), v: 3 })).toBe("newer");

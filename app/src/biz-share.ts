@@ -186,28 +186,31 @@ export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
   return { shoppe, staff, goals, noGoals: Object.keys(old.goals ?? {}).filter((k) => !aims[k]) };
 }
 
-/** Whoever has the code runs their own app, so what comes in is looked at before it's believed. Null: it isn't a shoppe. */
-export function checkDoc(v: unknown): Doc | "newer" | null {
+/** A pirate's name in small letters. Some end in -East or -West. */
+const STAFF_KEY = /^[a-z][a-z-]{0,58}[a-z]$/;
+/** Whoever has the code runs their own app, so what comes in is looked at before it's believed. Null: it isn't a shoppe, and `say` hears which part of it is wrong. */
+export function checkDoc(v: unknown, say: (part: string) => void = () => {}): Doc | "newer" | null {
   const d = v as Doc, rec = (x: unknown): x is Rec => !!x && typeof x === "object" && !Array.isArray(x), num = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
-  if (!rec(d)) return null;
+  const no = (part: string) => { say(part); return null; };
+  if (!rec(d)) return no("contents");
   if (Number(d.v) > 2) return "newer";
   const a = d.about as Rec & Partial<Shoppe>, str = (...k: string[]) => k.every((x) => typeof (a as Rec)[x] === "string" && String((a as Rec)[x]).length <= 2000);
-  if (!rec(a) || !str("ocean", "name", "trade", "size", "island", "owner", "notes") || !a.name || !(TRADES as readonly string[]).includes(a.trade!) || !(a.size! in SIZES)) return null;
-  if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return null;
-  if (a.charged !== undefined && (!rec(a.charged) || !Object.values(a.charged).every(num))) return null;
-  if ([a.ignored, a.uncompared, a.atLoss].some((l) => l !== undefined && (!Array.isArray(l) || l.length > 5000 || !l.every((i) => typeof i === "string" && i.length <= 80)))) return null;
-  if (a.supplies !== undefined && typeof a.supplies !== "boolean") return null;
-  if (a.was !== undefined && (!Array.isArray(a.was) || a.was.length > 20 || !a.was.every((n) => typeof n === "string" && n.length <= 80))) return null;
-  if (d.products !== undefined && (!rec(d.products) || typeof d.products.at !== "number" || !Array.isArray(d.products.products) || d.products.products.length > 5000 || !d.products.products.every((p) => rec(p) && typeof p.key === "string" && typeof p.name === "string" && p.name.length <= 80 && typeof p.on === "boolean" && typeof p.adjust === "number"))) return null;
-  if (!rec(d.stock) || !rec(d.coffers) || !rec(d.orders) || !num(d.stock.stockAt) || !num(d.coffers.coffers) || !num(d.coffers.coffersAt) || !num(d.orders.ordersAt) || typeof d.orders.ordersTotal !== "number") return null;
-  if (!Array.isArray(d.stock.stock) || !d.stock.stock.every((l) => rec(l) && typeof l.item === "string" && [l.have, l.min, l.max].every((n) => typeof n === "number") && [l.buy, l.sell, l.use].every(num))) return null;
-  if (!Array.isArray(d.orders.orders) || !d.orders.orders.every((o) => rec(o) && [o.buyer, o.item, o.last, o.ready].every((t) => typeof t === "string") && typeof o.qty === "number" && num(o.escrow))) return null;
-  for (const list of [d.reminders, d.needs]) if (!rec(list) || !Object.values(list).every((r) => rec(r) && [r.id, r.item, r.why].every((t) => typeof t === "string") && typeof r.qty === "number" && typeof r.at === "number")) return null;
-  if (!rec(d.staff) || !Object.entries(d.staff).every(([k, m]) => rec(m) && typeof m.pirate === "string" && low(m.pirate) === k && /^[a-z]{2,30}$/.test(k) && rec(m.crafts) && Object.values(m.crafts).every((c) => rec(c) && num(c.renewBy ?? null))
-    && (m.badge === null || m.badge === "yes" || (rec(m.badge) && typeof (m.badge as { dusts: unknown }).dusts === "number")) && (m.notes === undefined || typeof m.notes === "string") && (m.pay === undefined || (rec(m.pay) && Object.values(m.pay).every(num))))) return null;
-  if (!rec(d.usual) || !Object.entries(d.usual).every(([k, u]) => rec(u) && u.item === k && typeof u.way === "string" && num(u.price) && num(u.qty)) || !rec(d.choices) || !Object.values(d.choices).every((c) => ["earned", "spent", "moved"].includes(c))) return null;
-  if (d.goals !== undefined && (!rec(d.goals) || !Object.entries(d.goals).every(([k, g]) => rec(g) && g.id === k && typeof g.name === "string" && g.name.length <= 200 && num(g.by) && num(g.poe) && Array.isArray(g.items) && g.items.every((i) => rec(i) && typeof i.item === "string" && typeof i.qty === "number")))) return null;
-  if (typeof d.at !== "number" || !Array.isArray(d.told) || !d.told.every((t) => rec(t) && typeof t.at === "number" && typeof t.who === "string" && typeof t.what === "string")) return null;
+  if (!rec(a) || !str("ocean", "name", "trade", "size", "island", "owner", "notes") || !a.name || !(TRADES as readonly string[]).includes(a.trade!) || !(a.size! in SIZES)) return no("name, type or island");
+  if (!Array.isArray(a.managers) || !a.managers.every((m) => typeof m === "string") || !rec(a.wages) || !Object.values(a.wages).every(num) || ![a.throughput, a.rent, a.rentDue, a.recordsAt].every(num)) return no("managers, wages or rent");
+  if (a.charged !== undefined && (!rec(a.charged) || !Object.values(a.charged).every(num))) return no("labor prices");
+  if ([a.ignored, a.uncompared, a.atLoss].some((l) => l !== undefined && (!Array.isArray(l) || l.length > 5000 || !l.every((i) => typeof i === "string" && i.length <= 80)))) return no("settings");
+  if (a.supplies !== undefined && typeof a.supplies !== "boolean") return no("settings");
+  if (a.was !== undefined && (!Array.isArray(a.was) || a.was.length > 20 || !a.was.every((n) => typeof n === "string" && n.length <= 80))) return no("old names");
+  if (d.products !== undefined && (!rec(d.products) || typeof d.products.at !== "number" || !Array.isArray(d.products.products) || d.products.products.length > 5000 || !d.products.products.every((p) => rec(p) && typeof p.key === "string" && typeof p.name === "string" && p.name.length <= 80 && typeof p.on === "boolean" && typeof p.adjust === "number"))) return no("products");
+  if (!rec(d.stock) || !rec(d.coffers) || !rec(d.orders) || !num(d.stock.stockAt) || !num(d.coffers.coffers) || !num(d.coffers.coffersAt) || !num(d.orders.ordersAt) || typeof d.orders.ordersTotal !== "number") return no("stock, coffers or orders");
+  if (!Array.isArray(d.stock.stock) || !d.stock.stock.every((l) => rec(l) && typeof l.item === "string" && [l.have, l.min, l.max].every((n) => typeof n === "number") && [l.buy, l.sell, l.use].every(num))) return no("stock");
+  if (!Array.isArray(d.orders.orders) || !d.orders.orders.every((o) => rec(o) && [o.buyer, o.item, o.last, o.ready].every((t) => typeof t === "string") && typeof o.qty === "number" && num(o.escrow))) return no("orders");
+  for (const list of [d.reminders, d.needs]) if (!rec(list) || !Object.values(list).every((r) => rec(r) && [r.id, r.item, r.why].every((t) => typeof t === "string") && typeof r.qty === "number" && typeof r.at === "number")) return no("reminders");
+  if (!rec(d.staff) || !Object.entries(d.staff).every(([k, m]) => rec(m) && typeof m.pirate === "string" && low(m.pirate) === k && STAFF_KEY.test(k) && rec(m.crafts) && Object.values(m.crafts).every((c) => rec(c) && num(c.renewBy ?? null))
+    && (m.badge === null || m.badge === "yes" || (rec(m.badge) && typeof (m.badge as { dusts: unknown }).dusts === "number")) && (m.notes === undefined || typeof m.notes === "string") && (m.pay === undefined || (rec(m.pay) && Object.values(m.pay).every(num))))) return no("staff");
+  if (!rec(d.usual) || !Object.entries(d.usual).every(([k, u]) => rec(u) && u.item === k && typeof u.way === "string" && num(u.price) && num(u.qty)) || !rec(d.choices) || !Object.values(d.choices).every((c) => ["earned", "spent", "moved"].includes(c))) return no("material prices");
+  if (d.goals !== undefined && (!rec(d.goals) || !Object.entries(d.goals).every(([k, g]) => rec(g) && g.id === k && typeof g.name === "string" && g.name.length <= 200 && num(g.by) && num(g.poe) && Array.isArray(g.items) && g.items.every((i) => rec(i) && typeof i.item === "string" && typeof i.qty === "number")))) return no("goals");
+  if (typeof d.at !== "number" || !Array.isArray(d.told) || !d.told.every((t) => rec(t) && typeof t.at === "number" && typeof t.who === "string" && typeof t.what === "string")) return no("latest changes");
   return d;
 }
 export function checkRecords(v: unknown): Records | null {
