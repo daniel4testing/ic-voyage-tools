@@ -206,7 +206,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | File | Purpose |
 |---|---|
 | `wrangler.toml` | Cloudflare settings: the Worker's name, the Discord app, server and channel IDs (not secret), the database link, the help site's folder (`[assets]`), and logging. Logs keep only the Worker's own error messages and warnings, for 3 days: the record of each request (with the caller's IP address and location) is turned off (`invocation_logs = false`). The Worker only answers on its own addresses (`workers_dev = false`). Secrets are not stored here. |
-| `src/help.ts` | The help site on **barnacle.here** (and the older **helpme.ostras.net**, so old links keep working): serves only the pages in `help-site/`, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone and barnacle.here/join run their own script). None of the blocklist's addresses answer on the help address. |
+| `src/help.ts` | The help site on **barnacle.here** (and the older **helpme.ostras.net**, so old links keep working): serves only the pages in `help-site/`, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone, barnacle.here/join and barnacle.here/play run their own script). None of the blocklist's addresses answer on the help address. |
 | `help-site/` | The help pages as plain HTML, built from `docs/help/`, `docs/PRIVACY.md` and `docs/SECURITY.md`. Don't edit by hand. |
 | `scripts/build-help.mjs` | Builds `help-site/` from those files (`npm run help`). |
 | `package.json` | The development tools the Worker uses (Cloudflare's Wrangler, TypeScript, test tools). None of these are shipped to anyone's PC. |
@@ -318,6 +318,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `.github/store/` | How the Microsoft Store package is made: its manifest (the app's identity, icons, and the two capabilities it asks for: internet access and running as a normal desktop app) and the packaging script |
 | `docs/PRIVACY.md` | The privacy policy (also the Store's privacy policy link) |
 | `docs/site/join/` | The page at barnacle.here/join (2.0), which an invite to a shared shoppe opens. It shows the code and loads nothing from other sites |
+| `docs/site/play/` | The kids' game at barnacle.here/play (`worker/src/play.ts`). It sends nothing, may not connect to anything (`connect-src 'none'`), and keeps only its sound switch, in the browser |
 | `docs/site/phone/` | The page at barnacle.here/phone (2.0): its look, its script, and the small part that shows a notification when it arrives. It loads nothing from other sites |
 | `docs/help/` | Plain-language help pages with screenshots |
 | `src/util.ts` | Small helpers for building the page and saving settings |
