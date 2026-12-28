@@ -11,6 +11,7 @@
 //   docs/help/img/*       → /img/*
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
 //   docs/site/play/*      → /play         (the kids' game)
+//   docs/site/wait/*      → /wait         (Barney's game for long waits)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -273,8 +274,8 @@ export function buildSite() {
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
   // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
-  // barnacle.here/play, the kids' game (src/play.ts serves it)
-  for (const f of readdirSync(join(DOCS, "site", "play"))) files[`play/${f}`] = readFileSync(join(DOCS, "site", "play", f));
+  // barnacle.here/play, the kids' game, and /wait, Barney's game for long waits (src/play.ts serves them)
+  for (const game of ["play", "wait"]) for (const f of readdirSync(join(DOCS, "site", game))) files[`${game}/${f}`] = readFileSync(join(DOCS, "site", game, f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
