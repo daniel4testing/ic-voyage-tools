@@ -4898,6 +4898,7 @@ async function registerShortcuts() {
           showTab("crew");
           void invoke("show_app").catch(() => {}).then(trophies.focus);
         } else if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
+        else if (def.action.type === "krakenSay") { if (settings.mode !== "smh") return; kraken.say(def.action.what); }
         else dispatch(structuredClone(def.action));
         if (settings.sound) playTick();
       });
@@ -4925,6 +4926,7 @@ function renderShortcuts() {
   }));
   markShortcutKeys();
   trophies.render();
+  kraken.renderKeys();
 }
 
 function startRecording(id: string) {
@@ -5017,7 +5019,7 @@ const kraken = setupKraken({
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
   show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
-  shortcut: () => (settings.shortcutsOn && shortcutMap.krakenDown && !shortcutErrors.krakenDown ? prettyKeys(shortcutMap.krakenDown) : null),
+  shortcut: (id) => (settings.shortcutsOn && shortcutMap[id] && !shortcutErrors[id] ? prettyKeys(shortcutMap[id]) : null),
 });
 
 renderStatus();

@@ -559,6 +559,10 @@ export const BOMB_TEXT = {
 export const CALL_MOVES = [1, 2, 3, 4] as const;
 export const callText = (move: number) => `Down ${move}! The head goes down on move ${move} of this turn.`;
 
+/** A line you can say with a shortcut. */
+export type Said = keyof typeof BOMB_TEXT | `move${(typeof CALL_MOVES)[number]}`;
+export const saidText = (what: Said) => (typeof what === "string" && what.startsWith("move") ? callText(Number(what.slice(4))) : BOMB_TEXT[what as keyof typeof BOMB_TEXT]);
+
 /** `from`: when turn 1 began, the game turn that was played just before the head went down. */
 export interface Bomb { downAt: number; from: number }
 

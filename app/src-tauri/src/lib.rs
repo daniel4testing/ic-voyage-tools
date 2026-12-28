@@ -639,11 +639,12 @@ fn is_safe_message(text: &str) -> bool {
 ///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
 ///   types into another program.
 #[tauri::command(async)]
-fn game_command(command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
+fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    // One message at a time: typing is key by key, so two at once would interleave their letters
+    let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    // One message at a time: each sets the player's own text aside and gives it back
     let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
-    win::type_into_client(&command.to_chat()?, bring_to_front, pirate.as_deref())
+    win::type_into_client(own, &command.to_chat()?, bring_to_front, pirate.as_deref())
 }
 
 /// Held while a message is being typed into the game.
@@ -996,6 +997,11 @@ fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied,
     if window.label() != "business" {
         return Ok(Copied { mark: 0, text: None });
     }
+    // The player's half-written chat line may be on the clipboard for a moment while a message is typed: that isn't a copy
+    let quiet = TYPING.try_lock();
+    if let (Err(_), Some(mark)) = (&quiet, after) {
+        return Ok(Copied { mark, text: None });
+    }
     let (mark, text) = win::front_copy(after)?;
     Ok(Copied { mark, text })
 }
@@ -1134,11 +1140,7 @@ mod win {
     use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard};
     use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::SystemInformation::GetTickCount;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
-        KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, LASTINPUTINFO, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
-        VK_RETURN, VK_SHIFT,
-    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
@@ -1342,30 +1344,6 @@ mod win {
                 return 0;
             }
             (GetTickCount().wrapping_sub(info.dwTime) / 1000) as u64
-        }
-    }
-
-    fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: vk,
-                    wScan: 0,
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        }
-    }
-
-    fn send(inputs: &[INPUT]) -> Result<(), String> {
-        let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
-        if sent as usize == inputs.len() {
-            Ok(())
-        } else {
-            Err("Windows blocked the keystrokes.".into())
         }
     }
 
@@ -1581,20 +1559,9 @@ mod win {
         Err("Windows didn't let the app bring Puzzle Pirates to the front.".into())
     }
 
-    /// Before each key: the game must still be in front. If this app was clicked, the game comes back and the
-    /// typing goes on; if it's another program, the typing stops, so nothing is typed there.
-    unsafe fn keep_in_front(hwnd: HWND) -> Result<(), String> {
-        let front = GetForegroundWindow();
-        if front == hwnd {
-            Ok(())
-        } else if is_ours(front) {
-            bring_to_front(hwnd)
-        } else {
-            Err("another program came to the front while typing. Check the game's chat box for a half-typed line.".into())
-        }
-    }
-
-    pub fn type_into_client(text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
+    /// Types it in one go, with what the player is writing in the chat box set aside meanwhile (typing/src/lib.rs).
+    /// `own`: a window of ours.
+    pub fn type_into_client(own: isize, text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
         let hwnd = client_for(pirate).ok_or_else(|| match pirate {
             Some(p) => format!("{p}'s game window isn't open."),
             None => "Puzzle Pirates isn't open.".to_string(),
@@ -1608,35 +1575,8 @@ mod win {
                 }
                 bring_to_front(hwnd)?;
             }
-
-            // Use the game window's keyboard layout, so "/" is found on any layout (e.g. Brazilian ABNT2).
-            let thread = GetWindowThreadProcessId(hwnd, None);
-            let layout = GetKeyboardLayout(thread);
-
-            for ch in text.encode_utf16() {
-                keep_in_front(hwnd)?;
-                let scan = VkKeyScanExW(ch, layout);
-                if scan == -1 {
-                    return Err(format!("Can't type '{}' on this keyboard layout.", char::from_u32(ch as u32).unwrap_or('?')));
-                }
-                let vk = VIRTUAL_KEY((scan & 0xff) as u16);
-                let mods = (scan >> 8) & 0xff;
-                let mut down = Vec::new();
-                if mods & 1 != 0 { down.push(VK_SHIFT); }
-                if mods & 2 != 0 { down.push(VK_CONTROL); }
-                if mods & 4 != 0 { down.push(VK_MENU); }
-
-                let mut inputs: Vec<INPUT> = down.iter().map(|m| key(*m, false)).collect();
-                inputs.push(key(vk, false));
-                inputs.push(key(vk, true));
-                inputs.extend(down.iter().rev().map(|m| key(*m, true)));
-                send(&inputs)?;
-                sleep(Duration::from_millis(12));
-            }
-            keep_in_front(hwnd)?;
-            send(&[key(VK_RETURN, false), key(VK_RETURN, true)])?;
         }
-        Ok(())
+        barnacle_typing::type_line(hwnd, HWND(own as *mut _), text)
     }
 }
 
@@ -1687,7 +1627,7 @@ mod win {
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
+    pub fn type_into_client(_own: isize, _text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }

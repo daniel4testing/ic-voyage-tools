@@ -238,7 +238,7 @@ describe("damage counter", () => {
 });
 
 import { applyAction, undoLast } from "../src/damage";
-import { duplicates, fromKeyEvent, normalise, prettyKeys, SHORTCUTS } from "../src/shortcuts";
+import { defaultShortcutMap, duplicates, fromKeyEvent, normalise, prettyKeys, SHORTCUTS } from "../src/shortcuts";
 
 describe("damage actions shared by both windows and shortcuts", () => {
   it("applies hits, picks and undo-last", () => {
@@ -278,6 +278,11 @@ describe("shortcuts", () => {
       const key = s.defaultKeys.split("+").pop()!;
       expect(/^(Digit[0-9]|Key[A-Z])$/.test(key)).toBe(true);
     }
+  });
+
+  it("start with keys of their own, and none that would close the game or type a character on a Brazilian keyboard", () => {
+    expect([...duplicates(defaultShortcutMap())]).toEqual([]);
+    for (const s of SHORTCUTS) expect(s.defaultKeys).not.toMatch(/F4$|^Ctrl\+Alt\+Key[QWE]$/);
   });
 
   it("shows keys readably and spots clashes", () => {
