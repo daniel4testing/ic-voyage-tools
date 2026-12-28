@@ -341,6 +341,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src-tauri/src/logpath.rs` | Which files the app may open: only the game's logs, only on this PC (1.7) |
 | `src-tauri/src/discord.rs` | Barnacle on your Discord profile: talks to the Discord app on your PC |
 | `src-tauri/src/music.rs`, `src/music.ts` | The music bar: what's playing on your PC, from Windows' own media controls |
+| `src/surprise.ts`, `src/songs/` | Barney's surprise songs: when they play, and the seven songs, stored in the app |
 | `src-tauri/icons/` | The app's icons at different sizes |
 
 ## Reporting a problem
