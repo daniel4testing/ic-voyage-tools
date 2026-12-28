@@ -3,6 +3,7 @@ mod dutyfile;
 mod fix;
 mod listfile;
 mod logpath;
+mod music;
 
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -1763,6 +1764,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            music::music_watch,
+            music::music_press,
             read_log,
             dutyfile::read_duty_reports,
             find_client_windows,

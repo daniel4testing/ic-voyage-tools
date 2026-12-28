@@ -29,6 +29,7 @@ import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
 import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { DISCORD_INVITE, help } from "./links";
+import { startMusicBar, type Playing } from "./music";
 import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
 import { SHOPPES } from "./edition";
 import { setupPractice } from "./practice";
@@ -89,6 +90,9 @@ const settings = {
   /** 1.6.5: the blockade warning, 35 minutes before each blockade on your ocean. */
   get blockadeWarnings() { return localStorage.getItem("ivt_blockade_warn") !== "off"; },
   set blockadeWarnings(v: boolean) { localStorage.setItem("ivt_blockade_warn", v ? "on" : "off"); },
+  /** 2.0: the music bar at the bottom of the window. */
+  get musicBar() { return localStorage.getItem("ivt_music_bar") !== "off"; },
+  set musicBar(v: boolean) { localStorage.setItem("ivt_music_bar", v ? "on" : "off"); },
   /** 1.7: how much Barnacle shows on your Discord profile. */
   get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
@@ -4009,6 +4013,16 @@ barneyBox.addEventListener("change", () => {
   settings.animateBarney = barneyBox.checked;
   document.body.classList.toggle("barney-still", !barneyBox.checked);
 });
+
+// The music bar (2.0): what Windows says is playing on this PC
+const musicBox = $<HTMLInputElement>("music-bar");
+musicBox.checked = settings.musicBar;
+const musicBar = startMusicBar($("music"), {
+  watch: (on) => invoke("music_watch", { on }), press: (button) => invoke("music_press", { button }),
+  listen: (cb) => listen<Playing | null>("music", (e) => cb(e.payload)),
+});
+void musicBar.show(settings.musicBar);
+musicBox.addEventListener("change", () => { settings.musicBar = musicBox.checked; void musicBar.show(musicBox.checked); });
 
 $("test-btn").addEventListener("click", () => {
   raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",

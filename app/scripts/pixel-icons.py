@@ -51,6 +51,8 @@ ICONS = {
           ".rrrrrrrrrr.", ".rrrrrrrrrr.", ".reeeeeeeee.", ".rrrrrrrrrr.", "............", "............"],
  'star': [".....yy.....", ".....yy.....", "....yyyy....", "oyyyyyyyyyyo", ".oyyywwyyyo.", "..oyywwyyo..", "...yyyyyy...", "...yyyyyy...",
           "..yyyooyyy..", "..yyo..oyy..", "..oo....oo..", "............"],
+ 'note': ["............", "....yyyyyyy.", "....yyyyyyy.", "....y.....y.", "....y.....y.", "....y.....y.", "....y.....y.",
+          "..yyy...yyy.", ".yyyy..yyyy.", ".yyy...yyy..", "............", "............"],
  # lighter than the shot icon, so it shows on the dark background behind headings
  'ball': ["............", "....mmmm....", "...mlllsm...", "..mlwwllsm..", "..mlwlllsm..", "..mllllssm..",
           "..msllsssm..", "...mssssm...", "....mmmm....", "............", "............", "............"],

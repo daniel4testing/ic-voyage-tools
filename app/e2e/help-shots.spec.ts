@@ -366,6 +366,13 @@ test("shoppe-phone", async ({ page }) => {
   await page.getByRole("button", { name: "Link a phone" }).click();
   await until(page, "shoppe-phone", ".hw .two", 800);
 });
+test("music-bar", async ({ page }) => {
+  await open(page, base, 480);
+  await tab(page, "pillage");
+  await page.evaluate(() => (window as any).__deliver("music", { title: "Leave Her, Johnny", artist: "The Bilge Rats", playing: true, pos: 95, len: 230, toggle: true, next: true, previous: true }));
+  await page.waitForTimeout(700);
+  await shot(page, "music-bar");
+});
 test("full-history", async ({ page }) => {
   await wide(page, "/history.html", { ivt_history_window: "pengybr@emerald" });
   await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
