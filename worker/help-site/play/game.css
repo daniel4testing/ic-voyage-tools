@@ -1,0 +1,23 @@
+/* barnacle.here/play: the kids' game (docs/site/play). */
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#6fcdf0;overflow:hidden;position:fixed;inset:0;touch-action:none;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+svg{display:block}
+#back,#stage{position:absolute;inset:0;width:100%;height:100%}
+#stage{cursor:pointer}
+#sound{position:absolute;top:12px;right:12px;width:48px;height:48px;padding:10px;border:0;border-radius:50%;
+  background:#fff;opacity:.72;cursor:pointer;touch-action:manipulation}
+#sound:focus-visible{outline:4px solid #2a2208;opacity:1}
+#sound svg{width:28px;height:28px;pointer-events:none}
+#sound[aria-pressed=false] .on,#sound[aria-pressed=true] .off{display:none}
+.wave{animation:roll linear infinite}
+.cloud{animation:drift 60s ease-in-out infinite alternate}
+.w0{animation-duration:11s}.w1{animation-duration:9s}.w2{animation-duration:7s}.w3{animation-duration:5s}.w4{animation-duration:8s}
+.c1{animation-delay:-17s}.c2{animation-delay:-34s}
+.stripe{transition:stroke-dashoffset 1s ease-out}
+#rainbow{transition:opacity 1.6s}
+@keyframes roll{to{transform:translateX(-160px)}}
+@keyframes drift{to{transform:translateX(70px)}}
+@media(prefers-reduced-motion:reduce){.wave,.cloud{animation:none}.stripe{transition:none}}

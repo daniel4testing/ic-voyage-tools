@@ -3,6 +3,7 @@ import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation"
 import { handlePages, handlePiratePage } from "./pages";
 import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
 import { DAY_TIMER, handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
+import { handlePlayPage } from "./play";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
@@ -272,6 +273,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (phone) return phone;
       const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
       if (join) return join;
+      const play = await handlePlayPage(request, env); // barnacle.here/play: the kids' game
+      if (play) return play;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
     }
