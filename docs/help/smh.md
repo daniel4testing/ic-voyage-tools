@@ -122,6 +122,8 @@ Open **Warnings for vessel chat** to choose what happens with the warnings for t
 - **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing by itself.
 - **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
 
+**Your own words:** double-click a message in that list to change it, then press Enter. Esc leaves it as it was, and **Back to Barney's words** undoes your change. In the line for **Down 1** to **Down 4**, `{move}` becomes the move you press. A message can have up to 120 characters: letters, numbers and simple signs. An apostrophe or a question mark is left out. Your words are used for posting, copying and the shortcuts, and stay on this PC.
+
 If you're writing in the chat box when Barnacle posts, your text is set aside for a moment and put back, so the two don't mix.
 
 **Say it yourself:** with keyboard shortcuts on in Settings, each line has its own keys in the game. It goes out at once, whichever choice you made above, and Barnacle doesn't repeat it for that turn.
