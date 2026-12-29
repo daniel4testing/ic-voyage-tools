@@ -5,6 +5,7 @@
 import { blockadeNews } from "./bugle-blockades";
 import { pressEdition, type OpenPage } from "./bugle-edition";
 import { cleanFacts, obj } from "./bugle-facts";
+import { marketDays, marketNote } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { issuePage, namesForm, notePage } from "./bugle-view";
 import type { Db, DbStatement } from "./db";
@@ -129,7 +130,8 @@ export async function buglesSection(db: Db, btn: (label: string, fields: Record<
     const back = "/admin#bugle", form = `<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="back" value="${back}">`;
     return `<h2 id="bugle">The Barnacle Bugle (${n})</h2>
 <h3>Print an ocean edition</h3>
-<p>A paper about a whole ocean, to share anywhere. It has the weekend's blockades, made-up news, and captains and hiring shoppes from pirate pages that are switched on. You see a draft first.</p>
+<p>A paper about a whole ocean, to share anywhere. It has the weekend's blockades, prices that went up or down, made-up news, and captains and hiring shoppes from pirate pages that are switched on. You see a draft first.</p>
+<p class="quiet small">${esc(await marketNote(db))}</p>
 ${form}<input type="hidden" name="action" value="bugle-edition"><p><label>Ocean <select name="ocean">${OCEANS.map((o) => `<option>${o}</option>`).join("")}</select></label></p>
 <p><label>Your own headline (or leave it to Barney)<br><input name="head" maxlength="${HEAD_MAX}" size="60"></label></p>
 <p><label>A word from you (optional)<br><textarea name="note" maxlength="${NOTE_MAX}" rows="3" cols="60"></textarea></label></p><p><button>Print a draft</button></p></form>
@@ -155,7 +157,7 @@ async function printEdition(db: Db, ocean: string, head: string, note: string, n
   const recent = (await db.prepare("SELECT keys FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 12").all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
   // The day in the game: its clock is California's
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(now * 1000));
-  const made = pressEdition({ ocean, day, now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean) }, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  const made = pressEdition({ ocean, day, now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now) }, crypto.getRandomValues(new Int32Array(1))[0], recent);
   made.issue.edition!.draft = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   return made;
 }

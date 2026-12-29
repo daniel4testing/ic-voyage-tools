@@ -48,6 +48,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     o.blockades && section("anchor", "The weekend's blockades", `<p>${t(o.blockades.intro)}</p><ul class="exp isles">${o.blockades.list.map(([i, x]) => `<li><div><b>${t(i)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     ...(ed ? [
       captains.length && section("pirate", "Captains in the news", `<p>${t(ed.captainIntro)}</p><ul class="exp isles">${captains.map((c) => `<li><div><b><a href="/${esc(c.address)}">${t(c.name)}</a></b><p>${t(c.text)}</p></div></li>`).join("")}</ul>`),
+      ed.market && section("chest", "At the market", `<p>${t(ed.market.intro)}</p><ul class="exp isles">${ed.market.list.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${esc(m.fact)}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market.small)}</p>`),
       section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
       jobs.length && section("coin", "Help wanted", `<p>${t(ed.jobIntro)}</p><ul class="exp isles">${jobs.map((j) => `<li><div><b>${esc(j.shoppe)}</b><p>${esc(j.where)}${j.where ? ". " : ""}${t(j.text)}</p><p>Send a /tell to <a href="/${esc(j.address)}">${t(j.name)}</a>.</p></div></li>`).join("")}</ul>`),
       section("star", "Paid for with coffee", `<ul class="exp ads">${ed.ads.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
