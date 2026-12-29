@@ -557,11 +557,26 @@ export const BOMB_TEXT = {
 
 /** Said just before the keg lands: which of the turn's four moves the head is likely to be hit on. */
 export const CALL_MOVES = [1, 2, 3, 4] as const;
-export const callText = (move: number) => `Down ${move}! The head goes down on move ${move} of this turn.`;
+
+/** The lines Barnacle says, in Barney's words. {move}: 1 to 4. */
+export const LINES = { ...BOMB_TEXT, move: "Down {move}! The head goes down on move {move} of this turn." } as const;
+export type Line = keyof typeof LINES;
+/** The player's own words for some of them. */
+export type Words = Partial<Record<Line, string>>;
+/** The longest message the native side types (is_safe_message in src-tauri/src/lib.rs, which takes the same signs). */
+export const LINE_MAX = 120;
+/** What's left of a player's words once it can be typed: no signs the native side refuses, and no other command. */
+export const typeable = (s: string) => s.normalize("NFKD").replace(/[–—]/g, "-").replace(/[^A-Za-z0-9 :,.\-()/%!]/g, "").replace(/\s+/g, " ").replace(/(^| )[/ ]+/g, "$1").trim().slice(0, LINE_MAX).trim();
+const withMove = (text: string, move?: number) => text.replaceAll("{move}", String(move ?? ""));
 
 /** A line you can say with a shortcut. */
 export type Said = keyof typeof BOMB_TEXT | `move${(typeof CALL_MOVES)[number]}`;
-export const saidText = (what: Said) => (typeof what === "string" && what.startsWith("move") ? callText(Number(what.slice(4))) : BOMB_TEXT[what as keyof typeof BOMB_TEXT]);
+/** What's typed or copied for it. Words with nothing typeable in them count as none. */
+export function saidText(what: Said, words: Words = {}): string {
+  const move = typeof what === "string" && what.startsWith("move") ? Number(what.slice(4)) : undefined;
+  const line = (move ? "move" : what) as Line;
+  return typeable(withMove(words[line] ?? "", move)) || withMove(LINES[line], move);
+}
 
 /** `from`: when turn 1 began, the game turn that was played just before the head went down. */
 export interface Bomb { downAt: number; from: number }

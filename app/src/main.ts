@@ -4980,6 +4980,7 @@ function renderShortcuts() {
   $<HTMLInputElement>("shortcuts-on").checked = settings.shortcutsOn;
   $("shortcut-list").hidden = !settings.shortcutsOn;
   $("shortcut-rows").replaceChildren(...SHORTCUTS.map((def) => {
+    const own = def.action.type === "krakenSay" ? kraken.wordsOf(def.action.what) : null;
     const keys = shortcutMap[def.id];
     const btn = el("button", { className: `key-btn${recording === def.id ? " recording" : ""}`,
       textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
@@ -4987,7 +4988,7 @@ function renderShortcuts() {
     const clear = el("button", { className: "link small", textContent: "Clear" });
     clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
     return el("div", { className: "sc-row" },
-      el("span", { className: "sc-label", textContent: def.label }),
+      el("span", { className: "sc-label", textContent: own ? `Kraken: say “${own}”` : def.label }),
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
@@ -5086,6 +5087,7 @@ const kraken = setupKraken({
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
   show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
+  wordsChanged: () => renderShortcuts(),
   shortcut: (id) => (settings.shortcutsOn && shortcutMap[id] && !shortcutErrors[id] ? prettyKeys(shortcutMap[id]) : null),
 });
 
