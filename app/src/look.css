@@ -466,6 +466,19 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* 1.7: the end-of-pillage thank-you, one quiet line */
 .thanks-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.85rem; }
 .thanks-row .check { color: var(--salt); }
+/* 1.8: the Barnacle Bugle */
+.bugle { margin-top: 1rem; }
+.bugle h2 { margin: 0; }
+#bugle-body { display: flex; flex-direction: column; gap: 0.55rem; }
+#bugle-body p { margin: 0; }
+#bugle-body .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#bugle-body .btn-row button { width: auto; }
+.bugle-last { background: var(--deck-2); border-radius: 8px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.bugle-last b { font: 1.1rem/1.25 var(--head); color: var(--sun); overflow-wrap: anywhere; }
+#bugle-text { font: inherit; width: 100%; resize: vertical; }
+#bugle-message > * + * { margin-top: 0.5rem; }
+.bugle-preview { background: var(--deck-2); border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+#bugle .talk .bz-face { width: 62px; height: 49px; }
 #thanks-status { margin: 0.2rem 0 0; }
 #thanks-status:empty { display: none; }
 .secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }

@@ -20,6 +20,8 @@ export interface ExtrasHost {
   atlantisId(): string | null;
   /** The booty was filled in: it's an Atlantis run, whatever the log says. */
   isAtlantis(): void;
+  /** Its booty was saved. */
+  counted(): void;
   logPath(): string | null;
   /** One piece of a log, from `offset` on. */
   readLog(path: string, offset: number): Promise<{ text: string; offset: number; size: number }>;
@@ -160,6 +162,7 @@ export function setupExtras(host: ExtrasHost) {
     save(key("ivt_booty"), { id, booty });
     host.isAtlantis();
     write(id, { booty: KEYS.some((k) => booty[k] !== null) ? booty : undefined });
+    host.counted();
     fill(booty);
     for (const k of KEYS) mark(k, false);
     $("booty-read").textContent = "";
