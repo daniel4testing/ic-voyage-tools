@@ -1,6 +1,7 @@
 // 1.8: The Barnacle Bugle's press: turns one run's facts into one issue. A line is only printed when every fact it needs is
 // known, and lines this captain's last issues used wait their turn. Pirates' names stay marked in the text ("[[Name]]"), so
 // a pirate who takes their name off later is gone from every line of it (bugle-view.ts).
+import type { BlockadeNews, BlockadeResult } from "./bugle-blockades";
 import { JOKES as P } from "./bugle-jokes";
 
 export type ExpeditionKind = keyof typeof P.exp;
@@ -28,6 +29,8 @@ export interface Issue {
   nums: [string, string][]; story: string[]; ex: { icon: string; label: string; story: string }[];
   stops: Stop[]; haul: [string, string][]; wanted: [Icon, string, string][]; notices: [string, string][];
   stop: { rare: boolean; label: string; head: string; text: string } | null; legend: string | null;
+  /** Mondays: the weekend's blockades, [island, what happened]. */
+  blockades?: { intro: string; list: Pair[] };
 }
 
 /** mulberry32: numbers that look random and are the same for the same seed. */
@@ -257,8 +260,29 @@ function hunt(x: KrakenFacts | AtlantisFacts, R: () => number, used: Set<string>
   return { issue: o, keys };
 }
 
+const MOST_BLOCKADES = 4;
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** The weekend's blockades: a report on Mondays, and now and then a word about one of them on the other days. */
+function blockades(o: Issue, x: Facts, news: BlockadeNews, seed: number, used: Set<string>, keys: string[]) {
+  if (o.legend) return;
+  const monday = dateOf(x.day).getUTCDay() === 1, d = desk(seeded(seed ^ 0x5ea), {}, used, keys);
+  const fields = (r: BlockadeResult): Fields => ({ island: r.island, winner: r.winner, loser: r.loser, score: `${r.won} to ${r.lost}`, rounds: r.won + r.lost });
+  if (monday && news.results.length) {
+    const list = (r: BlockadeResult) => P.blockade[r.king === "won" ? "kingwon" : r.king === "lost" ? "kinglost" : r.won === 2 && r.lost === 1 && d.R() < 0.7 ? "close" : r.held ? "held" : "taken"];
+    // The king first, then the close ones: they make the best news
+    const best = shuffled(d, news.results).sort((a, b) => Number(!!b.king) - Number(!!a.king) || b.lost - a.lost).slice(0, MOST_BLOCKADES);
+    o.blockades = { intro: d.pick(P.blockade.intro), list: best.map((r) => [r.island, upper(d.pick(list(r), fields(r)))]) };
+  } else if (monday && news.seen) o.notices[o.notices.length - 1] = d.pair(P.blockade.quiet);
+  else if (!monday && news.results.length && d.R() < 1 / 3) {
+    // Without the king's fleet: he owns nothing for long, and the lines are about flags
+    const can = news.results.filter((r) => !r.king), r = can[Math.floor(d.R() * can.length)];
+    if (r) o.notices[o.notices.length - 1] = d.pair(P.blockade.gossip, fields(r));
+  }
+}
+
 /** One issue. `recent`: the lines this captain's last issues used. `seed`: any number. */
-export function press(x: Facts, seed: number, recent: Iterable<string> = [], luck: Luck = "real"): { issue: Issue; keys: string[] } {
-  const R = seeded(seed), used = new Set(recent);
-  return x.kind === "pillage" ? pillage(x, R, used, luck) : hunt(x, R, used, luck);
+export function press(x: Facts, seed: number, recent: Iterable<string> = [], luck: Luck = "real", news: BlockadeNews = { results: [], seen: false }): { issue: Issue; keys: string[] } {
+  const R = seeded(seed), used = new Set(recent), made = x.kind === "pillage" ? pillage(x, R, used, luck) : hunt(x, R, used, luck);
+  blockades(made.issue, x, news, seed, used, made.keys);
+  return made;
 }
