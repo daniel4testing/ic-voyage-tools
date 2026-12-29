@@ -84,3 +84,39 @@ test("My page: progress for each badge, leaving one out, and a link for one", as
   await expect(preview).not.toContainText("First Barnacles");
   await expect(page.locator(".badges")).toContainText("Tick Badges in the list above");
 });
+
+test("Barney's waiting game: not a word before it's found, then its badges, with the endings secret", async ({ page }) => {
+  await fakeNative(page, { signedIn: true, settings: { ivt_page_window: WHO } });
+  await page.setViewportSize({ width: 1180, height: 860 });
+  await page.goto("/mypage.html");
+  await page.evaluate((p) => sessionStorage.setItem("__pages", JSON.stringify([p])), page1(["badges", "month"]));
+  await page.reload();
+  const list = page.locator(".badges li"), box = page.locator(".badges");
+  await expect(list).toHaveCount(12);
+  await expect(box).toContainText("Barney keeps a few more to himself");
+  await expect(box).not.toContainText("Barney's game");
+  await page.evaluate(() => { localStorage.setItem("ivt_wait_found", "1"); localStorage.setItem("barney-wait-best", "1600"); localStorage.setItem("barney-wait-found", '["atlantis"]'); });
+  await page.reload();
+  await expect(list).toHaveCount(17);
+  await expect(list.filter({ hasText: "Worth the Wait, silver" })).toContainText("1,600 of 5,000 for gold");
+  await expect(list.filter({ hasText: "All That Glitters" })).toContainText("An ending of Barney's game");
+  await expect(list.filter({ hasText: "???" })).toHaveCount(3);
+  await expect(box).not.toContainText("Can We Keep It?");
+  await expect(page.locator(".preview")).toContainText("1,600 points in Barney's game");
+});
+
+test("Barney's waiting game: back from it, the card shows a new one, and only once for the whole PC", async ({ page }) => {
+  await main(page, { ivt_wait_found: "1", ivt_badges_seen: JSON.stringify({ [WHO]: {} }) });
+  await page.waitForTimeout(5000);
+  await expect(card(page)).toBeHidden();
+  await page.click('.tabs [data-tab="settings"]');
+  await page.click("#wait-play");
+  await expect(page.locator("#wait .wg-go")).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("barney-wait-best", "640"));
+  await page.getByRole("button", { name: "Back to Barnacle" }).click();
+  await page.click('.tabs [data-tab="pillage"]');
+  await expect(card(page)).toContainText("Worth the Wait, bronze: 640 points in Barney's game.");
+  await card(page).getByRole("button", { name: "Got it" }).click();
+  await expect(card(page)).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_badges_seen")!)["*"])).toEqual({ wait: 1 });
+});

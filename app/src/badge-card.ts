@@ -11,6 +11,8 @@ const SEEN = "ivt_badges_seen", TABS = ["pillage", "hunt", "kraken"], SOON = 600
 const PICS = import.meta.glob<string>("../../worker/help-site/img/pirate/badge-*.svg", { eager: true, query: "?url", import: "default" });
 const pic = (file: string) => Object.entries(PICS).find(([p]) => p.endsWith(`/${file}`))?.[1] ?? "";
 type Seen = Record<string, Record<string, number>>;
+/** Where the waiting game's badges are kept as seen: they belong to the PC, so another pirate doesn't get their card again. */
+const PC = "*";
 
 /** The badges with a level that wasn't seen yet. */
 export function newBadges(counts: Record<string, number>, seen: Record<string, number>): Earned[] {
@@ -23,9 +25,9 @@ export function setupBadges(o: { who: () => string | null; busy: () => boolean; 
 
   const draw = () => { card.hidden = !fresh.length || whose !== o.who() || !TABS.includes(tab) || o.busy(); };
   function done() {
-    const all = load<Seen>(SEEN, {}), mine = { ...all[whose!] };
-    for (const e of fresh) mine[e.id] = Math.max(mine[e.id] ?? 0, levelOf(badge(e.id)!, e.n));
-    save(SEEN, { ...all, [whose!]: mine });
+    const all = load<Seen>(SEEN, {}), mine = { ...all[whose!] }, pc = { ...all[PC] };
+    for (const e of fresh) { const b = badge(e.id)!, to = b.game ? pc : mine; to[e.id] = Math.max(to[e.id] ?? 0, levelOf(b, e.n)); }
+    save(SEEN, { ...all, [whose!]: mine, [PC]: pc });
     fresh = [];
     draw();
   }
@@ -52,7 +54,7 @@ export function setupBadges(o: { who: () => string | null; busy: () => boolean; 
     try {
       const counts = await askBadges(who);
       if (now !== turn || who !== o.who()) return;
-      const seen = load<Seen>(SEEN, {})[who], found = newBadges(counts, seen ?? {}), same = whose === who && JSON.stringify(found) === JSON.stringify(fresh);
+      const all = load<Seen>(SEEN, {}), seen = all[who], found = newBadges(counts, { ...seen, ...all[PC] }), same = whose === who && JSON.stringify(found) === JSON.stringify(fresh);
       whose = who; fresh = found;
       // From the first look on, a badge is news of its own
       if (!seen && !found.length) save(SEEN, { ...load<Seen>(SEEN, {}), [who]: {} });
@@ -66,6 +68,8 @@ export function setupBadges(o: { who: () => string | null; busy: () => boolean; 
   return {
     /** Another tab is open, or a battle began or ended. */
     tab(name = tab) { tab = name; draw(); },
+    /** Back from Barney's waiting game. */
+    played() { soon(300); },
     /** Another pirate is followed. */
     pirate() { if (whose !== o.who()) { fresh = []; draw(); soon(3000); } },
   };

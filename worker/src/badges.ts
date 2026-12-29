@@ -14,6 +14,10 @@ export interface Badge {
   steps: number[];
   /** Also on the page's Sea monsters tab. */
   sea?: true;
+  /** From Barney's waiting game, which people find by themselves: the app says nothing about these before that. */
+  game?: true;
+  /** Stays "???" until it's earned. */
+  secret?: true;
 }
 /** Given by the server, from the page's own date: a PC can't ask for it. */
 export const FIRST = "first";
@@ -30,6 +34,11 @@ export const BADGES: Badge[] = [
   { id: "company", name: "Good Company", icon: "pirate.svg", how: "Different pirates who sailed with you", line: (n) => `${n} pirates sailed along`, steps: [25, 100, 500] },
   { id: "old", name: "Old Shipmates", icon: "bottle.svg", how: "Runs you led with the same pirate aboard", line: (n) => `${n} runs with one shipmate`, steps: [10, 25, 100] },
   { id: "help", name: "Happy to Help", icon: "anchorlight.svg", how: "Runs you jobbed on", line: (n) => `${n} runs jobbed on`, steps: [10, 50, 200] },
+  { id: "wait", name: "Worth the Wait", icon: "game-boat.svg", how: "Points in Barney's game", line: (n) => `${n} points in Barney's game`, steps: [500, 1500, 5000], game: true },
+  { id: "glitter", name: "All That Glitters", icon: "game-sail.svg", how: "", line: () => "An ending of Barney's game", steps: [1], game: true, secret: true },
+  { id: "keep", name: "Can We Keep It?", icon: "game-tentacle.svg", how: "", line: () => "An ending of Barney's game", steps: [1], game: true, secret: true },
+  { id: "boo", name: "Boo to You Too", icon: "game-lantern.svg", how: "", line: () => "An ending of Barney's game", steps: [1], game: true, secret: true },
+  { id: "shh", name: "Shh", icon: "calm.svg", how: "", line: () => "A secret of Barney's game", steps: [1], game: true, secret: true },
 ];
 /** What a PC sends, and what's kept: the number. The level always follows from it. */
 export interface Earned { id: string; n: number }
@@ -45,6 +54,8 @@ export const badgeLine = (b: Badge, n: number) => b.line(Math.round(n).toLocaleS
 export const medalFile = (b: Badge, level: number) => `badge-${b.id}-${level}.svg`;
 /** The picture Discord shows under a link to one badge (docs/site/badge, made by worker/scripts/badge-cards.mjs). */
 export const cardFile = (b: Badge, level: number) => `${b.id}-${level}.png`;
+/** For a secret one that isn't earned yet. */
+export const SECRET = "badge-secret.svg";
 /** Every level of every badge. */
 export const EVERY = BADGES.flatMap((b) => b.steps.map((step, i) => ({ badge: b, level: i + 1, step })));
 

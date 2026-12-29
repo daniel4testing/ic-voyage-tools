@@ -14,7 +14,7 @@
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
-import { EVERY, medal, medalFile } from "../src/badges.ts";
+import { EVERY, SECRET, medal, medalFile } from "../src/badges.ts";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
@@ -269,8 +269,9 @@ export function buildSite() {
     files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
   // 1.9: the badges' medals, drawn around those same pictures, and the picture each one has under a link (badge-cards.mjs)
-  const inMedal = (f) => (f.endsWith(".png") ? `data:image/png;base64,${files[`img/pirate/${f}`].toString("base64")}` : files[`img/pirate/${f}`]);
+  const inMedal = (f) => (f.endsWith(".png") ? `data:image/png;base64,${files[`img/pirate/${f}`].toString("base64")}` : files[`img/pirate/${f}`].toString());
   for (const { badge, level } of EVERY) files[`img/pirate/${medalFile(badge, level)}`] = medal(badge, level, inMedal(badge.icon));
+  files[`img/pirate/${SECRET}`] = medal({ steps: [1] }, 1, '<svg viewBox="0 0 60 60"><path d="M20 22a10 10 0 1 1 15 9q-5 3-5 9" fill="none" stroke="#f0d64a" stroke-width="6" stroke-linecap="round"/><circle cx="30" cy="50" r="3.6" fill="#f0d64a"/></svg>');
   for (const img of readdirSync(join(DOCS, "site", "badge"))) files[`img/badge/${img}`] = readFileSync(join(DOCS, "site", "badge", img));
   // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));

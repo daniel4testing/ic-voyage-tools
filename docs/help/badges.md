@@ -24,6 +24,8 @@ Most badges come in bronze, silver and gold. Count the little barnacles on the r
 
 **First Barnacles** has one level. You get it for making your pirate page before Barnacle 2.0 comes out, and you keep it.
 
+Barney has a few more that he keeps to himself. You'll know when you find where.
+
 ## Earning one
 
 You don't have to switch anything on. When a run earns you a badge, Barney shows it at the top of the Pillage, Atlantis or Kraken tab. Never during a battle, and never as a pop-up. Click **Got it** and it's gone.
@@ -44,7 +46,7 @@ In **My page**, find the badge and click **Copy link**. Paste it in Discord, and
 
 ## What counts, and what doesn't
 
-- Each pirate has their own badges, on each ocean.
+- Each pirate has their own badges, on each ocean. Barney's secret ones are the exception: they belong to your PC, so every pirate you play there has them.
 - Only the game's own numbers count. If you corrected a pillage by hand in the full history, badges use the number from before. The **−** and **+** on the Kraken tab do count.
 - The numbers come from your own PC and aren't checked, like the rest of the page. So there's no ranking, and a badge isn't proof of anything.
 - Your badges stay on your PC unless you show them on a page that's online.

@@ -1,5 +1,6 @@
 // My page (2.0): talking to the server, and putting the page together. Used by the My page window, and by the main window,
 // which sends a page that's on again after each pillage.
+import { gameBadges } from "./game-badges";
 import { invoke } from "@tauri-apps/api/core";
 import { cleanContent, dutyWithout, type Content, type Look, type ShoppeCard } from "../../worker/src/page-view";
 import { getToken } from "./auth";
@@ -69,7 +70,7 @@ export async function buildContent(who: string, k: Kept, before: Content | null)
       out.duty = (text && dutyStats(text, hide, pcName(), Date.now())) || (before?.duty && dutyWithout(before.duty, hide));
     }
     if (k.look.on.includes("badges")) {
-      const n = (await w.ask({ ask: "badges" })).badges!;
+      const n = { ...(await w.ask({ ask: "badges" })).badges!, ...gameBadges() };
       out.badges = Object.entries(n).map(([id, n]) => ({ id, n })).filter((b) => !k.look.hideBadges?.includes(b.id)); // cleanContent leaves out the ones that aren't earned
     }
     if (k.look.on.includes("shoppes")) {

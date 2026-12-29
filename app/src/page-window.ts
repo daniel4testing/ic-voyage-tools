@@ -2,11 +2,12 @@ import "@fontsource/bree-serif/latin-400.css";
 // My page (2.0): make barnacle.here/<ocean>/<pirate>. The main window hears the phrase in the chat log and signs in; the rest is here.
 import { invoke } from "@tauri-apps/api/core";
 import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, STATIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Station, type Tab } from "../../worker/src/page-view";
-import { BADGES, FIRST, LEVELS, badgeLine, badgeName, levelOf, medalFile, type Badge } from "../../worker/src/badges";
+import { BADGES, FIRST, LEVELS, badgeLine, badgeName, levelOf, medalFile, SECRET, type Badge } from "../../worker/src/badges";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
 import { SHOPPES } from "./edition";
 import { readDuty } from "./duty-stats";
+import { gameFound } from "./game-badges";
 import { askBadges } from "./history-ask";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
 import { NOTHING, shownFields } from "./biz-show";
@@ -284,9 +285,9 @@ function order(): HTMLElement {
 function badgesCard(): HTMLElement {
   const on = mine.look.on.includes("badges"), link = mine.on && on;
   const one = (b: Badge) => {
-    const n = b.id === FIRST ? Number(!!page!.first) : (badgeCounts?.[b.id] ?? 0), level = levelOf(b, n), next = b.steps[level], num = (x: number) => Math.round(x).toLocaleString("en-US");
-    const k = check("", !mine.look.hideBadges?.includes(b.id)), li = el("li", { className: level ? "" : "off" }, el("img", { src: pic(medalFile(b, Math.max(1, level))), alt: "" }),
-      el("div", {}, el("b", { textContent: level ? badgeName(b, level) : b.name }), el("span", { textContent: level ? badgeLine(b, n) : b.how }),
+    const n = b.id === FIRST ? Number(!!page!.first) : (badgeCounts?.[b.id] ?? 0), level = levelOf(b, n), secret = !!b.secret && !level, next = secret ? 0 : b.steps[level], num = (x: number) => Math.round(x).toLocaleString("en-US");
+    const k = check("", !mine.look.hideBadges?.includes(b.id)), li = el("li", { className: level ? "" : "off" }, el("img", { src: pic(secret ? SECRET : medalFile(b, Math.max(1, level))), alt: "" }),
+      el("div", {}, el("b", { textContent: level ? badgeName(b, level) : secret ? "???" : b.name }), el("span", { textContent: level ? badgeLine(b, n) : secret ? "A secret of Barney's game" : b.how }),
         ...(next && b.id !== FIRST ? [el("small", { textContent: `${num(n)} of ${num(next)} for ${LEVELS[level + 1]}` })] : [])));
     if (!level) return li;
     k.input.ariaLabel = `Show ${b.name}`;
@@ -300,7 +301,7 @@ function badgesCard(): HTMLElement {
     return li;
   };
   const c = card("Your badges", hint(!on ? "Tick Badges in the list above to put them on your page." : link ? "Untick one to leave it off your page. Paste a badge's link in Discord and its picture shows there." : "Untick one to leave it off your page. Switch the page on, and each badge gets a link to share."),
-    ...(badgeCounts ? [el("ul", {}, ...BADGES.map(one))] : [hint("Counting…")]),
+    ...(badgeCounts ? [el("ul", {}, ...BADGES.filter((b) => !b.game || gameFound() || badgeCounts![b.id] > 0).map(one)), ...(gameFound() ? [] : [hint("Barney keeps a few more to himself. He'll show you, once you find out where.")])] : [hint("Counting…")]),
     hint("Only the game's own numbers count, from the runs in your full history. Sailed before you had Barnacle? Open the full history and add past runs from your chat log."));
   c.classList.add("badges");
   return c;

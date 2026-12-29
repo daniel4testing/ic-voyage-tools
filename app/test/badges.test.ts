@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BADGES, EVERY, badge, badgeName, cardFile, inOrder, levelOf, medalFile } from "../../worker/src/badges";
 import { newBadges } from "../src/badge-card";
 import { countBadges } from "../src/badge-count";
+import { gameBadges } from "../src/game-badges";
 import type { RunRecord } from "../src/run-details";
 import type { RunEdit } from "../src/run-edits";
 
@@ -43,7 +44,7 @@ describe("counting for badges", () => {
 
 describe("the badges", () => {
   it("have rising levels, a medal and a picture for links each", () => {
-    expect(BADGES).toHaveLength(12);
+    expect(BADGES).toHaveLength(17);
     for (const { steps, id } of BADGES) { expect([1, 3], id).toContain(steps.length); expect([...steps].sort((x, y) => x - y)).toEqual(steps); }
     for (const e of EVERY) for (const f of [`img/pirate/${medalFile(e.badge, e.level)}`, `img/badge/${cardFile(e.badge, e.level)}`]) expect(existsSync(new URL(`../../worker/help-site/${f}`, import.meta.url)), f).toBe(true);
   });
@@ -62,5 +63,25 @@ describe("the badges", () => {
     expect(newBadges({ ink: 120, helm: 12, dry: 3 }, {}).map((e) => e.id)).toEqual(["helm", "ink"]);
     expect(newBadges({ ink: 120, helm: 12 }, { ink: 1, helm: 1 })).toEqual([{ id: "ink", n: 120 }]);
     expect(newBadges({ ink: 60 }, { ink: 2 })).toEqual([]);
+  });
+});
+
+describe("Barney's waiting game", () => {
+  const with_ = (o: Record<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => o[k] ?? null });
+  afterEach(() => vi.unstubAllGlobals());
+  it("counts the best score and each ending found", () => {
+    with_({ "barney-wait-best": "1623", "barney-wait-found": '["atlantis","haunted","elsewhere","toString"]' });
+    expect(gameBadges()).toEqual({ wait: 1623, glitter: 1, keep: 0, boo: 1, shh: 0 });
+  });
+  it("counts nothing for somebody who never played, or when it can't be read", () => {
+    const none = { wait: 0, glitter: 0, keep: 0, boo: 0, shh: 0 };
+    with_({}); expect(gameBadges()).toEqual(none);
+    with_({ "barney-wait-best": "-5", "barney-wait-found": "{" }); expect(gameBadges()).toEqual(none);
+  });
+  it("knows every ending the game has", () => {
+    const game = readFileSync(new URL("../../docs/site/wait/game.js", import.meta.url), "utf8"), ends = [...game.slice(game.indexOf("const ENDS"), game.indexOf("const STRETCH")).matchAll(/^    (\w+): \{ name/gm)].map((m) => m[1]);
+    with_({ "barney-wait-found": JSON.stringify(ends) });
+    expect(ends).toHaveLength(4);
+    expect(gameBadges()).toMatchObject({ glitter: 1, keep: 1, boo: 1, shh: 1 });
   });
 });
