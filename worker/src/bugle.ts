@@ -3,7 +3,7 @@
 // captain copies it). Only pirates' names, ships and numbers are taken: never chat, never what a greedy was paid, never who
 // was planked. The facts themselves aren't kept, only the finished issue, and that's deleted after 30 days.
 import { blockadeNews } from "./bugle-blockades";
-import { pressEdition, type OpenPage } from "./bugle-edition";
+import { pressEdition, SECTIONS, withSections, type OpenPage, type SectionId } from "./bugle-edition";
 import { cleanFacts, obj } from "./bugle-facts";
 import { marketDays, marketNote } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
@@ -134,15 +134,22 @@ export async function buglesSection(db: Db, btn: (label: string, fields: Record<
 <p class="quiet small">${esc(await marketNote(db))}</p>
 ${form}<input type="hidden" name="action" value="bugle-edition"><p><label>Ocean <select name="ocean">${OCEANS.map((o) => `<option>${o}</option>`).join("")}</select></label></p>
 <p><label>Your own headline (or leave it to Barney)<br><input name="head" maxlength="${HEAD_MAX}" size="60"></label></p>
-<p><label>A word from you (optional)<br><textarea name="note" maxlength="${NOTE_MAX}" rows="3" cols="60"></textarea></label></p><p><button>Print a draft</button></p></form>
+<p><label>A word from you (optional)<br><textarea name="note" maxlength="${NOTE_MAX}" rows="3" cols="60"></textarea></label></p>
+<fieldset><legend>What goes in it</legend>${ticks(editions[0]?.o.edition?.skip ?? [])}</fieldset><p><button>Print a draft</button></p></form>
 ${editions.map(({ row, o, draft }) => `<h4>${esc(o.ocean)}, ${esc(o.date)}: ${esc(named(o.head, hiddenOf(row)))}</h4>
 <p>${draft ? `<b>Draft.</b> Only this link opens it: <a href="https://barnacle.here/bugle/${esc(row.code)}?draft=${esc(draft)}">look at the draft</a>` : `<b>Published</b> ${when(row.created_at)}: <a href="https://barnacle.here/bugle/${esc(row.code)}">barnacle.here/bugle/${esc(row.code)}</a>`}</p>
-${draft ? `<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back })} ${btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>` : `<p><label>For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="90" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>`}`).join("\n")}
+${draft ? `<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back })} ${btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>` : `<p><label>For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="90" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>`}
+<details><summary>Choose what's in it</summary>${form}<input type="hidden" name="action" value="bugle-sections"><input type="hidden" name="id" value="${esc(row.code)}">${ticks(o.edition!.skip ?? [])}<p><button>Save</button> <span class="quiet small">The link stays the same. If the headline is about something you leave out, you get a new one.</span></p></form></details>`).join("\n")}
 <h3>The newest issues</h3><p class="quiet small">Every issue is deleted after ${BUGLE_DAYS} days. A name that's left off everybody's pages (above) is left off here too.</p>
 ${rows.length ? `<table><tr><th>Issue</th><th>Headline</th><th>Captain</th><th>Printed</th><th></th></tr>${rows.map((r) => { const o = read<Issue>(r.issue); return `<tr><td>${o?.edition?.draft ? esc(r.code) : `<a href="https://barnacle.here/bugle/${esc(r.code)}">${esc(r.code)}</a>`}</td><td>${esc(o ? named(o.head, new Set()) : "")}</td><td>${o?.edition ? `Ocean edition${o.edition.draft ? ", draft" : ""}` : `${esc(o ? named(o.captain, new Set()) : "")} <span class="quiet small">${esc(r.owner)}</span>`}</td><td>${when(r.created_at)}</td><td>${btn("Delete", { action: "bugle-delete", id: r.code, back }, "danger")}</td></tr>`; }).join("")}</table>` : ""}
 ${form}<input type="hidden" name="action" value="bugle-delete"><p>barnacle.here/bugle/<input name="id" maxlength="6" pattern="[a-z0-9]{6}" aria-label="Issue" required> <button>Delete this issue</button></p></form>`;
   } catch { return ""; } // migration 0018 not run yet
 }
+
+/** The tick boxes on the admin page: ticked is in the paper. */
+const ticks = (skip: readonly SectionId[]) => `<input type="hidden" name="sections" value="1">${(Object.keys(SECTIONS) as SectionId[]).map((s) => `<label class="tick"><input type="checkbox" name="show" value="${s}"${skip.includes(s) ? "" : " checked"}> ${esc(SECTIONS[s])}</label>`).join("<br>")}`;
+/** The sections without a tick. */
+const unticked = (form: FormData): SectionId[] => (form.get("sections") ? (Object.keys(SECTIONS) as SectionId[]).filter((s) => !form.getAll("show").includes(s)) : []);
 
 const HEAD_MAX = 90, NOTE_MAX = 400;
 const line = (v: unknown, most: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f[\]{}]+/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
@@ -153,11 +160,11 @@ async function openPages(db: Db, ocean: string): Promise<OpenPage[]> {
     .bind(ocean).all<{ pirate: string; address: string; look: string | null; content: string | null }>()).results;
   return rows.flatMap((r) => { const look = read<Look>(r.look), content = read<Content>(r.content); return look && content ? [{ pirate: r.pirate, address: r.address, look, content }] : []; });
 }
-async function printEdition(db: Db, ocean: string, head: string, note: string, now: number): Promise<{ issue: Issue; keys: string[] }> {
+async function printEdition(db: Db, ocean: string, head: string, note: string, skip: SectionId[], now: number): Promise<{ issue: Issue; keys: string[] }> {
   const recent = (await db.prepare("SELECT keys FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 12").all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
   // The day in the game: its clock is California's
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(now * 1000));
-  const made = pressEdition({ ocean, day, now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now) }, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  const made = pressEdition({ ocean, day, now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now), skip }, crypto.getRandomValues(new Int32Array(1))[0], recent);
   made.issue.edition!.draft = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   return made;
 }
@@ -169,15 +176,19 @@ export async function bugleAction(db: Db, action: string, form: FormData, admin:
   if (action === "bugle-edition") {
     const ocean = String(form.get("ocean"));
     if (!(OCEANS as readonly string[]).includes(ocean)) return "Nothing printed: that isn't an ocean.";
-    const { issue, keys } = await printEdition(db, ocean, line(form.get("head"), HEAD_MAX), line(form.get("note"), NOTE_MAX), now);
+    const { issue, keys } = await printEdition(db, ocean, line(form.get("head"), HEAD_MAX), line(form.get("note"), NOTE_MAX), unticked(form), now);
     issue.edition!.ownHead = !!line(form.get("head"), HEAD_MAX);
     await db.prepare("INSERT INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(newCode(), admin, `edition:${crypto.randomUUID()}`, JSON.stringify(issue), JSON.stringify(keys), now).run();
     return "The draft is printed. Look at it below, then publish it, or print it again.";
   }
   const row = await db.prepare("SELECT * FROM bugles WHERE code = ? AND run LIKE 'edition:%'").bind(id).first<Row>(), was = read<Issue>(row?.issue);
+  if (row && was?.edition && action === "bugle-sections") {
+    await db.prepare("UPDATE bugles SET issue = ? WHERE code = ?").bind(JSON.stringify(withSections(was, unticked(form), crypto.getRandomValues(new Int32Array(1))[0])), id).run();
+    return "Saved. The paper has only what you ticked, with the same link.";
+  }
   if (!row || !was?.edition?.draft) return "Nothing changed: there's no such draft.";
   if (action === "bugle-again") {
-    const { issue, keys } = await printEdition(db, was.ocean, was.edition.ownHead ? was.head : "", was.edition.note, now);
+    const { issue, keys } = await printEdition(db, was.ocean, was.edition.ownHead ? was.head : "", was.edition.note, was.edition.skip ?? [], now);
     issue.edition!.ownHead = was.edition.ownHead;
     await db.prepare("UPDATE bugles SET issue = ?, keys = ?, created_at = ? WHERE code = ?").bind(JSON.stringify(issue), JSON.stringify(keys), now, id).run();
     return "Printed again. The draft has a new link, below.";

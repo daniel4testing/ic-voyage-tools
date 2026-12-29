@@ -11,7 +11,14 @@ import type { Content, Look } from "./page-view";
 
 /** A pirate page that's on. */
 export interface OpenPage { pirate: string; address: string; look: Look; content: Content }
+/** What the admin can leave out, as the admin page names it. The headline, the picture and the way to Barnacle always stay. */
+export const SECTIONS = { story: "The front page story", blockades: "Blockades", captains: "Captains in the news", market: "At the market", world: "News from everywhere", jobs: "Help wanted", ads: "Barnacle's own ads", notices: "Notices from the galley" } as const;
+export type SectionId = keyof typeof SECTIONS;
 export interface Edition {
+  /** Sections the admin left out. They're printed and kept, only not shown, so they can come back as they were. */
+  skip?: SectionId[];
+  /** The section the headline is about, so it doesn't stay without it. */
+  about?: SectionId;
   /** Its draft can only be opened with this. Gone once it's published. */
   draft?: string;
   /** The headline is the admin's own: it stays when the draft is printed again. */
@@ -40,7 +47,7 @@ function about(p: OpenPage, now: number): [string[], Record<string, string | num
   return out;
 }
 
-export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
+export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[]; skip?: SectionId[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
   const keys: string[] = [], used = new Set(recent), d = desk(seeded(seed), { ocean: x.ocean }, used, keys);
   const some = (a: [string, string][], n: number) => Array.from({ length: n }, () => d.pair(a));
   const captains = shuffled(d, x.pages).flatMap((p) => { const can = about(p, x.now); if (!can.length) return []; const [list, f] = can[Math.floor(d.R() * can.length)]; return [{ name: mark(p.pirate), text: d.pick(list, f), address: p.address }]; }).slice(0, MOST_CAPTAINS);
@@ -48,10 +55,11 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
   const hiring = shuffled(d, x.pages.filter((p) => p.look.on.includes("shoppes"))).map((p) => shuffled(d, (p.content.shoppes ?? []).filter((s) => s.hiring)).map((s) => ({ p, s })));
   const jobs = Array.from({ length: MOST_JOBS }, (_, i) => hiring.flatMap((h) => (h[i] ? [h[i]] : []))).flat().slice(0, MOST_JOBS)
     .map(({ p, s }) => ({ shoppe: s.name, where: [s.trade, s.island].filter(Boolean).join(", "), name: mark(p.pirate), text: d.pick(E.job), address: p.address }));
-  const report = blockadeReport(d, x.news, 6), lead = report?.lead, f = lead ? { island: lead.island, winner: lead.winner, loser: lead.loser } : {};
-  const market = marketReport(d, x.market ?? []), move = market?.lead;
+  const report = blockadeReport(d, x.news, 6), skip = x.skip ?? [], lead = skip.includes("blockades") ? undefined : report?.lead, f = lead ? { island: lead.island, winner: lead.winner, loser: lead.loser } : {};
+  const market = marketReport(d, x.market ?? []), move = skip.includes("market") ? null : market?.lead, star = skip.includes("captains") ? undefined : captains[0];
   const z = d.R(), scene = lead && z < 0.75 ? (lead.king ? "king" : "battle") : ["merchant", "wreck", "yeti", "kraken", "buried", "forage"][Math.floor(d.R() * 6)];
-  const head = x.head || (lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : move && z < 0.6 ? d.pick(move.up ? MARKET.headUp : MARKET.headDown, { thing: move.item, item: move.item.toLowerCase(), pct: move.pct }) : captains.length && z < 0.9 ? d.pick(E.headCaptain, { pirate: captains[0].name }) : d.pick(E.head));
+  const head = x.head || (lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : move && z < 0.6 ? d.pick(move.up ? MARKET.headUp : MARKET.headDown, { thing: move.item, item: move.item.toLowerCase(), pct: move.pct }) : star && z < 0.9 ? d.pick(E.headCaptain, { pirate: star.name }) : d.pick(E.head));
+  const topic: SectionId | undefined = x.head ? undefined : lead && z < 0.75 ? "blockades" : move && z < 0.6 ? "market" : star && z < 0.9 ? "captains" : undefined;
   const nums: Issue["nums"] = [];
   if (report) {
     const all = x.news.results, taken = all.filter((r) => !r.held).length;
@@ -63,7 +71,14 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
     head, sub: d.pick(E.sub), caption: d.pick(E.caption), storyhead: d.pick(E.storyhead), quote: d.pick(P.quote), closing: "",
     nums, story: [d.pick(E.open), d.pick(E.middle), d.pick(E.middle), d.pick(E.end)], ex: [], stops: [], haul: [], wanted: [], notices: scraps(d, 4), stop: null, legend: null,
     ...(report ? { blockades: report.block } : {}),
-    edition: { cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), jobIntro: d.pick(E.jobIntro), jobs },
+    edition: { skip, ...(topic ? { about: topic } : {}), cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), jobIntro: d.pick(E.jobIntro), jobs },
   };
   return { issue, keys };
+}
+
+/** The same paper with other sections left out. A headline about something that's gone makes way for another, unless the admin wrote it. */
+export function withSections(o: Issue, skip: SectionId[], seed: number): Issue {
+  const ed = o.edition!, about = ed.about ?? (o.head.includes("[[") ? "captains" : undefined), again = !ed.ownHead && about && skip.includes(about);
+  const { about: _, ...rest } = ed;
+  return { ...o, head: again ? desk(seeded(seed), { ocean: o.ocean }, new Set(), []).pick(E.head) : o.head, edition: { ...(again ? rest : ed), skip } };
 }
