@@ -4,6 +4,8 @@
 import type { BlockadeNews } from "./bugle-blockades";
 import { EDITION as E } from "./bugle-edition-jokes";
 import { JOKES as P } from "./bugle-jokes";
+import { marketReport, type MarketBlock, type MarketDay } from "./bugle-market";
+import { MARKET } from "./bugle-market-jokes";
 import { blockadeReport, desk, longDate, mark, n0, scraps, seeded, shuffled, type Issue } from "./bugle-press";
 import type { Content, Look } from "./page-view";
 
@@ -19,6 +21,7 @@ export interface Edition {
   cta: string;
   world: [string, string][]; ads: [string, string][]; how: string;
   captainIntro: string; captains: { name: string; text: string; address: string }[];
+  market?: MarketBlock;
   jobIntro: string; jobs: { shoppe: string; where: string; name: string; text: string; address: string }[];
 }
 /** Turn this on when 1.8 is what /download gives: the paper then also advertises the Bugle, Kraken Hunt and pirate pages. */
@@ -37,7 +40,7 @@ function about(p: OpenPage, now: number): [string[], Record<string, string | num
   return out;
 }
 
-export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
+export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
   const keys: string[] = [], used = new Set(recent), d = desk(seeded(seed), { ocean: x.ocean }, used, keys);
   const some = (a: [string, string][], n: number) => Array.from({ length: n }, () => d.pair(a));
   const captains = shuffled(d, x.pages).flatMap((p) => { const can = about(p, x.now); if (!can.length) return []; const [list, f] = can[Math.floor(d.R() * can.length)]; return [{ name: mark(p.pirate), text: d.pick(list, f), address: p.address }]; }).slice(0, MOST_CAPTAINS);
@@ -46,8 +49,9 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
   const jobs = Array.from({ length: MOST_JOBS }, (_, i) => hiring.flatMap((h) => (h[i] ? [h[i]] : []))).flat().slice(0, MOST_JOBS)
     .map(({ p, s }) => ({ shoppe: s.name, where: [s.trade, s.island].filter(Boolean).join(", "), name: mark(p.pirate), text: d.pick(E.job), address: p.address }));
   const report = blockadeReport(d, x.news, 6), lead = report?.lead, f = lead ? { island: lead.island, winner: lead.winner, loser: lead.loser } : {};
+  const market = marketReport(d, x.market ?? []), move = market?.lead;
   const z = d.R(), scene = lead && z < 0.75 ? (lead.king ? "king" : "battle") : ["merchant", "wreck", "yeti", "kraken", "buried", "forage"][Math.floor(d.R() * 6)];
-  const head = x.head || (lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : captains.length && z < 0.9 ? d.pick(E.headCaptain, { pirate: captains[0].name }) : d.pick(E.head));
+  const head = x.head || (lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : move && z < 0.6 ? d.pick(move.up ? MARKET.headUp : MARKET.headDown, { thing: move.item, item: move.item.toLowerCase(), pct: move.pct }) : captains.length && z < 0.9 ? d.pick(E.headCaptain, { pirate: captains[0].name }) : d.pick(E.head));
   const nums: Issue["nums"] = [];
   if (report) {
     const all = x.news.results, taken = all.filter((r) => !r.held).length;
@@ -59,7 +63,7 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
     head, sub: d.pick(E.sub), caption: d.pick(E.caption), storyhead: d.pick(E.storyhead), quote: d.pick(P.quote), closing: "",
     nums, story: [d.pick(E.open), d.pick(E.middle), d.pick(E.middle), d.pick(E.end)], ex: [], stops: [], haul: [], wanted: [], notices: scraps(d, 4), stop: null, legend: null,
     ...(report ? { blockades: report.block } : {}),
-    edition: { cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, jobIntro: d.pick(E.jobIntro), jobs },
+    edition: { cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), jobIntro: d.pick(E.jobIntro), jobs },
   };
   return { issue, keys };
 }

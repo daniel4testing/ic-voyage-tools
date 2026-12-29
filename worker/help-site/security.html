@@ -426,7 +426,7 @@
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
-<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This and the Monday look below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed.</td>
+<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look and the daily look at prices below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. No shoppe&#39;s name is kept.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -553,6 +553,10 @@
 <td>Phone notifications: the dates, the linked phones, codes, the signing key, and when each market list was last read (2.0)</td>
 </tr>
 <tr>
+<td><code>migrations/0019_market.sql</code></td>
+<td>What goods cost on each ocean, one line a day, for the Bugle&#39;s ocean edition: public prices only, kept 400 days (1.8)</td>
+</tr>
+<tr>
 <td><code>src/phone.ts</code>, <code>src/phone-news.ts</code>, <code>src/push.ts</code></td>
 <td>Phone notifications (2.0): the app&#39;s and the phone page&#39;s requests, the timer (dates every 5 minutes, one ocean&#39;s market list at a time), what&#39;s worth telling, and sending it encrypted</td>
 </tr>
@@ -589,7 +593,7 @@
 <td>Adds when each shared list was last used, so lists unused for over 2 years can be deleted (1.6.0)</td>
 </tr>
 <tr>
-<td><code>src/bugle.ts</code>, <code>src/bugle-facts.ts</code>, <code>src/bugle-press.ts</code>, <code>src/bugle-blockades.ts</code>, <code>src/bugle-edition.ts</code>, <code>src/bugle-edition-jokes.ts</code>, <code>src/bugle-jokes.ts</code>, <code>src/bugle-view.ts</code></td>
+<td><code>src/bugle.ts</code>, <code>src/bugle-facts.ts</code>, <code>src/bugle-press.ts</code>, <code>src/bugle-blockades.ts</code>, <code>src/bugle-edition.ts</code>, <code>src/bugle-edition-jokes.ts</code>, <code>src/bugle-market.ts</code>, <code>src/bugle-market-jokes.ts</code>, <code>src/bugle-jokes.ts</code>, <code>src/bugle-view.ts</code></td>
 <td>The Barnacle Bugle (1.8): the check on what the app sends, making and deleting an issue, taking a name off and the admin&#39;s part; which jokes may be printed for which facts; the weekend&#39;s blockade results from the game&#39;s public list, kept for ten weeks; the jokes; and the page</td>
 </tr>
 <tr>
