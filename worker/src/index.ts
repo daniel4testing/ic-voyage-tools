@@ -1,4 +1,5 @@
 import { handleBugle, handleBugleApi } from "./bugle";
+import { mondayLook } from "./bugle-blockades";
 import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
@@ -244,7 +245,7 @@ export default {
   /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     await phoneTimer(env, event.cron, event.scheduledTime);
-    if (event.cron === DAY_TIMER) await sendReminders(env);
+    if (event.cron === DAY_TIMER) { await sendReminders(env); await mondayLook(env.DB, Math.floor(event.scheduledTime / 1000)); }
   },
 };
 

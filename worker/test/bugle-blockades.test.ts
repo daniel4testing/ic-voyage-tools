@@ -2,7 +2,7 @@
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NEWS_DAYS, blockadeNews, finished } from "../src/bugle-blockades";
+import { NEWS_DAYS, blockadeNews, finished, mondayLook, runsOf, weekOf, type BlockadeResult } from "../src/bugle-blockades";
 import { JOKES } from "../src/bugle-jokes";
 import { press, type PillageFacts } from "../src/bugle-press";
 import { issuePage } from "../src/bugle-view";
@@ -24,9 +24,9 @@ function shelf(): Db {
 const answers = (...texts: (string | null)[]) => { const f = vi.fn(async (_url: string, _init?: RequestInit) => { const t = texts.length > 1 ? texts.shift()! : texts[0]; if (t === null) throw new Error("down"); return new Response(t); }); vi.stubGlobal("fetch", f); return f; };
 afterEach(() => vi.unstubAllGlobals());
 
-const run = (day: string): PillageFacts => ({ kind: "pillage", ocean: "Emerald", captain: "Captainpretend", ship: "Soggy Biscuit", day, hour: 21, minutes: 90, crew: ["Captainpretend", "Pretendpolly"], stayed: ["Captainpretend"], fresh: [], regular: null, sunk: false, rumOut: false, ex: [],
+const run_ = (day: string): PillageFacts => ({ kind: "pillage", ocean: "Emerald", captain: "Captainpretend", ship: "Soggy Biscuit", day, hour: 21, minutes: 90, crew: ["Captainpretend", "Pretendpolly"], stayed: ["Captainpretend"], fresh: [], regular: null, sunk: false, rumOut: false, ex: [],
   battles: [{ name: "Grim Haddock", type: null, win: true, poe: 900, greedies: { Pretendpolly: 3 } }] });
-const page = (day: string, seed: number, news: Parameters<typeof press>[4]) => issuePage(press(run(day), seed, [], "plain", news).issue, "abc234", new Set(), null);
+const page = (day: string, seed: number, news: Parameters<typeof press>[4]) => issuePage(press(run_(day), seed, [], "plain", news).issue, "abc234", new Set(), null);
 const MONDAY = "2026-12-21", WEDNESDAY = "2026-12-23";
 
 describe("reading the game's list", () => {
@@ -52,8 +52,8 @@ describe("reading the game's list", () => {
     const f = answers(null);
     expect(await blockadeNews(shelf(), "Obsidian", sunday)).toEqual({ results: [], seen: false });
     expect(f).not.toHaveBeenCalled();
-    expect(await blockadeNews(shelf(), "Emerald", sunday)).toEqual({ results: [], seen: false });
-    expect(await blockadeNews({ prepare: () => { throw new Error("no such table"); }, batch: async () => {} } as never, "Emerald", sunday)).toEqual({ results: [], seen: false });
+    expect(await blockadeNews(shelf(), "Emerald", sunday)).toMatchObject({ results: [], seen: false });
+    expect(await blockadeNews({ prepare: () => { throw new Error("no such table"); }, batch: async () => {} } as never, "Emerald", sunday)).toMatchObject({ results: [], seen: false });
   });
 });
 
@@ -68,16 +68,67 @@ describe("in the paper", () => {
     }
   });
   it("mentions one now and then on other days, and a quiet weekend only when the list was read", () => {
-    const with_ = Array.from({ length: 900 }, (_, i) => press(run(WEDNESDAY), i, [], "plain", news).issue);
+    const with_ = Array.from({ length: 900 }, (_, i) => press(run_(WEDNESDAY), i, [], "plain", news).issue);
     expect(with_.every((o) => !o.blockades)).toBe(true);
     const n = with_.filter((o) => news.results.some((r) => o.notices.some(([h, t]) => `${h} ${t}`.includes(r.island)))).length / 900;
     expect(n).toBeGreaterThan(0.27); expect(n).toBeLessThan(0.4);
     expect(with_.every((o) => o.notices.length === 4 && !JSON.stringify(o.notices).match(/\{\w+\}|undefined/))).toBe(true);
-    const quiet = (seen: boolean) => press(run(MONDAY), 7, [], "plain", { results: [], seen }).issue.notices.some(([h]) => h === JOKES.blockade.quiet[0][0]);
+    const quiet = (seen: boolean) => press(run_(MONDAY), 7, [], "plain", { results: [], seen }).issue.notices.some(([h]) => h === JOKES.blockade.quiet[0][0]);
     expect(quiet(true)).toBe(true); expect(quiet(false)).toBe(false);
   });
   it("shows a flag's name as text, whatever is in it", () => {
     const list = { blockades: [{ blockadeId: 1, island: "Kasidim Island", event: false, state: "completed", roundTime: sunday * 1000, winner: 1, teams: [{ teamId: 0, role: "defender", name: "[[Oops]] {ship}", roundsWon: 1 }, { teamId: 1, role: "attacker", name: "<b>& Sons</b>", roundsWon: 2 }] }] };
     for (let seed = 1; seed < 40; seed++) { const html = page(MONDAY, seed, { results: finished(JSON.stringify(list))!, seen: true }); expect(html).not.toContain("<b>& Sons"); expect(html).not.toContain("[["); expect(html).not.toContain("{ship}"); }
+  });
+});
+
+describe("runs", () => {
+  const T = Math.floor(Date.parse("2027-01-02T21:00:00Z") / 1000), WEEK = 7 * DAY; // a Saturday
+  let id = 0;
+  const b = (weeksAgo: number, island: string, winner: string, loser: string, held: boolean, more: Partial<BlockadeResult> = {}): BlockadeResult => ({ id: ++id, island, winner, loser, won: 2, lost: 0, held, king: null, end: T - weeksAgo * WEEK + id, ...more });
+  const run = (list: BlockadeResult[], whole = [0, 1, 2, 3, 4].map((w) => weekOf(T) - w)) => runsOf({ whole, list }, [list[0]])[list[0].id];
+  it("counts weekends in a row, and only when no weekend is missing", () => {
+    const siege = [b(0, "Kiwara", "Anchors", "Whales", true), b(1, "Kiwara", "Anchors", "Eels", true), b(2, "Kiwara", "Anchors", "Whales", true)];
+    expect(run(siege)).toEqual({ kind: "siege", n: 3 });
+    expect(run(siege, [weekOf(T), weekOf(T) - 2])).toBeUndefined(); // last weekend's results were missed
+    expect(run([siege[0], siege[2]])).toBeUndefined(); // nobody attacked it last weekend
+    expect(run([b(0, "Kiwara", "Anchors", "Eels", true), b(1, "Kiwara", "Anchors", "Eels", true)])).toEqual({ kind: "again", n: 2 });
+    expect(run([b(0, "Bowditch", "Eels", "Whales", false), b(1, "Bowditch", "Whales", "Anchors", false)])).toEqual({ kind: "hands", n: 2 });
+  });
+  it("counts a flag's losses and wins on any island, and stops at the other kind", () => {
+    const lost = [b(0, "Pukru", "Anchors", "Whales", true), b(0, "Kasidim", "Eels", "Whales", true, { end: T - 9000 }), b(1, "Bowditch", "Crabs", "Whales", false), b(2, "Namath", "Whales", "Crabs", true)];
+    expect(run(lost)).toEqual({ kind: "losing", n: 3 });
+    expect(run(lost.slice(0, 2))).toBeUndefined();
+    expect(run(lost, [weekOf(T)])).toBeUndefined();
+    expect(run([b(0, "Pukru", "Anchors", "Whales", true), b(1, "Kasidim", "Anchors", "Eels", false), b(2, "Namath", "Anchors", "Crabs", false)])).toEqual({ kind: "winning", n: 3 });
+    expect(run([b(0, "Pukru", "Anchors", "the Brigand King", true, { king: "lost" }), b(1, "Bowditch", "Crabs", "the Brigand King", true, { king: "lost" }), b(2, "Bowditch", "Crabs", "the Brigand King", true, { king: "lost" })])).toBeUndefined();
+  });
+  it("prints them, complete, and says each flag's run once", () => {
+    const list = [b(0, "Pukru", "Anchors", "Whales", true), b(0, "Kasidim", "Whelks", "Whales", false), b(0, "Namath", "Crabs", "Whales", true), b(0, "Kiwara", "Eels", "Squids", true), b(1, "Kiwara", "Eels", "Squids", true)];
+    const results = list.slice(0, 4), news = { results, seen: true, runs: runsOf({ whole: [weekOf(T), weekOf(T) - 1], list }, results) };
+    const losing = JOKES.blockade.runs.losing.length;
+    expect(losing).toBeGreaterThan(5);
+    let notes = 0;
+    for (let seed = 1; seed < 300; seed++) {
+      const o = press(run_("2027-01-04"), seed, [], "plain", news).issue, all = o.blockades!.list.map(([, t]) => t).join(" ");
+      expect(all).not.toMatch(/\{\w+\}|undefined/);
+      expect(all).toMatch(/second|2 weekends|Weekend 2|gone again/);
+      const other = press(run_("2027-01-06"), seed, [], "plain", news).issue.notices.map((n) => n.join(" ")).join(" ");
+      expect(other).not.toMatch(/\{\w+\}|undefined/);
+      if (/Whales|Squids/.test(other)) notes++;
+    }
+    expect(notes).toBeGreaterThan(20);
+  });
+  it("looks at every ocean once on a Monday, and again only if one didn't answer", async () => {
+    const db = shelf(), monday = Math.floor(Date.parse("2027-01-04T12:00:00Z") / 1000), f = answers(JSON.stringify({ blockades: [] }));
+    await mondayLook(db, monday - 300);
+    expect(f).not.toHaveBeenCalled();
+    for (const t of [0, 300, 7200, 20_000, 30 * 3600]) await mondayLook(db, monday + t);
+    expect(f).toHaveBeenCalledTimes(3);
+    await mondayLook(db, monday + 3 * DAY);
+    expect(f).toHaveBeenCalledTimes(3);
+    const down = shelf(), g = answers(null);
+    await mondayLook(down, monday); await mondayLook(down, monday + 300); await mondayLook(down, monday + 3700);
+    expect(g).toHaveBeenCalledTimes(6);
   });
 });
