@@ -66,3 +66,4 @@ body{padding-block:22px 40px}img.pic{display:block;width:100%;height:auto;aspect
 .small-paper form+p{margin-top:18px}.small-paper{max-width:620px;margin:auto}.small-paper h1{font-size:34px;margin-bottom:14px}.small-paper label{display:block;margin:12px 0 4px}
 .small-paper input{font:16px Tahoma,sans-serif;min-height:44px;width:100%;padding:0 12px;border:2px solid var(--edge);border-radius:10px;background:#fff;color:var(--navy);margin-bottom:12px}
 @media(max-width:700px){.map .wide{display:none}.map .tall{display:block}.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.get img{width:84px}}
+.isles{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:700px){.isles{grid-template-columns:1fr}}

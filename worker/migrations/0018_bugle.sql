@@ -11,3 +11,10 @@ CREATE TABLE IF NOT EXISTS bugles (
 );
 CREATE INDEX IF NOT EXISTS bugles_created ON bugles (created_at);
 CREATE INDEX IF NOT EXISTS bugles_owner ON bugles (owner, created_at);
+
+-- The last week's finished blockades on each ocean, for the Bugle's jokes (src/bugle-blockades.ts). Public results only.
+CREATE TABLE IF NOT EXISTS blockade_news (
+  ocean TEXT PRIMARY KEY,
+  at INTEGER NOT NULL,         -- the last look at the game's public list, seconds
+  results TEXT NOT NULL DEFAULT '[]'
+);

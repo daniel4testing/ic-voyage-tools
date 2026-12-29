@@ -2,6 +2,7 @@
 // The captain's app sends the run's facts when the booty is being divided, and posts the link in the crew's chat (or the
 // captain copies it). Only pirates' names, ships and numbers are taken: never chat, never what a greedy was paid, never who
 // was planked. The facts themselves aren't kept, only the finished issue, and that's deleted after 30 days.
+import { blockadeNews } from "./bugle-blockades";
 import { cleanFacts, obj } from "./bugle-facts";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { issuePage, namesForm, notePage } from "./bugle-view";
@@ -63,7 +64,7 @@ export async function handleBugleApi(request: Request, env: ModEnv, pathname: st
   const today = await db.prepare("SELECT COUNT(*) AS n FROM bugles WHERE owner = ? AND created_at > ?").bind(s.uid, now - 86_400).first<{ n: number }>();
   if ((today?.n ?? 0) >= MOST_A_DAY) return json({ error: `That's ${MOST_A_DAY} issues today. The press needs a rest.` }, 429);
   const recent = (await db.prepare("SELECT keys FROM bugles WHERE owner = ? ORDER BY created_at DESC LIMIT ?").bind(s.uid, MEMORY).all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
-  const { issue, keys } = press(facts, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  const { issue, keys } = press(facts, crypto.getRandomValues(new Int32Array(1))[0], recent, "real", await blockadeNews(db, facts.ocean, now));
   await db.prepare("INSERT OR IGNORE INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(newCode(), s.uid, run, JSON.stringify(issue), JSON.stringify(keys), now).run();
   const made = await mine();
   return made ? answer(made) : json({ error: "The press jammed. Please try again." }, 503);

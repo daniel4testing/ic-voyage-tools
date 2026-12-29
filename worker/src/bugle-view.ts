@@ -44,6 +44,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     !few && o.stops.length && (o.scene === "kraken"
       ? section("kraken", "Into the lair and back", `<p>What the crew brought back from each entry. X marks the best one.</p>${maps("Map of the entries into the kraken's lair")}`)
       : section("compass", "Where the booty came from", `<p>${o.stops.some((s) => s.k === "top") ? "PoE per pirate from each battle, in order. X marks the richest" : "Every battle, in order"}${o.ex.length ? ", stars mark expeditions" : ""}.</p>${maps("Treasure map of the battles and expeditions")}`)),
+    o.blockades && section("anchor", "The weekend's blockades", `<p>${t(o.blockades.intro)}</p><ul class="exp isles">${o.blockades.list.map(([i, x]) => `<li><div><b>${t(i)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     !few && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
     `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>Get yer own ship in the news</h3><p>${t(o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
   ].filter(Boolean).join("\n");

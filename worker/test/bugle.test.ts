@@ -2,7 +2,7 @@
 // from made-up runs. Every pirate here is made up.
 import Database from "better-sqlite3";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOKES } from "../src/bugle-jokes";
 import { named, press, seeded, type AtlantisFacts, type ExpeditionKind, type Facts, type KrakenFacts, type PillageFacts } from "../src/bugle-press";
 import { issuePage } from "../src/bugle-view";
@@ -42,6 +42,7 @@ const send = (more: object = {}): object => ({
   kind: "pillage", ocean: "Emerald", captain: "Captainpretend", ship: "Soggy Biscuit", day: today(), hour: 21, minutes: 112, crew: ["Captainpretend", "Pretendpolly", "Bogusbea", "Inventedivan"], stayed: ["Captainpretend", "Pretendpolly"], fresh: ["Bogusbea"],
   battles: [{ name: "Grim Haddock", type: "War Brig", win: true, poe: 1240, greedies: { Pretendpolly: 6, Bogusbea: 2 } }, { name: "Smug Trout", type: "Sloop", win: false, poe: null, greedies: {} }], ex: [], ...more,
 });
+beforeEach(() => { vi.stubGlobal("fetch", async () => new Response("", { status: 503 })); }); // the game's blockade list (bugle-blockades.test.ts)
 afterEach(() => vi.unstubAllGlobals());
 
 describe("printing an issue", () => {
