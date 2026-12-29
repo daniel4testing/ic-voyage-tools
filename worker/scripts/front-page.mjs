@@ -61,6 +61,7 @@ ${tags}
     <h1>Barnacle</h1>
     <p class="lead">A small Windows app that sits beside your game window and takes care of the busywork on pillages and sea monster hunts: blocklist warnings, greedy pay, a damage counter and the hunt clock.</p>
     <p class="cta"><a class="button" href="${STORE}">Get it from the Microsoft Store</a><a class="button ghost" href="${DOWNLOAD}">Download for Windows</a></p>
+    <p class="try-it"><a href="/try"><b>Try it in your browser first</b></a>: nothing to install, and it works on a Mac too.</p>
     <p class="small">Windows 10 and 11 · free · no account needed · <a href="/download">what's new</a> · <a href="/install">install help</a></p>
   </div>
   <div class="hero-art">${art}</div>

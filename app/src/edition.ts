@@ -8,3 +8,5 @@ export const SHOPPES = import.meta.env.VITE_SHOPPES === "1";
 export function onlyThisEdition(root: ParentNode) {
   for (const e of root.querySelectorAll(`[data-only="${SHOPPES ? "without" : "shoppes"}"]`)) e.remove();
 }
+/** Barnacle Lite, barnacle.here/try: built with VITE_LITE=1 to run in a browser instead of a window of its own (lite/). */
+export const LITE = import.meta.env.VITE_LITE === "1";

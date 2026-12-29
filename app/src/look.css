@@ -1070,3 +1070,10 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .soon-remind { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); } .soon-remind > p { margin: 0 0 .6rem; }
 .soon-remind .talk { gap: 14px; margin-bottom: .7rem; } .soon-remind .bz-face { width: 62px; height: 49px; } .soon-remind .bubble { padding: 7px 11px; } .soon-remind .bubble p { font-size: .92rem; }
 .soon-remind .btn-row { margin-top: .7rem; } .soon-remind .btn-row .primary { width: auto; } .soon-remind .bad { color: var(--alarm); }
+
+/* Barnacle Lite (lite/): a web page can't type into the game, so the parts about typing make way for Copy buttons
+   (platform.ts puts .copies on the page). */
+html:not(.copies) .copies-only { display: none !important; }
+html.copies .types-only { display: none !important; }
+html.copies .greedy-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html.copies .plank.skipped, html.copies .crew .plank-note { color: var(--salt); } /* "Copied…" isn't a problem */

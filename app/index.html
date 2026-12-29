@@ -133,7 +133,7 @@
       <p id="bf-error" class="hint warn"></p>
       <div class="row">
         <button id="bf-save" class="primary">Add</button>
-        <button id="bf-plank" class="secondary">Add and plank</button>
+        <button id="bf-plank" class="secondary" data-copies="Add and copy /plank">Add and plank</button>
         <button id="bf-cancel" class="link">Cancel</button>
       </div>
       <p id="bf-hint" class="hint">My list is kept on this PC. Changes to a shared list reach everyone in it.</p>
@@ -269,7 +269,7 @@
         <dl id="summary-list" class="summary-list"></dl>
         <div class="row">
           <button id="summary-copy" class="secondary">Copy</button>
-          <button id="summary-post" class="secondary">Post to vessel</button>
+          <button id="summary-post" class="types-only secondary">Post to vessel</button>
           <span id="summary-status" class="quiet small"></span>
         </div>
       </section>
@@ -295,16 +295,16 @@
       </table>
       <p id="no-greedies" class="quiet">No greedy hits yet.</p>
 
-      <div class="greedy-auto">
+      <div class="greedy-auto types-only">
         <label class="check"><input id="greedy-post" type="checkbox"> Post each battle's greedies automatically when it ends</label>
         <p class="hint">Posted to vessel chat once the battle is over, never while you're in a puzzle.</p>
       </div>
-      <p class="greedy-now">Post to vessel chat now</p>
+      <p class="greedy-now" data-copies="Copy for vessel chat">Post to vessel chat now</p>
       <div class="greedy-actions">
-        <button id="greedy-battle-btn" class="secondary" title="Post this battle's greedies to vessel chat">Post this battle</button>
-        <button id="greedy-battle-copy" class="secondary" aria-label="Copy this battle's greedies">Copy</button>
-        <button id="greedy-post-btn" class="secondary" title="Post the greedy total for the whole pillage to vessel chat">Post pillage total</button>
-        <button id="greedy-total-copy" class="secondary" aria-label="Copy the greedy total">Copy</button>
+        <button id="greedy-battle-btn" class="types-only secondary" title="Post this battle's greedies to vessel chat">Post this battle</button>
+        <button id="greedy-battle-copy" class="secondary" aria-label="Copy this battle's greedies" data-copies="This battle">Copy</button>
+        <button id="greedy-post-btn" class="types-only secondary" title="Post the greedy total for the whole pillage to vessel chat">Post pillage total</button>
+        <button id="greedy-total-copy" class="secondary" aria-label="Copy the greedy total" data-copies="Pillage total">Copy</button>
       </div>
       <p id="greedy-post-status" class="quiet small" role="status"></p>
       <div id="greedy-lines" class="greedy-lines" hidden>
@@ -344,8 +344,10 @@
         a payment, confirm it there; the app waits for the game's "Success" line before the next one. <button class="qhelp" data-help="pillage#paying" aria-label="Help: paying" title="How does this work?"></button>
         <span class="row"><button id="pay-go" class="primary">Start paying</button> <button id="pay-cancel" class="link">Cancel</button></span>
       </p>
+      <!-- In the browser Barnacle can't type: each /pay to copy, ticked off when the game says "Success" -->
+      <details id="greedy-cmds-box" class="pay-cmds-box copies-only" open hidden><summary id="greedy-cmds-title"></summary><ul id="greedy-cmds" class="pay-cmds"></ul></details>
       <div class="actions">
-        <button id="pay-btn" class="primary">Pay greedies</button>
+        <button id="pay-btn" class="primary types-only">Pay greedies</button>
         <button id="stop-btn" class="secondary" hidden>Stop paying</button>
       </div>
       <p class="small handoff-links"><button id="handoff-give" class="secondary small-btn">Hand off this pillage</button> <button id="handoff-take" class="secondary small-btn">Take over a pillage</button></p>
@@ -372,7 +374,8 @@
         <span class="hint keep">End pillage saves it to History and keeps the counts for paying. Start a new pillage clears them (saving to History first).</span>
       </div>
       <div class="thanks-row">
-        <label class="check"><input id="thanks-on" type="checkbox"> Thank the crew at the end (mentions Barnacle)</label>
+        <span class="copies-only">Thank the crew at the end (mentions Barnacle)</span>
+        <label class="check types-only"><input id="thanks-on" type="checkbox"> Thank the crew at the end (mentions Barnacle)</label>
         <button id="thanks-copy" class="link" type="button" aria-label="Copy the thank-you message">Copy</button>
       </div>
       <p id="thanks-status" class="quiet small" role="status"></p>
@@ -432,8 +435,8 @@
         <p id="paycard-who" class="small"></p>
         <p id="paycard-note" class="hint keep"></p>
         <!-- 1.6.0: each /pay to copy and paste in the game's chat, for paying by hand -->
-        <details id="paycard-cmds-box" class="pay-cmds-box"><summary>Pay by hand: copy each /pay</summary><ul id="paycard-cmds" class="pay-cmds"></ul></details>
-        <div class="row"><button id="paycard-pay" class="primary">Pay</button><button id="paycard-skip" class="secondary small-btn">Skip this segment</button></div>
+        <details id="paycard-cmds-box" class="pay-cmds-box"><summary data-copies="Copy each /pay, and paste it in the game">Pay by hand: copy each /pay</summary><ul id="paycard-cmds" class="pay-cmds"></ul></details>
+        <div class="row"><button id="paycard-pay" class="primary types-only">Pay</button><button id="paycard-skip" class="secondary small-btn">Skip this segment</button></div>
         <p id="paycard-status" class="quiet small"></p>
       </section>
 
@@ -454,12 +457,12 @@
           <span class="inline"><input id="gunner-min" type="number" min="1" max="99" step="1" autocomplete="off"> segments gunned</span>
         </label>
         <p id="gunner-limit-note" class="hint keep"></p>
-        <label class="check"><input id="g-allow-higher" type="checkbox"> Allow higher pay</label>
-        <label class="check"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
+        <label class="check gunner-pay-here"><input id="g-allow-higher" type="checkbox"> Allow higher pay</label>
+        <label class="check types-only"><input id="gunner-auto" type="checkbox"> <span id="gunner-auto-text">Pay automatically at every break</span></label>
       </div>
       <h2 data-icon="hourglass">This hunt</h2>
       <!-- 1.6.0: what each gunner has been paid, for vessel chat -->
-      <div class="row hunt-report"><button id="hunt-report-post" class="secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
+      <div class="row hunt-report"><button id="hunt-report-post" class="types-only secondary small-btn" type="button">Post pay report</button><button id="hunt-report-copy" class="secondary small-btn" type="button">Copy report</button></div>
       <p id="hunt-report-status" class="quiet small" role="status"></p>
       <div id="hunt-lines" class="greedy-lines" hidden>
         <p class="greedy-lines-head"><span id="hunt-lines-title"></span> <button id="hunt-lines-hide" class="link" type="button">Hide</button></p>
@@ -479,7 +482,7 @@
         <p id="kr-over-why" class="small"></p>
         <div id="kr-over-stats" class="stats"></div>
         <dl id="kr-over-list" class="summary-list"></dl>
-        <div class="row"><button id="kr-over-post" class="secondary small-btn" type="button">Post to vessel</button><button id="kr-over-copy" class="secondary small-btn" type="button">Copy</button><button id="kr-over-undo" class="link" type="button">Carry on this run</button></div>
+        <div class="row"><button id="kr-over-post" class="types-only secondary small-btn" type="button">Post to vessel</button><button id="kr-over-copy" class="secondary small-btn" type="button">Copy</button><button id="kr-over-undo" class="link" type="button">Carry on this run</button></div>
         <p class="quiet small">Saved to History (in Pillage mode, on the Pillage tab).</p>
       </section>
 
@@ -513,9 +516,9 @@
         <p id="kr-call-label" class="small">About to hit the head? Tell the ship which move it goes down on:</p>
         <div id="kr-calls" class="kr-bomb-btns" role="group" aria-labelledby="kr-call-label"></div>
         <label id="kr-bomber-row" class="small kr-bomber" hidden>Bomber <span id="kr-bomber"></span></label>
-        <p id="kr-bomb-hint" class="small">Starts by itself when a keg sinks the head. Barnacle counts the 5 turns and has a warning ready for the ship at each step. If it doesn't start, press Head down.</p>
+        <p id="kr-bomb-hint" class="small" data-copies="Press Head down when a keg sinks the head. Barnacle counts the 5 turns and has a warning ready to copy at each step.">Starts by itself when a keg sinks the head. Barnacle counts the 5 turns and has a warning ready for the ship at each step. If it doesn't start, press Head down.</p>
         <details id="kr-chat" class="kr-chat"><summary>Warnings for vessel chat</summary>
-          <div class="seg mini" role="group" aria-label="Warnings for vessel chat"><button id="kr-post" type="button">Post for me</button><button id="kr-copy" type="button">I copy them</button></div>
+          <div class="seg mini types-only" role="group" aria-label="Warnings for vessel chat"><button id="kr-post" type="button">Post for me</button><button id="kr-copy" type="button">I copy them</button></div>
           <p id="kr-chat-how" class="small"></p>
           <ul id="kr-msgs" class="kr-msgs"></ul>
           <p class="hint keep">Double-click a message to write your own.</p>
@@ -601,7 +604,7 @@
           <div class="counter loss"><span class="lbl">Losses</span><button data-score="losses" data-delta="-1" aria-label="One fewer loss">−</button><b id="losses">0</b><button data-score="losses" data-delta="1" aria-label="One more loss">+</button></div>
         </div>
         <div class="tools">
-          <button id="post-btn" class="tool">Post to vessel</button>
+          <button id="post-btn" class="types-only tool">Post to vessel</button>
           <button id="copy-btn" class="tool">Copy score</button>
           <details id="more-tools" class="more">
             <summary class="tool" aria-label="More">⋯</summary>
@@ -612,7 +615,7 @@
             </div>
           </details>
         </div>
-        <div class="post-row"><label class="post-mode">Post to vessel chat
+        <div class="post-row types-only"><label class="post-mode">Post to vessel chat
           <select id="post-mode">
             <option value="button">When I press Post</option>
             <option value="auto">Automatically after changes</option>
@@ -706,7 +709,7 @@
             </select>
           </dd>
         </div>
-        <div><dt>Game log</dt><dd><span id="game-log">Looking for it…</span>
+        <div id="game-log-row"><dt>Game log</dt><dd><span id="game-log">Looking for it…</span>
           <p class="btn-row"><button id="game-log-find" class="secondary small-btn">Find again</button><button id="game-log-choose" class="secondary small-btn">Choose the file yourself</button>
             <span id="game-log-auto-wrap" hidden><button id="game-log-auto" class="secondary small-btn">Search automatically</button></span></p>
           <p id="game-log-msg" class="hint"></p>
@@ -715,7 +718,7 @@
           <p class="btn-row"><button id="log-btn" class="secondary small-btn">Choose</button><button id="log-find" class="secondary small-btn">Find it for me</button></p>
           <p id="log-find-msg" class="hint" hidden></p>
           <p id="log-error" class="hint warn" hidden></p></dd></div>
-        <div>
+        <div id="dock-row">
           <dt><label for="dock">Dock</label> <button class="qhelp" data-help="setup#dock-it-beside-the-game" aria-label="Help: docking" title="How does this work?"></button></dt>
           <dd>
             <select id="dock">
@@ -769,7 +772,7 @@
             <p id="layout-note" class="hint warn" hidden>There isn't room on the other side of the game for the enemy window, so the compact layout is used for now. It tries again at the next battle.</p>
           </dd>
         </div>
-        <div class="full">
+        <div class="full" id="shortcuts-row">
           <dt>Shortcuts</dt>
           <dd>
             <label class="check"><input id="shortcuts-on" type="checkbox"> Keyboard shortcuts for the damage counter and kraken bombing</label>
@@ -785,14 +788,14 @@
       </dl>
       <h2 class="group-title" data-icon="skull">Warnings <button class="qhelp" data-help="warnings" aria-label="Help: warnings" title="How does this work?"></button></h2>
       <dl class="status">
-        <div>
+        <div class="types-only">
           <dt>Auto-plank</dt>
           <dd>
             <label class="check"><input id="autoplank" type="checkbox"> <span id="autoplank-label">Off</span></label>
             <p class="hint keep">When on, listed pirates who come aboard are planked right away, but only while the game or this app is the window in front and you're at the keyboard.</p>
           </dd>
         </div>
-        <div>
+        <div class="types-only">
           <dt>In a puzzle</dt>
           <dd>
             <label class="check"><input id="hold-puzzle" type="checkbox" checked> Wait until I'm out of a puzzle before typing automatically</label>
@@ -804,7 +807,7 @@
           <dd>
             <label class="check"><input id="sound" type="checkbox" checked> Play a sound on warnings</label>
             <label class="check"><input id="animate-barney" type="checkbox" checked> Animate Barney (header and shot buttons)</label>
-            <label class="check"><input id="dock-click" type="checkbox" checked> Click when the window docks beside the game</label>
+            <label class="check" id="dock-click-row"><input id="dock-click" type="checkbox" checked> Click when the window docks beside the game</label>
             <p class="btn-row"><button id="test-btn" class="secondary small-btn">Test warning</button></p>
           </dd>
         </div>
@@ -828,8 +831,8 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title" data-icon="flag">Discord profile <button class="qhelp" data-help="discord-profile" aria-label="Help: Barnacle on your Discord profile" title="How does this work?"></button></h2>
-      <dl class="status">
+      <h2 id="presence-title" class="group-title" data-icon="flag">Discord profile <button class="qhelp" data-help="discord-profile" aria-label="Help: Barnacle on your Discord profile" title="How does this work?"></button></h2>
+      <dl id="presence-group" class="status">
         <div>
           <dt id="presence-label">Show on my profile</dt>
           <dd role="radiogroup" aria-labelledby="presence-label">
@@ -840,8 +843,8 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title" data-icon="bottle">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
-      <dl class="status">
+      <h2 id="dms-title" class="group-title" data-icon="bottle">Discord DMs <button class="qhelp" data-help="discord-dms" aria-label="Help: Discord DMs" title="How does this work?"></button></h2>
+      <dl id="dms-group" class="status">
         <div>
           <dt><label for="fw-what">Send to Discord</label></dt>
           <dd>
@@ -881,7 +884,7 @@
       </dl>
       <h2 class="group-title" data-icon="scroll">Updates &amp; help <button class="qhelp" data-help="install" aria-label="Help: installing and updating" title="How does this work?"></button></h2>
       <dl class="status">
-        <div>
+        <div id="updates-row">
           <dt>Updates</dt>
           <dd>
             <span>Version <span id="app-version"></span></span>
@@ -897,7 +900,7 @@
           <dt>Help</dt>
           <dd>
             <p class="btn-row"><button id="help-btn" class="secondary small-btn">Help pages</button><button id="guide-btn" class="secondary small-btn">Setup guide</button><button id="practice-btn" class="secondary small-btn">Pretend pillage</button><button id="diag-btn" class="secondary small-btn">Copy diagnostics</button></p>
-            <p class="btn-row"><button id="roadmap-btn" class="link" type="button">What's coming in 2.0</button></p>
+            <p id="roadmap-row" class="btn-row"><button id="roadmap-btn" class="link" type="button">What's coming in 2.0</button></p>
             <p id="diag-status" class="hint">Copies details that help with bug reports: versions, settings and recent errors. No chat log contents, names from the blocklist, or sign-in details.</p>
           </dd>
         </div>
@@ -910,8 +913,8 @@
           </dd>
         </div>
       </dl>
-      <h2 class="group-title" data-icon="pirate">Account <button class="qhelp" data-help="sign-in" aria-label="Help: your account" title="How does this work?"></button></h2>
-      <dl class="status">
+      <h2 id="account-title" class="group-title" data-icon="pirate">Account <button class="qhelp" data-help="sign-in" aria-label="Help: your account" title="How does this work?"></button></h2>
+      <dl id="account-group" class="status">
         <div><dt>Account</dt><dd><span id="account">Not signed in</span> <button id="signout-btn" class="secondary small-btn" hidden>Sign out</button> <button id="signout-all-btn" class="secondary small-btn" title="Ends your sign-in on every PC, this one included" hidden>Sign out everywhere</button><p id="signout-msg" class="hint warn" role="status" hidden></p></dd></div>
       </dl>
     </section>

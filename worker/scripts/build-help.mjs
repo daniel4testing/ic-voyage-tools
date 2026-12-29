@@ -10,6 +10,7 @@
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
+//   scripts/try-page.mjs → /try         (1.8: Barnacle Lite; the app in it is built by `npm run lite` in app/)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -17,6 +18,7 @@ import { SCENES } from "../../docs/barney/bugle-scenes.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { TRY_DESCRIPTION, TRY_TITLE, tryPage } from "./try-page.mjs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +43,7 @@ export const DESCRIPTIONS = {
   pillage: "Count greedy hits live on a Puzzle Pirates pillage, set your own pay rules and top basher bonus, and pay everyone with /pay.",
   damage: "Count sea battle damage in Puzzle Pirates: shots, rocks and rams on both ships, how close each is to max, and the score for vessel chat.",
   smh: "A segment timer and gunner pay for Puzzle Pirates sea monster hunts (SMH), kept in step with the game.",
+  lite: "Barnacle Lite: try Barnacle for Puzzle Pirates in your browser with your own chat log. How it works, which browsers, and what only the Windows app does.",
   crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
   "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
@@ -277,11 +280,14 @@ export function buildSite() {
   for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;
   for (const id of ["swords", "skull", "pirate", "star", "bottle", "compass", "scroll", "anchor", "book", "ball", "coin", "chest", "kraken", "hourglass"])
     files[`bugle/i-${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${id}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
+  // 1.8: barnacle.here/try, Barnacle Lite (src/try.ts serves it)
+  files["try.html"] = tryPage(BARNEY_SMALL, FACES.BARNEY_CHEER, searchTags("try", TRY_TITLE, TRY_DESCRIPTION));
+  for (const f of readdirSync(join(DOCS, "site", "try"))) files[`try/${f}`] = readFileSync(join(DOCS, "site", "try", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
-  const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
+  const pages = ["index", "try", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
   files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${address(p)}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
@@ -298,7 +304,10 @@ export function anchors(files = buildSite()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = buildSite();
-  if (existsSync(OUT)) rmSync(OUT, { recursive: true });
+  // try/app stays: `npm run lite` in app/ builds that part
+  const clear = (dir, keep) => { for (const f of existsSync(dir) ? readdirSync(dir) : []) if (f !== keep) rmSync(join(dir, f), { recursive: true }); };
+  clear(OUT, "try");
+  clear(join(OUT, "try"), "app");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(OUT, name)), { recursive: true });
     writeFileSync(join(OUT, name), content);

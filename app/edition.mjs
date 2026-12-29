@@ -3,3 +3,6 @@
 import { readFileSync } from "node:fs";
 const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 export const SHOPPES = (process.env.VITE_SHOPPES ?? (version.startsWith("1.") ? "0" : "1")) === "1";
+// Barnacle Lite, the web page: npm run lite (src/lite/)
+export const LITE = process.env.VITE_LITE === "1";
+export const VERSION = version;

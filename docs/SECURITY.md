@@ -21,6 +21,7 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 - **Only one copy** of the app runs at a time; starting it again brings the open one to the front.
 - **Updates** come only from this repository's GitHub releases, and the app installs one only if it's signed with the maintainer's private key (checked against a public key built into the app). By default it asks before installing.
 - **Sending chat to Discord is off unless you turn it on**, and asks you to agree first. When on, only the lines you chose (tells, alerts, trade or global chat, chat with your watched words) are sent, only while you're idle or in a puzzle (as you set), and only to **your own** Discord DMs. Our server passes them straight to Discord and **stores nothing, not even in its logs**.
+- **Barnacle Lite** ([barnacle.here/try](https://barnacle.here/try)) is the same app as a web page. It reads only the chat log you pick, through the browser's own permission, and types nothing. Its page policy lets it connect to barnacle.here and nowhere else, and the only thing it asks for there is an ocean's public blockade list (`/try/blockades`): no part of a chat log is in any request.
 - There's **no telemetry, analytics or ads**. The installer needs **no administrator rights**.
 - Your **Puzzle Pirates password is never involved**. The app doesn't log into the game, connect to the game's servers, or modify any game files.
 
@@ -213,6 +214,8 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `scripts/build-help.mjs` | Builds `help-site/` from those files (`npm run help`). |
 | `package.json` | The development tools the Worker uses (Cloudflare's Wrangler, TypeScript, test tools). None of these are shipped to anyone's PC. |
 | `tsconfig.json` | TypeScript compiler settings |
+| `src/try.ts`, `scripts/try-page.mjs`, `docs/site/try/` | Barnacle Lite's page at barnacle.here/try: its page policies, the page around the app, and the public blockade list, one copy for everybody for five minutes. It stores nothing |
+| `help-site/try/app/` | Barnacle Lite itself, built from `app/` with `npm run lite`. Don't edit by hand. |
 | `migrations/0001_blocklist.sql` | Creates the database tables: blocklist entries and their change history |
 | `migrations/0002_audit_detail.sql` | Lets the history record reason edits, keeping the old reason |
 | `migrations/0003_list_version.sql` | Adds a one-row version counter, so checking whether the list changed reads one row instead of the whole list |
@@ -312,6 +315,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/forward.ts` | Which chat lines are forwarded to your Discord DMs (if you turned it on): tells, alerts, chosen channels, watched words; never your own lines; floods cut short |
 | `src/clientlog.ts` | Reads the game's client log: battle turns, which puzzle you're in, and boarding/leaving a ship. Only plain-text messages are used, since the game's internal names change between versions. |
 | `src/crew.ts` | The Crew tab: who's aboard (crew or jobber, since when), who left or was planked, from the chat log |
+| `src/lite/`, `src/platform.ts`, `lite.mjs` | Barnacle Lite, the web page (barnacle.here/try): reading the chat log you pick instead of the native part (`native.ts`), the first visit, the **Windows app** badges, and Copy buttons where the app types. None of it runs in the Windows app |
 | `src/matcher.ts` | Matches boardings and applications against the blocklist (same ocean only, never yourself, at most once every two minutes per pirate) |
 | `src/pillage.ts` | Follows a pillage from the log, works out greedy pay from your rules, and writes the post-battle greedy count and the end-of-pillage summary |
 | `src/bugle.ts`, `src/bugletab.ts` | The Barnacle Bugle (1.8): the facts of a trip that are sent, its line for the game's chat, and its card with the settings |

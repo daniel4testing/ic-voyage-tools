@@ -13,6 +13,7 @@ import {
 import { cleanPirate } from "./lists";
 import { splitLines } from "./matcher";
 import { $, el, load, save } from "./util";
+import { COPIES } from "./platform";
 
 type Who = { pirate: string; ocean: string };
 
@@ -89,7 +90,7 @@ export function setupKraken(host: KrakenHost) {
   const isEditing = (e: KrakenEntry | undefined, top: boolean) => !!e && editing?.entry === e && editing.top === top;
   const me = () => host.followed()?.pirate ?? null;
   const own = () => { const p = me(); return p ? [p] : []; };
-  const autoPost = () => localStorage.getItem("ivt_kraken_warn") === "post";
+  const autoPost = () => !COPIES && localStorage.getItem("ivt_kraken_warn") === "post";
 
   // ---------- Reading the logs of every open game ----------
 

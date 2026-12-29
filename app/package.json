@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
+    "lite": "node lite.mjs",
+    "e2e:lite": "VITE_LITE=1 vite build && playwright test --config playwright.lite.config.ts",
     "test": "vitest run",
     "e2e": "npm run build && playwright test"
   },
