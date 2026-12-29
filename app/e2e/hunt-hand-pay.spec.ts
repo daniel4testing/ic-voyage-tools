@@ -11,7 +11,7 @@ const world = {
 };
 
 async function segmentEnds(page: Page, gunners = ["Blindbob", "Jackley"]) {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(2026, 11, 29, 12, 0, 0) }); // far from the times in the log: near them, the app goes by the log
   await fakeNative(page, world);
   await page.goto("/");
   await page.clock.runFor(1500);

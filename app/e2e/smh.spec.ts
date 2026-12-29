@@ -27,7 +27,7 @@ test("a monster hunt offers SMH mode, which swaps Pillage and Damage for Hunt", 
 });
 
 test("sync the clock, a segment ends, gunners are paid; Pete holds the break", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(2026, 11, 29, 12, 0, 0) }); // far from the times in the log: near them, the app goes by the log
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
@@ -104,7 +104,7 @@ test("gunner pay doesn't count as greedy pay", async ({ page }) => {
 });
 
 test("automatic gunner pay never pays while the officer is away from the keyboard", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(2026, 11, 29, 12, 0, 0) }); // far from the times in the log: near them, the app goes by the log
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);

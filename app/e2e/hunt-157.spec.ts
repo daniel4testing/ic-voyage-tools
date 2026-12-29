@@ -12,7 +12,7 @@ const chat = async (page: Page, text: string) => append(page, CHAT, `[${await no
 const pays = async (page: Page) => (await calls(page, "game_command")).filter((c: any) => c.command.kind === "pay");
 
 async function huntWithAutoPay(page: Page, left = "0:20") {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(2026, 11, 29, 12, 0, 0) }); // far from the times in the log: near them, the app goes by the log
   await fakeNative(page, { windows: [PENGYBR], clientLogs: [GAME],
     files: { [CHAT]: "[15:00:00] Going aboard the Misty Roach...\n", [GAME]: gline("Entering game gunnery.GunneryObject:1(Pengybr):0.") +
       gline("Popped top of stack into view [fromStack=class com.threerings.yohoho.sea.vessel.client.lq, replaced=class com.threerings.piracy.puzzle.duty.gunnery.GunneryPanel]") },
