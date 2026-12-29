@@ -106,6 +106,14 @@ describe("past runs from an old chat log", () => {
     expect(found([run])).toEqual([]);
     expect(found([{ ...run, id: "saved-live", endedAt: run.endedAt + 60_000 }])).toEqual([]);
   });
+  it("put right one saved with a later hunt's day and runner, under the same id", () => {
+    const [run] = found() as PillageRun[], bad = { ...run, id: "old:wrong", endedAt: run.endedAt + 2 * DAY, minutes: null, runBy: "Pengybr", paid: 5000 };
+    const o = new OldLog(WHO, {}); o.read(LOG);
+    const fixed = o.corrections([bad]);
+    expect(fixed).toEqual([{ ...run, id: "old:wrong", paid: 5000 }]);
+    expect(o.runs(fixed)).toEqual([]);
+    expect(o.corrections(fixed)).toEqual([]);
+  });
 });
 
 describe("the booty's picture", () => {

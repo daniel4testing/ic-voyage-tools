@@ -7,7 +7,7 @@ Click your pirate's name at the top of Barnacle, then **Full history**. **Open f
 ## Your first time
 
 - Barnacle saves every run by itself, from 1.8 on. There's nothing to switch on.
-- **Older pillages?** Click **Add past runs from my chat log** in **Pillage › History**. Barnacle reads your whole chat log once and adds the pillages and Atlantis runs it finds. Only runs whose booty division is in the log are added, and none is added twice.
+- **Older pillages?** Click **Add past runs from my chat log** in **Pillage › History**. Barnacle reads your whole chat log once and adds the pillages and Atlantis runs it finds. Only runs whose booty division is in the log are added, and none is added twice. One saved earlier with the wrong day is put right.
 - **Kraken's blood and routes** aren't in the game's log. Tap **Yes** or **No** after a battle in the Pillage tab and name your route there, or fill them in here later.
 
 ## The numbers at the top

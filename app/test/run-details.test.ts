@@ -21,10 +21,10 @@ beforeEach(() => { db = new Map(); kept = null; tracker = new PillageTracker(); 
 function read(text: string) {
   for (const line of text.trim().split("\n").map((l) => l.trim())) {
     const e = parseLine(line);
-    const before = tracker.pillage;
+    const before = tracker.pillage, endedBefore = before.ended;
     tracker.line(e);
     if (!e) continue;
-    if (e.kind === "bootyDivided" && tracker.pillage.battles.length) book.pillage(tracker.pillage, 0, pastTime(e.time, NOW), true);
+    if (e.kind === "bootyDivided" && !endedBefore && tracker.pillage.battles.length) book.pillage(tracker.pillage, 0, pastTime(e.time, NOW), true);
     book.line(e, before, tracker.pillage, NOW);
   }
 }
@@ -54,6 +54,51 @@ describe("the lines", () => {
   it("dates a line read late to the last time the clock showed it", () => {
     expect(new Date(pastTime("22:59:00", NOW)).getDate()).toBe(23);
     expect(new Date(pastTime("23:30:00", NOW)).getDate()).toBe(22);
+  });
+});
+
+describe("a pillage with a hunt's lines in it", () => {
+  const WOLVES = `[20:07:50] The mercenaries have taken 28 Wolf Box as their share last round.
+    [20:20:00] Ye received 344 pieces of eight from treasure recently hauled aboard!
+    [20:25:00] Ye have taken aboard 210 wolf boxes!`;
+  const only = () => { expect(runs()).toHaveLength(1); return runs()[0]; };
+  it("is saved, wolf boxes, lavish lockers and all, with whose it was", () => {
+    read(`${WIN}${WOLVES}${DIVIDE}\n[20:30:21] Ye received 728 pieces of eight from lavish lockers!`);
+    expect(only()).toMatchObject({ kind: "pillage", runBy: "Tange", chestPoe: 728 });
+  });
+  it("is saved when treasure came aboard before its first battle", () => {
+    read(`[20:00:00] Ye received 344 pieces of eight from treasure recently hauled aboard!${WIN}${DIVIDE}`);
+    expect(only()).toMatchObject({ kind: "pillage" });
+  });
+  it("isn't cut in two by \"now Pillaging\" after its first battle on a new ship", () => {
+    read(`${WIN}${DIVIDE}`);
+    db.clear();
+    read(`[21:00:00] Going aboard the Little Ralph...
+      [21:18:00] You intercepted the Cutter 'Hairy Mackerel'!
+      [21:29:00] The victors plundered 4,675 pieces of eight and 15 units of goods from the defeated vessel.
+      [21:29:00] Ye received 468 pieces of eight as your initial cut of the booty!
+      [21:50:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.
+      [22:29:00] Monlizzy is dividing the booty.
+      [22:29:10] The booty has been divided!`);
+    expect(only()).toMatchObject({ kind: "pillage", runBy: "Monlizzy", battles: [{ plunder: 4675 }] });
+  });
+  it("keeps its day and its runner when a later hunt's booty is divided", () => {
+    read(`${WIN}${DIVIDE}`);
+    const was = structuredClone(only());
+    read(`[21:00:00] This vessel is now Exploring the Slime-wreathed Fiend of the Yawning Abyss.
+      [22:30:00] Pengybr is dividing the booty.
+      [22:30:10] The booty has been divided!`);
+    expect(only()).toEqual(was);
+  });
+  it("left without a division doesn't hide the Atlantis run after it", () => {
+    read(`${WIN}
+      [20:40:00] Ye accepted the offer to job with 'Some Crew'.
+      [20:41:00] Going aboard the Symbiosis...
+      [21:00:00] Ye received 900 pieces of eight from treasure recently hauled aboard!
+      [21:00:00] The mercenaries have taken 3 Sunken box as their share last round.
+      [21:20:00] Asterius is dividing the booty.
+      [21:20:10] The booty has been divided!`);
+    expect(runs().find((r) => r.kind === "atlantis")).toMatchObject({ treasure: 900, segments: 1, runBy: "Asterius" });
   });
 });
 
