@@ -12,7 +12,7 @@ export type Channel = "all" | "beta";
 export const SLOTS: Record<Slot, string> = { usual: "Usual", blockade: "During a blockade", kraken: "On a Kraken Hunt", shoppe: "Minding shoppes" };
 
 /** The Barneys that come with the site (docs/site/img, drawn by docs/barney/discord-gifs.mjs). */
-export const BUILT_IN: Record<string, string> = { calm: "Calm", santa: "Santa hat", cannon: "Cannon", coins: "Counting coins", tentacles: "Dodging tentacles" };
+export const BUILT_IN: Record<string, string> = { calm: "Calm", santa: "Santa hat", cannon: "Cannon", coins: "Counting coins", tentacles: "Dodging tentacles", newyear: "New Year 2027" };
 const DEFAULTS: Record<Slot, string> = { usual: "calm", blockade: "cannon", kraken: "tentacles", shoppe: "coins" };
 
 export const MAX_GIF_BYTES = 1_000_000; // a D1 value holds 2 MB, and base64 adds a third
