@@ -20,6 +20,8 @@ export interface ExtrasHost {
   atlantisId(): string | null;
   /** The booty was filled in: it's an Atlantis run, whatever the log says. */
   isAtlantis(): void;
+  /** Its booty was saved. */
+  counted(): void;
   logPath(): string | null;
   /** One piece of a log, from `offset` on. */
   readLog(path: string, offset: number): Promise<{ text: string; offset: number; size: number }>;
@@ -160,6 +162,7 @@ export function setupExtras(host: ExtrasHost) {
     save(key("ivt_booty"), { id, booty });
     host.isAtlantis();
     write(id, { booty: KEYS.some((k) => booty[k] !== null) ? booty : undefined });
+    host.counted();
     fill(booty);
     for (const k of KEYS) mark(k, false);
     $("booty-read").textContent = "";
@@ -208,9 +211,9 @@ export function setupExtras(host: ExtrasHost) {
         ({ offset, size } = part);
         say(`Reading your chat log: ${Math.floor((100 * offset) / size)}%`);
       }
-      const n = (await w.ask({ ask: "old-done" })).added ?? 0;
-      say(n ? `Added ${n} past ${n === 1 ? "run" : "runs"}. See them in the full history.` : "No past runs found that aren't already here.");
-      if (n) historyChanged();
+      const { added: n = 0, corrected: c = 0 } = await w.ask({ ask: "old-done" });
+      say(n || c ? `${[n ? `Added ${n} past ${n === 1 ? "run" : "runs"}.` : "", c ? `Corrected ${c} that had the wrong day.` : ""].filter(Boolean).join(" ")} See them in the full history.` : "No past runs found that aren't already here.");
+      if (n || c) historyChanged();
       refresh(0);
     } catch (e) { say("Your chat log couldn't be read."); host.error("past runs", String(e)); }
     finally { w.end(); btn.disabled = false; }

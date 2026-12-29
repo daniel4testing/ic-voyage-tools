@@ -10,7 +10,7 @@ import { $ } from "./util";
 
 const SEEN = SHOPPES ? "ivt_new_20" : "ivt_new_18";
 
-export function setupNew(o: { shoppes: () => void; kraken: () => void; closed: () => void }) {
+export function setupNew(o: { shoppes: () => void; kraken: () => void; bugle: () => void; closed: () => void }) {
   new BroadcastChannel(LINK_CHANNEL).onmessage = (e: MessageEvent<LinkNote>) => {
     if ("coffee" in e.data) void openUrl(COFFEE_URL);
     else if (/^[a-z-]+(#[a-z0-9-]+)?$/.test(e.data.help)) void openUrl(help(e.data.help));
@@ -24,6 +24,7 @@ export function setupNew(o: { shoppes: () => void; kraken: () => void; closed: (
   $("new20-close").addEventListener("click", () => { localStorage.setItem(SEEN, "1"); draw(); o.closed(); });
   if (SHOPPES) $("new20-shoppes").addEventListener("click", o.shoppes);
   else $("new20-kraken").addEventListener("click", o.kraken);
+  $("new20-bugle").addEventListener("click", o.bugle);
   draw();
   return { /** Not during a battle, or with warnings showing. */ busy(b: boolean) { quiet = b; draw(); } };
 }

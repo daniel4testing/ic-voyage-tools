@@ -4,6 +4,9 @@ import type { Boxes } from "./run-details";
 
 export type ChestKind = "atlantean" | "kraken" | "cursed" | "haunted" | "lavish";
 
+/** Expeditions the chat log tells about. */
+export type Expedition = "king" | "viking" | "yeti" | "wreck" | "buried" | "black" | "vampire";
+
 export type LogEvent =
   | { kind: "applied"; pirate: string; time: string }
   | { kind: "boarded"; pirate: string; time: string }
@@ -39,6 +42,9 @@ export type LogEvent =
   | { kind: "chestsOpened"; opened: number; items: number; poe: number; aside: number; time: string }
   | { kind: "chestPoe"; from: ChestKind; amount: number; time: string }
   | { kind: "boxesAboard"; boxes: Partial<Boxes> | null; time: string } // null: another hunt's boxes
+  // Only for the Barnacle Bugle (bugle.ts)
+  | { kind: "expedition"; what: Expedition; king?: string; time: string }
+  | { kind: "rumOut"; time: string }
   | { kind: "stationLeft"; pirate: string; station: string; time: string }
   | { kind: "tell"; pirate: string; text: string; time: string }
   | { kind: "chat"; channel: ChatChannel; pirate: string; text: string; time: string }
@@ -128,6 +134,15 @@ const rules: Rule[] = [
   [/^Ye have taken aboard (.+)!$/, (m, time) => ({ kind: "boxesAboard", boxes: atlantisBoxes(m[1]), time })],
   [/^The victors reclaim .+ that had been stolen during the fight\.$/, (_m, time) => ({ kind: "reclaimed", time })],
   [/^.+ disengaged from the battle\.$/, (_m, time) => ({ kind: "disengaged", time })],
+  // Expeditions, by the lines seen in real logs. A shipwreck or a treasure has a line when it starts and one when it's empty
+  [/^Sacre bleu! .*royalty! (.+) approaches!$/, (m, time) => ({ kind: "expedition", what: "king", king: m[1], time })],
+  [/^Ye've helped defend against the vicious vikings\.$/, (_m, time) => ({ kind: "expedition", what: "viking", time })],
+  [/^The yeti places a gift in yer booty\b/, (_m, time) => ({ kind: "expedition", what: "yeti", time })],
+  [/^(?:The split belly of a long lost ship spills its treasure|Amongst the shattered timbers and corroded cannons,|A solemn salute to the lost vessel ye've plundered,|There's nothin' left to this wreck but wreckage\.)/, (_m, time) => ({ kind: "expedition", what: "wreck", time })],
+  [/^(?:Last one to the treasure be a balmy bilge rat!|Thar be nothin' left here but sand!)/, (_m, time) => ({ kind: "expedition", what: "buried", time })],
+  [/^Dark clouds gather as ye bear down upon yer hapless victims,/, (_m, time) => ({ kind: "expedition", what: "black", time })],
+  [/^Avast! Yer blood runs cold beneath a gathering gloom/, (_m, time) => ({ kind: "expedition", what: "vampire", time })],
+  [/^(?:There be no rum left on this vessel!|Oh no! The ship is out of rum!)/, (_m, time) => ({ kind: "rumOut", time })],
   [/^The ship has been sunk!$/, (_m, time) => ({ kind: "sunk", time })],
   [new RegExp(`^${NAME} is dividing the booty\\b`), (m, time) => ({ kind: "bootyDividing", pirate: m[1], time })],
   [/^The booty has been divided!$/, (_m, time) => ({ kind: "bootyDivided", time })],

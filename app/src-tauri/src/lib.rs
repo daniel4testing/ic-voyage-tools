@@ -361,7 +361,7 @@ struct ListsResponse {
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
 /// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0), the
-/// reminder for 2.0 (1.8) and
+/// reminder for 2.0 (1.8), the Barnacle Bugle (1.8) and
 /// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
@@ -374,6 +374,8 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || path == "/api/signout-everywhere"
         || path == "/api/handoff"
         || path == "/api/remind" // one Discord DM when 2.0 is out (1.8)
+        || path == "/api/bugle" // the Barnacle Bugle: one web page about a pillage or hunt (1.8)
+        || path == "/api/bugle/delete"
         || path == "/api/phone" // shoppe notifications on a phone (2.0)
         || (path.starts_with("/api/phone/") && safe(&path))
         || path == "/api/shoppes" // shoppes run together with other people (2.0)
@@ -611,6 +613,31 @@ enum GameCommand {
     Vessel { text: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
     Thanks,
+    /// The Barnacle Bugle's line (1.8), after the booty is divided: the captain's message, then always the issue's own
+    /// address on barnacle.here, in crew or vessel chat.
+    Bugle { channel: BugleChannel, text: String, code: String },
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum BugleChannel {
+    Crew,
+    Vessel,
+}
+/// The same as in src/bugle.ts.
+const BUGLE_PAGE: &str = "https://barnacle.here/bugle/";
+const BUGLE_MAX: usize = 175;
+
+/// The captain's own words: plain characters, no slash (so no second command and no other link), and no dot
+/// inside a word, so nothing in it works as a web address.
+fn is_bugle_text(text: &str) -> bool {
+    let c = text.as_bytes();
+    text.len() <= BUGLE_MAX
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || " ,:;!?'\"%&.()+*-".contains(c))
+        && !c.windows(2).any(|w| w[0] == b'.' && w[1].is_ascii_alphanumeric())
+}
+fn is_bugle_code(code: &str) -> bool {
+    code.len() == 6 && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
 impl GameCommand {
@@ -623,6 +650,15 @@ impl GameCommand {
             }
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
             GameCommand::Thanks => Ok(THANKS_LINE.into()),
+            GameCommand::Bugle { channel, text, code } if is_bugle_text(text) && is_bugle_code(code) => {
+                let channel = match channel {
+                    BugleChannel::Crew => "crew",
+                    BugleChannel::Vessel => "vessel",
+                };
+                let text = text.trim();
+                let gap = if text.is_empty() { "" } else { " " };
+                Ok(format!("/{channel} /shout {text}{gap}{BUGLE_PAGE}{code}"))
+            }
             _ => Err("That command isn't allowed.".into()),
         }
     }
@@ -1792,6 +1828,20 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn bugle_lines_always_end_with_an_issue_of_ours() {
+        use super::{BugleChannel, GameCommand};
+        let line = |text: &str, code: &str| GameCommand::Bugle { channel: BugleChannel::Crew, text: text.into(), code: code.into() }.to_chat();
+        assert_eq!(line("Extra, extra! We won. Read it:", "abc234").unwrap(), "/crew /shout Extra, extra! We won. Read it: https://barnacle.here/bugle/abc234");
+        assert_eq!(line("", "abc234").unwrap(), "/crew /shout https://barnacle.here/bugle/abc234");
+        for bad in ["/pay Tange 5000", "see evil.example", "http://x", "two\nlines", &"a".repeat(176)] {
+            assert!(line(bad, "abc234").is_err(), "{bad}");
+        }
+        for bad in ["", "abc23", "ABC234", "abc/34", "abc2345"] {
+            assert!(line("Hi", bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn history_window_stays_on_barnacles_screen() {
         let place = super::history_place;

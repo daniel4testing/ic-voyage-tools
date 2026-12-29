@@ -422,3 +422,16 @@ test("my-page", async ({ page }) => {
   await expect(page.locator(".preview")).toContainText("Last 30 days");
   await until(page, "my-page", ".pw", 900);
 });
+
+// ---- the Barnacle Bugle (1.8) ----
+test("bugle-card", async ({ page }) => {
+  await open(page, { ...base, signedIn: true, settings: { ...linked, ivt_bugle: JSON.stringify({ send: "crew" }), ivt_bugle_last: JSON.stringify({ run: "r", code: "abc234", headline: "Brigands ask for their hats back", at: 1 }) } });
+  await tab(page, "pillage");
+  await page.click("#bugle-message summary");
+  await page.locator("#bugle").screenshot({ path: `${OUT}/bugle-card.png` });
+});
+test("bugle-first", async ({ page }) => {
+  await open(page, base);
+  await tab(page, "pillage");
+  await page.locator("#bugle").screenshot({ path: `${OUT}/bugle-first.png` });
+});
