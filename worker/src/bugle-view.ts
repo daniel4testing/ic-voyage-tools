@@ -1,0 +1,58 @@
+// 1.8: the pages of The Barnacle Bugle. No scripts and no inline styles: the look is docs/site/bugle/bugle.css, and the
+// pictures are made by scripts/build-help.mjs.
+import { isNamed, named, type Issue, type Stop } from "./bugle-press";
+import { esc } from "./moderation";
+
+const ic = (k: string) => `<span class="i i-${esc(k)}"></span>`;
+const rope = '<div class="rope"></div>';
+
+/** Every battle and expedition, in order, on a treasure map `w` wide with `most` in a row. */
+export function map(stops: Stop[], w: number, most: number, cls: string, label: string): string {
+  const c = Math.min(most, stops.length), row = 150, h = Math.ceil(stops.length / c) * row + 16, cw = w / c, n1 = (x: number) => Math.round(x * 10) / 10;
+  const at = stops.map((_, i) => { const y = Math.floor(i / c), x = i % c; return [n1((y % 2 ? c - 1 - x : x) * cw + cw / 2), y * row + 48 + (x % 2 ? 16 : 0)] as const; });
+  let d = `M${at[0]}`;
+  for (let i = 1; i < at.length; i++) {
+    const [a, b] = at[i - 1], [x, y] = at[i];
+    d += Math.abs(y - b) > 60 ? `C${n1(a + (a > w / 2 ? 1 : -1) * cw * 0.42)} ${b + 20} ${n1(x + (x > w / 2 ? 1 : -1) * cw * 0.42)} ${y - 20} ${x} ${y}` : `Q${n1((a + x) / 2)} ${(b + y) / 2 - 26} ${x} ${y}`;
+  }
+  const marks = stops.map((s, i) => {
+    const [x, y] = at[i];
+    const m = s.k === "top" ? `<circle cx="${x}" cy="${y}" r="26" fill="#e9e8d4"/><path d="M${x - 17} ${y - 17}l34 34m0-34l-34 34" stroke="#9a2f1f" stroke-width="10" stroke-linecap="round"/>`
+      : s.k === "lost" ? `<circle cx="${x}" cy="${y}" r="21" fill="#1b3d4f" stroke="#3a2f0c" stroke-width="2"/><image href="/bugle/i-skull.svg" x="${x - 16}" y="${y - 16}" width="32" height="32"/>`
+      : s.k === "ex" ? `<path d="M${x} ${y - 25}l7 17h18l-14 12 6 19-17-11-17 11 6-19-14-12h18z" fill="#f0d64a" stroke="#3a2f0c" stroke-width="3" stroke-linejoin="round"/>`
+      : `<circle cx="${x}" cy="${y}" r="9" fill="#d1b82a" stroke="#3a2f0c" stroke-width="2"/>`;
+    return `${m}<text class="t" x="${x}" y="${y + 42}">${esc(s.a)}</text><text class="t" x="${x}" y="${y + 59}">${esc(s.b)}</text><text class="p${s.k === "top" ? " x" : ""}" x="${x}" y="${y + 79}">${esc(s.v)}</text>`;
+  }).join("");
+  return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><path d="M0 0h${n1(w * 0.3)}q-20 34-60 26-24 40-70 22-20 20-${n1(Math.max(0, w * 0.3 - 130))} 12z" fill="#c4c7ac"/><path d="${d}" fill="none" stroke="#9a2f1f" stroke-width="3" stroke-dasharray="9 8"/>${marks}</svg>`;
+}
+
+export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, captainPage: string | null): string {
+  const t = (s: string) => esc(named(s, hidden)), few = o.legend === "blank" || o.legend === "thanks", wanted = o.wanted.filter(([, n]) => !isNamed(n, hidden));
+  const maps = (label: string) => `<div class="map">${map(o.stops, 900, 5, "wide", label)}${map(o.stops, 340, 3, "tall", label)}</div>`;
+  const quote = `<blockquote>"${t(o.quote)}"<small>Barney, speaking from the hull</small></blockquote>`;
+  const section = (icon: string, title: string, inside: string) => `${rope}<section><h3>${ic(icon)}${esc(title)}</h3>${inside}</section>`;
+  const page = [
+    `<header><h1>${esc(o.title)}</h1><p class="tag">${t(o.tag)}</p><p class="date"><span>${esc(o.ocean)} Ocean</span><span>${esc(o.date)}</span><span>Price: ${t(o.price)}</span></p></header>`,
+    `<div class="lead">${o.legend ? '<b class="seal">Legendary issue</b>' : ""}<h2>${t(o.head)}</h2>${o.sub ? `<p>${t(o.sub)}</p>` : ""}</div>`,
+    `<figure><img class="pic" src="/bugle/${esc(o.scene)}.svg" alt="" width="1000" height="480"><figcaption>${t(o.caption)}</figcaption></figure>`,
+    `<dl class="nums n${o.nums.length}">${o.nums.map(([v, l]) => `<div><dd>${o.legend === "blank" ? "?" : esc(v)}</dd><dt>${esc(l)}</dt></div>`).join("")}</dl>`,
+    o.stop && `<aside class="stop${o.stop.rare ? " file" : ""}"><b>${esc(o.stop.label)}</b><h3>${t(o.stop.head)}</h3><p>${t(o.stop.text)}</p></aside>`,
+    section("swords", o.legend ? "The whole story" : named(o.storyhead, hidden), `<div class="story${o.legend ? " one" : ""}">${o.story.map((p, i) => `<p>${t(p)}</p>${i === Math.min(1, o.story.length - 1) && !o.legend ? quote : ""}`).join("")}</div>`),
+    o.ex.length && !o.legend && section("compass", "Off the chart", `<ul class="exp">${o.ex.map((e) => `<li>${ic(e.icon)}<div><b>${esc(e.label)}</b><p>${t(e.story)}</p></div></li>`).join("")}</ul>`),
+    !few && wanted.length && section("skull", "Most wanted aboard", `<ul class="wanted">${wanted.map(([i, n, s]) => `<li><h4>Wanted</h4><div class="pic">${ic(i)}</div><b>${t(n)}</b>${t(s)}</li>`).join("")}</ul>`),
+    !few && o.haul.length && section("chest", "What came up from the deep", `<ul class="haul">${o.haul.map(([l, v]) => `<li>${ic("chest")}<strong>${esc(v)}</strong>${esc(l)}</li>`).join("")}</ul>`),
+    !few && o.stops.length && (o.scene === "kraken"
+      ? section("kraken", "Into the lair and back", `<p>What the crew brought back from each entry. X marks the best one.</p>${maps("Map of the entries into the kraken's lair")}`)
+      : section("compass", "Where the booty came from", `<p>${o.stops.some((s) => s.k === "top") ? "PoE per pirate from each battle, in order. X marks the richest" : "Every battle, in order"}${o.ex.length ? ", stars mark expeditions" : ""}.</p>${maps("Treasure map of the battles and expeditions")}`)),
+    !few && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
+    `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>Get yer own ship in the news</h3><p>${t(o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
+  ].filter(Boolean).join("\n");
+  return `<main class="w sheet"><span class="nail"></span><article class="paper${o.legend ? " legend" : ""}">${page}</article></main>
+<footer class="foot">${captainPage ? `<p><a href="${esc(captainPage)}">${t(o.captain)}'s pirate page</a></p>` : ""}<p>Yer name's in it and ye'd rather it wasn't? <a href="/bugle/${esc(code)}/names">Take it off</a>. Every issue sinks after 30 days.</p><p>Jokes by Barney, a barnacle. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
+}
+
+/** The small pages: taking a name off, and no issue here. */
+export const notePage = (title: string, inside: string) => `<main class="w sheet"><article class="paper small-paper"><h1>${esc(title)}</h1>${inside}</article></main>`;
+export const namesForm = (code: string, note = "") => notePage("Take a name off this issue", `${note ? `<p><b>${esc(note)}</b></p>` : ""}<p>Write yer pirate's name. On this issue ye'll be "a shy pirate" from now on, and Barney won't ask why.</p>
+<form method="post" action="/bugle/${esc(code)}/names"><label for="name">Pirate's name</label><input id="name" name="name" maxlength="40" autocomplete="off" required><button class="btn">Take it off</button></form>
+<p>Want to stay out of every issue? <a href="/contact">Tell us</a>, and we'll never print that name again.</p><p><a href="/bugle/${esc(code)}">Back to the paper</a></p>`);
