@@ -3060,7 +3060,7 @@ async function readLog() {
           onPaymentEvent(event);
           break;
       }
-      if (event.kind === "bootyDivided" && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
+      if (event.kind === "bootyDivided" && !endedBefore && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
       if (details(() => runBook.line(event, before, tracker.pillage))) { runChanged = true; if (settings.mode === "smh") extras.renderBooty(); }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
