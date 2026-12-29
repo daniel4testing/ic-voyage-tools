@@ -261,22 +261,31 @@ function hunt(x: KrakenFacts | AtlantisFacts, R: () => number, used: Set<string>
 }
 
 const MOST_BLOCKADES = 4;
+const nthOf = (n: number) => ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n] ?? `${n}th`;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The weekend's blockades: a report on Mondays, and now and then a word about one of them on the other days. */
 function blockades(o: Issue, x: Facts, news: BlockadeNews, seed: number, used: Set<string>, keys: string[]) {
   if (o.legend) return;
   const monday = dateOf(x.day).getUTCDay() === 1, d = desk(seeded(seed ^ 0x5ea), {}, used, keys);
   const fields = (r: BlockadeResult): Fields => ({ island: r.island, winner: r.winner, loser: r.loser, score: `${r.won} to ${r.lost}`, rounds: r.won + r.lost });
+  const run = (r: BlockadeResult) => news.runs?.[r.id], more = (r: BlockadeResult): Fields => { const n = run(r)?.n ?? 0; return { ...fields(r), n, nth: nthOf(n) }; };
   if (monday && news.results.length) {
+    const told = new Set<string>(); // one line about each flag's run
+    const line = (r: BlockadeResult) => {
+      const k = run(r)?.kind, about = k === "losing" ? r.loser : k === "winning" ? r.winner : "";
+      if (!k || told.has(about)) return upper(d.pick(list(r), fields(r)));
+      if (about) told.add(about);
+      return upper(d.pick(P.blockade.runs[k], more(r)));
+    };
     const list = (r: BlockadeResult) => P.blockade[r.king === "won" ? "kingwon" : r.king === "lost" ? "kinglost" : r.won === 2 && r.lost === 1 && d.R() < 0.7 ? "close" : r.held ? "held" : "taken"];
-    // The king first, then the close ones: they make the best news
-    const best = shuffled(d, news.results).sort((a, b) => Number(!!b.king) - Number(!!a.king) || b.lost - a.lost).slice(0, MOST_BLOCKADES);
-    o.blockades = { intro: d.pick(P.blockade.intro), list: best.map((r) => [r.island, upper(d.pick(list(r), fields(r)))]) };
+    // The longest runs first, then the king, then the close ones: they make the best news
+    const best = shuffled(d, news.results).sort((a, b) => (run(b)?.n ?? 0) - (run(a)?.n ?? 0) || Number(!!b.king) - Number(!!a.king) || b.lost - a.lost).slice(0, MOST_BLOCKADES);
+    o.blockades = { intro: d.pick(P.blockade.intro), list: best.map((r) => [r.island, line(r)]) };
   } else if (monday && news.seen) o.notices[o.notices.length - 1] = d.pair(P.blockade.quiet);
   else if (!monday && news.results.length && d.R() < 1 / 3) {
     // Without the king's fleet: he owns nothing for long, and the lines are about flags
-    const can = news.results.filter((r) => !r.king), r = can[Math.floor(d.R() * can.length)];
-    if (r) o.notices[o.notices.length - 1] = d.pair(P.blockade.gossip, fields(r));
+    const all = news.results.filter((r) => !r.king), runs = all.filter(run), can = runs.length && d.R() < 0.6 ? runs : all, r = can[Math.floor(d.R() * can.length)], k = r && run(r)?.kind;
+    if (r) o.notices[o.notices.length - 1] = k && d.R() < 0.8 ? d.pair(P.blockade.rungossip[k], more(r)) : d.pair(P.blockade.gossip, fields(r));
   }
 }
 

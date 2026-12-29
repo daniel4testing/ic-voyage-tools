@@ -710,7 +710,8 @@ export const JOKES = {
     "Staring contest: Barney beat the figurehead in extra time.",
     "Tug of war: rope wins.",
   ] as Line[],
-  /** The weekend's blockades (bugle-blockades.ts). Jokes about cannonballs, islands and kings, never about how a flag played. */
+  /** The weekend's blockades (bugle-blockades.ts). A little salt is fine, about results only: never about
+   *  a flag's people, and never an insult. {n} is how many in a row, {nth} the same as "third" (runs: bugle-blockades.ts). */
   blockade: {
     intro: [
       "Barney watched the whole weekend through a hole in the hull. Here are the results, and some opinions.",
@@ -782,7 +783,55 @@ export const JOKES = {
       ["Apology", "We said {island} would be a quiet weekend. {winner} and {loser} have asked us to stop guessing."],
       ["Job advert", "Sweeper wanted at {island}. Must like splinters. Apply to {winner}."],
     ],
-  } as { intro: Line[]; held: Line[]; taken: Line[]; close: Line[]; kinglost: Line[]; kingwon: Line[]; quiet: Pair[]; gossip: Pair[] },
+    runs: {
+      siege: [
+        "{n} weekends, {n} blockades, and {winner} still hasn't moved. {score}. The island has stopped getting dressed for these.",
+        "{winner} kept it for the {nth} weekend in a row, {score}. Attackers are now offered a loyalty card.",
+        "Attacked {n} weekends running, and {winner} is still home, {score}. Please try the island next door.",
+        "{winner} again, {score}. That's {n} weekends. The doormat now reads 'No'.",
+        "The {nth} weekend, the {nth} attack, the same answer from {winner}, {score}. The crabs have started taking bets.",
+        "{winner} held on for the {nth} weekend running, {score}. The cannons know the way by themselves.",
+      ],
+      again: [
+        "{loser} tried for the {nth} weekend in a row. {winner} said no for the {nth} weekend in a row, {score}.",
+        "{n} weekends, the same two flags, the same result: {winner}, {score}. {loser} may be paying rent by now.",
+        "{loser} is back! And gone again, {score}. {winner} has started leaving a light on for them.",
+        "Weekend {n} of {loser} against a wall called {winner}, {score}. The wall is fine.",
+        "{winner} beat {loser} for the {nth} weekend running, {score}. At this point it's a book club.",
+        "{loser} knocked for the {nth} weekend. {winner} has asked them to use the bell, {score}.",
+      ],
+      hands: [
+        "Taken for the {nth} weekend in a row, {score}. It's {winner}'s turn. The flagpole has a rash.",
+        "New owner for the {nth} weekend running: {winner}, {score}. The island now keeps its bags packed.",
+        "{winner} took it, {score}. That's {n} weekends with a new flag. The sign painter has bought a second house.",
+        "{n} weekends, {n} takeovers. {winner} holds the hot potato now, {score}.",
+        "{winner} won it, {score}. Don't unpack: nobody has kept it for {n} weekends.",
+      ],
+      losing: [
+        "{winner} won, {score}. That's {n} lost in a row for {loser}. We've sent soup.",
+        "{score} to {winner}. {loser} has now lost {n} straight, and Barney has hidden the calendar from them.",
+        "{winner} took the day, {score}. {loser} is on a run of {n}. It's the other kind of run.",
+        "Another one for {winner}, {score}. {loser}: {n} blockades, {n} moral victories.",
+        "{winner}, {score}. {loser} hasn't won in {n}. The seagulls have stopped asking.",
+        "{n} in a row have gone wrong for {loser}. {winner} says thanks for coming, {score}.",
+        "{winner} won, {score}. {loser} would like a word with whoever is in charge of luck. That's {n}.",
+      ],
+      winning: [
+        "{winner} again, {score}. That's {n} wins in a row. Somebody please hide their cannons.",
+        "{n} straight wins for {winner}, {score}. They've run out of wall for the trophies.",
+        "{winner} made it {n} in a row, {score}. The rest of the ocean is fine. It's fine.",
+        "{score} to {winner}, win number {n} running. Barney has checked them for magnets.",
+        "{winner} hasn't lost in {n}, {score}. It's getting rude.",
+      ],
+    },
+    rungossip: {
+      siege: [["Real estate", "{island} is still not available. {winner} has now said so {n} weekends in a row."], ["Tourism", "{island}: attacked {n} weekends running, still {winner}'s. Bring earplugs and low hopes."]],
+      again: [["Penpals", "{loser} and {winner} met at {island} for the {nth} weekend in a row. {winner} still has the island."], ["Lost and found", "{loser} left {island} without it, {n} weekends running. {winner} is keeping it warm."]],
+      hands: [["Post office", "Letters to the owner of {island} are late. There's been a new one {n} weekends in a row."], ["Lodgers", "{winner} has {island} this week. Next week, who knows. It's been {n} weekends."]],
+      losing: [["Get well soon", "To {loser}, who lost {n} blockades in a row. The whole paper signed the card. The crab drew a boat."], ["Luck", "Lost: some. Owner: {loser}. Missing for {n} blockades. Please return it, gently."], ["Exam results", "{loser}: blockades 0 out of {n}, turning up {n} out of {n}. We respect it."]],
+      winning: [["Complaint", "Several flags have asked if {winner} could lose one, for variety. It's been {n} wins in a row."], ["Trophies", "{winner} needs a bigger shelf. {n} blockades won in a row."]],
+    },
+  } as { runs: Record<"siege" | "again" | "hands" | "losing" | "winning", Line[]>; rungossip: Record<"siege" | "again" | "hands" | "losing" | "winning", Pair[]>; intro: Line[]; held: Line[]; taken: Line[]; close: Line[]; kinglost: Line[]; kingwon: Line[]; quiet: Pair[]; gossip: Pair[] },
   rare: [
     ["Barney elected mayor of the hull","He ran unopposed. Nobody else down there could run at all."],
     ["Rival newspaper sinks","The Daily Limpet has closed. Its only reader was Barney, and he was checking for spelling mistakes."],
