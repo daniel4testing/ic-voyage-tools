@@ -96,8 +96,8 @@ test("Copy hands over the whole /pay line, and it's ticked off once the game say
   const lines = a.locator("#greedy-cmds li");
   await expect(lines).toHaveCount(2, { timeout: 15_000 });
   await lines.filter({ hasText: "Starryskye" }).getByRole("button").click();
+  await expect(a.locator("#pay-status")).toContainText("Copied /pay Starryskye 10000"); // copying takes a moment
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/pay Starryskye 10000");
-  await expect(a.locator("#pay-status")).toContainText("Copied /pay Starryskye 10000");
   await write(page, LOG, "[22:09:00] Success: 10,000 pieces of eight sent to Starryskye.\n");
   await expect(lines).toHaveCount(1, { timeout: 15_000 });
   await expect(lines).toContainText("Mollellie");
