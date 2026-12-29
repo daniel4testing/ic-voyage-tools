@@ -315,7 +315,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     } else if (action.startsWith("page-")) {
       done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
     } else if (action.startsWith("bugle-")) {
-      done = await bugleAction(env.DB, action, id);
+      done = await bugleAction(env.DB, action, form, s.uid, now);
     } else if (action.startsWith("remind-")) {
       done = await remindAction(env.DB, action, now);
     } else if (action.startsWith("phone-")) {
