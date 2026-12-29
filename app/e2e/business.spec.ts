@@ -51,6 +51,46 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   expect(errors).toEqual([]);
 });
 
+test("a recipe opened from a shoppe's costs has that shoppe's wages and prices, not another one's of the same type", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger", WAGES);
+  await paste(page, PRICES);
+  await expect(page.locator("#undo")).toContainText("Prices and stock");
+  await button(page, "‹ All shoppes").click();
+  await addShoppe(page, "Second Anvil", "Iron monger", { "basic labor": "40", "skilled labor": "50", "expert labor": "60" });
+  await paste(page, PRICES.replace("400,1,10", "400,1,14").replace("1,60,0", "1,90,0"));
+  await expect(page.locator("#undo")).toContainText("Second Anvil: Prices and stock");
+  const each = page.locator(".hk > *").nth(1), at = page.getByLabel("Made at");
+  const open = async (name: string) => {
+    await page.locator(".bz-nav [data-page=shoppes]").click();
+    if (await button(page, "‹ All shoppes").count()) await button(page, "‹ All shoppes").click();
+    await page.locator(".shop, .hp", { hasText: name }).getByRole("button", { name: "Open", exact: true }).click();
+    await button(page, "Costs").click();
+    const row = cell(page, "Large cannon balls"), cost = (await row.locator("td.num b").first().textContent())!;
+    await row.getByRole("button", { name: "Open recipe" }).click();
+    await expect(at.locator("option:checked")).toHaveText(name);
+    await expect(page.locator(".tree")).toContainText(`at ${name}`);
+    await expect(each).toContainText(cost);
+    return cost;
+  };
+  const second = await open("Second Anvil"), first = await open("Test Forge");
+  expect(second).not.toBe(first);
+  // Made somewhere else by hand: that's kept, until it's opened from a shoppe again
+  await at.selectOption({ label: "Second Anvil" });
+  await expect(page.locator(".tree")).toContainText("at Second Anvil");
+  await expect(each).toContainText(second);
+  await page.reload();
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await expect(at.locator("option:checked")).toHaveText("Second Anvil");
+  await page.locator(".tree").getByRole("button", { name: "Change" }).first().click();
+  await page.locator("#ways").getByLabel("Where it's made").selectOption({ label: "Test Forge" });
+  await page.locator("#ways").getByRole("button", { name: "Save" }).click();
+  await expect(each).toContainText(first);
+  await expect(at.locator("option:checked")).toHaveText("Test Forge");
+  expect(await open("Second Anvil")).toBe(second);
+  for (const width of [480, 1180]) { await page.setViewportSize({ width, height: 860 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recipe-${width}.png` }); }
+});
+
 test("sales tax is in the costs, read again when it changed, from the game's website", async ({ page }) => {
   await fakeNative(page, { taxes: { emerald: TAXES }, settings: { ivt_business_window: "pengybr@emerald" } });
   await page.goto("/business.html");

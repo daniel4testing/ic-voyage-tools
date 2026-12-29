@@ -6,6 +6,8 @@ Pick something to make, and how many. **Recipes** draws everything that goes int
 
 ## The production tree
 
+With several shoppes that can make it, the list after **at** says which one does, and its wages and prices count. **Open recipe** on a shoppe's **Costs** picks that shoppe.
+
 Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places: say how many came from each. **Use this every time** remembers it for everything the same shoppe makes. Your other shoppes keep their own.
 
 What you plundered counts as free. If one of your shoppes sells it, Barnacle shows for how much, so you know what you're using up.

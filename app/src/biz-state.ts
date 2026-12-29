@@ -75,13 +75,18 @@ export async function setUsual(item: string, s: Shoppe | null, source: Source | 
   else if (source) await store({ usual: [{ ...source, item }] });
   else { await forgetUsual(item); await reload(); if (!state.form) draw(); }
 }
-/** What an item costs on the dock, as far as your own shoppes know: what they pay for it, or count it as. */
-export function dockPrice(item: string): number | null {
+/** What an item costs on the dock, as far as your own shoppes know: what they pay for it, or count it as. The one it's for goes first. */
+export function dockPrice(item: string, at: Shoppe | null = null): number | null {
+  const here = at?.stock.find((l) => l.item === item), own = here?.buy ?? here?.use ?? null;
+  if (own !== null) return own;
   const lines = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item));
   const buys = lines.map((l) => l.buy ?? l.use).filter((x): x is number => x !== null);
   return buys.length ? Math.min(...buys) : null;
 }
-export function sellPrice(item: string): number | null {
+/** The best price one of your shoppes sells it at, or what this one sells it at. */
+export function sellPrice(item: string, at: Shoppe | null = null): number | null {
+  const own = at?.stock.find((l) => l.item === item)?.sell ?? null;
+  if (own !== null) return own;
   const sells = shoppes().flatMap((s) => s.stock.filter((l) => l.item === item && l.sell !== null).map((l) => l.sell!));
   return sells.length ? Math.max(...sells) : null;
 }

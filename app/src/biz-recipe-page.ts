@@ -17,13 +17,21 @@ import { goods, room, talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
 
 /** What was looked at last, and how each part of it is got, by its place in the tree. */
-interface Plans { item: string; qty: number; chosen: Record<string, Record<string, Source[]>> }
+interface Plans { item: string; qty: number; /** Which of your shoppes makes it, when several could. */ at?: string; chosen: Record<string, Record<string, Source[]>> }
 const KEY = "ivt_business_recipes";
 let plans: Plans = load(KEY, { item: "", qty: 0, chosen: {} });
 let editing: string | null = null;
 const keep = () => save(KEY, plans);
 const chosen = () => plans.chosen[plans.item] ?? {};
-export const showRecipe = (item: string, qty: number) => { plans = { ...plans, item, qty }; editing = null; keep(); };
+/** `at`: the shoppe it's opened from, whose wages and prices count. */
+export const showRecipe = (item: string, qty: number, at?: string) => { plans = { ...plans, item, qty }; if (at) madeAt(at); editing = null; keep(); };
+/** Makes what's showing at this shoppe, also when it was made at another one before. */
+function madeAt(id: string) {
+  const mine = plans.chosen[plans.item], root = mine?.[plans.item];
+  plans = { ...plans, at: id, ...(root ? { chosen: { ...plans.chosen, [plans.item]: { ...mine, [plans.item]: root.map((s) => (s.way === "make" ? { ...s, shoppe: id } : s)) } } } : {}) };
+}
+/** Your shoppes with that one first, so it's the one that makes whatever it can. */
+const around = () => { const c = context(); return { ...c, shoppes: [...c.shoppes].sort((a, b) => Number(b.id === plans.at) - Number(a.id === plans.at)) }; };
 const find = (typed: string) => { const t = typed.trim().toLowerCase(), all = [...RECIPES.keys()]; return t ? [...all.filter((x) => x.toLowerCase().startsWith(t)), ...all.filter((x) => !x.toLowerCase().startsWith(t) && x.toLowerCase().includes(t))].slice(0, 8) : []; };
 
 /** The basic recipe of what's showing, and the colors picked of it. */
@@ -33,11 +41,11 @@ function picked(): { base: string; picks: (string | null)[] } {
 }
 /** The colors to pick, for something that comes in several. Each says what one of it costs, when that's known. */
 function colorCard(): HTMLElement[] {
-  const recipe = recipeOf(plans.item)!, { base, picks } = picked(), c = context(), makers = makersOf(plans.item, c.shoppes), maker = makers.find((s) => chosen()[plans.item]?.some((x) => x.shoppe === s.id)) ?? makers[0] ?? null;
+  const recipe = recipeOf(plans.item)!, { base, picks } = picked(), c = around(), makers = makersOf(plans.item, c.shoppes), maker = makers.find((s) => chosen()[plans.item]?.some((x) => x.shoppe === s.id)) ?? makers[0] ?? null;
   if (!recipe.colors) return [];
   const fields = recipe.colors.map((k, i) => {
     const same = recipe.colors!.length > 1 ? `${["First", "Second", "Third"][i]} color` : k.kind === "herb" ? "Herb" : "Color";
-    const s = pick(same, [["", "Not picked yet"], ...k.of.map((o): [string, string] => { const g = goodsIn(k.kind, o), p = usual(g, maker)?.price ?? c.price(g); return [o, `${o.charAt(0).toUpperCase()}${o.slice(1)}${p === null ? "" : ` (${price(p)} each)`}`]; })], picks[i] ?? "");
+    const s = pick(same, [["", "Not picked yet"], ...k.of.map((o): [string, string] => { const g = goodsIn(k.kind, o), p = usual(g, maker)?.price ?? c.price(g, maker); return [o, `${o.charAt(0).toUpperCase()}${o.slice(1)}${p === null ? "" : ` (${price(p)} each)`}`]; })], picks[i] ?? "");
     s.dataset.k = `color:${i}`;
     s.addEventListener("change", () => {
       const now = picks.map((p, j) => (j === i ? s.value || null : p));
@@ -51,7 +59,7 @@ function colorCard(): HTMLElement[] {
 
 /** What a buyer pays for an order of it at each of your shoppes that makes it. */
 function orderCard(): HTMLElement[] {
-  const makers = makersOf(plans.item, context().shoppes);
+  const makers = makersOf(plans.item, around().shoppes);
   const lines = makers.map((s) => ({ s, p: orderPrice(s, plans.item, taxesOf(s.ocean))! }));
   if (!lines.length) return [];
   const makes = recipeOf(plans.item)!.makes, d = delivery(state.ocean)(plans.item);
@@ -73,13 +81,16 @@ function resetChoices() {
   plans = { ...plans, chosen: others }; editing = null; keep(); render();
   say("Your changes to this recipe are cleared.", () => { plans = was; keep(); render(); });
 }
-function chooser(): HTMLElement {
+function chooser(maker: string | null = null): HTMLElement {
   const input = text(plans.item, "What to make"), qty = number(plans.qty || null, "How many");
   const go = (item: string) => { const r = recipeOf(item); if (!r) return; showRecipe(item, numberOf(qty) || plans.qty || r.makes); render(); };
   qty.addEventListener("change", () => { const n = numberOf(qty); if (n) { plans.qty = n; keep(); } render(); });
   input.addEventListener("change", () => { if (!input.value.trim() && plans.item) return startOver(); const known = [...RECIPES.keys()].find((x) => x.toLowerCase() === input.value.trim().toLowerCase()); if (known) go(known); });
   input.placeholder = "Black cloth, Fine rum…";
-  return row(el("span", { textContent: "Make" }), qty, suggest(input, find, go), ...(plans.item ? [small("Start over", startOver, "recipe-over")] : []));
+  // Your shoppes differ in wages and prices, so it says whose these are
+  const makers = recipeOf(plans.item) ? makersOf(plans.item, context().shoppes) : [], at = makers.length > 1 ? pick("Made at", makers.map((s): [string, string] => [s.id, s.name]), maker ?? "") : null;
+  if (at) { at.dataset.k = "recipe-at"; at.addEventListener("change", () => { madeAt(at.value); keep(); render(); }); }
+  return row(el("span", { textContent: "Make" }), qty, suggest(input, find, go), ...(at ? [el("span", { textContent: "at" }), at] : []), ...(plans.item ? [small("Start over", startOver, "recipe-over")] : []));
 }
 
 export function recipePage(): Node[] {
@@ -91,11 +102,11 @@ export function recipePage(): Node[] {
     return [head("Recipes", "Pick something to make, and see everything it takes"), el("section", { className: "hp empty" }, talk("hungry", SAYINGS.recipes), row(chooser()), el("p", { className: "hint", textContent: "Rum, paints, cloth, cannon balls, ships, weapons, clothes, furniture and more. For things in colors, pick the thing first and then its colors." }),
       el("div", {}, ...(some.length ? some.slice(0, 24) : ["Fine rum", "Black cloth", "Large cannon balls", "Rum Spice"].map((i) => recipeOf(i)!)).map((r) => { const b = small(r.item, () => { showRecipe(r.item, r.toOrder ? 1 : r.makes * 10); render(); }); b.className = "chip pick-item"; b.prepend(goods(r.item)); return b; })))];
   }
-  const c = context(), t = tree(plans.item, plans.qty, chosen(), c), each = eachCost(t), sell = sellPrice(plans.item);
+  const c = around(), t = tree(plans.item, plans.qty, chosen(), c), maker = t.parts.find((p) => p.source.way === "make")?.shoppe ?? null, each = eachCost(t), sell = sellPrice(plans.item, maker);
   const dubs = steps(t).some((x) => x.part.delivery);
   const made = t.parts.reduce((s, p) => s + p.made, 0);
   const needs = recipe.materials.map(([m, n]) => `${num(n)} ${m}`).join(", ");
-  const out: Node[] = [el("section", { className: "hero small" }, room(recipe.trade, "card"), el("div", { className: "hero-side" }, head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${needs}`, chooser())))];
+  const out: Node[] = [el("section", { className: "hero small" }, room(recipe.trade, "card"), el("div", { className: "hero-side" }, head(plans.item, `1 order at ${/^[AEIOU]/.test(recipe.trade) ? "an" : "a"} ${recipe.trade.toLowerCase()} makes ${recipe.makes}, from ${needs}`, chooser(maker?.id))))];
   out.push(el("div", { className: "hk" }, kpi(t.missing ? `${poe(t.cost)}+` : `${optionsLeft() ? "from " : ""}${poe(t.cost)}`, t.missing ? "PoE so far. Some prices or wages aren't set" : `PoE in all, ${c.taxes ? "with" : "before"} tax${dubs ? `${c.taxes ? " and" : ", with"} doubloons` : ""}`, "", "coin"), kpi(t.missing ? `${price(each)}+` : `${optionsLeft() ? "from " : ""}${price(each)}`, made > plans.qty ? `each. The orders make ${num(made)}` : "each", "", "scroll"),
     ...(sell !== null ? [kpi(`${sell - each >= 0 ? "+" : "−"}${price(Math.abs(sell - each))}`, `each${c.taxes ? "" : " before tax"}, sold at ${poe(sell)}${t.missing ? ", with some costs missing" : ""}`, sell >= each ? "good" : "bad", "chest")] : [])));
   out.push(...colorCard());
@@ -131,7 +142,7 @@ function node(n: TreeNode, root = false): HTMLElement {
 
 /** "How did you get it?": a quantity and a price for each way. */
 function ways(n: TreeNode): HTMLElement {
-  const root = n.path === plans.item, c = context(), makers = makersOf(n.item, c.shoppes), can = !!recipeOf(n.item);
+  const root = n.path === plans.item, c = around(), makers = makersOf(n.item, c.shoppes), can = !!recipeOf(n.item);
   const now = new Map(n.parts.map((p) => [p.source.way, p]));
   const list = (Object.keys(WAYS) as Way[]).filter((w) => w !== "make" || can);
   const inputs = list.map((w) => {
@@ -157,7 +168,7 @@ function ways(n: TreeNode): HTMLElement {
   };
   const put = (s: Source[]) => { plans.chosen = { ...plans.chosen, [plans.item]: { ...chosen(), [n.path]: s } }; keep(); };
   const mine = usual(n.item, n.at), here = n.at ? ` at ${n.at.name}` : "";
-  const done = main("Save", () => { const s = read(); if (!s) return; put(s); editing = null; render(); });
+  const done = main("Save", () => { const s = read(); if (!s) return; put(s); if (root && at) madeAt(at.value); keep(); editing = null; render(); });
   const box = card(root ? `How do you get ${n.item}?` : `How did you get the ${n.item}?`, line("You need", el("b", { className: "kb", textContent: num(n.need) })),
     table(headRow("Way", "#How many", "#You paid, each"), inputs.map((i) => el("tr", {}, td(WAYS[i.w]), td(i.qty, "num"), i.w === "make" ? td(now.get("make") && now.get("make")!.qty ? price(now.get("make")!.cost / now.get("make")!.qty) : quiet("from the tree"), "num") : td(i.price, "num")))),
     ...(at ? [row("Made at", at)] : []), ...(can && !makers.length ? [hint(`None of your shoppes makes this. Add ${/^[AEIOU]/.test(recipeOf(n.item)!.trade) ? "an" : "a"} ${recipeOf(n.item)!.trade.toLowerCase()} to count its labor.`)] : []), wrong,

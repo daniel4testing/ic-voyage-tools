@@ -76,8 +76,8 @@ export interface Context {
   shoppes: Shoppe[];
   /** Your own way for an item at the shoppe it's for, when you've set one to use every time. No shoppe: it's for none of yours. */
   usual: (item: string, at: Shoppe | null) => Source | null;
-  /** What it costs on the dock, if you know. */
-  price: (item: string) => number | null;
+  /** What it costs on the dock, if you know: what the shoppe it's for pays, when it says so. */
+  price: (item: string, at?: Shoppe | null) => number | null;
   /** What bid tickets cost lately, from that shoppe's records. */
   tickets?: (item: string, at: Shoppe | null) => Tickets | null;
   taxes?: Taxes | null;
@@ -116,7 +116,7 @@ export function tree(item: string, need: number, chosen: Record<string, Source[]
   const parts = shares(need, chosen[path] ?? [guess(item, !above.length, c, at)]).map(({ source, qty }): Part => {
     const part: Part = { source, qty, cost: 0, missing: false, orders: 0, made: 0, hours: NO_HOURS, labor: 0, tax: 0, doubloons: 0, delivery: 0, shoppe: null, materials: [] };
     if (source.way !== "make" || !recipe || above.includes(item)) {
-      const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? (optionsOf(item) ? cheapest(item, (o) => c.usual(o, at)?.price ?? c.price(o))?.price ?? null : c.price(item)) : source.way === "bid" ? ticketPrice(c.tickets?.(item, at)) : null);
+      const price = source.price ?? (source.way === "plunder" ? 0 : source.way === "dock" ? (optionsOf(item) ? cheapest(item, (o) => c.usual(o, at)?.price ?? c.price(o, at))?.price ?? null : c.price(item, at)) : source.way === "bid" ? ticketPrice(c.tickets?.(item, at)) : null);
       return { ...part, cost: qty * (price ?? 0), missing: price === null && qty > 0 };
     }
     const makers = makersOf(item, c.shoppes), shoppe = makers.find((s) => s.id === source.shoppe) ?? makers[0] ?? null;

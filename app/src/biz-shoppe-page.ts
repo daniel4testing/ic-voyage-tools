@@ -326,7 +326,7 @@ function costPage(s: Shoppe): Node[] {
   }
   const done = shown.filter((c) => !c.missing.length), rest = shown.filter((c) => c.missing.length), dock = done.filter((c) => !c.recipe.toOrder), made = done.filter((c) => c.recipe.toOrder);
   const limited = (item: string) => { const now = orderable(item); return now === null ? [] : [el("small", { className: "isl quiet", textContent: now ? "Limited edition, to order now" : "Limited edition, not to order now" })]; }, left = (n: number | null) => td(n === null ? quiet("–") : `${n >= 0 ? "+" : "−"}${price(Math.abs(n))}`, n === null ? "num" : n >= 0 ? "num won" : "num lost");
-  const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
+  const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10, s.id); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
   const withThem = (v: number, d: MadeCost["doubloons"]) => (d?.poe ? [el("small", { className: "isl kb", textContent: `${poe(v + d.poe)} with doubloons` })] : []);
   const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), ...(c.doubloons ? [doubloonCell(c.doubloons, c.recipe.makes)] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }), ...(c.recipe.toOrder ? withThem(c.each, c.doubloons) : []))];
   const doubs = list.some((c) => c.doubloons), wide = 7 + Number(!!taxes) + Number(doubs);
