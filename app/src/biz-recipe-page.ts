@@ -1,7 +1,8 @@
 // Barnacle for Business: the production tree of one thing, how each part is got, and sending the work to your shoppes.
 import { orderable } from "./biz-limited";
 import { RECIPES, recipeOf, WAYS, eachCost, makersOf, steps, toSend, tree, type Source, type TreeNode, type Way } from "./biz-tree";
-import type { Need, Reminder } from "./biz-types";
+import { LABORS, type Need, type Reminder, type Shoppe } from "./biz-types";
+import { paidAt } from "./biz-labor";
 import { card, cardWith, field, head, hint, kpi, line, link, main, number, numberOf, poe, price, priceOf, row, small, text, two, pick } from "./biz-look";
 import { headRow, num, quiet, table, td } from "./history-look";
 import { context, needRecords, render, say, sellPrice, setUsual, shoppeById, state, store, taxNote, usual } from "./biz-state";
@@ -114,6 +115,7 @@ export function recipePage(): Node[] {
   const now = orderable(plans.item);
   if (now !== null) out.push(hint(now ? `${plans.item} is a limited edition: it can be ordered now, and not for long.` : `${plans.item} is a limited edition, and it can't be ordered right now.${recipe.toOrder ? "" : " What's left of it can still be sold."}`, now ? "" : "warn"));
   out.push(cardWith("Production tree", Object.keys(chosen()).length ? small("Clear my changes", resetChoices, "recipe-reset") : el("span"), el("div", { className: "tree" }, node(t, true)), hint("Click Change on any part to say how you got it and what you paid. One thing can come from several places.")));
+  out.push(...laborCard(t));
   out.push(taxNote(), ...doubloonCard(plans.item));
   const at = editing ? search(t, editing) : null;
   out.push(el("div", { className: "two" }, at ? ways(at) : howTo(t), send(t)));
@@ -181,6 +183,29 @@ function ways(n: TreeNode): HTMLElement {
     ...(mine && !root ? [row(quiet(`Every time${here}: ${WAYS[mine.way].toLowerCase()}${mine.price !== null ? ` at ${poe(mine.price)}` : ""}.`), link("Forget", () => void setUsual(n.item, n.at, null)))] : []));
   box.id = "ways";
   return box;
+}
+
+/** Where the labor in the cost comes from: the hours at each of your shoppes, and what you pay for them. What you charge others is beside it, because it's easy to mix the two up. */
+function laborCard(t: TreeNode): HTMLElement[] {
+  const by = new Map<string, { s: Shoppe; hours: Record<string, number>; all: number }>();
+  for (const { part: p } of steps(t)) {
+    if (!p.shoppe || !p.orders) continue;
+    const x = by.get(p.shoppe.id) ?? { s: p.shoppe, hours: { basic: 0, skilled: 0, expert: 0 }, all: 0 };
+    for (const l of LABORS) x.hours[l] += p.hours[l];
+    x.all += p.labor; by.set(p.shoppe.id, x);
+  }
+  if (!by.size) return [];
+  const hourly = (v: number | null | undefined) => (v == null ? quiet("not set") : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
+  const list = [...by.values()], parts = list.flatMap(({ s, hours, all }) => {
+    const paid = paidAt(s, state.all.staff), used = LABORS.filter((l) => hours[l]), own = used.filter((l) => paid[l] !== s.wages[l]);
+    return [...(list.length > 1 ? [line(el("b", { textContent: s.name }), el("b", { textContent: poe(all) }))] : []),
+      table(headRow("Labor", "#Hours", "#You pay, an hour", "#In the cost", ...(s.charged ? ["#You charge, an hour"] : [])), used.map((l) => el("tr", {}, td(`${l[0].toUpperCase()}${l.slice(1)}`), td(num(hours[l]), "num"), td(hourly(paid[l]), "num"), td(paid[l] === null ? "?" : poe(hours[l] * paid[l]!), "num"), ...(s.charged ? [td(hourly(s.charged[l]), "num")] : [])))),
+      hint(own.length ? `What you pay is the average of the staff at ${s.name}. Some have another pay than the shoppe's, which is ${own.map((l) => `${s.wages[l] === null ? "not set" : price(s.wages[l]!)} for ${l}`).join(", ")}: pirates keep the pay they took the job for.` : `What you pay is what ${s.name} pays its staff.`)];
+  });
+  const total = list.reduce((sum, x) => sum + x.all, 0);
+  const card = cardWith("Labor", el("b", { className: "kb", textContent: poe(total) }), ...parts, hint(`The cost counts what you pay, not what you charge.${list.some((x) => x.s.charged) ? " What you charge is only in \"What an order costs others\"." : ""}`));
+  card.id = "recipe-labor";
+  return [card];
 }
 
 /** The whole job as a list, first things first. */

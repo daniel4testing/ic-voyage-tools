@@ -433,6 +433,17 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await button(page, "Open").click();
   await button(page, "Costs").click();
   await expect(page.locator("#page")).toContainText("on average: 22 basic");
+  // The recipe says so too: 2 basic hours at what the pirate gets
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await page.locator(".pick-item", { hasText: "Large cannon balls" }).click();
+  await page.getByLabel("How many", { exact: true }).fill("10"); await page.keyboard.press("Tab");
+  const labor = page.locator("#recipe-labor");
+  await expect(labor.locator("tr", { hasText: "Basic" }).locator("td")).toHaveText(["Basic", "2", "22", "44"]);
+  await expect(labor).toContainText("the average of the staff at Test Forge");
+  await expect(labor).toContainText("15 for basic");
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  if (!(await button(page, "Costs").count())) await button(page, "Open").click();
+  await button(page, "Costs").click();
   await button(page, "Pay everyone the same").click();
   await expect(page.locator("#page")).not.toContainText("on average: 22 basic");
 });
@@ -634,7 +645,14 @@ product.sword.new,Plasma cutter,true,0`);
   await expect(page.locator(".tree")).toContainText("Black enamel");
   await expect(page.locator(".tree")).not.toContainText("Sword enamel");
   await expect(page.locator(".hero h1, .hero-side h1").first()).toContainText("Cutlass (red, black)");
-  await expect(page.locator(".hp", { hasText: "What an order costs others" })).toContainText((36 + 240 + 50 + 190 + 300 + 800 + 1000).toLocaleString("en-US"));
+  // What's paid and what's charged stand apart, and only what's paid is in the cost
+  const labor = page.locator("#recipe-labor");
+  await expect(labor.locator("tr", { hasText: "Basic" }).locator("td")).toHaveText(["Basic", "10", "25", "250", "30"]);
+  await expect(labor.locator("tr", { hasText: "Skilled" }).locator("td")).toHaveText(["Skilled", "20", "30", "600", "40"]);
+  await expect(labor.locator("tr", { hasText: "Expert" })).toHaveCount(0);
+  await expect(labor.locator("h2")).toContainText("850");
+  await expect(labor).toContainText("What you pay is what Test Forge pays its staff");
+  await expect(page.locator(".hp", { has: page.getByRole("heading", { name: /What an order.*costs others/ }) })).toContainText((36 + 240 + 50 + 190 + 300 + 800 + 1000).toLocaleString("en-US"));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cutlass.png`, fullPage: true });
   expect(errors).toEqual([]);
 });

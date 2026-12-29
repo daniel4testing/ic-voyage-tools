@@ -14,6 +14,12 @@ What you plundered counts as free. If one of your shoppes sells it, Barnacle sho
 
 **Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
 
+## Labor
+
+**Labor** under the tree shows the hours of each labor and what you pay for them. When some of a shoppe's staff have another pay than the shoppe's, it counts the average of what the staff get, because pirates keep the pay they took the job for.
+
+The cost counts what you pay, not what you charge. What you charge others stands beside it once Barnacle read it from **Wages and Charged rates**, and it only counts in **What an order costs others**.
+
 ## Colors
 
 A sword, a shirt or a sofa takes other materials for every color. Pick the thing first: the tree shows its basic recipe, at the least it can cost. Then choose under **Pick the colors**, and the tree shows exactly what goes in and what it costs. **What an order costs others** has the price at each of your shoppes that makes it.
