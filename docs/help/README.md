@@ -21,8 +21,9 @@ Short guides for pillages and sea monster hunts with Barnacle. No technical know
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
 
-**Your history and your page** (from 1.8)
+**Your history, your newspaper and your page** (from 1.8)
 
+- [The Barnacle Bugle](bugle.md): a funny newspaper about every trip, for your crew
 - [The full history](history.md): every run you've led, your own PoE, routes, ships and Kraken's blood
 - [Your pirate page](pirate-page.md): a page on the web about your pirate, with what you choose to show
 

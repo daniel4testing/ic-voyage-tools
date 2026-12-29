@@ -57,6 +57,7 @@ export const DESCRIPTIONS = {
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
+  bugle: "The Barnacle Bugle: a funny newspaper page about each Puzzle Pirates pillage, kraken hunt or Atlantis run, for your crew to read.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages and sea monster hunts, showing only what you choose.",
   roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: shoppe keeping, Evade mode, expeditions and shared live pillages.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",

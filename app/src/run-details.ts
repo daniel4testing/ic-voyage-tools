@@ -1,6 +1,6 @@
 // The details of each pillage, Atlantis run and kraken run (1.8), saved for the full history page to come.
 // It follows the chat log beside the pillage and hunt trackers and never changes what they count.
-import type { LogEvent } from "./logparse";
+import type { Expedition, LogEvent } from "./logparse";
 import type { Battle, Pillage } from "./pillage";
 import { tallyRun, runSummary, type Counts, type KrakenRun } from "./kraken";
 
@@ -77,6 +77,8 @@ export interface RunNotes {
   chestPoe: number;
   /** By battle number: what the pillage tracker doesn't keep. */
   battles: Record<number, { ship?: string; cut?: number }>;
+  /** For the Barnacle Bugle (bugle.ts): expeditions, by how many battles came before, and what else happened. */
+  news?: { ex: { what: Expedition; king?: string; after: number }[]; rumOut?: boolean; sunk?: boolean };
   /** Finished runs of this voyage. Lines that still come (cuts, chests) are added to them. */
   runs: { pillage?: PillageRun; atlantis?: AtlantisRun; kraken?: KrakenRunRecord };
   /** The kinds that are in the database. */
@@ -217,6 +219,14 @@ export class RunBook {
           n.citadelAt = at;
         }
         break;
+      case "expedition": {
+        const news = (n.news ??= { ex: [] }), after = pillage.ended ? 0 : pillage.battles.length;
+        // The end of the same wreck or treasure: no battle since
+        if (news.ex.length < 12 && !news.ex.some((x) => x.what === e.what && x.after === after)) news.ex.push({ what: e.what, after, ...(e.king ? { king: e.king } : {}) });
+        break;
+      }
+      case "rumOut": (n.news ??= { ex: [] }).rumOut = true; break;
+      case "sunk": (n.news ??= { ex: [] }).sunk = true; break;
       case "bootyDividing": n.runBy = e.pirate; break;
       case "bootyDivided":
         n.divided = true;

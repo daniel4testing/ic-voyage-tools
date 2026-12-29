@@ -77,7 +77,9 @@ When the booty is divided, a **Pillage summary** appears (battles, plunder, gree
 
 > Thanks for jobbing, mates! This pillage was powered by Barnacle, the definitive Voyage Tools for YPP. Get it here: https://barnacle.here/download
 
-It's posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
+From 1.8, [the Barnacle Bugle](bugle.md) can go out instead: one line with the link to a funny newspaper about the trip.
+
+The thank-you is posted once, and only by the pirate who divided, so the crew doesn't see it twice when several of you use Barnacle. It waits for your puzzle, and it's skipped if you're away, still typing, or another program is in front. A pillage you end with **End pillage** posts nothing: use **Copy** next to the tickbox and paste it yourself.
 
 **History** (top of the tab) keeps finished pillages and hunts, with this week's numbers and **Copy as a table** for spreadsheets. **Clear history** erases all of it, the full history too.
 
