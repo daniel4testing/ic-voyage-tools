@@ -11,6 +11,7 @@ import { isSignedOut, tooFast, type LimitEnv } from "./gate";
 import { phoneAction, phonesSection } from "./phone";
 import { remindAction, remindSection } from "./remind";
 import { sharedShoppesSection, shoppesAction } from "./shared-shoppes";
+import { bugleAction, buglesSection } from "./bugle";
 import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
@@ -271,6 +272,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       "delete-list": ["Delete this list for everyone? Its entries and members are removed and it can't be undone.", "Yes, delete it"],
       "page-down": [`Take down barnacle.here/${esc(form.get("name") || id)}? What it shows is deleted, and its owner can't switch it on until you allow it.`, "Yes, take it down"],
       "page-delete": [`Delete barnacle.here/${esc(form.get("name") || id)} and everything kept about it? It can't be undone.`, "Yes, delete it"],
+      "bugle-delete": [`Delete the Bugle issue ${esc(id)}? Its link stops working, and it can't be undone.`, "Yes, delete it"],
       "phone-delete": [`Delete the shoppe dates and phones kept for ${esc(id)}? It can't be undone.`, "Yes, delete them"],
       "shoppes-delete": [`Delete the shoppes ${esc(id)} shares, for everyone in them? It can't be undone.`, "Yes, delete them"],
       "remind-go": ["Is 2.0 out for everybody, on GitHub and in the Microsoft Store? This sends a Discord DM to everyone who asked, and a DM can't be taken back.", "Yes, send the DMs"],
@@ -312,6 +314,8 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       done = "Ban lifted.";
     } else if (action.startsWith("page-")) {
       done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
+    } else if (action.startsWith("bugle-")) {
+      done = await bugleAction(env.DB, action, id);
     } else if (action.startsWith("remind-")) {
       done = await remindAction(env.DB, action, now);
     } else if (action.startsWith("phone-")) {
@@ -392,6 +396,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
+${await buglesSection(env.DB, btn, when, token)}
 ${await remindSection(env.DB, btn, when)}
 ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}

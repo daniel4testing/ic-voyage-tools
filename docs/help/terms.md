@@ -13,6 +13,6 @@ Version 1, December 2026. Barnacle asks you to accept these when you first open 
 
 The 2.0 beta asks you to accept version 2 of these terms: everything above, and one more point.
 
-- **Pirate pages.** Only make a page for a pirate that's yours. Keep the motto and what you write about your shoppes fit for everyone, with no insults, no real-life details about anyone and no advertising of PoE or accounts for real money. A page that breaks these terms can be taken down.
+- **Pirate pages.** Only make a page for a pirate that's yours. Keep the motto and what you write about your shoppes fit for everyone, with no insults, no real-life details about anyone and no advertising of PoE or accounts for real money. A page that breaks these terms can be taken down. The same goes for the message you post with an issue of the Barnacle Bugle (from 1.8).
 
 **Questions, or think you're on a shared list unfairly?** Use the [contact form](contact.md) (sign in with Discord to send).
