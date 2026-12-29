@@ -21,8 +21,8 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 - **Only one copy** of the app runs at a time; starting it again brings the open one to the front.
 - **Updates** come only from this repository's GitHub releases, and the app installs one only if it's signed with the maintainer's private key (checked against a public key built into the app). By default it asks before installing.
 - **Sending chat to Discord is off unless you turn it on**, and asks you to agree first. When on, only the lines you chose (tells, alerts, trade or global chat, chat with your watched words) are sent, only while you're idle or in a puzzle (as you set), and only to **your own** Discord DMs. Our server passes them straight to Discord and **stores nothing, not even in its logs**.
-- **Barnacle Lite** ([barnacle.here/try](https://barnacle.here/try)) is the same app as a web page. It reads only the chat log you pick, through the browser's own permission, and types nothing. Its page policy lets it connect to barnacle.here and nowhere else, and the only thing it asks for there is an ocean's public blockade list (`/try/blockades`): no part of a chat log is in any request.
-- There's **no telemetry, analytics or ads**. The installer needs **no administrator rights**.
+- **Barnacle Lite** ([barnacle.here/try](https://barnacle.here/try)) is the same app as a web page. It reads only the chat log you pick, through the browser's own permission, and types nothing. Its page policy lets it connect to barnacle.here and nowhere else, and it sends two things there: which ocean's public blockade list it wants (`/try/blockades`), and one word for the daily totals (`/try/count`). No part of a chat log is in any request.
+- There's **no telemetry, analytics or ads** in the app. The web page to try it, barnacle.here/try, keeps [anonymous daily totals](PRIVACY.md#barnacle-lite). The installer needs **no administrator rights**.
 - Your **Puzzle Pirates password is never involved**. The app doesn't log into the game, connect to the game's servers, or modify any game files.
 
 ## How the pieces fit together
@@ -215,6 +215,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `package.json` | The development tools the Worker uses (Cloudflare's Wrangler, TypeScript, test tools). None of these are shipped to anyone's PC. |
 | `tsconfig.json` | TypeScript compiler settings |
 | `src/try.ts`, `scripts/try-page.mjs`, `docs/site/try/` | Barnacle Lite's page at barnacle.here/try: its page policies, the page around the app, and the public blockade list, one copy for everybody for five minutes. It stores nothing |
+| `src/try-count.ts` | The anonymous daily totals of barnacle.here/try, and their table on the admin page: adds one to a day's number, from that page only. No cookie, ID or address is read or kept |
 | `help-site/try/app/` | Barnacle Lite itself, built from `app/` with `npm run lite`. Don't edit by hand. |
 | `migrations/0001_blocklist.sql` | Creates the database tables: blocklist entries and their change history |
 | `migrations/0002_audit_detail.sql` | Lets the history record reason edits, keeping the old reason |
@@ -229,6 +230,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/phone.ts`, `src/phone-news.ts`, `src/push.ts` | Phone notifications (2.0): the app's and the phone page's requests, the timer (dates every 5 minutes, one ocean's market list at a time), what's worth telling, and sending it encrypted |
 | `migrations/0015_shared_shoppes.sql` | Shared shoppes: the encrypted parts, who's in them, and open invites (2.0) |
 | `migrations/0016_limited.sql` | Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players |
+| `migrations/0020_try_days.sql` | Anonymous daily totals of barnacle.here/try: a day, a word and a number, kept 400 days (1.8) |
 | `migrations/0017_reminders.sql` | Who asked for a DM when 2.0 is out (1.8) |
 | `src/remind.ts` | **Remind me** for 2.0 (1.8): asking and taking it back, only for your own account. The text of both DMs is fixed. Nothing goes to everyone before the admin presses a button on the admin page and confirms it; then a timer sends five every 5 minutes, and each row is deleted once its DM is sent |
 | `src/shared-shoppes.ts` | Shared shoppes (2.0): who may read and save them, invites, leaving and deleting, the page an invite opens, and the admin's part |

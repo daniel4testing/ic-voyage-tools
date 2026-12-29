@@ -1,12 +1,12 @@
 // 1.8: Barnacle Lite, the app as a web page at barnacle.here/try. The page is built by scripts/try-page.mjs and the app in it
-// by `npm run lite` in app/. Neither sends us anything from a chat log. The one thing they ask for is an ocean's public
-// blockade list, which a browser may not read from the game's own site.
+// by `npm run lite` in app/. Neither sends us anything from a chat log. The app asks for one thing, an ocean's public blockade
+// list, which a browser may not read from the game's own site. The page adds to anonymous daily totals (try-count.ts).
 const PAGE = "/try", APP = "/try/app/";
 const OCEANS = ["emerald", "meridian", "cerulean"]; // the oceans with blockades
 const FRESH = 300; // seconds one copy of the list does for everybody
 
 const headers = (policy: string) => ({ "Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
-const PAGE_HEADERS = headers("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+const PAGE_HEADERS = headers("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 // Its own scripts only, and it can connect to nothing but this address: that's what keeps a chat log on the computer
 const APP_HEADERS = headers("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 

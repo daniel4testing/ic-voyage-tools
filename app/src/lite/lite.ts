@@ -10,7 +10,7 @@ import { allowAgain, canReadLive, follow, lastLog, onPhone, onWindows, pickLog, 
 import { BADGES, HIDDEN, STORE } from "./windows-app";
 
 export interface LiteHost {
-  practice: { open(closed: () => void, o?: { focus: boolean }): void };
+  practice: { open(closed: (seen: boolean) => void, o?: { focus: boolean }): void };
   /** Why a file isn't a chat log, or null. */
   notAChatLog(path: string): Promise<string | null>;
   /** Their last pillage, as the setup guide shows it. Fills itself in: `drawn` is called when it has. */
@@ -22,8 +22,10 @@ export interface LiteHost {
 }
 
 /** What the page around it can do for us (docs/site/try/page.js). */
-interface Around { barnacleCanFloat?: boolean; barnacleFloat?: () => Promise<boolean> }
+interface Around { barnacleCanFloat?: boolean; barnacleFloat?: () => Promise<boolean>; barnacleCount?: (what: "demo" | "log" | "get") => void }
 const around = (): Around => { try { return window.parent as unknown as Around; } catch { return {}; } };
+/** One more in our anonymous daily totals: only that word, never anything about the log or the pirate. */
+const count = (what: "demo" | "log" | "get") => around().barnacleCount?.(what);
 const floating = location.search === "?float";
 
 const button = (label: string, className: string, run: () => unknown) => {
@@ -105,6 +107,7 @@ function putBadges() {
 
 export function setupLite(host: LiteHost) {
   putBadges();
+  document.addEventListener("click", (e) => { const to = (e.target as Element).closest?.("a")?.href; if (to === STORE || to === help("download")) count("get"); }, true);
   $("status-dot").before(button("Lite", "lite-tag lite-brand", () => tellAbout("I pay the crew, plank the trouble and post to vessel chat by myself there. One click, and I do the typing.", "Here you get the same counting and the same numbers, with a Copy button wherever the app would type.")));
 
   const own = modal("lite-own", () => true);
@@ -128,6 +131,7 @@ export function setupLite(host: LiteHost) {
     await follow(path, who);
     await host.follow(who, path, again);
     reading = { who, path };
+    count("log");
     stripNow();
   }
 
@@ -196,6 +200,7 @@ export function setupLite(host: LiteHost) {
     if (!file) return;
     const path = readOnce(file), wrong = await host.notAChatLog(path);
     if (wrong) return ask(wrong);
+    count("log");
     own.show("From your own chat log", "lite#which-browsers", host.firstLook(path),
       el("p", { textContent: "To have this counted while you play, open barnacle.here/try in Chrome or Edge, or get the Windows app." }),
       el("div", { className: "choices" }, appButton(), button("Look around", "secondary", own.close)));
@@ -219,7 +224,7 @@ export function setupLite(host: LiteHost) {
       return;
     }
     if (localStorage.getItem(SEEN)) return ask();
-    host.practice.open(() => { localStorage.setItem(SEEN, "1"); ask(); }, { focus: false });
+    host.practice.open((seen) => { localStorage.setItem(SEEN, "1"); if (seen) count("demo"); ask(); }, { focus: false });
   })();
 }
 const SEEN = "ivt_lite_seen";

@@ -63,6 +63,8 @@ test.beforeEach(({ page }) => {
 test.afterEach(() => { expect(errors).toEqual([]); });
 
 test("opens with the pretend pillage, then asks for your own chat log, and counts as the game writes it", async ({ page }) => {
+  const counted: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") counted.push(new URL(r.url()).search); });
   await files(page);
   await page.goto("/try");
   await write(page, LOG, PLAYED, true);
@@ -77,6 +79,7 @@ test("opens with the pretend pillage, then asks for your own chat log, and count
   await expect(a.locator("#lite-own")).toContainText("It stays on this computer.");
   await a.getByRole("button", { name: "Choose my chat log" }).click();
   await expect(a.locator("#lite-own h1")).toContainText("Ahoy, Pengybr!");
+  expect(counted).toEqual(["?what=visit", "?what=demo", "?what=log"]);
   await expect(a.locator(".first-look")).toContainText("Your last pillage");
   await a.getByRole("button", { name: "Show me Barnacle" }).click();
   await a.locator('.tabs [data-tab="pillage"]').click();
@@ -205,7 +208,7 @@ test("on a phone it plays the pretend pillage and says where to go on", async ({
   await c.close();
 });
 
-test("asks nobody but barnacle.here for anything, and never sends a line of the log", async ({ page }) => {
+test("asks nobody but barnacle.here for anything, counts with a word only, and never sends a line of the log", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => { if (/^https?:/.test(r.url())) asked.push(`${r.method()} ${r.url()} ${r.postData() ?? ""}`); });
   const a = await ready(page);
@@ -215,5 +218,9 @@ test("asks nobody but barnacle.here for anything, and never sends a line of the 
   await a.locator('.tabs [data-tab="pillage"]').click();
   await expect(a.locator("#greedy-rows")).toContainText("Starryskye", { timeout: 15_000 });
   await page.waitForTimeout(6000); // the app looks for updates after five seconds
-  for (const line of asked) { expect(line).toMatch(/^GET http:\/\/localhost:4174\//); expect(line).not.toMatch(/Pengybr|Starryskye|Biscuit/i); }
+  await a.getByRole("button", { name: /Pay everyone/ }).click();
+  await a.locator("#lite-note a.lite-get").evaluate((link) => { link.addEventListener("click", (e) => e.preventDefault()); (link as HTMLElement).click(); });
+  const sent = asked.filter((l) => l.startsWith("POST"));
+  expect(sent).toEqual(["visit", "visit", "log", "get"].map((w) => `POST http://localhost:4174/try/count?what=${w} `)); // opened twice, and the demo was skipped
+  for (const line of asked) { if (sent.includes(line)) continue; expect(line).toMatch(/^GET http:\/\/localhost:4174\//); expect(line).not.toMatch(/Pengybr|Starryskye|Biscuit/i); }
 });

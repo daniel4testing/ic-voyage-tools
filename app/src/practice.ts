@@ -97,7 +97,7 @@ export function setupPractice() {
   let paused = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let back: HTMLElement | null = null; // what had the focus before
-  let closed: () => void = () => {};
+  let closed: (seen: boolean) => void = () => {};
   const over = () => scene === SCENES.length - 1 && line >= SCENES[scene].lines.length;
 
   function draw() {
@@ -172,13 +172,13 @@ export function setupPractice() {
     clearTimeout(timer);
     box.hidden = true;
     back?.focus();
-    closed();
+    closed(over());
   }
   box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
 
   return {
-    /** `focus`: false when it opens by itself on a web page, which mustn't jump to it. */
-    open(whenClosed: () => void = () => {}, { focus = true } = {}) {
+    /** `whenClosed` hears whether it was seen to the end. `focus`: false when it opens by itself on a web page, which mustn't jump to it. */
+    open(whenClosed: (seen: boolean) => void = () => {}, { focus = true } = {}) {
       back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       closed = whenClosed;
       box.hidden = false;

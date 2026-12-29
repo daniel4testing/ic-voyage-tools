@@ -8,7 +8,7 @@ Barnacle is a free helper app for the game Puzzle Pirates. This page explains wh
 
 ## In short
 
-- **No telemetry, analytics, ads or tracking.** We don't sell or share data.
+- **No telemetry, analytics, ads or tracking in the app.** We don't sell or share data. The only thing we count is how many people try [Barnacle in their browser](#barnacle-lite), as anonymous daily totals.
 - Almost everything stays **on your computer**.
 - Only a few features use the internet, as described below. Almost all of them are optional.
 
@@ -24,7 +24,9 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 
 Barnacle Lite is Barnacle as a web page, at [barnacle.here/try](https://barnacle.here/try). It opens one file: the chat log you pick. It reads it **on your computer**, and none of it is sent to us or anyone else. The browser remembers which file it was, so you don't have to pick it again; we never learn its name or what's in it. Your pirate's name, settings, blocklist, counts and history are kept in that browser, and clearing its data for barnacle.here deletes them.
 
-The page asks our service for one thing while you use it: the public blockade list of the ocean you play on, if blockade warnings are on. It's the game's own list, which a browser isn't allowed to read from another site. Which ocean was asked for isn't kept. There's no sign-in, no cookies, and no counting of visitors.
+The page asks our service for one thing while you use it: the public blockade list of the ocean you play on, if blockade warnings are on. It's the game's own list, which a browser isn't allowed to read from another site. Which ocean was asked for isn't kept. There's no sign-in and there are no cookies.
+
+To see whether the page is useful, we keep **anonymous daily totals**: how many times it was opened, how many of those were still open after 1, 5, 15 and 60 minutes, how many watched the pretend pillage to the end, how many opened a chat log, and how many clicked to download the app. The page sends us one word, like "visit", and we add one to that day's number. We don't keep your internet address, your browser, your pirate or anything else about you, so we can't tell who you are or whether you came back. The totals are kept for 400 days and aren't shared. If your browser says "Do Not Track" or sends Global Privacy Control, the page doesn't count you at all.
 
 ## What uses the internet, and why
 
@@ -74,6 +76,7 @@ Barnacle is run by one player, **Pengybr**, who decides what happens to the data
 | Shared lists | While they're used. A list nobody has used for over 2 years is deleted automatically. Deleting a list deletes everything in it at once. |
 | Reports of a shared list | Until the maintainer deals with them, then 90 days |
 | Bans | While the ban stands |
+| The daily totals of the page to try Barnacle | 400 days |
 | What a pirate page shows | While it's on. Switching it off deletes it at once. |
 | A pirate page's address, layout and owner | Until you delete the page or ask us to, or over 2 years without a change |
 | An issue of the Barnacle Bugle | 30 days, or until you delete it |
