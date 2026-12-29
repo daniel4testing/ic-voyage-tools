@@ -1,3 +1,4 @@
+import { handleBugle, handleBugleApi } from "./bugle";
 import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
@@ -275,6 +276,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (join) return join;
       const play = await handlePlayPage(request, env); // barnacle.here/play and /wait: Barney's games
       if (play) return play;
+      const bugle = await handleBugle(request, env.DB); // 1.8: barnacle.here/bugle/<code>
+      if (bugle) return bugle;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
     }
@@ -289,6 +292,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
   if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
+  if (pathname === "/api/bugle" || pathname.startsWith("/api/bugle/")) return handleBugleApi(request, env, pathname);
   if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
   if (pathname === "/api/shoppes" || pathname.startsWith("/api/shoppes/")) return handleShoppesApi(request, env, pathname);
   if (pathname === "/api/remind") return handleRemind(request, env);

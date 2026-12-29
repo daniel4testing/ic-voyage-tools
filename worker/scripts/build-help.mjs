@@ -15,6 +15,7 @@
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
+import { SCENES } from "../../docs/barney/bugle-scenes.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -60,6 +61,7 @@ export const DESCRIPTIONS = {
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
+  bugle: "The Barnacle Bugle: a funny newspaper page about each Puzzle Pirates pillage, kraken hunt or Atlantis run, for your crew to read.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
   roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: Kraken Hunt, Evade mode, expeditions and shared live pillages.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
@@ -71,8 +73,8 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page", "music-bar"]);
-const TESTING_NOTE = `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle 2.0, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
+export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page", "music-bar", "bugle"]);
+const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${name === "bugle" ? "1.8" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
 const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
@@ -173,7 +175,7 @@ ${searchTags(name, head, DESCRIPTIONS[name] ?? "")}${TESTING.has(name) ? '\n<met
 <header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
 <main>
 ${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
-${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${TESTING_NOTE}`) : body}</article>
+${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${testingNote(name)}`) : body}</article>
 </main>
 <footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
 </body>
@@ -276,6 +278,11 @@ export function buildSite() {
   for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
   // barnacle.here/play, the kids' game, and /wait, Barney's game for long waits (src/play.ts serves them)
   for (const game of ["play", "wait"]) for (const f of readdirSync(join(DOCS, "site", game)).filter((f) => !f.endsWith(".d.ts"))) files[`${game}/${f}`] = readFileSync(join(DOCS, "site", game, f));
+  // 1.8: the Barnacle Bugle's look, its pictures and their link previews (src/bugle.ts serves the pages)
+  for (const f of readdirSync(join(DOCS, "site", "bugle"))) files[`bugle/${f}`] = readFileSync(join(DOCS, "site", "bugle", f));
+  for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;
+  for (const id of ["swords", "skull", "pirate", "star", "bottle", "compass", "scroll", "anchor", "book", "ball", "coin", "chest", "kraken", "hourglass"])
+    files[`bugle/i-${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${id}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
