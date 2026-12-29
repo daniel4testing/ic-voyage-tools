@@ -7,6 +7,9 @@ import { setupSoon } from "./soon";
 import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
+import { atlantisFacts, bugleLine, krakenFacts, pillageFacts, type BugleChannel } from "./bugle";
+import { placeBugle, setupBugle } from "./bugletab";
+import type { Booty } from "./run-edits";
 import { THANKS_LINE, thanksAfterDivision } from "./thanks";
 import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
@@ -44,7 +47,7 @@ import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntP
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
-import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { clearRuns, historyChanged, putRun, removeRun, runsOf } from "./run-db";
 import { SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
@@ -235,7 +238,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -270,6 +273,7 @@ function showTab(name: string) {
     if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
+  placeBugle(name);
   if (name === "highlights") void businessTab?.refresh();
   badges.tab(name);
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
@@ -1504,7 +1508,7 @@ function details<T>(work: () => T): T | undefined {
   try { return work(); } catch (e) { noteError("run details", String(e)); return undefined; }
 }
 const extras = setupExtras({
-  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()),
+  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()), counted: () => void bugle.counted(),
   logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
@@ -1517,7 +1521,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
 } });
 if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
 const badges = setupBadges({ who: clientKey, busy: () => battleInProgress(), sendPage: pages.send, openPage: () => document.querySelector<HTMLElement>("#you-page")!.click(), error: noteError });
-const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, closed: () => renderCoffee() });
+const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, bugle: () => { showTab(settings.mode === "smh" ? "hunt" : "pillage"); bugle.show(); }, closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -2613,34 +2617,77 @@ async function postGreedyTotal() {
 /** Who the log last said "is dividing the booty": only that pirate's app posts the thank-you. */
 let divider: string | null = null;
 
-/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
-function thankCrew() {
+/**
+ * Types one line for the crew by itself, when you're out of your puzzle and not typing. `say` gets how it went. Resolves to
+ * whether it was typed.
+ */
+function tellCrew(o: { label: string; command: GameCommand; text: string; key: string; wanted: () => boolean; waiting: string; quiet?: number; say: (status: string) => void }): Promise<boolean> {
   const pirate = clientKey();
   const vessel = aboard.vessel;
-  const post = async () => {
-    const status = $("thanks-status");
-    if (!settings.thanks) { status.textContent = ""; return; } // unticked while it waited
-    const why = async () => {
-      if (await isIdle()) return "you've been away from the keyboard.";
-      if (!(await waitQuiet())) return "you kept typing or clicking in the game.";
-      // Another pirate or another ship by now: this isn't the crew to thank
-      return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+  return new Promise((done) => {
+    const post = async () => {
+      if (!o.wanted()) { o.say(""); return false; } // switched off while it waited
+      const why = async () => {
+        if (await isIdle()) return "you've been away from the keyboard.";
+        if (!(await waitQuiet(o.quiet))) return "you kept typing or clicking in the game.";
+        // Another pirate or another ship by now: this isn't the crew to tell
+        return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+      };
+      const no = await why();
+      if (no) { o.say(`${o.label} not posted: ${no}`); return false; }
+      try {
+        const check = await typePost(o.command, o.text, false);
+        void check.shown.then((shown) => o.say(shown === "yes" ? `${o.label} posted at ${check.at.slice(0, 5)}.` : `${o.label}: ${postResult(shown, check.at).replace(/^T/, "t")}`));
+        return true;
+      } catch (e) {
+        if (String(e) !== "not_in_front") noteError(o.label.toLowerCase(), String(e));
+        o.say(`${o.label} not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`);
+        return false;
+      }
     };
-    const no = await why();
-    if (no) { status.textContent = `Thank-you not posted: ${no}`; return; }
-    try {
-      const check = await typePost({ kind: "thanks" }, THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), false);
-      const shown = await check.shown;
-      status.textContent = shown === "yes" ? `Thank-you posted at ${check.at.slice(0, 5)}.` : `Thank-you: ${postResult(shown, check.at).replace(/^T/, "t")}`;
-    } catch (e) {
-      if (String(e) !== "not_in_front") noteError("thank-you", String(e));
-      status.textContent = `Thank-you not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`;
-    }
-  };
-  setTimeout(() => {
-    if (whenFree("thank-you", () => void post(), "thanks")) $("thanks-status").textContent = "Waiting until you finish your puzzle to thank the crew.";
-  }, 3000);
+    if (whenFree(o.label.toLowerCase(), () => void post().then(done, () => done(false)), o.key)) o.say(o.waiting);
+  });
 }
+
+/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
+function thankCrew() {
+  setTimeout(() => void tellCrew({
+    label: "Thank-you", command: { kind: "thanks" }, text: THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), key: "thanks", wanted: () => settings.thanks,
+    waiting: "Waiting until you finish your puzzle to thank the crew.", say: (t) => { $("thanks-status").textContent = t; },
+  }), 3000);
+}
+
+// ---------- The Barnacle Bugle (1.8): bugle.ts, bugletab.ts ----------
+
+/** Whether the Bugle's line took the thank-you's place at the division going on. Null: the Bugle is off. */
+let bugleSaid: Promise<boolean> | null = null;
+const bugle = setupBugle({
+  issue: async () => {
+    const me = client;
+    if (!me) return null;
+    const from = { me: me.pirate, ocean: me.ocean.charAt(0).toUpperCase() + me.ocean.slice(1).toLowerCase(), vessel: currentVessel, aboard: aboardNow(crew).map((m) => m.pirate), notes: structuredClone(runBook.notes), now: Date.now() };
+    const pillage = structuredClone(tracker.pillage), hunting = settings.mode === "smh", lair = structuredClone(kraken.current());
+    const full = { ...from, runs: await runsOf(profileKey()).catch(() => []) };
+    if (!hunting) return pillageFacts(full, pillage);
+    if (runBook.atlantisId() && from.notes.hunt === "atlantis") {
+      const saved = load<{ id?: string; booty?: Booty }>(keyed("ivt_booty"), {});
+      return atlantisFacts(full, saved.id === `${from.notes.id}:atlantis` ? saved.booty ?? null : null);
+    }
+    return lair.run.over && Date.now() - lair.run.over.at > 30 * 60_000 ? null : krakenFacts(full, lair.run, lair.own);
+  },
+  post: (channel, text, code, say) => tellCrew({
+    label: "The Bugle", command: { kind: "bugle", channel, text, code }, text: bugleLine(channel, text, code).replace(/^(?:\/[a-z]+ )+/, ""), key: "bugle", wanted: () => true,
+    waiting: "The Bugle goes out when you finish your puzzle.", quiet: 120_000, say, // dividing takes a lot of clicks
+  }),
+  ready: (copy) => toast("Today's Bugle is out.", false, undefined, { text: "Copy the message", run: copy }),
+  signIn: async () => {
+    const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+    renderStatus();
+    if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
+    return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
+  },
+  error: noteError,
+});
 
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
 function startBattleDamage(shipType: string, enemy: string) {
@@ -3040,15 +3087,18 @@ async function readLog() {
 
         case "bootyDividing":
           divider = event.pirate;
+          // Now, not after the division: by then four in ten have left. Only the pirate who divides, so the crew reads it once
+          bugleSaid = !catchingUp && client && event.pirate.toLowerCase() === client.pirate.toLowerCase() ? bugle.dividing() : null;
           break;
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
           if (!catchingUp && settings.mode === "pillage" && settings.thanks) {
             const say = thanksAfterDivision(before, endedBefore, divider, client?.pirate ?? null);
-            if (say === "post") thankCrew(); else if (say) $("thanks-status").textContent = say;
+            if (say === "post") { if (bugleSaid) void bugleSaid.then((said) => { if (!said) thankCrew(); }); else thankCrew(); } else if (say) $("thanks-status").textContent = say;
           }
           divider = null;
+          bugleSaid = null;
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":

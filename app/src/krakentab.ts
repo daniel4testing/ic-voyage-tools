@@ -669,5 +669,5 @@ export function setupKraken(host: KrakenHost) {
     return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
   };
 
-  return { render, down: () => down(true), say: (what: Said) => void say(what), renderKeys: renderChat, inLair: () => !!openEntry(run), going };
+  return { /** The run going on or the last one, and your own pirates, for the Bugle. */ current: () => ({ run, own: own() }), render, down: () => down(true), say: (what: Said) => void say(what), renderKeys: renderChat, inLair: () => !!openEntry(run), going };
 }
