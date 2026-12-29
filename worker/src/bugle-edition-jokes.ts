@@ -73,7 +73,7 @@ export const EDITION = {
   ] as Line[],
   middle: [
     "The brigands have formed a union. Their first demand is that ye stop.",
-    "Prices of limes went up, then down, then overboard.",
+    "The price of sea water went up, then down, then overboard.",
     "A whirlpool has opened a second location.",
     "The kraken is said to be 'taking some time for herself'. All eight arms agree.",
     "Navigators report that the stars are fine and would like to be left out of this.",
