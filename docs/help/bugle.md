@@ -28,7 +28,7 @@ Open **Change the message** on the card and write what you like. **{headline}** 
 
 The headline, a few numbers, wanted posters, a treasure map of your battles, and notices from the galley. Barney makes up the jokes; the names and numbers are from your trip. It knows about lost battles, Brigand Kings, vikings, shipwrecks, buried treasure and the day the rum ran out.
 
-It also follows the **blockades** on your ocean. An issue printed on a Monday has a report of the weekend's results, and on other days there's sometimes a word about one of them. Those come from the game's own public list, so they're the real winners and scores.
+It also follows the **blockades** on your ocean. An issue printed on a Monday has a report of the weekend's results, and on other days there's sometimes a word about one of them. Those come from the game's own public list, so they're the real winners and scores. It remembers ten weeks of them, so it notices when an island is attacked weekend after weekend, or when a flag keeps winning or losing.
 
 Every trip gives a different paper. Now and then there's something rare in it. Barney won't say what.
 
