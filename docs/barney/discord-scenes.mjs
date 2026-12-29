@@ -23,7 +23,8 @@ const key = (u, ks) => {
 const eyes = ({ dx = 0, dy = 0, open = 1, down = 0, big = 1 }) => `<g clip-path="url(#rim)"><g transform="translate(0 ${f(down)})">` + [42.5, 57.5].map((x) =>
   `<g transform="translate(${x} 45) scale(${f(big)} ${f(big * open)})"><circle r="6.8" fill="#fff" stroke="${INK}" stroke-width="2.4"/><g transform="translate(${f(dx)} ${f(dy)})"><circle r="3.3" fill="${INK}"/><circle cx="1" cy="-1.3" r="1" fill="#fff"/></g></g>`).join("") + "</g></g>";
 const happy = [42.5, 57.5].map((x) => `<g transform="translate(${x} 42) scale(1.35)"><circle r="6.8" fill="#fff" stroke="${INK}" stroke-width="2.4"/>${line("M-4.2 2 Q0 -4.6 4.2 2", 2.4)}</g>`).join("");
-const barney = (look) => plates + (look.happy ? happy : eyes(look)) + front;
+/** `behind`: a prop between his shell and his eyes. */
+const barney = (look, behind = "") => plates + behind + (look.happy ? happy : eyes(look)) + front;
 const RIM = `<defs><clipPath id="rim"><rect x="-20" y="-20" width="140" height="71.5"/></clipPath><clipPath id="pic"><rect width="100" height="100"/></clipPath></defs>`;
 const wrap = (s, view = "0 0 100 100") => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${view}">${RIM}<g clip-path="url(#pic)">${s}</g></svg>`;
 const spark = (x, y, r) => r <= 0.05 ? "" : `<path transform="translate(${x} ${y}) scale(${f(r)})" d="M0 -7 L2 -2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2 -2 Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
@@ -108,4 +109,56 @@ export function tentacles(u) {
   const tB = bUp < 0.02 ? "" : tentacle(90, 92 + (1 - bUp) * 84, 78, 0, bBend, key(u, [[0.6, -1.3], [0.685, 0.9], [0.75, 0.5], [0.835, 0.5], [0.97, -1.2]]), 7.5, -1);
   const sky = `<rect width="100" height="100" fill="#1b3d4f"/>`;
   return wrap(`${sky}${wave(66, 5, 0, "#2b5670")}<rect y="70" width="100" height="32" fill="#1f4659"/>${u < 0.3 ? tA : ""}${tB && u < 0.7 ? tB : ""}<g transform="translate(${f(18 + x)} ${f(29.5 + bob + hop)}) scale(.62) rotate(${f(tilt)} 50 88)">${raft}${shadow}${barney({ dx, dy, down, big, open })}</g>${u >= 0.3 ? tA : ""}${u >= 0.7 ? tB : ""}${wave(86, 3, 9, "#142f3d")}${foam(10, aUp)}${foam(90, bUp)}${drops(37, 84, (u - 0.335) / 0.13)}${drops(12, 86, (u - 0.04) / 0.13)}${drops(90, 86, (u - 0.48) / 0.13)}`, "4 8 92 92");
+}
+
+// ---------- New Year ----------
+const YEAR = "2027"; // changed every year, with Daniel's okay
+const DIGITS = {
+  0: "M6.5 0 Q13 0 13 10 Q13 20 6.5 20 Q0 20 0 10 Q0 0 6.5 0 Z", 1: "M2.5 4 L8 0 V20", 2: "M0 5.5 Q0.5 0 6.5 0 Q13 0 13 5.5 Q13 10 0 20 H13",
+  3: "M0.5 0 H12 L6 7.5 Q13 8 13 13.8 Q13 20 6.3 20 Q1.4 20 0 16", 4: "M9.5 20 V0 L0 14 H13", 5: "M12 0 H2 L1.2 8.6 Q4 7 6.8 7 Q13 7.4 13 13.4 Q13 20 6.2 20 Q1.6 20 0 17",
+  6: "M10.5 0 Q0 5 0 13.6 Q0 20 6.5 20 Q13 20 13 13.8 Q13 8 6.8 8 Q2 8 0 13", 7: "M0 0 H13 L4.5 20", 8: "M6.5 9 Q0.8 8.6 0.8 4.5 Q0.8 0 6.5 0 Q12.2 0 12.2 4.5 Q12.2 8.6 6.5 9 Q0 9.4 0 14.6 Q0 20 6.5 20 Q13 20 13 14.6 Q13 9.4 6.5 9 Z", 9: "M2.5 20 Q13 15 13 6.4 Q13 0 6.5 0 Q0 0 0 6.2 Q0 12 6.2 12 Q11 12 13 7",
+};
+/** One firework: `t` from 0 (it bursts) to 1 (it's gone). */
+const burst = (x, y, R, t, colors, n = 12) => t <= 0 || t >= 1 ? "" : colors.map((c, ring) => Array.from({ length: n }, (_, i) => {
+  const a = ((i + ring / 2) / n) * Math.PI * 2, r = R * (ring ? 0.58 : 1), out = r * (1 - (1 - t) ** 3), tail = Math.max(0, out - r * 0.42 * (1 - t) - 0.6), fall = 7 * t * t, w = 2.3 * (1 - t) ** 0.6;
+  const at = (d) => `${f(x + Math.cos(a) * d)} ${f(y + Math.sin(a) * d + fall)}`;
+  return line(`M${at(tail)} L${at(out)}`, f(w), c);
+}).join("")).join("");
+const rocket = (x0, x, y, t) => {
+  if (t <= 0 || t >= 1) return "";
+  const at = (s) => [x0 + (x - x0) * s, 76 + (y - 76) * (1 - (1 - s) ** 2)], [a, b] = at(t), [c, d] = at(Math.max(0, t - 0.16));
+  return line(`M${f(c)} ${f(d)} L${f(a)} ${f(b)}`, 1.8, GOLD2) + `<circle cx="${f(a)}" cy="${f(b)}" r="1.5" fill="#fff"/>`;
+};
+const CORAL = "#ef7f6b", TEAL = "#7ed3c4", CREAM = "#fff3c4";
+/** Fireworks go up, he looks after them; then the year lights up and he hops. */
+export function newyear(u) {
+  const span = (a, b) => (u - a) / (b - a);
+  const joy = u > 0.52 && u < 0.9;
+  const hop = [0.54, 0.65, 0.76].reduce((s, at) => s + key(u, [[at, 0], [at + 0.045, -7], [at + 0.09, 0]]), 0);
+  const tilt = key(u, [[0.52, 0], [0.57, -5], [0.68, 5], [0.79, -5], [0.88, 0]]);
+  const dx = key(u, [[0, 0], [0.05, -3.2], [0.24, -3.2], [0.31, 3.2], [0.47, 3.2], [0.52, 0], [1, 0]]);
+  const dy = key(u, [[0, 0.5], [0.05, 0.6], [0.13, -2.4], [0.24, -2.4], [0.29, 0.4], [0.37, -2.4], [0.47, -2.4], [0.52, -2.8], [0.93, -2.8], [1, 0.5]]);
+  const open = key(u, [[0.93, 1], [0.95, 0.12], [0.975, 1]]), big = key(u, [[0.12, 1], [0.16, 1.15], [0.24, 1.15], [0.3, 1], [0.36, 1], [0.4, 1.15], [0.5, 1.15], [0.94, 1.15], [1, 1]]);
+  // the sparkler, waved harder when he's happy
+  const wave = Math.sin(u * Math.PI * 4) * 2 + (joy ? Math.sin((u - 0.52) / 0.38 * Math.PI * 6) * 6 : 0);
+  const hx = 86 + wave * 0.5, hy = 47 - Math.abs(wave) * 0.3, sx = hx + 7 + wave * 0.7, sy = hy - 17, step = Math.round(u * 60) % 60;
+  const arm = `M62 50 Q${f(74)} ${f(62)} ${f(hx)} ${f(hy)}`;
+  const fizz = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2 + (step % 3) * 0.23, r = 5.5 + ((i * 7 + step * 5) % 4) * 1.5; return `M${f(sx + Math.cos(a) * 2)} ${f(sy + Math.sin(a) * 2)} L${f(sx + Math.cos(a) * r)} ${f(sy + Math.sin(a) * r)}`; }).join(" ");
+  const sparkler = line(`M${f(hx)} ${f(hy)} L${f(sx)} ${f(sy)}`, 2.2) + line(fizz, 1.7, GOLD) + `<circle cx="${f(sx)}" cy="${f(sy)}" r="2.8" fill="#fff"/>`;
+  // the party hat sits behind his eyes, so they stay whole, and jumps a little after him
+  const lift = (joy ? -4.6 : 0) + hop * 0.35 - (big - 1) * 8;
+  const hat = `<g transform="translate(50 ${f(43 + lift)}) rotate(${f(6 + tilt * 0.6)})"><clipPath id="cone"><path d="M-10 0 L0 -25 L10 0 Q0 4 -10 0 Z"/></clipPath><g clip-path="url(#cone)"><rect x="-12" y="-26" width="24" height="32" fill="${CORAL}"/>${[-18, -8, 2].map((y) => `<path d="M-13 ${y + 5} L13 ${y - 3} V${y + 1.6} L-13 ${y + 9.6} Z" fill="${GOLD}"/>`).join("")}</g><path d="M-10 0 L0 -25 L10 0 Q0 4 -10 0 Z" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><circle cy="-25.5" r="3.9" fill="#ebead5" stroke="${INK}" stroke-width="1.8"/></g>`;
+  const year = [...YEAR].map((d, i) => {
+    const s = key(u, [[0.5 + i * 0.025, 0], [0.555 + i * 0.025, 1.22], [0.59 + i * 0.025, 1], [0.9, 1], [0.955, 0]]);
+    if (s < 0.03) return "";
+    const y = 23 + (joy ? Math.sin(((u - 0.6) * 10 - i * 0.5) * Math.PI) * 0.9 : 0);
+    return `<g transform="translate(${f(21.5 + i * 19)} ${f(y)}) scale(${f(s)}) translate(-6.5 -10)">${line(DIGITS[d], 8.4)}${line(DIGITS[d], 4.6, GOLD)}</g>`;
+  }).join("");
+  const glow = Math.max(0, 1 - Math.abs(span(0.15, 0.27)), 1 - Math.abs(span(0.39, 0.51)), u > 0.5 && u < 0.95 ? 0.8 : 0);
+  const stars = [[8, 12], [24, 7], [40, 14], [63, 6], [78, 13], [93, 8], [14, 38], [88, 40], [33, 33], [70, 34]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${(i + Math.floor(u * 6)) % 3 ? 0.55 : 0.95}" fill="#cfdde2"/>`).join("");
+  const swell = (y, a, ph, col) => `<path d="M-30 ${y} ${Array.from({ length: 7 }, () => `q6.25 ${-a} 12.5 0 t12.5 0`).join(" ")} V102 H-30 Z" transform="translate(${f((u * 25 + ph) % 25)} 0)" fill="${col}"/>`;
+  const shine = glow <= 0.05 ? "" : [[20, 76, 9], [79, 75, 9], [50, 73, 12], [10, 82, 6], [90, 83, 6]].map(([x, y, w]) => line(`M${f(x - w * glow / 2)} ${y} H${f(x + w * glow / 2)}`, 1.2, GOLD2)).join("");
+  return wrap(`<rect width="100" height="100" fill="#132c3c"/>${stars}${rocket(30, 24, 22, span(0.02, 0.15))}${burst(24, 22, 20, span(0.15, 0.46), [GOLD, CORAL])}${rocket(70, 75, 24, span(0.26, 0.39))}${burst(75, 24, 20, span(0.39, 0.7), [TEAL, CREAM])}`
+    + `${burst(50, 23, 42, span(0.51, 0.76), [CREAM], 18)}${burst(12, 46, 11, span(0.62, 0.86), [TEAL], 9)}${burst(89, 45, 11, span(0.7, 0.94), [CORAL], 9)}${year}${swell(70, 3, 0, "#22485d")}${shine}${swell(86, 3, 9, "#142f3d")}`
+    + `<g transform="translate(14.5 36.5) scale(.68)">${shadow}<g transform="translate(0 ${f(hop)}) rotate(${f(tilt)} 50 84)">${barney({ happy: joy, dx, dy, open, big }, hat)}${sparkler}${line(arm, 5.2)}${line(arm, 3, SKIN)}<circle cx="${f(hx)}" cy="${f(hy)}" r="3.2" fill="${SKIN}" stroke="${INK}" stroke-width="1.5"/></g></g>`);
 }
