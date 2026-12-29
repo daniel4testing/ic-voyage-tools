@@ -4,7 +4,7 @@ import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, b
 // things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts),
 // and its market list, at most once an hour while you look at a shoppe's prices, or when you click for it (biz-market.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
-import { applyPage, applyPaste, shoppeSeen, type Change } from "./biz-apply";
+import { applyPage, applyPaste, looked, shoppeSeen, type Change } from "./biz-apply";
 import { couldBe, namesOf, renamed } from "./biz-names";
 import { followShoppe } from "./biz-show";
 import { BUSINESS_CHANNEL, BUSINESS_GO, BUSINESS_WHO, removeHelper, type BusinessGo } from "./biz-db";
@@ -215,6 +215,7 @@ function at(p: PanelRead, page: boolean): string {
     if (JSON.stringify(next) !== JSON.stringify(s)) void store({ shoppes: [next] });
   } else if (!page && !found && !notMine.has(p.name) && state.me && [p.owner, ...p.managers].some((n) => n?.toLowerCase() === state.me.toLowerCase())) { found = only; foundWhole = null; if (!state.form) render(); }
   side.at(s);
+  if (s && state.links.has(s.id)) lookShared(); // somebody else may have done part of it a moment ago
   const said = found ? "New shoppe found. See below." : s ? `You're at ${s.name}.` : `You're at ${p.name}, which isn't on your list.`;
   side.draw();
   return said;
@@ -223,7 +224,7 @@ function at(p: PanelRead, page: boolean): string {
 const watch = watcher({
   reader, picture: (p) => tips.picture(p), known, where: at, moving: () => side.at(null),
   page: async (read, whole) => { await take(read, null, whole); const said = found ? "New shoppe found. See below." : `Watching. Read ${shoppeSeen(read.panel!, shoppes())?.name ?? read.panel!.name}.`; $("watch-text").textContent = said; $("watch-text").classList.remove("reading"); side.status(said, false, watch.on()); },
-  same: (p, page) => { const s = shoppeSeen(p, shoppes()); if (s) side.again(s, page); },
+  same: (p, page) => { const s = shoppeSeen(p, shoppes()); if (!s) return; side.again(s, page); const next = s.seen?.[page] && !(page === "orders" && s.orders.length < s.ordersTotal) ? looked(s, page, Date.now()) : s; if (next !== s) void store({ shoppes: [next] }); },
   status: (t, reading = false) => { $("watch-text").textContent = t; $("watch-text").classList.toggle("reading", reading); side.status(t || "Not watching.", reading, watch.on()); showWatch(); },
 });
 /** What the game copies while it's watched. The Paste buttons and Ctrl+V do the same by hand. */

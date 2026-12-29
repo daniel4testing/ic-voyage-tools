@@ -15,10 +15,10 @@ export function wasCopied(shoppe: string, what: TipStep, now = Date.now()) {
   const { [shoppe]: had, ...rest } = marks(); // the last one used goes to the end
   localStorage.setItem(BUSINESS_COPIED, JSON.stringify(Object.fromEntries([...Object.entries(rest), [shoppe, { ...had, [what]: now }]].slice(-100))));
 }
-/** What Barnacle doesn't have yet or has from too long ago, in the order he asks for it. What a shoppe can make rarely changes. */
-export function due(s: Pick<Shoppe, "id" | "productsAt" | "recordsAt">, now = Date.now()): TipStep[] {
+/** What Barnacle doesn't have yet or has from too long ago, in the order he asks for it. What somebody you share the shoppe with copied counts too. What a shoppe can make rarely changes. */
+export function due(s: Pick<Shoppe, "id" | "productsAt" | "recordsAt" | "seen">, now = Date.now()): TipStep[] {
   const m = marks()[s.id] ?? {}, days = { inventory: 1, prices: 1, products: 7, records: 1 }, at = { inventory: 0, prices: 0, products: s.productsAt ?? 0, records: s.recordsAt ?? 0 };
-  return (Object.keys(days) as TipStep[]).filter((k) => now - Math.max(m[k] ?? 0, at[k]) > days[k] * DAY);
+  return (Object.keys(days) as TipStep[]).filter((k) => now - Math.max(m[k] ?? 0, at[k], s.seen?.[k]?.at ?? 0) > days[k] * DAY);
 }
 
 /** Everything in pixels of the game's window. */

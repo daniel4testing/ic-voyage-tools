@@ -50,7 +50,7 @@ export function agoText(t: number, now = Date.now()): string {
   const m = Math.floor((now - t) / 60_000), of = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
   return m < 1 ? "just now" : m < 60 ? of(m, "minute") : m < 12 * 60 ? of(Math.floor(m / 60), "hour") : when(t);
 }
-const ago = (t: number) => { const e = el("span", { textContent: agoText(t), title: `${day(t)}, ${clock(t)}` }); e.dataset.ago = String(t); return e; };
+export const ago = (t: number) => { const e = el("span", { textContent: agoText(t), title: `${day(t)}, ${clock(t)}` }); e.dataset.ago = String(t); return e; };
 export const keepAgo = () => setInterval(() => { for (const e of document.querySelectorAll<HTMLElement>("[data-ago]")) e.textContent = agoText(Number(e.dataset.ago)); }, 30_000);
 /** The last thing somebody changed in a shared shoppe: when, who and what. */
 function lastChange(l: Link, whole: boolean): (Node | string)[] {

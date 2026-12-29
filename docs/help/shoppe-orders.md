@@ -36,7 +36,7 @@ Do this once for each shoppe, with the game open. Click **Set it up with the gam
 
 **✓** is done, **…** means there's more to do on that page, and **○** wasn't opened yet. What you copy goes to the shoppe you're in. If something doesn't come in, click **Paste** beside its name. If it went to the wrong one, click **Undo**. The rent day comes from the panel on the right of the game.
 
-Come back the same way whenever you want it all up to date. Under each page, the small window then says what's different, like **Updated just now: 2 new orders**, or that there's nothing new. Everything can also be typed by hand on the shoppe's own tabs.
+Come back the same way whenever you want it all up to date. Under each page, the small window then says what's different, like **Updated just now: 2 new orders**, or that there's nothing new. In a shoppe you share, it also says [who did each page last](shoppe-sharing.md#latest-changes), so you don't do it twice. Everything can also be typed by hand on the shoppe's own tabs.
 
 ## Barney in the game
 

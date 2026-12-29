@@ -46,6 +46,7 @@ describe("what he asks for", () => {
     wasCopied("1", "prices", NOW); wasCopied("2", "inventory", NOW);
     expect(due(s, NOW)).toEqual(["inventory", "products", "records"]);
     expect(due({ ...s, productsAt: NOW - 100 * HOUR, recordsAt: NOW - 2 * HOUR }, NOW)).toEqual(["inventory"]);
+    expect(due({ ...s, seen: { inventory: { at: NOW - HOUR, who: "Testmate" } } }, NOW)).toEqual(["products", "records"]); // copied by somebody you share it with
     expect(due(s, NOW + 25 * HOUR)).toEqual(ALL);
     kept.set("ivt_business_copied", "not json");
     expect(due(s, NOW)).toEqual(ALL);

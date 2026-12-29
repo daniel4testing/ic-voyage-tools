@@ -197,7 +197,7 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .beside-shoppe ul { list-style: none; margin: 0; padding: 0; } .beside-shoppe li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); color: var(--salt); }
 .beside-shoppe li small { display: block; font-size: .84rem; } .beside-shoppe li.done .tick { color: var(--good); } .beside-shoppe li.more .tick, .beside-shoppe li.more b + small { color: var(--yellow); } .beside-shoppe li.done b, .beside-shoppe li.more b { color: var(--parchment); }
 .bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }
-.beside-steps .news { margin-top: 2px; } .beside-steps .news.more-news { color: var(--good); font-weight: 700; } .beside-steps .news.fresh { color: var(--yellow); }
+.beside-steps .news, .beside-steps .by { margin-top: 2px; } .beside-steps .by.theirs { color: var(--good); font-weight: 700; } .beside-steps .news.more-news { color: var(--good); font-weight: 700; } .beside-steps .news.fresh { color: var(--yellow); }
 .beside-steps { list-style: none; margin: 0; padding: 0; } .beside-steps > li.old .tick { color: var(--good); } .beside-steps > li.old b { color: var(--parchment); } .beside-steps > li > button { align-self: start; }
 .beside-shoppe .beside-staff { margin-top: 5px; } .beside-shoppe .beside-staff li { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; font-size: .88rem; } .beside-staff li.done { color: var(--parchment); } .beside-staff li span { overflow-wrap: anywhere; } .beside-others { margin: 0; }
 /* What was said has a place of its own under the list, so it never covers a button */

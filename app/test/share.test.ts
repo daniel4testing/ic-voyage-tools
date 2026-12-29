@@ -1,7 +1,7 @@
 // 2.0: shoppes several people run together: the locking, and two people's changes becoming one. All made up.
 import { describe, expect, it } from "vitest";
 import { addLines, type Ledger, type Line } from "../src/biz-ledger";
-import { checkDoc, codeIn, codeKey, codePrint, docOf, inviteLink, invitesIn, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, sameDoc, tell, unlock, type Doc } from "../src/biz-share";
+import { checkDoc, codeIn, codeKey, codePrint, docOf, inviteLink, invitesIn, lastLook, lock, mergeDocs, mergeRecords, moreSeen, newCode, newKey, news, putDoc, sameDoc, tell, unlock, type Doc, type Link } from "../src/biz-share";
 import { newShoppe, type Helper, type Shoppe } from "../src/biz-types";
 
 const shoppe = (more: Partial<Shoppe> = {}) => newShoppe({ id: "a", ocean: "emerald", name: "Test Forge", trade: "Iron monger", island: "Admiral Island", owner: "Testmate", changedAt: 1, ...more });
@@ -118,5 +118,39 @@ describe("two people's records", () => {
     expect(mergeRecords(base, { lines: [], spans: [] }, base).lines).toEqual([]);
     expect(mergeRecords(base, book(l(1)), book(l(1), l(2), l(3))).lines.map((x) => x.at / 60_000)).toEqual([1, 3]);
     expect(mergeRecords(base, base, book(l(1)))).toEqual(book(l(1)));
+  });
+});
+
+describe("who looked at each page last", () => {
+  const all = { staff: [] }, H = 3_600_000, NOW = 1_798_500_000_000, link = (told: Doc["told"] = []) => ({ people: [{ id: "1", name: "Ann", owner: true, you: true, joinedAt: 0 }, { id: "2", name: "Bob", owner: false, you: false, joinedAt: 0 }], base: { told } }) as unknown as Link;
+  it("goes along with your name, and comes back as yours", () => {
+    const s = shoppe({ seen: { orders: { at: NOW } } }), d = docOf(s, all, {}, [], "Ann");
+    expect(d.seen).toEqual({ orders: { at: NOW, who: "Ann" } });
+    expect(checkDoc(wire(d))).toEqual(wire(d));
+    expect(checkDoc({ ...wire(d), seen: { orders: { at: "now", who: "Ann" } } })).toBeNull();
+    expect(putDoc(d, d, s, all, "Ann").shoppe.seen).toEqual({ orders: { at: NOW } });
+    expect(putDoc(d, d, shoppe(), all, "Bob").shoppe.seen).toEqual({ orders: { at: NOW, who: "Ann" } });
+  });
+  it("the newest look counts, page by page, also when nothing else changed", () => {
+    const base = docOf(shoppe({ seen: { orders: { at: 10, who: "Bob" }, wages: { at: 10, who: "Bob" } } }), all, {}, [], "Ann"), mine = { ...base, seen: { ...base.seen, wages: { at: 20, who: "Ann" } } }, theirs = { ...base, seen: { orders: { at: 30, who: "Bob" }, wages: { at: 10, who: "Bob" } } };
+    for (const m of [mergeDocs(base, mine, theirs), mergeDocs(base, theirs, mine)]) expect(m.seen).toEqual({ orders: { at: 30, who: "Bob" }, wages: { at: 20, who: "Ann" } });
+    expect(sameDoc(mine, base)).toBe(true);
+    expect(moreSeen(mine, base, 0)).toBe(true);
+    expect(moreSeen(base, mine, 0)).toBe(false);
+  });
+  it("an older Barnacle that leaves it out isn't corrected over and over", () => {
+    const mine = docOf(shoppe({ seen: { orders: { at: 10 } } }), all, {}, [], "Ann"), { seen: _, ...old } = mine;
+    expect(mergeDocs(old, mine, old).seen).toEqual(mine.seen);
+    expect(moreSeen(mine, old, 5)).toBe(true); // read since the last time: sent
+    expect(moreSeen(mine, old, 15)).toBe(false); // known already
+  });
+  it("says who, from the look or from the latest changes, and nobody when it isn't known", () => {
+    expect(lastLook(shoppe({ seen: { wages: { at: NOW, who: "Bob" } } }), "wages", NOW, link())).toEqual({ at: NOW, who: "Bob", you: false });
+    expect(lastLook(shoppe({ seen: { wages: { at: NOW } } }), "wages", NOW, link())).toMatchObject({ at: NOW, you: true });
+    const told = link([{ at: NOW, who: "Bob", what: "read the orders" }]);
+    expect(lastLook(shoppe(), "orders", NOW - 5000, told)).toEqual({ at: NOW, who: "Bob", you: false });
+    expect(lastLook(shoppe(), "orders", NOW + H, told)).toEqual({ at: NOW + H, who: null, you: false }); // read again since, by an older Barnacle
+    expect(lastLook(shoppe(), "records", NOW, link())).toBeNull();
+    expect(lastLook(shoppe(), "staff", null, link())).toBeNull();
   });
 });

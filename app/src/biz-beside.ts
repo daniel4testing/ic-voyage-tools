@@ -6,8 +6,10 @@ import { face } from "./biz-art";
 import { BUSINESS_SIDE } from "./biz-db";
 import type { PageRead } from "./biz-read";
 import { SAYINGS } from "./biz-sayings";
+import { lastLook } from "./biz-share";
+import { ago as since } from "./biz-share-page";
 import { setupSteps, type SetupStep, type StepKey } from "./biz-setup";
-import { shoppeById, shoppes, staff } from "./biz-state";
+import { shoppeById, shoppes, staff, state } from "./biz-state";
 import { nameNow } from "./biz-names";
 import { ordersNews, staffNews, wagesNews } from "./biz-news";
 import { LABORS, type Order, type Shoppe } from "./biz-types";
@@ -47,13 +49,15 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
   const put = (g: Seen, key: StepKey, f: Fresh) => { const was = g.fresh[key]; g.fresh[key] = was?.news?.length && f.news && !f.news.length && f.at - was.at < 60_000 ? { ...f, at: was.at, news: was.news } : f; };
   const of = (id: string) => { const g: Seen = seen.get(id) ?? { at: 0, fresh: {}, staff: new Map(), orders: null }; seen.set(id, g); g.at = Date.now(); return g; };
 
-  function step(x: SetupStep, g: Seen | undefined): HTMLElement {
-    const f = g?.fresh[x.key], state = f?.more ? "more" : f ? "done" : x.done ? "old" : "", when = f?.at ?? x.at;
+  function step(x: SetupStep, g: Seen | undefined, s: Shoppe): HTMLElement {
+    // In a shared shoppe: who did this one last, so it isn't done twice. What you just read yourself says so already
+    const l = state.links.get(s.id), look = l && !l.ended ? lastLook(s, x.key, x.at, l) : null, had = g?.fresh[x.key], by = look && (!had || (!look.you && look.at > had.at)) ? look : null;
+    const f = by ? undefined : had, cls = f?.more ? "more" : f ? "done" : x.done ? "old" : "", when = f?.at ?? x.at;
     const people = x.key !== "staff" || !g?.staff.size ? [] : [button(names ? "Hide names and pay" : "Names and pay", "link", () => { names = !names; draw(); }, "beside:names"), ...(!names ? [] : [el("small", { textContent: "Somebody earns something else? Click them in the game, or change it on the Staff page here." }), el("ul", { className: "beside-staff" }, ...[...g.staff].map(([n, pay]) => el("li", { className: pay ? "done" : "" }, el("span", { textContent: n }), el("small", { textContent: pay ?? "the shoppe's pay" }))))])];
     const said = f && !f.more ? [el("small", { className: `news${Date.now() - f.at < NEW_MS ? " fresh" : ""}${f.news?.length ? " more-news" : ""}`, textContent: `${f.news?.length ? "Updated" : f.news ? "Looked again" : "Read"} ${ago(f.at)}${f.news ? `: ${f.news.join(", ") || "nothing new"}` : ""}` })] : [];
-    return el("li", { className: state }, el("span", { className: "tick", textContent: f?.more ? "…" : f || x.done ? "✓" : "○", ariaLabel: f?.more ? "Partly read" : f || x.done ? "Done" : "Not done yet" }),
-      el("div", {}, el("b", { textContent: x.optional ? `${x.name} (optional)` : x.name }), el("small", { textContent: f?.text ?? (x.done ? x.has : `${x.how}.`) }), ...said, ...people),
-      x.paste ? button("Paste", f || x.done ? "link" : "secondary small-btn", o.paste, `beside:${x.key}`) : el("small", { className: "quiet", textContent: !f && x.done && when ? (new Date(when).toDateString() === new Date().toDateString() ? clock(when) : shortDay.format(when)) : "" }));
+    return el("li", { className: cls }, el("span", { className: "tick", textContent: f?.more ? "…" : f || x.done ? "✓" : "○", ariaLabel: f?.more ? "Partly read" : f || x.done ? "Done" : "Not done yet" }),
+      el("div", {}, el("b", { textContent: x.optional ? `${x.name} (optional)` : x.name }), el("small", { textContent: f?.text ?? (x.done ? x.has : `${x.how}.`) }), ...(by ? [el("small", { className: `by${!by.you && by.who && Date.now() - by.at < 86_400_000 ? " theirs" : ""}` }, "Updated ", since(by.at), ...(by.you ? [" by you"] : by.who ? [` by ${by.who}`] : []))] : []), ...said, ...people),
+      x.paste ? button("Paste", f || x.done ? "link" : "secondary small-btn", o.paste, `beside:${x.key}`) : el("small", { className: "quiet", textContent: !f && !by && x.done && when ? (new Date(when).toDateString() === new Date().toDateString() ? clock(when) : shortDay.format(when)) : "" }));
   }
   const draw = () => {
     const box = $("beside"), s = here ? shoppeById(here) : null, found = o.found();
@@ -70,7 +74,7 @@ export function beside(o: { stop: () => void; again: () => void; found: () => HT
     box.replaceChildren(
       el("div", { className: "beside-top" }, face(!watching ? "sleepy" : reading ? "hungry" : s ? "cheer" : "calm"), el("div", {}, el("b", { className: "beside-light", textContent: watching ? (reading ? "Reading…" : "Watching") : "Not watching" }), words)),
       ...(found ? [found] : []),
-      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id)))), ...(watching ? [el("p", { className: "hint keep", textContent: "What you copy in the game comes in by itself. Paste does it by hand." })] : []))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
+      ...(s ? [el("article", { className: "beside-shoppe" }, el("h2", {}, s.name, qhelp("shoppe-orders#setting-up-a-shoppe", "setting up a shoppe")), el("ol", { className: "beside-steps" }, ...setupSteps(s).map((x) => step(x, seen.get(s.id), s))), ...(watching ? [el("p", { className: "hint keep", textContent: "What you copy in the game comes in by itself. Paste does it by hand." })] : []))] : watching && !found && !reading ? [el("p", { className: "beside-tip", textContent: SAYINGS.watching }), el("p", { className: "hint", textContent: "Go to one of your shoppes in the game. I'll list what to open and copy there." })] : []),
       ...(others.length ? [el("p", { className: "beside-others hint" }, "Also read: ", ...others.flatMap((x, i) => [...(i ? [", "] : []), button(x.name, "link", () => { here = x.id; draw(); }, `beside:at:${x.id}`)]))] : []),
       el("label", { className: "beside-tips" }, pops, "Barney shows me what to copy, in the game", qhelp("shoppe-orders#barney-in-the-game", "Barney in the game")),
       el("div", { className: "bz-row" }, watching ? button("Stop watching", "primary small-btn", o.stop, "beside-stop") : button("Watch again", "primary small-btn", o.again, "beside-again"), button("Full window", "secondary small-btn", full, "beside-full")));

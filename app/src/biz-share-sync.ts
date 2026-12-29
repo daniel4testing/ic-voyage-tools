@@ -5,7 +5,7 @@ import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, loadAll, loadLedgers, loadLinks, removeLink, saveLink, within } from "./biz-db";
 import type { Choices } from "./biz-ledger";
 import { namesOf } from "./biz-names";
-import { checkDoc, checkRecords, codeKey, codePrint, docOf, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, recordsOf, sameDoc, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
+import { checkDoc, checkRecords, codeKey, codePrint, docOf, lock, mergeDocs, mergeRecords, moreSeen, newCode, newKey, news, putDoc, recordsOf, sameDoc, sameSeen, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
 import { newShoppe, type Shoppe } from "./biz-types";
 import { WORKER_URL } from "./config";
 import { load, save } from "./util";
@@ -66,11 +66,11 @@ async function level(id: string, row: Row): Promise<void> {
     let send: Doc | null = null, sendRecords: Records | null = null;
     await within(id, (now) => {
       if (!now.shoppe || !now.link) return {};
-      const base = now.link.base, mine = docOf(now.shoppe, now, choices(), base?.told ?? []), next = mergeDocs(base, mine, theirs), had = recordsOf(now.ledger), lines = mergeRecords(now.link.records, had, theirRecords);
-      send = sameDoc(next, theirs) ? null : { ...next, at: Math.max(next.at, Date.now()), told: tell(theirs.told, me, news(theirs, next), Date.now()) };
+      const base = now.link.base, mine = docOf(now.shoppe, now, choices(), base?.told ?? [], me), next = mergeDocs(base, mine, theirs), had = recordsOf(now.ledger), lines = mergeRecords(now.link.records, had, theirRecords);
+      send = sameDoc(next, theirs) && !moreSeen(next, theirs, now.link.checkedAt) ? null : { ...next, at: Math.max(next.at, Date.now()), told: tell(theirs.told, me, news(theirs, next), Date.now()) };
       sendRecords = words(lines) === words(theirRecords) ? null : lines;
       if (words(next.choices) !== words(mine.choices)) save(CHOICES, { ...choices(), ...next.choices });
-      return { link: { ...now.link, base: theirs, records: theirRecords, versions, checkedAt: Date.now(), trouble: "" }, ...(sameDoc(next, mine) ? {} : { put: putDoc(next, mine, now.shoppe, now) }), ...(words(lines) === words(had) ? {} : { ledger: { id, ...lines } }) };
+      return { link: { ...now.link, base: theirs, records: theirRecords, versions, checkedAt: Date.now(), trouble: "" }, ...(sameDoc(next, mine) && sameSeen(next, mine) ? {} : { put: putDoc(next, mine, now.shoppe, now, me) }), ...(words(lines) === words(had) ? {} : { ledger: { id, ...lines } }) };
     });
     let again = false;
     for (const [part, value] of [["shoppe", send], ["ledger", sendRecords]] as ["shoppe" | "ledger", Doc | Records | null][]) {
@@ -116,7 +116,7 @@ async function changedHere(): Promise<boolean> {
   const links = [...(await loadLinks()).values()].filter((l) => !l.ended && l.base);
   if (!links.length) return false;
   const all = await loadAll(), ledgers = await loadLedgers();
-  return links.some((l) => { const s = all.shoppes.find((x) => x.id === l.id); return !!s && (!sameDoc(docOf(s, all, { ...l.base!.choices, ...choices() }, []), l.base!) || words(recordsOf(ledgers.get(l.id))) !== words(l.records ?? { lines: [], spans: [] })); });
+  return links.some((l) => { const s = all.shoppes.find((x) => x.id === l.id); if (!s) return false; const mine = docOf(s, all, { ...l.base!.choices, ...choices() }, []); return (!sameDoc(mine, l.base!) || moreSeen(mine, l.base!, l.checkedAt) || words(recordsOf(ledgers.get(l.id))) !== words(l.records ?? { lines: [], spans: [] })); });
 }
 
 /** From the Sharing page to the main window: look now. */
@@ -145,7 +145,7 @@ export async function share(s: Shoppe, name: string): Promise<void> {
   const l: Link = { id: s.id, shared: "", key: newKey(), account: "", owner: true, people: [], versions: {}, base: null, records: null, checkedAt: Date.now(), trouble: "" };
   await alone(async () => {
     // The place isn't known before it's made, so the first copy is locked for "new" and sent again right after
-    const all = await loadAll(), doc = docOf(s, all, choices(), [{ at: Date.now(), who: name, what: "shared the shoppe" }]);
+    const all = await loadAll(), doc = docOf(s, all, choices(), [{ at: Date.now(), who: name, what: "shared the shoppe" }], name);
     l.shared = good(await api<{ id: string }>("POST", "/new", { name: await lock(l.key, "new", name), data: await lock(l.key, "new", doc) })).id;
     try {
       good(await api("POST", `/${l.shared}/name`, { name: await lock(l.key, place(l, "name"), name) }));

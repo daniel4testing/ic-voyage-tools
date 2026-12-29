@@ -4,7 +4,7 @@ import { closest, withPaste, type PanelRead, type Pasted } from "./biz-parse";
 import { keepPay, ownPay, withPay } from "./biz-labor";
 import { namesOf } from "./biz-names";
 import type { PageRead } from "./biz-read";
-import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type PerLabor, type Reminder, type Shoppe } from "./biz-types";
+import { LABORS, PUZZLES, craftOf, dayStart, newShoppe, sizeWith, type Helper, type Order, type PerLabor, type Reminder, type Shoppe, type StepKey } from "./biz-types";
 
 export interface Change { shoppes: Shoppe[]; staff: Helper[]; /** What was done, for the line on the screen. */ said: string }
 
@@ -38,6 +38,12 @@ export function withOrders(s: Shoppe, rows: (Order | null)[], now: number): Shop
   return { ...s, orders, ordersAt: now, ordersTotal: rows.length, reminders, needs: s.needs.filter((n) => !done.has(n.id)) };
 }
 
+/** Keeps that you brought a page of it up to date just now. Within five minutes it's the same look: scrolling a list reads it many times. */
+export function looked(s: Shoppe, page: StepKey, now: number): Shoppe {
+  const had = s.seen?.[page];
+  return had && had.who === undefined && now >= had.at && now - had.at < 300_000 ? s : { ...s, seen: { ...s.seen, [page]: { at: now } } };
+}
+
 /** What a shoppe page said, put into that shoppe. */
 export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: number): Change {
   let s = { ...shoppe };
@@ -53,6 +59,7 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
   if (read.orders) {
     const before = s.reminders.length;
     s = withOrders(s, read.orders.rows, now);
+    if (s.orders.length === s.ordersTotal) s = looked(s, "orders", now);
     said.push(s.orders.length < s.ordersTotal ? `${s.orders.length} of ${s.ordersTotal} orders. Scroll the table to read the rest` : `${s.orders.length} ${s.orders.length === 1 ? "order" : "orders"}`);
     if (s.reminders.length < before) said.push(`${before - s.reminders.length} no longer to order`);
   }
@@ -60,6 +67,7 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     const before = s;
     s = { ...s, wages: Object.fromEntries(LABORS.map((l) => [l, read.wages![l] ?? s.wages[l]])) as Shoppe["wages"] };
     if (read.charged) s.charged = Object.fromEntries(LABORS.map((l) => [l, read.charged![l] ?? s.charged?.[l] ?? null])) as Shoppe["wages"];
+    if (LABORS.every((l) => read.wages![l] !== null)) s = looked(s, "wages", now);
     const kept = keepPay(before, s, staff);
     changed.push(...kept);
     said.push(LABORS.every((l) => read.wages![l] !== null) ? `Wages: ${LABORS.map((l) => `${s.wages[l]} ${l}`).join(", ")}` : "Some of the wages. Check them in About");
@@ -80,6 +88,9 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
     }
     // Gone from the list, when the whole list was read
     if (r.count !== null && r.names.length === r.count) for (const h of here) if (!r.names.includes(h.pirate)) changed.push({ ...h, jobs: h.jobs.filter((j) => j.shoppe !== s.id) });
+    // Somebody who sees this has to be able to count on it, so half a list doesn't count
+    const there = new Set([...here.map((h) => h.pirate), ...r.names]);
+    if (r.count !== null && !r.unread && there.size >= r.count) s = looked(s, "staff", now);
     if (r.throughput !== null) { s.throughput = r.throughput; s.size = sizeWith(s.trade, r.throughput) ?? s.size; }
     said.push(`${r.names.length} staff${r.open ? `, and what ${r.open.pirate} can do and earns` : ""}`);
   }
@@ -87,16 +98,16 @@ export function applyPage(read: PageRead, shoppe: Shoppe, staff: Helper[], now: 
 }
 
 /** Building Records put into a shoppe's ledger. The rent in them says when the next one is due, and what came in and went out since the coffers were read brings those up to date. */
-export function applyRecords(lines: Line[], old: Ledger, s: Shoppe): { ledger: Ledger; shoppe: Shoppe; said: string; added: number } {
+export function applyRecords(lines: Line[], old: Ledger, s: Shoppe, now = Date.now()): { ledger: Ledger; shoppe: Shoppe; said: string; added: number } {
   const { ledger, added } = addLines(old, lines), rent = lastRent(ledger.lines), next = rent && dayStart(rent.at, 7), had = lines.length - added, held = coffersNow(ledger, s.coffers, s.coffersAt);
   const shoppe = { ...s, recordsAt: ledger.lines[ledger.lines.length - 1]?.at ?? null, ...(next && next > (s.rentDue ?? 0) ? { rent: rent.poe, rentDue: next } : {}), ...(held !== null && held >= 0 ? { coffers: held, coffersAt: ledger.spans[ledger.spans.length - 1][1] } : {}) };
-  return { ledger, shoppe, added, said: added ? `${added.toLocaleString("en-US")} new ${added === 1 ? "record" : "records"}${had ? `, and ${had.toLocaleString("en-US")} you already had` : ""}` : "Nothing new: you already had all of these records" };
+  return { ledger, shoppe: looked(shoppe, "records", now), added, said: added ? `${added.toLocaleString("en-US")} new ${added === 1 ? "record" : "records"}${had ? `, and ${had.toLocaleString("en-US")} you already had` : ""}` : "Nothing new: you already had all of these records" };
 }
 
 export function applyPaste(p: Pasted, s: Shoppe, now: number): Change {
-  if (p.kind === "products") { const on = p.products.filter((x) => x.on).length; return { shoppes: [{ ...s, products: p.products, productsAt: now }], staff: [], said: `${p.products.length} products, ${on} of them for sale` }; }
+  if (p.kind === "products") { const on = p.products.filter((x) => x.on).length; return { shoppes: [looked({ ...s, products: p.products, productsAt: now }, "products", now)], staff: [], said: `${p.products.length} products, ${on} of them for sale` }; }
   const next = { ...s, stock: withPaste(s.stock, p), stockAt: now, ...(p.kind === "inventory" && p.coffers !== null ? { coffers: p.coffers, coffersAt: now } : {}) };
   // What a reminder needed and is in the hold now isn't needed any more
   next.needs = s.needs.filter((n) => (next.stock.find((l) => l.item === n.item)?.have ?? 0) < (s.stock.find((l) => l.item === n.item)?.have ?? 0) + n.qty);
-  return { shoppes: [next], staff: [], said: p.kind === "prices" ? `Prices and stock for ${p.lines.length} things` : `What's in the hold: ${p.have.size} things` };
+  return { shoppes: [looked(next, p.kind, now)], staff: [], said: p.kind === "prices" ? `Prices and stock for ${p.lines.length} things` : `What's in the hold: ${p.have.size} things` };
 }

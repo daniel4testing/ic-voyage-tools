@@ -3,23 +3,24 @@
 import { BUSINESS_SETUP } from "./biz-db";
 import { cardWith, hint, link, main, row, small } from "./biz-look";
 import { render, staff } from "./biz-state";
-import { LABORS, type Helper, type Shoppe } from "./biz-types";
+import { LABORS, type Helper, type Shoppe, type StepKey } from "./biz-types";
 import { num, quiet } from "./history-look";
 import { el } from "./util";
 
-export type StepKey = "orders" | "wages" | "staff" | "prices" | "inventory" | "products" | "records";
+export type { StepKey };
 export interface SetupStep { key: StepKey; name: string; done: boolean; /** When it was last brought up to date, if that's known. */ at: number | null; /** What Barnacle has of it. */ has: string; /** What to do in the game. */ how: string; paste?: true; optional?: true }
 
 export function setupSteps(s: Shoppe, everybody: Helper[] = staff()): SetupStep[] {
   const people = everybody.filter((h) => h.jobs.some((j) => j.shoppe === s.id)).length, priced = s.stock.filter((l) => l.buy !== null || l.sell !== null || l.use !== null).length;
+  const seen = (k: StepKey) => s.seen?.[k]?.at ?? null, last = (k: StepKey, at?: number | null) => Math.max(seen(k) ?? 0, at ?? 0) || null;
   return [
-    { key: "orders", name: "Orders", done: s.ordersAt !== null, at: s.ordersAt, has: s.orders.length < s.ordersTotal ? `${num(s.orders.length)} of ${num(s.ordersTotal)}` : `${num(s.orders.length)} ${s.orders.length === 1 ? "order" : "orders"}`, how: "Open Manage Orders" },
-    { key: "wages", name: "Wages", done: LABORS.every((l) => s.wages[l] !== null), at: null, has: LABORS.map((l) => s.wages[l] ?? "?").join(" / "), how: "Open Wages and Charged rates" },
-    { key: "staff", name: "Staff", done: people > 0, at: null, has: `${num(people)} ${people === 1 ? "pirate" : "pirates"}`, how: "Open Staff" },
-    { key: "prices", name: "Prices", done: priced > 0, at: s.stockAt, has: `${num(priced)} ${priced === 1 ? "thing" : "things"}`, how: "Open the prices page and double-click its tab", paste: true },
-    { key: "inventory", name: "Inventory and coffers", done: s.coffers !== null, at: s.coffersAt ?? null, has: `${num(s.coffers ?? 0)} PoE in the coffers`, how: "Open the inventory and double-click its tab", paste: true },
-    { key: "products", name: "Products", done: !!s.products?.length, at: s.productsAt ?? null, has: `${num(s.products?.length ?? 0)} things it can make`, how: "Open the prices page and double-click Products", paste: true, optional: true },
-    { key: "records", name: "Building Records", done: s.recordsAt !== null, at: s.recordsAt, has: "In the ledger", how: "Open them, select a bit of the list, then press Ctrl+A and Ctrl+C", paste: true, optional: true },
+    { key: "orders", name: "Orders", done: s.ordersAt !== null, at: last("orders", s.ordersAt), has: s.orders.length < s.ordersTotal ? `${num(s.orders.length)} of ${num(s.ordersTotal)}` : `${num(s.orders.length)} ${s.orders.length === 1 ? "order" : "orders"}`, how: "Open Manage Orders" },
+    { key: "wages", name: "Wages", done: LABORS.every((l) => s.wages[l] !== null), at: seen("wages"), has: LABORS.map((l) => s.wages[l] ?? "?").join(" / "), how: "Open Wages and Charged rates" },
+    { key: "staff", name: "Staff", done: people > 0, at: seen("staff"), has: `${num(people)} ${people === 1 ? "pirate" : "pirates"}`, how: "Open Staff" },
+    { key: "prices", name: "Prices", done: priced > 0, at: seen("prices") ?? (s.seen?.inventory ? null : s.stockAt), has: `${num(priced)} ${priced === 1 ? "thing" : "things"}`, how: "Open the prices page and double-click its tab", paste: true },
+    { key: "inventory", name: "Inventory and coffers", done: s.coffers !== null, at: seen("inventory") ?? s.coffersAt ?? null, has: `${num(s.coffers ?? 0)} PoE in the coffers`, how: "Open the inventory and double-click its tab", paste: true },
+    { key: "products", name: "Products", done: !!s.products?.length, at: last("products", s.productsAt), has: `${num(s.products?.length ?? 0)} things it can make`, how: "Open the prices page and double-click Products", paste: true, optional: true },
+    { key: "records", name: "Building Records", done: s.recordsAt !== null, at: seen("records") ?? s.recordsAt, has: "In the ledger", how: "Open them, select a bit of the list, then press Ctrl+A and Ctrl+C", paste: true, optional: true },
   ];
 }
 /** How much of it is done, without what's optional. */
