@@ -3,12 +3,14 @@
 // captain copies it). Only pirates' names, ships and numbers are taken: never chat, never what a greedy was paid, never who
 // was planked. The facts themselves aren't kept, only the finished issue, and that's deleted after 30 days.
 import { blockadeNews } from "./bugle-blockades";
+import { pressEdition, type OpenPage } from "./bugle-edition";
 import { cleanFacts, obj } from "./bugle-facts";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { issuePage, namesForm, notePage } from "./bugle-view";
 import type { Db, DbStatement } from "./db";
 import { esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
-import { normalizePirateName } from "./names";
+import { OCEANS, normalizePirateName } from "./names";
+import type { Content, Look } from "./page-view";
 
 export const BUGLE_DAYS = 30;
 const MOST_A_DAY = 40; // for each account
@@ -61,9 +63,9 @@ export async function handleBugleApi(request: Request, env: ModEnv, pathname: st
     }
     return answer(had);
   }
-  const today = await db.prepare("SELECT COUNT(*) AS n FROM bugles WHERE owner = ? AND created_at > ?").bind(s.uid, now - 86_400).first<{ n: number }>();
+  const today = await db.prepare("SELECT COUNT(*) AS n FROM bugles WHERE owner = ? AND created_at > ? AND run NOT LIKE 'edition:%'").bind(s.uid, now - 86_400).first<{ n: number }>();
   if ((today?.n ?? 0) >= MOST_A_DAY) return json({ error: `That's ${MOST_A_DAY} issues today. The press needs a rest.` }, 429);
-  const recent = (await db.prepare("SELECT keys FROM bugles WHERE owner = ? ORDER BY created_at DESC LIMIT ?").bind(s.uid, MEMORY).all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
+  const recent = (await db.prepare("SELECT keys FROM bugles WHERE owner = ? AND run NOT LIKE 'edition:%' ORDER BY created_at DESC LIMIT ?").bind(s.uid, MEMORY).all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
   const { issue, keys } = press(facts, crypto.getRandomValues(new Int32Array(1))[0], recent, "real", await blockadeNews(db, facts.ocean, now));
   await db.prepare("INSERT OR IGNORE INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(newCode(), s.uid, run, JSON.stringify(issue), JSON.stringify(keys), now).run();
   const made = await mine();
@@ -91,14 +93,15 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
   let row: Row | null = null;
   try { row = await db.prepare("SELECT * FROM bugles WHERE code = ? AND created_at > ?").bind(code, nowSeconds() - BUGLE_DAYS * 86_400).first<Row>(); } catch { /* migration 0018 not run yet: there are no issues */ }
   const issue = read<Issue>(row?.issue);
-  if (!row || !issue || (await isBanned(db, row.owner))) return nothing();
+  const draft = issue?.edition?.draft; // an ocean edition the admin hasn't published yet
+  if (!row || !issue || (await isBanned(db, row.owner)) || (draft && (names || url.searchParams.get("draft") !== draft))) return nothing();
   if (names) {
     let note = "";
     if (post) {
       const name = normalizePirateName(String((await request.formData().catch(() => null))?.get("name") ?? "")), one = new Set([name?.toLowerCase() ?? ""]);
       if (!name) note = "That isn't a pirate's name: one word, only letters.";
       else if (hiddenOf(row).has(name.toLowerCase())) note = `${name} is already off this issue.`;
-      else if (![...issue.story, ...issue.wanted.flat(), issue.head, issue.sub, issue.captain, issue.stop?.text ?? "", issue.stop?.head ?? ""].some((t) => isNamed(t, one))) note = `${name} isn't in this issue.`;
+      else if (!isNamed(row.issue, one)) note = `${name} isn't in this issue.`;
       else {
         await db.prepare("UPDATE bugles SET hidden = ? WHERE code = ?").bind(JSON.stringify([...hiddenOf(row), name.toLowerCase()]), code).run();
         note = `Done. ${name} is off this issue.`;
@@ -115,16 +118,72 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
 
 export const cleanBugles = (db: Db, now: number): DbStatement => db.prepare("DELETE FROM bugles WHERE created_at < ?").bind(now - BUGLE_DAYS * 86_400);
 
+/** The line to paste in the game's /global chat. */
+const globalLine = (code: string, o: Issue, hidden: ReadonlySet<string>) => `/global Extra, extra! ${chatHeadline(o, hidden).replace(/[.!?]+$/, "")}. The Barnacle Bugle is out: https://barnacle.here/bugle/${code}`;
+
 export async function buglesSection(db: Db, btn: (label: string, fields: Record<string, string>, cls?: string) => string, when: (s: number) => string, token: string): Promise<string> {
   try {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM bugles").first<{ n: number }>())?.n ?? 0;
     const rows = (await db.prepare("SELECT * FROM bugles ORDER BY created_at DESC LIMIT 20").all<Row>()).results;
-    return `<h2 id="bugle">The Barnacle Bugle (${n})</h2><p class="quiet small">Every issue is deleted after ${BUGLE_DAYS} days. A name that's left off everybody's pages (above) is left off here too.</p>
-${rows.length ? `<table><tr><th>Issue</th><th>Headline</th><th>Captain</th><th>Printed</th><th></th></tr>${rows.map((r) => { const o = read<Issue>(r.issue); return `<tr><td><a href="https://barnacle.here/bugle/${esc(r.code)}">${esc(r.code)}</a></td><td>${esc(o ? named(o.head, new Set()) : "")}</td><td>${esc(o ? named(o.captain, new Set()) : "")} <span class="quiet small">${esc(r.owner)}</span></td><td>${when(r.created_at)}</td><td>${btn("Delete", { action: "bugle-delete", id: r.code, back: "/admin#bugle" }, "danger")}</td></tr>`; }).join("")}</table>` : ""}
-<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="action" value="bugle-delete"><input type="hidden" name="back" value="/admin#bugle"><p>barnacle.here/bugle/<input name="id" maxlength="6" pattern="[a-z0-9]{6}" aria-label="Issue" required> <button>Delete this issue</button></p></form>`;
+    const editions = (await db.prepare("SELECT * FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 10").all<Row>()).results.flatMap((row) => { const o = read<Issue>(row.issue); return o?.edition ? [{ row, o, draft: o.edition.draft }] : []; });
+    const back = "/admin#bugle", form = `<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="back" value="${back}">`;
+    return `<h2 id="bugle">The Barnacle Bugle (${n})</h2>
+<h3>Print an ocean edition</h3>
+<p>A paper about a whole ocean, to share anywhere. It has the weekend's blockades, made-up news, and captains and hiring shoppes from pirate pages that are switched on. You see a draft first.</p>
+${form}<input type="hidden" name="action" value="bugle-edition"><p><label>Ocean <select name="ocean">${OCEANS.map((o) => `<option>${o}</option>`).join("")}</select></label></p>
+<p><label>Your own headline (or leave it to Barney)<br><input name="head" maxlength="${HEAD_MAX}" size="60"></label></p>
+<p><label>A word from you (optional)<br><textarea name="note" maxlength="${NOTE_MAX}" rows="3" cols="60"></textarea></label></p><p><button>Print a draft</button></p></form>
+${editions.map(({ row, o, draft }) => `<h4>${esc(o.ocean)}, ${esc(o.date)}: ${esc(named(o.head, hiddenOf(row)))}</h4>
+<p>${draft ? `<b>Draft.</b> Only this link opens it: <a href="https://barnacle.here/bugle/${esc(row.code)}?draft=${esc(draft)}">look at the draft</a>` : `<b>Published</b> ${when(row.created_at)}: <a href="https://barnacle.here/bugle/${esc(row.code)}">barnacle.here/bugle/${esc(row.code)}</a>`}</p>
+${draft ? `<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back })} ${btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>` : `<p><label>For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="90" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>`}`).join("\n")}
+<h3>The newest issues</h3><p class="quiet small">Every issue is deleted after ${BUGLE_DAYS} days. A name that's left off everybody's pages (above) is left off here too.</p>
+${rows.length ? `<table><tr><th>Issue</th><th>Headline</th><th>Captain</th><th>Printed</th><th></th></tr>${rows.map((r) => { const o = read<Issue>(r.issue); return `<tr><td>${o?.edition?.draft ? esc(r.code) : `<a href="https://barnacle.here/bugle/${esc(r.code)}">${esc(r.code)}</a>`}</td><td>${esc(o ? named(o.head, new Set()) : "")}</td><td>${o?.edition ? `Ocean edition${o.edition.draft ? ", draft" : ""}` : `${esc(o ? named(o.captain, new Set()) : "")} <span class="quiet small">${esc(r.owner)}</span>`}</td><td>${when(r.created_at)}</td><td>${btn("Delete", { action: "bugle-delete", id: r.code, back }, "danger")}</td></tr>`; }).join("")}</table>` : ""}
+${form}<input type="hidden" name="action" value="bugle-delete"><p>barnacle.here/bugle/<input name="id" maxlength="6" pattern="[a-z0-9]{6}" aria-label="Issue" required> <button>Delete this issue</button></p></form>`;
   } catch { return ""; } // migration 0018 not run yet
 }
-export async function bugleAction(db: Db, action: string, id: string): Promise<string> {
-  if (action !== "bugle-delete") return "Nothing changed.";
-  return (await db.prepare("DELETE FROM bugles WHERE code = ?").bind(id).run()).meta.changes ? "The issue is deleted. Its link says the paper has sunk." : "Nothing changed: there's no such issue.";
+
+const HEAD_MAX = 90, NOTE_MAX = 400;
+const line = (v: unknown, most: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f[\]{}]+/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
+
+/** The pirate pages of an ocean that are on. Without pirates who don't want to be named, and without banned accounts. */
+async function openPages(db: Db, ocean: string): Promise<OpenPage[]> {
+  const rows = (await db.prepare("SELECT pirate, address, look, content FROM pirate_pages WHERE ocean = ? AND is_on = 1 AND paused = 0 AND taken_down = 0 AND key NOT IN (SELECT key FROM pirate_page_unnamed) AND owner NOT IN (SELECT user_id FROM banned_users) ORDER BY updated_at DESC LIMIT 60")
+    .bind(ocean).all<{ pirate: string; address: string; look: string | null; content: string | null }>()).results;
+  return rows.flatMap((r) => { const look = read<Look>(r.look), content = read<Content>(r.content); return look && content ? [{ pirate: r.pirate, address: r.address, look, content }] : []; });
+}
+async function printEdition(db: Db, ocean: string, head: string, note: string, now: number): Promise<{ issue: Issue; keys: string[] }> {
+  const recent = (await db.prepare("SELECT keys FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 12").all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
+  // The day in the game: its clock is California's
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(now * 1000));
+  const made = pressEdition({ ocean, day, now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean) }, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  made.issue.edition!.draft = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  return made;
+}
+
+/** What the admin page's buttons do. `admin`: the admin's own Discord ID, who an ocean edition belongs to. */
+export async function bugleAction(db: Db, action: string, form: FormData, admin: string, now: number): Promise<string> {
+  const id = String(form.get("id") ?? "");
+  if (action === "bugle-delete") return (await db.prepare("DELETE FROM bugles WHERE code = ?").bind(id).run()).meta.changes ? "The issue is deleted. Its link says the paper has sunk." : "Nothing changed: there's no such issue.";
+  if (action === "bugle-edition") {
+    const ocean = String(form.get("ocean"));
+    if (!(OCEANS as readonly string[]).includes(ocean)) return "Nothing printed: that isn't an ocean.";
+    const { issue, keys } = await printEdition(db, ocean, line(form.get("head"), HEAD_MAX), line(form.get("note"), NOTE_MAX), now);
+    issue.edition!.ownHead = !!line(form.get("head"), HEAD_MAX);
+    await db.prepare("INSERT INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(newCode(), admin, `edition:${crypto.randomUUID()}`, JSON.stringify(issue), JSON.stringify(keys), now).run();
+    return "The draft is printed. Look at it below, then publish it, or print it again.";
+  }
+  const row = await db.prepare("SELECT * FROM bugles WHERE code = ? AND run LIKE 'edition:%'").bind(id).first<Row>(), was = read<Issue>(row?.issue);
+  if (!row || !was?.edition?.draft) return "Nothing changed: there's no such draft.";
+  if (action === "bugle-again") {
+    const { issue, keys } = await printEdition(db, was.ocean, was.edition.ownHead ? was.head : "", was.edition.note, now);
+    issue.edition!.ownHead = was.edition.ownHead;
+    await db.prepare("UPDATE bugles SET issue = ?, keys = ?, created_at = ? WHERE code = ?").bind(JSON.stringify(issue), JSON.stringify(keys), now, id).run();
+    return "Printed again. The draft has a new link, below.";
+  }
+  if (action === "bugle-publish") {
+    delete was.edition.draft;
+    await db.prepare("UPDATE bugles SET issue = ?, created_at = ? WHERE code = ?").bind(JSON.stringify(was), now, id).run();
+    return "It's out! The line for the game's chat is below.";
+  }
+  return "Nothing changed.";
 }
