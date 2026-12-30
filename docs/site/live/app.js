@@ -120,8 +120,9 @@
     draw();
     awake();
   }
+  const quiet = () => !!view && Date.now() - gotAt > 35_000; // it says something every 10 seconds
   function isPcHere(pc) {
-    pcHere = pc;
+    pcHere = pc && !quiet(); // the server can think it's there for a while after its power went
     if (!pc) for (const k of [...busy.keys()]) answer({ k, done: { ok: false, text: "Your PC went away. Check there what was done." } });
     draw();
   }
@@ -266,7 +267,7 @@
   setInterval(() => {
     const a = $("about");
     if (a && view) a.textContent = about();
-    if (pcHere && view && Date.now() - gotAt > 35_000) isPcHere(false); // it says something every 10 seconds
+    if (pcHere && quiet()) isPcHere(false);
   }, 5_000);
 
   const first = location.hash.length > 1 ? codeIn(location.hash) : null;
