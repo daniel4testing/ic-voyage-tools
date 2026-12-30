@@ -2,6 +2,7 @@ mod discord;
 mod dutyfile;
 mod fix;
 mod listfile;
+mod live;
 mod logpath;
 
 use serde::Serialize;
@@ -611,6 +612,8 @@ enum GameCommand {
     Mute { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
+    /// From 1.9: the player's own words from their phone or tablet, or a line they saved, in vessel chat.
+    Say { text: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
     Thanks,
     /// The Barnacle Bugle's line (1.8), after the booty is divided: the captain's message, then always the issue's own
@@ -649,6 +652,7 @@ impl GameCommand {
                 Ok(format!("/pay {pirate} {amount}"))
             }
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
+            GameCommand::Say { text } if is_said_text(text) => Ok(format!("/vessel {text}")),
             GameCommand::Thanks => Ok(THANKS_LINE.into()),
             GameCommand::Bugle { channel, text, code } if is_bugle_text(text) && is_bugle_code(code) => {
                 let channel = match channel {
@@ -669,6 +673,11 @@ fn is_safe_message(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 120
         && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%!".contains(c))
+}
+
+/// What a player says in their own words: any plain character, but no slash first, which would make it another command.
+fn is_said_text(text: &str) -> bool {
+    (1..=120).contains(&text.len()) && !text.starts_with(['/', ' ']) && text.chars().all(|c| c.is_ascii_graphic() || c == ' ')
 }
 
 /// Types a chat command and Enter into the Puzzle Pirates client.
@@ -1751,6 +1760,7 @@ pub fn run() {
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
+        .manage(live::Live::default())
         .manage(DockFollows::default())
         .manage(WatchPlace::default())
         .manage(fixes)
@@ -1783,6 +1793,9 @@ pub fn run() {
             find_client_windows,
             start_login_listener,
             idle_seconds,
+            live::live_open,
+            live::live_send,
+            live::live_close,
             client_in_front,
             front_client,
             game_command,
@@ -1828,6 +1841,16 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn said_lines_stay_in_vessel_chat() {
+        use super::GameCommand;
+        let say = |text: &str| GameCommand::Say { text: text.into() }.to_chat();
+        assert_eq!(say("Don't board yet, 50% dmg?").unwrap(), "/vessel Don't board yet, 50% dmg?");
+        for bad in ["", "/pay Someone 1000", " /shout hi", "two\nlines", "caf\u{e9}", &"x".repeat(121)] {
+            assert!(say(bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn bugle_lines_always_end_with_an_issue_of_ours() {
         use super::{BugleChannel, GameCommand};

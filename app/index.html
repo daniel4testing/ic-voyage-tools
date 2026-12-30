@@ -724,6 +724,7 @@
               <option value="left">Left of the game</option>
             </select>
             <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
+            <p class="hint">Is it in the way on a small screen? A <a href="#live-link" id="live-jump">phone or tablet</a> can show it instead.</p>
             <label class="check" id="on-top-row"><input type="checkbox" id="on-top"> Stay in front of other programs</label>
           </dd>
         </div>
@@ -825,6 +826,33 @@
               <option value="0">Keep until I close them</option>
             </select>
             <p class="hint">A warning also closes 1 minute after the game confirms the plank, and when you remove the pirate from the list. Close one yourself with ✕.</p>
+          </dd>
+        </div>
+      </dl>
+      <h2 class="group-title" data-icon="anchorlight">Phone or tablet <button class="qhelp" data-help="second-screen" aria-label="Help: Barnacle on your phone or tablet" title="How does this work?"></button></h2>
+      <dl class="status">
+        <div class="full">
+          <dt>See your pillage there</dt>
+          <dd>
+            <p class="hint keep">Your phone or iPad becomes Barnacle's second screen, so this window can stay behind the game. Nothing to install and no sign-in. Your numbers go locked: our server passes them on and can't read them.</p>
+            <ul id="live-phones" class="live-list"></ul>
+            <div id="live-code" class="live-code" hidden>
+              <p>Point its camera at this. It works once, for 10 minutes.</p>
+              <div id="live-qr" class="live-qr"></div>
+              <p class="hint keep">No camera? Open <b>barnacle.here/live</b> there and type <b id="live-code-text" class="live-text"></b></p>
+              <button id="live-cancel" class="link" type="button">Cancel</button>
+            </div>
+            <p class="btn-row"><button id="live-link" class="secondary small-btn" type="button">Link a phone or tablet</button><button id="live-unlink-all" class="secondary small-btn" type="button" hidden>Unlink all</button></p>
+            <p id="live-msg" class="hint warn" role="status"></p>
+            <div id="live-can" hidden>
+              <label class="check"><input id="live-say" type="checkbox"> Taps can post, plank and talk in vessel chat</label>
+              <label class="check"><input id="live-pay" type="checkbox"> Taps can pay greedies</label>
+              <p class="hint keep">Paying from there only pays pirates you owe, and only what you owe. Taps work while the game or Barnacle is in front and somebody used this PC in the last 5 minutes.</p>
+              <label for="live-quick">Lines to say with one tap, one on each row</label>
+              <textarea id="live-quick" rows="4" spellcheck="false"></textarea>
+              <p id="live-quick-msg" class="hint warn" role="status"></p>
+            </div>
+            <div id="live-did-wrap" hidden><b>What it did</b><ul id="live-did" class="live-list"></ul></div>
           </dd>
         </div>
       </dl>

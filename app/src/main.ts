@@ -18,6 +18,8 @@ import { listen } from "@tauri-apps/api/event";
 import { shipFromLogType } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent, type ChatChannel } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
+import { setupLive } from "./live";
+import { stillOwed } from "./live-lock";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
 import { playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
@@ -27,7 +29,7 @@ import { setupTabOrder } from "./taborder";
 import { setupKraken } from "./krakentab";
 import { FILE_REASON, setupListPanel, type SavedEntry } from "./listpanel";
 import { lairName } from "./kraken";
-import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
+import { lastTimeAt, presenceFor, presenceLevel, type PresenceLevel } from "./presence";
 
 import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
@@ -236,7 +238,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "say"; text: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -2160,11 +2162,10 @@ function waitForPayment(pirate: string, amount: number, giveUpWhenIdle = false):
   });
 }
 
-async function payAll() {
+/** `from`: a phone's tap (1.9), which pays only those, never brings the game to the front, and stops at a question the game asks. */
+async function payAll(from?: { only: { pirate: string; amount: number }[] }) {
   // Each pirate is paid what they're still owed (pirates paid after an earlier battle get the difference)
-  const rows = computePayouts(tracker.pillage, rules, client?.pirate ?? null)
-    .map((r) => ({ pirate: r.pirate, amount: owedOf(r, paid) }))
-    .filter((r) => r.amount > 0 && !isOffline(r.pirate));
+  const rows = from?.only ?? owedNow();
   paying = true;
   stopPaying = false;
   $("pay-status").textContent = "";
@@ -2172,19 +2173,21 @@ async function payAll() {
   let done = 0;
   for (const r of rows) {
     if (stopPaying) break;
+    if (from && (await isIdle())) break;
     payStatus[r.pirate] = { state: "sending" };
     renderPillage();
     try {
-      await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.amount }, true);
+      await gameCommand({ kind: "pay", pirate: r.pirate, amount: r.amount }, !from);
     } catch (e) {
-      payStatus[r.pirate] = { state: "failed", note: `Couldn't type: ${String(e)}` };
+      payStatus[r.pirate] = { state: "failed", note: String(e) === "not_in_front" ? "Not paid: another program was in front of the game." : `Couldn't type: ${String(e)}` };
       noteError("pay", String(e));
       renderPillage();
       break; // typing failed, so later ones would too
     }
     payStatus[r.pirate] = { state: "waiting" };
     renderPillage();
-    const result = await waitForPayment(r.pirate, r.amount);
+    const result = await waitForPayment(r.pirate, r.amount, !!from);
+    if (from && result.note === NO_ANSWER) stopPaying = true; // more typing would go to the game's question
     if (result.ok) { delete payStatus[r.pirate]; done++; }
     else if (/not online/i.test(result.note ?? "")) payStatus[r.pirate] = { state: "offline", note: "Offline: not paid" };
     else payStatus[r.pirate] = { state: "failed", note: result.note };
@@ -2195,8 +2198,13 @@ async function payAll() {
   const offline = Object.values(payStatus).filter((s) => s.state === "offline").length;
   $("pay-status").textContent = `${done} paid${offline ? `, ${offline} offline (not paid)` : ""}${failed ? `, ${failed} not paid (see the list)` : ""}${stopPaying ? ". Stopped." : "."}`;
   renderPillage();
+  const text = $("pay-status").textContent!;
   if (done > 0 && !stopPaying && $("pay-btn").textContent === "Nobody left to pay") barneyPaid($("pay-btn"));
+  return { ok: done === rows.length, text };
 }
+const owedNow = () => computePayouts(tracker.pillage, rules, client?.pirate ?? null)
+  .map((r) => ({ pirate: r.pirate, amount: owedOf(r, paid) }))
+  .filter((r) => r.amount > 0 && !isOffline(r.pirate));
 
 function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>) {
   if (e.kind === "unknownCommand") {
@@ -2575,13 +2583,13 @@ function onPostClick(id: string, post: () => Promise<void>) {
 }
 
 /** Types several vessel chat lines one after another, a moment apart. */
-async function postLines(lines: string[], manual: boolean): Promise<string> {
+async function postLines(lines: string[], manual: boolean, kind: "vessel" | "say" = "vessel"): Promise<string> {
   if (!manual && (await isIdle())) return "Not posted: you've been away from the keyboard.";
   try {
     const checks: Awaited<ReturnType<typeof typePost>>[] = [];
     for (const [i, line] of lines.entries()) {
       if (i > 0) await new Promise((r) => setTimeout(r, 1500));
-      checks.push(await typePost({ kind: "vessel", text: line }, line, manual && i === 0));
+      checks.push(await typePost({ kind, text: line }, line, manual && i === 0));
     }
     const shown = await Promise.all(checks.map((c) => c.shown));
     return postResult(shown.find((s) => s !== "yes") ?? "yes", checks.at(-1)?.at ?? "");
@@ -2598,11 +2606,11 @@ async function postGreedyCount(battle: Battle, manual: boolean) {
 }
 
 /** The pillage's running greedy total, on demand. */
-async function postGreedyTotal() {
-  const lines = greedyTotalLines(tracker.pillage, rules.battles);
-  if (lines.length === 0) { $("greedy-post-status").textContent = "No greedies to post yet."; return; }
-  $("greedy-post-status").textContent = "Posting…";
-  $("greedy-post-status").textContent = await postLines(lines, true);
+async function postGreedyTotal(manual = true): Promise<string> {
+  const lines = greedyTotalLines(tracker.pillage, rules.battles), say = (text: string) => ($("greedy-post-status").textContent = text);
+  if (lines.length === 0) return say("No greedies to post yet.");
+  say("Posting…");
+  return say(await postLines(lines, manual));
 }
 
 /** Who the log last said "is dividing the booty": only that pirate's app posts the thank-you. */
@@ -4107,7 +4115,7 @@ $("thanks-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(THANKS_LINE); $("thanks-status").textContent = "Thank-you copied. Paste it in the game's chat."; }
   catch { $("thanks-status").textContent = "Couldn't copy."; }
 });
-onPostClick("greedy-post-btn", postGreedyTotal);
+onPostClick("greedy-post-btn", async () => void (await postGreedyTotal()));
 /** The latest battle that had a melee or greedies: the one "this battle" means on the buttons. */
 const lastGreedyBattle = () => [...tracker.pillage.battles].reverse().find((b) => b.melee || Object.keys(b.greedies).length > 0) ?? null;
 onPostClick("greedy-battle-btn", async () => {
@@ -5093,6 +5101,55 @@ const kraken = setupKraken({
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
   wordsChanged: () => renderShortcuts(),
   shortcut: (id) => (settings.shortcutsOn && shortcutMap[id] && !shortcutErrors[id] ? prettyKeys(shortcutMap[id]) : null),
+});
+
+// ---------- On a phone or tablet (1.9): live.ts ----------
+
+/** What a post's own words say, as an answer for the phone. */
+const forPhone = (what: string, said: string) => ({ ok: /^(Posted|Typed) at/.test(said), text: said.startsWith("Posted at") ? what : `${what}: ${said}` });
+setupLive({
+  view: () => {
+    const p = tracker.pillage, now = currentBattle(p), sc = score();
+    return {
+      pirate: client?.pirate ?? "", ship: p.vessel ?? currentVessel ?? "", aboard: aboardNow(crew).length, mode: settings.mode === "smh" ? "smh" : "pillage",
+      pillage: {
+        since: p.startedAt ? lastTimeAt(p.startedAt, Date.now()) : null, ended: p.ended, won: sc.wins, lost: sc.losses, now: now?.enemy ?? null,
+        battles: p.battles.slice(-6).map((b) => {
+          const open = b.result === "ongoing" || b.result === "checking", old = open && b !== p.battles.at(-1);
+          return { enemy: b.enemy, result: old ? "Unfinished" : RESULT_TEXT[b.result], kind: old ? "unfinished" : b.result, greedies: battleTotals(b) };
+        }),
+      },
+      rows: computePayouts(p, rules, client?.pirate ?? null).map((r) => {
+        const owed = owedOf(r, paid), ps = payStatus[r.pirate];
+        return { pirate: r.pirate, greedies: r.greedies, live: r.live ?? 0, owed, note: ps?.note ?? r.note, state: ps ? (ps.state === "waiting" ? "sending" : ps.state) : owed === 0 && paid[r.pirate] !== undefined ? "paid" : "" };
+      }),
+      paying,
+      warnings: alerts.slice(0, 6).map((a) => ({
+        id: a.id, pirate: a.pirate, reason: a.reason, aboard: a.kind === "boarded", time: a.time, plank: a.plank ? a.plank.note || (a.plank.state === "sending" || a.plank.state === "sent" ? "Planking…" : "") : "",
+        canPlank: a.kind === "boarded" && a.id !== 0 && !["done", "sending", "sent"].includes(a.plank?.state ?? ""),
+      })),
+    };
+  },
+  away: isIdle,
+  pay: async (who) => {
+    if (settings.mode === "smh") return { ok: false, text: "Barnacle is in SMH mode, so nobody was paid." };
+    if (paying) return { ok: false, text: "Barnacle is already paying." };
+    const only = stillOwed(who, owedNow());
+    if (!only) return { ok: false, text: "What's owed just changed, so nobody was paid. Look again." };
+    return payAll({ only });
+  },
+  stop: () => { if (paying) $("stop-btn").click(); },
+  greedies: async () => forPhone("Greedies posted", await postGreedyTotal(false)),
+  score: async () => damage.events.length === 0 ? { ok: false, text: "No damage counted yet." } : forPhone("Damage posted", await postLines([damageMessage(damage, "score")], false)),
+  say: async (text) => forPhone(`Said "${text}"`, await postLines([text], false, "say")),
+  plank: async (id) => {
+    const a = alerts.find((x) => x.id === id && x.id !== 0 && x.kind === "boarded");
+    if (!a || ["done", "sending", "sent"].includes(a.plank?.state ?? "")) return { ok: false, text: "That pirate can't be planked now." };
+    for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1); // or it's typed twice
+    await plank(a, false);
+    return { ok: a.plank?.state === "sent" || a.plank?.state === "done", text: a.plank?.note ? `${a.pirate}: ${a.plank.note}` : `Planking ${a.pirate}` };
+  },
+  noteError,
 });
 
 renderStatus();

@@ -2,6 +2,12 @@
 
 Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
 
+## Before that: 1.9
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Your phone or iPad as a second screen** | [Your pillage live on a phone or tablet](second-screen.md), with taps to pay, post, plank and talk. Good on a laptop, where Barnacle covers the game | Being built |
+
 ## Next: 2.0
 
 | What | Where in the app | Status |

@@ -64,6 +64,8 @@ export async function fakeNative(page: Page, world: World) {
           case "fix_info": return { using: w.usingFix ?? 0, waiting: null, notes: "" }; // 2.0: small fixes to the pages
           case "fix_ready": g.__fixReady = (g.__fixReady ?? 0) + 1; return null;
           case "fix_check": g.__fixChecks = (g.__fixChecks ?? 0) + 1; return { using: w.usingFix ?? 0, waiting: w.fixWaiting ?? null, notes: w.fixWaiting ? "The Ignore box is on every item." : "" };
+          // 1.9: the way to a phone. e2e/live.spec.ts plays the server; other tests have none
+          case "live_open": case "live_send": case "live_close": return g.__live ? g.__live(cmd, a) : null;
           case "find_client_windows": return g.__windows;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends
