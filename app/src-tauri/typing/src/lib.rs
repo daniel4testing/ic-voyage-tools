@@ -25,8 +25,10 @@ use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThre
 
 /// The game cuts within this time, if there was anything to cut.
 const CUT_WITHIN: Duration = Duration::from_millis(800);
-/// The game has read the clipboard by then, so it can have its old contents back.
+/// The game has usually read the clipboard by then, so it can have its old contents back.
 const PASTED_BY: Duration = Duration::from_millis(700);
+/// A busy game takes longer. It's waited for this long at most, or it would paste the old contents into the chat box.
+const PASTED_AT_LAST: Duration = Duration::from_millis(2500);
 /// A shortcut's own keys are let go within this time.
 const LET_GO_WITHIN: Duration = Duration::from_millis(1000);
 /// More than this on the clipboard is left alone: the chat box isn't cleared then, only the keys stay together.
@@ -64,8 +66,9 @@ pub fn type_line(game: HWND, own: HWND, line: &str) -> Result<(), String> {
     back.extend(press(VK_HOME));
     back.extend(with_ctrl(VK_V));
     back.extend(press(VK_END));
+    let mark = unsafe { GetClipboardSequenceNumber() };
     if send(&back).is_ok() {
-        sleep(PASTED_BY);
+        wait_for_paste(mark);
         before.put_back(own, game);
     }
     Ok(())
@@ -164,6 +167,15 @@ fn cut_came(game: HWND, mark: u32) -> bool {
         sleep(Duration::from_millis(10));
     }
     false
+}
+
+/// Java only hands over the text it cut when it's pasted, and Windows counts that as a change (see `put_back`).
+fn wait_for_paste(mark: u32) {
+    let began = Instant::now();
+    sleep(PASTED_BY);
+    while unsafe { GetClipboardSequenceNumber() } == mark && began.elapsed() < PASTED_AT_LAST {
+        sleep(Duration::from_millis(10));
+    }
 }
 
 /// Another program may have it open for a moment.
