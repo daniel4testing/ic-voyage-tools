@@ -42,7 +42,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
-import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntPart, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
@@ -3570,6 +3570,7 @@ setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and s
 // What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
 
 let presenceSent = "";
+let presenceNext: number | undefined;
 let shoppesSince: number | null = null;
 function updatePresence() {
   const now = Date.now();
@@ -3585,7 +3586,7 @@ function updatePresence() {
     ocean,
     kraken: smh ? kraken.going() : null,
     shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab?.count() ?? 0 },
-    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
+    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, ...huntPart(hunt.clock, now) } : null,
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
     blockade: playing.length ? { start: Math.min(...playing.map((b) => b.start)), count: playing.length } : null,
@@ -3593,6 +3594,9 @@ function updatePresence() {
   const text = JSON.stringify(activity);
   if (text === presenceSent) return;
   presenceSent = text;
+  // At the end of a countdown the next part begins: no waiting for the next look, or Discord stands at 0:00
+  clearTimeout(presenceNext);
+  if (activity.end) presenceNext = window.setTimeout(updatePresence, activity.end * 1000 + 1_000 - now);
   invoke("set_discord_activity", { activity }).catch((e) => noteError("discord profile", String(e).slice(0, 80)));
 }
 for (const r of document.querySelectorAll<HTMLInputElement>("input[name=presence]")) {
@@ -4980,6 +4984,7 @@ function renderShortcuts() {
   $<HTMLInputElement>("shortcuts-on").checked = settings.shortcutsOn;
   $("shortcut-list").hidden = !settings.shortcutsOn;
   $("shortcut-rows").replaceChildren(...SHORTCUTS.map((def) => {
+    const own = def.action.type === "krakenSay" ? kraken.wordsOf(def.action.what) : null;
     const keys = shortcutMap[def.id];
     const btn = el("button", { className: `key-btn${recording === def.id ? " recording" : ""}`,
       textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
@@ -4987,7 +4992,7 @@ function renderShortcuts() {
     const clear = el("button", { className: "link small", textContent: "Clear" });
     clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
     return el("div", { className: "sc-row" },
-      el("span", { className: "sc-label", textContent: def.label }),
+      el("span", { className: "sc-label", textContent: own ? `Kraken: say “${own}”` : def.label }),
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
@@ -5086,6 +5091,7 @@ const kraken = setupKraken({
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
   show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
+  wordsChanged: () => renderShortcuts(),
   shortcut: (id) => (settings.shortcutsOn && shortcutMap[id] && !shortcutErrors[id] ? prettyKeys(shortcutMap[id]) : null),
 });
 
