@@ -58,3 +58,22 @@ test("My page and the full history have no shoppes, and a page made with 2.0 kee
   expect(kept.look.order).toContain("shoppes");
   expect(kept.content.shoppes).toHaveLength(1);
 });
+
+test("Badges come with 1.9: My page doesn't list them, and a page that has them keeps them where they are", async ({ page }) => {
+  await fakeNative(page, { signedIn: true, settings: { ivt_page_window: WHO } });
+  await page.setViewportSize({ width: 1180, height: 860 });
+  await page.goto("/mypage.html");
+  await page.evaluate((w) => {
+    const [pirate, ocean] = w.split("@");
+    sessionStorage.setItem("__pages", JSON.stringify([{ key: `${ocean}/${pirate}`, address: `${ocean}/${pirate}`, ocean: "Emerald", pirate: "Pengybr", on: true, paused: false, takenDown: false, updatedAt: 1,
+      look: { order: ["badges", "month", "proud", "fav", "latest", "groups", "mates", "monsters", "duty", "shoppes"], on: ["badges", "month"], picture: "cheer", colour: "sea", motto: "" }, content: { pc: "other", runs: 0 } }]));
+  }, WHO);
+  await page.reload();
+  await expect(page.locator(".order li")).toHaveCount(8);
+  await expect(page.locator(".order")).not.toContainText("Badges");
+  await page.getByLabel("Move Proudest moments").press("ArrowUp");
+  await expect(page.locator("#saved")).toContainText("Saved.");
+  const look = await page.evaluate(() => JSON.parse(sessionStorage.getItem("__pages")!)[0].look);
+  expect(look.order.slice(0, 2)).toEqual(["badges", "proud"]);
+  expect(look.on).toContain("badges");
+});
