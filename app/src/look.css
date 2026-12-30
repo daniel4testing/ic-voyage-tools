@@ -466,6 +466,19 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 /* 1.7: the end-of-pillage thank-you, one quiet line */
 .thanks-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.85rem; }
 .thanks-row .check { color: var(--salt); }
+/* 1.8: the Barnacle Bugle */
+.bugle { margin-top: 1rem; }
+.bugle h2 { margin: 0; }
+#bugle-body { display: flex; flex-direction: column; gap: 0.55rem; }
+#bugle-body p { margin: 0; }
+#bugle-body .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#bugle-body .btn-row button { width: auto; }
+.bugle-last { background: var(--deck-2); border-radius: 8px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.bugle-last b { font: 1.1rem/1.25 var(--head); color: var(--sun); overflow-wrap: anywhere; }
+#bugle-text { font: inherit; width: 100%; resize: vertical; }
+#bugle-message > * + * { margin-top: 0.5rem; }
+.bugle-preview { background: var(--deck-2); border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+#bugle .talk .bz-face { width: 62px; height: 49px; }
 #thanks-status { margin: 0.2rem 0 0; }
 #thanks-status:empty { display: none; }
 .secondary.small-btn.danger, .new-pillage-row .secondary.danger { color: #f4a492 !important; border-color: #b8604c !important; }
@@ -892,6 +905,10 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .kr-chat .seg, .kr-chat p, #kr-totals p { margin: 0.5rem 0 0 !important; }
 .kr-msgs { list-style: none; margin: 0.4rem 0 0; padding: 0; }
 .kr-msgs li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-size: 0.83rem; }
+.kr-words { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; box-shadow: none; min-height: 0; cursor: text; overflow-wrap: anywhere; }
+.kr-words:hover { text-decoration: underline dotted; }
+.kr-msgs .kr-rewrite { grid-template-columns: 4.6rem minmax(0, 1fr); align-items: start; }
+.kr-rewrite input { width: 100%; }
 .kr-both { align-self: flex-start; font-size: 0.75rem; font-weight: 700; border-radius: 8px; padding: 1px 8px; }
 #tab-kraken .panel .kr-both { color: var(--navy); background: var(--good); }
 .kr-loot { font-variant-numeric: tabular-nums; }

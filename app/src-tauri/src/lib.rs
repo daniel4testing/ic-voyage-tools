@@ -361,7 +361,7 @@ struct ListsResponse {
 
 /// Talks to the Worker's shared blocklists (`/api/lists…`): your lists, joining one by invitation,
 /// and changes to lists you own or edit. Also hand-off codes, your pirate pages (2.0), shared shoppes (2.0), the
-/// reminder for 2.0 (1.8) and
+/// reminder for 2.0 (1.8), the Barnacle Bugle (1.8) and
 /// "Sign out everywhere". Only our own server, and only those addresses on it.
 #[tauri::command]
 async fn lists_api(base: String, path: String, method: String, token: String, json: Option<String>, etag: Option<String>) -> Result<ListsResponse, String> {
@@ -374,6 +374,8 @@ async fn lists_api(base: String, path: String, method: String, token: String, js
         || path == "/api/signout-everywhere"
         || path == "/api/handoff"
         || path == "/api/remind" // one Discord DM when 2.0 is out (1.8)
+        || path == "/api/bugle" // the Barnacle Bugle: one web page about a pillage or hunt (1.8)
+        || path == "/api/bugle/delete"
         || path == "/api/phone" // shoppe notifications on a phone (2.0)
         || (path.starts_with("/api/phone/") && safe(&path))
         || path == "/api/shoppes" // shoppes run together with other people (2.0)
@@ -611,6 +613,31 @@ enum GameCommand {
     Vessel { text: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
     Thanks,
+    /// The Barnacle Bugle's line (1.8), after the booty is divided: the captain's message, then always the issue's own
+    /// address on barnacle.here, in crew or vessel chat.
+    Bugle { channel: BugleChannel, text: String, code: String },
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum BugleChannel {
+    Crew,
+    Vessel,
+}
+/// The same as in src/bugle.ts.
+const BUGLE_PAGE: &str = "https://barnacle.here/bugle/";
+const BUGLE_MAX: usize = 175;
+
+/// The captain's own words: plain characters, no slash (so no second command and no other link), and no dot
+/// inside a word, so nothing in it works as a web address.
+fn is_bugle_text(text: &str) -> bool {
+    let c = text.as_bytes();
+    text.len() <= BUGLE_MAX
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || " ,:;!?'\"%&.()+*-".contains(c))
+        && !c.windows(2).any(|w| w[0] == b'.' && w[1].is_ascii_alphanumeric())
+}
+fn is_bugle_code(code: &str) -> bool {
+    code.len() == 6 && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
 impl GameCommand {
@@ -623,6 +650,15 @@ impl GameCommand {
             }
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
             GameCommand::Thanks => Ok(THANKS_LINE.into()),
+            GameCommand::Bugle { channel, text, code } if is_bugle_text(text) && is_bugle_code(code) => {
+                let channel = match channel {
+                    BugleChannel::Crew => "crew",
+                    BugleChannel::Vessel => "vessel",
+                };
+                let text = text.trim();
+                let gap = if text.is_empty() { "" } else { " " };
+                Ok(format!("/{channel} /shout {text}{gap}{BUGLE_PAGE}{code}"))
+            }
             _ => Err("That command isn't allowed.".into()),
         }
     }
@@ -641,11 +677,12 @@ fn is_safe_message(text: &str) -> bool {
 ///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
 ///   types into another program.
 #[tauri::command(async)]
-fn game_command(command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
+fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    // One message at a time: typing is key by key, so two at once would interleave their letters
+    let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    // One message at a time: each sets the player's own text aside and gives it back
     let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
-    win::type_into_client(&command.to_chat()?, bring_to_front, pirate.as_deref())
+    win::type_into_client(own, &command.to_chat()?, bring_to_front, pirate.as_deref())
 }
 
 /// Held while a message is being typed into the game.
@@ -979,6 +1016,11 @@ fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied,
     if window.label() != "business" {
         return Ok(Copied { mark: 0, text: None });
     }
+    // The player's half-written chat line may be on the clipboard for a moment while a message is typed: that isn't a copy
+    let quiet = TYPING.try_lock();
+    if let (Err(_), Some(mark)) = (&quiet, after) {
+        return Ok(Copied { mark, text: None });
+    }
     let (mark, text) = win::front_copy(after)?;
     Ok(Copied { mark, text })
 }
@@ -1117,11 +1159,7 @@ mod win {
     use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard};
     use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::SystemInformation::GetTickCount;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
-        KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, LASTINPUTINFO, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
-        VK_RETURN, VK_SHIFT,
-    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
@@ -1325,30 +1363,6 @@ mod win {
                 return 0;
             }
             (GetTickCount().wrapping_sub(info.dwTime) / 1000) as u64
-        }
-    }
-
-    fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: vk,
-                    wScan: 0,
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        }
-    }
-
-    fn send(inputs: &[INPUT]) -> Result<(), String> {
-        let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
-        if sent as usize == inputs.len() {
-            Ok(())
-        } else {
-            Err("Windows blocked the keystrokes.".into())
         }
     }
 
@@ -1564,20 +1578,9 @@ mod win {
         Err("Windows didn't let the app bring Puzzle Pirates to the front.".into())
     }
 
-    /// Before each key: the game must still be in front. If this app was clicked, the game comes back and the
-    /// typing goes on; if it's another program, the typing stops, so nothing is typed there.
-    unsafe fn keep_in_front(hwnd: HWND) -> Result<(), String> {
-        let front = GetForegroundWindow();
-        if front == hwnd {
-            Ok(())
-        } else if is_ours(front) {
-            bring_to_front(hwnd)
-        } else {
-            Err("another program came to the front while typing. Check the game's chat box for a half-typed line.".into())
-        }
-    }
-
-    pub fn type_into_client(text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
+    /// Types it in one go, with what the player is writing in the chat box set aside meanwhile (typing/src/lib.rs).
+    /// `own`: a window of ours.
+    pub fn type_into_client(own: isize, text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
         let hwnd = client_for(pirate).ok_or_else(|| match pirate {
             Some(p) => format!("{p}'s game window isn't open."),
             None => "Puzzle Pirates isn't open.".to_string(),
@@ -1591,35 +1594,8 @@ mod win {
                 }
                 bring_to_front(hwnd)?;
             }
-
-            // Use the game window's keyboard layout, so "/" is found on any layout (e.g. Brazilian ABNT2).
-            let thread = GetWindowThreadProcessId(hwnd, None);
-            let layout = GetKeyboardLayout(thread);
-
-            for ch in text.encode_utf16() {
-                keep_in_front(hwnd)?;
-                let scan = VkKeyScanExW(ch, layout);
-                if scan == -1 {
-                    return Err(format!("Can't type '{}' on this keyboard layout.", char::from_u32(ch as u32).unwrap_or('?')));
-                }
-                let vk = VIRTUAL_KEY((scan & 0xff) as u16);
-                let mods = (scan >> 8) & 0xff;
-                let mut down = Vec::new();
-                if mods & 1 != 0 { down.push(VK_SHIFT); }
-                if mods & 2 != 0 { down.push(VK_CONTROL); }
-                if mods & 4 != 0 { down.push(VK_MENU); }
-
-                let mut inputs: Vec<INPUT> = down.iter().map(|m| key(*m, false)).collect();
-                inputs.push(key(vk, false));
-                inputs.push(key(vk, true));
-                inputs.extend(down.iter().rev().map(|m| key(*m, true)));
-                send(&inputs)?;
-                sleep(Duration::from_millis(12));
-            }
-            keep_in_front(hwnd)?;
-            send(&[key(VK_RETURN, false), key(VK_RETURN, true)])?;
         }
-        Ok(())
+        barnacle_typing::type_line(hwnd, HWND(own as *mut _), text)
     }
 }
 
@@ -1670,7 +1646,7 @@ mod win {
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
+    pub fn type_into_client(_own: isize, _text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }
@@ -1852,6 +1828,20 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn bugle_lines_always_end_with_an_issue_of_ours() {
+        use super::{BugleChannel, GameCommand};
+        let line = |text: &str, code: &str| GameCommand::Bugle { channel: BugleChannel::Crew, text: text.into(), code: code.into() }.to_chat();
+        assert_eq!(line("Extra, extra! We won. Read it:", "abc234").unwrap(), "/crew /shout Extra, extra! We won. Read it: https://barnacle.here/bugle/abc234");
+        assert_eq!(line("", "abc234").unwrap(), "/crew /shout https://barnacle.here/bugle/abc234");
+        for bad in ["/pay Tange 5000", "see evil.example", "http://x", "two\nlines", &"a".repeat(176)] {
+            assert!(line(bad, "abc234").is_err(), "{bad}");
+        }
+        for bad in ["", "abc23", "ABC234", "abc/34", "abc2345"] {
+            assert!(line("Hi", bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn history_window_stays_on_barnacles_screen() {
         let place = super::history_place;

@@ -83,6 +83,7 @@ ${FEATURES.map((f) => `  <article class="feature">
     <li><a href="/guides"><b>Guides to the game</b></a>: how to bomb the kraken on a Kraken Hunt, with more to come.</li>
     <li><a href="/smh#kraken-hunt"><b>Kraken Hunt</b></a>: the entry clock, who brought what, and when to get out of the zone.</li>
     <li><a href="/history"><b>Full history</b></a> and <a href="/pirate-page"><b>your own page</b></a>: every run you've led, and a page to show the best of them, if you want one.</li>
+    <li><a href="/bugle"><b>The Barnacle Bugle</b></a>: a funny newspaper about every trip, for your crew to read.</li>
     <li><a href="/roadmap"><b>What's next</b></a>: looking after your shoppes, in 2.0.</li>
   </ul>
 </section>
@@ -97,7 +98,7 @@ ${STEPS.map(([t, d, l, m]) => `    <li><b>${esc(t)}</b><span>${esc(d)}</span><a 
 
 <section class="fair">
   <h2>Plays fair</h2>
-  <p>Barnacle reads the game's own log files on your PC. It never hires anyone with /job, and the only commands it ever types are <code>/pay</code>, <code>/plank</code>, <code>/mute</code> and <code>/vessel</code>, only with the game in front and you at the keyboard. Your chat log never leaves your PC. Read <a href="/security">what it can and can't do</a>, the <a href="/privacy">privacy notes</a> and the <a href="/terms">terms</a>.</p>
+  <p>Barnacle reads the game's own log files on your PC. It never hires anyone with /job, and the only commands it ever types are <code>/pay</code>, <code>/plank</code>, <code>/mute</code>, <code>/vessel</code> and <code>/crew</code>, only with the game in front and you at the keyboard. Your chat log never leaves your PC. Read <a href="/security">what it can and can't do</a>, the <a href="/privacy">privacy notes</a> and the <a href="/terms">terms</a>.</p>
 </section>
 
 <section class="coffee">

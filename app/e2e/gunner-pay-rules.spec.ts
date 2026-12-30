@@ -123,3 +123,41 @@ test("fixed for the hunt, ended by hand: the pay card shows but nothing is paid 
   await page.click("#paycard-skip");
   await expect(page.locator("#hunt-paycard")).toBeHidden();
 });
+
+test("you can tick yourself: it shows in the hunt, and you're never paid", async ({ page }) => {
+  await hunt(page);
+  const me = page.locator("#gunner-list > li").first();
+  await expect(me).toHaveText("Pengybr (you, not paid)");
+  await me.locator("label").click();
+  await expect(me.locator("input")).toBeChecked();
+  await page.check("#gunner-auto");
+  await segmentEnds(page);
+  await expect(page.locator("#paycard-who")).toHaveText("Pay Freaper, Ohfroggyone 5,000 each (10,000 PoE).");
+  for (const [i, pirate] of ["Freaper", "Ohfroggyone"].entries()) {
+    await expect.poll(async () => (await pays(page)).length).toBe(i + 1);
+    await chat(page, `Success: 5,000 pieces of eight sent to ${pirate}.`);
+    await page.clock.runFor(3000);
+  }
+  await expect(page.locator("#hunt-paycard")).toBeHidden(); // everyone owed is paid: you don't keep the card open
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Freaper, Ohfroggyone 5,000 each; you gunned too");
+  expect((await pays(page)).map((c: any) => c.pirate)).toEqual(["Freaper", "Ohfroggyone"]);
+});
+
+test("only yourself ticked, by typing your own name: nobody to pay, per segment or fixed", async ({ page }) => {
+  await hunt(page);
+  await tickGunner(page, "Freaper");
+  await tickGunner(page, "Ohfroggyone");
+  await page.fill("#gunner-add", "pengybr");
+  await page.locator("#gunner-add").press("Enter");
+  await expect(page.locator("#gunner-list > li").first().locator("input")).toBeChecked();
+  await page.check("#gunner-auto");
+  await segmentEnds(page);
+  await expect(page.locator("#paycard-who")).toHaveText("Only you are ticked, so there's nobody to pay.");
+  await expect(page.locator("#paycard-pay")).toBeDisabled();
+  await page.click("#gmode-fixed");
+  await chat(page, "The booty has been divided!");
+  await page.clock.runFor(5000);
+  await expect(page.locator("#hunt-over")).toBeVisible();
+  await expect(page.locator("#hunt-paycard")).toBeHidden();
+  expect(await pays(page)).toHaveLength(0);
+});

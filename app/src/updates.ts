@@ -73,7 +73,7 @@ async function checkForFix(opts: { startup?: boolean; manual?: boolean }): Promi
   if (waitingFix === info.waiting && !opts.manual) return true;
   waitingFix = info.waiting;
   if (opts.startup && autoInstall.on) await relaunch();
-  else banner("A small fix is ready. Barnacle uses it from the next start, or right away if you restart it now.", true, info.notes);
+  else banner("A small fix is ready.", true, `Barnacle uses it from the next start, or right away if you restart it now.\n${info.notes}`);
   return true;
 }
 

@@ -1,6 +1,6 @@
 # What's coming in 2.0
 
-Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [your full history](history.md) and [pirate pages](pirate-page.md). 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
+Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
 
 ## Next: 2.0
 
@@ -17,6 +17,13 @@ Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-
 | **Expedition mode** | A new mode, with a Den tab for werewolf dens | Planned |
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
 | **SMH hand-off** | SMH mode: pass a hunt to the pirate taking over with a code, like a pillage hand-off: gunners, segments, who's been paid, pay settings and the crew list | Planned |
+
+## After that: 2.2 or later
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Tells and alerts on your phone** | Settings: tells, pillage alerts and the logoff warning as phone notifications, with no sign-in. Discord DMs stay as a choice | Planned |
+| **Sharing without a Discord sign-in** | Share a blocklist, a shoppe or a hand-off code without an account. If you already use Discord for it, nothing changes | Planned |
 
 ## Also on the list
 
@@ -37,7 +44,7 @@ Ideas players have suggested that Barnacle can't do well, and why. If something 
 | Idea | Why not |
 |---|---|
 | **A bonus for insta bashes** (timing a greedy hit until the brigand is knocked out) | The chat log does say when a brigand is eliminated, but a greedy line only names the enemy ship, not which brigand was hit, so the two can't be matched up. Barnacle could only guess, and guesses shouldn't decide pay. A captain can still add a bonus by hand before paying. |
-| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank`, `/mute` and `/vessel`, as the game's rules for helper tools allow. |
+| **Hiring jobbers automatically** | Barnacle never types `/job`: hiring stays with the officer. It only ever types `/pay`, `/plank`, `/mute`, `/vessel` and, from 1.8, `/crew` (for [the Barnacle Bugle](bugle.md)), as the game's rules for helper tools allow. |
 | **A version that runs in the browser** | A web page can't read the game's chat log as it grows or type into the game, so most of Barnacle wouldn't work. A Mac version is on the list instead. |
 
 Have an idea, or want to help test? Write to us with the [contact form](contact.md), or come to the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx).

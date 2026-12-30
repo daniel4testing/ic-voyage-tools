@@ -35,6 +35,9 @@ test("guide-welcome", async ({ page }) => {
   await expect(page.locator("#guide-title")).toHaveText("Welcome aboard");
   await page.waitForTimeout(400);
   await shot(page, "guide-welcome");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-title")).toHaveText("What Barnacle reads");
+  await shot(page, "guide-reads");
 });
 
 // 1.8: the first five minutes
@@ -52,11 +55,13 @@ const guided = (files: Record<string, string>): World => ({ windows: [], files, 
 test("guide-is-this-you", async ({ page }) => {
   await open(page, guided({ [CHAT]: PLAYED, "C:\\Users\\me\\Seaspray_meridian_log": "[21:00:00] Ahoy\n" }));
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await expect(page.locator("#guide-title")).toHaveText("Is this you?");
   await shot(page, "guide-is-this-you");
 });
 test("guide-last-pillage, guide-discord", async ({ page }) => {
   await open(page, { ...guided({ [CHAT]: PLAYED }), windows: [PENGYBR] });
+  await page.click("#guide-next");
   await page.click("#guide-next");
   await expect(page.locator(".first-look")).toBeVisible();
   await shot(page, "guide-last-pillage");
@@ -395,4 +400,17 @@ test("my-page", async ({ page }) => {
   await page.getByRole("button", { name: "Set up my page" }).click();
   await expect(page.locator(".preview")).toContainText("Last 30 days");
   await until(page, "my-page", ".pw", 900);
+});
+
+// ---- the Barnacle Bugle (1.8) ----
+test("bugle-card", async ({ page }) => {
+  await open(page, { ...base, signedIn: true, settings: { ...linked, ivt_bugle: JSON.stringify({ send: "crew" }), ivt_bugle_last: JSON.stringify({ run: "r", code: "abc234", headline: "Brigands ask for their hats back", at: 1 }) } });
+  await tab(page, "pillage");
+  await page.click("#bugle-message summary");
+  await page.locator("#bugle").screenshot({ path: `${OUT}/bugle-card.png` });
+});
+test("bugle-first", async ({ page }) => {
+  await open(page, base);
+  await tab(page, "pillage");
+  await page.locator("#bugle").screenshot({ path: `${OUT}/bugle-first.png` });
 });

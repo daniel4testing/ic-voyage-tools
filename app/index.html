@@ -155,6 +155,7 @@
           <li data-only="shoppes"><div><b>Barnacle for Business</b> <button class="qhelp" data-help="shoppes" aria-label="Help: Barnacle for Business" title="How does this work?"></button><span>Rent, orders, staff and costs of your shoppes and stalls.</span></div><button id="new20-shoppes" class="secondary small-btn" type="button">Open</button></li>
           <li data-only="without"><div><b>Kraken Hunt</b> <button class="qhelp" data-help="smh#kraken-hunt" aria-label="Help: Kraken Hunt" title="How does this work?"></button><span>The clock, who brought what, and when to bomb.</span></div><button id="new20-kraken" class="secondary small-btn" type="button">Open</button></li>
           <li><div><b>Full history</b> <button class="qhelp" data-help="history" aria-label="Help: the full history" title="How does this work?"></button><span>Every run, your PoE, routes and Kraken's blood.</span></div><button class="secondary small-btn" type="button" data-full-history="pillage">Open</button></li>
+          <li><div><b>The Barnacle Bugle</b> <button class="qhelp" data-help="bugle" aria-label="Help: the Barnacle Bugle" title="How does this work?"></button><span>A funny newspaper about every trip, for your crew.</span></div><button id="new20-bugle" class="secondary small-btn" type="button">Open</button></li>
           <li><div><b>Your page on the web</b> <button class="qhelp" data-help="pirate-page" aria-label="Help: your pirate page" title="How does this work?"></button><span>Your best pillages, if you want to show them.</span></div><button class="secondary small-btn" type="button" data-my-page>Open</button></li>
         </ul>
         <p class="btn-row"><button id="new20-close" class="primary small-btn" type="button">Got it</button></p>
@@ -180,8 +181,8 @@
         <p id="lists-msg" class="hint"></p>
       </section>
       <section id="signin" class="panel" hidden>
-        <div class="head-q"><h1 data-icon="pirate">Sign in</h1><button class="qhelp" data-help="sign-in" aria-label="Help: signing in" title="How does this work?"></button></div>
-        <p id="signin-text">Sign in with Discord to meet the other players, share your list, or join other people's. Your own list works without signing in.</p>
+        <div class="head-q"><h1 data-icon="pirate">Sign in (optional)</h1><button class="qhelp" data-help="sign-in" aria-label="Help: signing in" title="How does this work?"></button></div>
+        <p id="signin-text">You don't need this: Barnacle works without an account. Sign in with Discord only to share your list, join other people's, or get Discord DMs.</p>
         <label class="check signin-join"><input id="signin-join" type="checkbox" checked> Join the Barnacle Discord server, so the bot can send you Discord DMs</label>
         <button id="signin-btn" class="primary">Sign in with Discord</button>
       </section>
@@ -375,6 +376,13 @@
         <button id="thanks-copy" class="link" type="button" aria-label="Copy the thank-you message">Copy</button>
       </div>
       <p id="thanks-status" class="quiet small" role="status"></p>
+      <div data-bugle>
+        <!-- 1.8: The Barnacle Bugle (bugletab.ts). It moves to the end of the tab that's open. -->
+        <section id="bugle" class="coffee-card bugle">
+          <div class="head-q"><h2 data-icon="scroll">The Barnacle Bugle</h2><button class="qhelp" data-help="bugle" aria-label="Help: the Barnacle Bugle" title="How does this work?"></button></div>
+          <div id="bugle-body"></div>
+        </section>
+      </div>
       </div>
     </section>
 
@@ -459,6 +467,7 @@
       </div>
       <ol id="hunt-log" class="hunt-log"></ol>
       <p id="hunt-empty" class="quiet">Segments show up here as they end.</p>
+      <div data-bugle></div>
       <div class="actions"><button id="hunt-end" class="secondary small-btn danger">End this hunt</button></div>
       <p><button class="secondary small-btn" data-full-history="atlantis">Your past Atlantis runs</button></p>
     </section>
@@ -509,6 +518,7 @@
           <div class="seg mini" role="group" aria-label="Warnings for vessel chat"><button id="kr-post" type="button">Post for me</button><button id="kr-copy" type="button">I copy them</button></div>
           <p id="kr-chat-how" class="small"></p>
           <ul id="kr-msgs" class="kr-msgs"></ul>
+          <p class="hint keep">Double-click a message to write your own.</p>
         </details>
         <p id="kr-chat-status" class="quiet small" role="status"></p>
       </section>
@@ -547,6 +557,7 @@
       <h2 id="kr-entries-title" data-icon="scroll" hidden>Entries this run</h2>
       <ul id="kr-entries" class="kr-entries"></ul>
       <p id="kr-today" class="kr-today" hidden></p>
+      <div data-bugle></div>
       <div class="actions"><button id="kr-end" class="secondary small-btn danger" type="button" hidden>End this run</button></div>
       <p><button class="secondary small-btn" data-full-history="kraken">Your past kraken runs</button></p>
     </section>
@@ -561,8 +572,8 @@
         <ul id="shoppes-due" class="shoppes-due"></ul>
         <button id="shoppes-watch" class="primary" data-icon="compass">Watch the game</button>
         <p class="hint">Barnacle sits beside the game and reads your shoppe while you're in it.</p>
-        <button id="shoppes-open" class="secondary">Open Barnacle for Business</button>
-        <button class="secondary small-btn" data-my-page>Show my shoppes on my page</button>
+        <div class="shoppes-more"><button id="shoppes-open" class="secondary">Open Barnacle for Business</button>
+        <button class="secondary small-btn" data-my-page>Show my shoppes on my page</button></div>
         <p id="shoppes-status" class="hint"></p>
       </section>
     </section>
@@ -713,6 +724,7 @@
               <option value="left">Left of the game</option>
             </select>
             <p class="hint">Keeps this window against the game's edge and moves it along. Turn off to move it freely.</p>
+            <label class="check" id="on-top-row"><input type="checkbox" id="on-top"> Stay in front of other programs</label>
           </dd>
         </div>
       </dl>
@@ -761,7 +773,7 @@
           <dt>Shortcuts</dt>
           <dd>
             <label class="check"><input id="shortcuts-on" type="checkbox"> Keyboard shortcuts for the damage counter and kraken bombing</label>
-            <p class="hint">They work everywhere while the app is open, including while you're in the game. They only change the counter; they never type into the game.</p>
+            <p class="hint">They work everywhere while the app is open, including while you're in the game. They change the counter, and the ones that start with “Kraken: say” type that line into vessel chat, in SMH mode.</p>
             <div id="shortcut-list" hidden>
               <div class="shortcuts" id="shortcut-rows"></div>
               <p id="shortcut-msg" class="hint warn"></p>

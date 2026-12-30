@@ -125,6 +125,12 @@ export async function fakeNative(page: Page, world: World) {
               if (a.method !== "GET") g.__remind = a.method === "POST";
               return reply(200, { on: !!g.__remind });
             }
+            if (a.path.startsWith("/api/bugle")) { // 1.8: The Barnacle Bugle
+              if (g.__bugleDown) throw "error sending request";
+              if (!a.token) return reply(401, { error: "Sign in with Discord first." });
+              (g.__bugles ??= []).push({ path: a.path, ...body });
+              return reply(200, a.path.endsWith("/delete") ? { ok: true, deleted: true } : { ok: true, code: "abc234", headline: "Brigands ask for their hats back" });
+            }
             if (a.path.startsWith("/api/pages")) { // 2.0: pirate pages, kept for the tab so a reload finds them
               if (!a.token) return reply(401, { error: "Sign in" });
               const P: any[] = JSON.parse(sessionStorage.getItem("__pages") ?? "[]"), keep = () => sessionStorage.setItem("__pages", JSON.stringify(P));

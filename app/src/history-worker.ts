@@ -19,7 +19,7 @@ export type Ask =
   | { ask: "old"; text: string; ships?: Record<string, string> }
   | { ask: "old-done" }
   | { ask: "page"; on: Section[] };
-export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary; added?: number; page?: ReturnType<typeof pageContent> };
+export type Answer = { n: number; error?: string; view?: HistoryView; run?: RunRecord | null; edit?: RunEdit | null; text?: string; summary?: Summary; added?: number; corrected?: number; page?: ReturnType<typeof pageContent> };
 
 let who = "", runs: RunRecord[] = [], edits: RunEdit[] = [];
 let list: Shown[] | null = null;
@@ -61,7 +61,7 @@ self.onmessage = async (e: MessageEvent<Ask & { n: number }>) => {
       case "erase": await erase(m.ids); reply({}); break;
       case "table": reply({ text: runTable(m.filter.kind, historyView(all(), { ...m.filter, rows: Infinity }, Date.now()).rows) }); break;
       case "old": (old ??= new OldLog(who, m.ships ?? {})).read(m.text.split(/\r?\n/)); reply({}); break;
-      case "old-done": { const found = old?.runs(runs) ?? []; await putRuns(found); reply({ added: found.length }); break; }
+      case "old-done": { const fixed = old?.corrections(runs) ?? [], ids = new Set(fixed.map((r) => r.id)), now = [...runs.filter((r) => !ids.has(r.id)), ...fixed], found = old?.runs(now) ?? []; await putRuns([...fixed, ...found]); reply({ added: found.length, corrected: fixed.length }); break; }
       case "page": reply({ page: pageContent(all(), m.on, Date.now()) }); break;
       case "summary": reply({ summary: summary(all(), Date.now()) }); break;
     }

@@ -7,6 +7,9 @@ import { setupSoon } from "./soon";
 import { WORKER_URL } from "./config";
 import { applyAction, damageMessage, newDamage, type DamageAction, type DamageState, type PostStyle, type Side } from "./damage";
 import { createCard, createCompact } from "./card";
+import { atlantisFacts, bugleLine, krakenFacts, pillageFacts, type BugleChannel } from "./bugle";
+import { placeBugle, setupBugle } from "./bugletab";
+import type { Booty } from "./run-edits";
 import { THANKS_LINE, thanksAfterDivision } from "./thanks";
 import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
@@ -39,11 +42,11 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
-import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
+import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntPart, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
-import { clearRuns, historyChanged, putRun, removeRun } from "./run-db";
+import { clearRuns, historyChanged, putRun, removeRun, runsOf } from "./run-db";
 import { SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
@@ -97,6 +100,9 @@ const settings = {
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
   get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
+  /** Not docked: stay in front of every other program. */
+  get onTop() { return localStorage.getItem("ivt_on_top") === "on"; },
+  set onTop(v: boolean) { localStorage.setItem("ivt_on_top", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
   get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
@@ -230,7 +236,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -265,6 +271,7 @@ function showTab(name: string) {
     if (blockadeUnseen) setTimeout(fireBarney, 150); // the shot he fired while you were away
     unseenAlerts = 0; blockadeUnseen = false; renderBadge();
   }
+  placeBugle(name);
   if (name === "highlights") void businessTab?.refresh();
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
@@ -981,12 +988,13 @@ function offerMode(mode: "pillage" | "smh") {
 
 // confirmed: the game wrote its segment-end line. Only then may gunners be paid automatically (1.5.7):
 // the clock alone kept "ending" segments after a run was over.
-// gunners: who was ticked when it ended (fixed pay counts segments from these).
-interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[] }
+// gunners: who was ticked when it ended (fixed pay counts segments from these). me: you were ticked too.
+interface SegmentLog { segment: number; at: number; amount: number; results: { pirate: string; ok: boolean; note?: string }[]; skipped?: boolean; confirmed?: boolean; gunners?: string[]; me?: boolean }
 interface HuntState {
   clock: HuntClock | null;
   startedAt: number | null;
   gunners: string[];
+  meGunning?: boolean; // you ticked yourself. Kept out of `gunners`, so no pay code can ever /pay you
   amount: number;
   auto: boolean;
   log: SegmentLog[];
@@ -1106,7 +1114,7 @@ function segmentEnded(segment: number, confirmed: boolean) {
     if (confirmed && !known.confirmed) { known.confirmed = true; saveHunt(); maybeAutoPay(segment); }
     return;
   }
-  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners() });
+  hunt.log.push({ segment, at: Date.now(), amount: currentAmount(), results: [], confirmed, gunners: payableGunners(), me: !!hunt.meGunning });
   if (!fixedPay()) hunt.pending = segment; // fixed pay: nothing to pay until the hunt ends
   saveHunt();
   noteAway("hunt", `Segment ${segment} ended`);
@@ -1339,8 +1347,16 @@ function renderHunt() {
     det.open = wasOpen;
     items.push(el("li", { className: "others-wrap" }, det));
   }
+  if (!names.length && !fold) items.push(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
+  // You, always first: ticking yourself only says you're gunning, nobody is paid for it
+  if (client) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!hunt.meGunning;
+    box.addEventListener("change", () => { hunt.meGunning = box.checked; saveHunt(); renderHunt(); });
+    items.unshift(el("li", {}, labelWith("check", box, ` ${client.pirate} (you, not paid)`)));
+  }
   $("gunner-list").replaceChildren(...items);
-  if (!names.length && !fold) $("gunner-list").replaceChildren(el("li", { className: "quiet", textContent: "No gunners seen yet. They show up when they leave a gun once the hunt has started; add anyone by name below." }));
   renderGunnerNames(names);
 
   renderGunnerPayRules();
@@ -1368,6 +1384,7 @@ function renderHunt() {
     $("paycard-title").textContent = `Segment ${pending.segment} ended`;
     $("paycard-who").textContent = who.length
       ? `Pay ${who.join(", ")} ${poe(pending.amount)} each (${poe(pending.amount * who.length)} PoE).`
+      : hunt.meGunning && !payableGunners().length ? "Only you are ticked, so there's nobody to pay."
       : "No gunners ticked yet. Tick them below, then pay.";
     $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
@@ -1379,9 +1396,9 @@ function renderHunt() {
     const ok = l.results.filter((r) => r.ok);
     const bad = l.results.filter((r) => !r.ok);
     const text = l.skipped ? `Segment ${l.segment}: not paid` : l.results.length
-      ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}`
+      ? `Segment ${l.segment}: paid ${ok.map((r) => r.pirate).join(", ") || "nobody"} ${poe(l.amount)} each${bad.length ? `; not paid: ${bad.map((r) => r.pirate).join(", ")}` : ""}${l.me ? "; you gunned too" : ""}`
       : hunt.pending === l.segment ? `Segment ${l.segment}: waiting to pay`
-      : `Segment ${l.segment}: ${l.gunners?.length ? `gunned by ${l.gunners.join(", ")}` : "no gunners ticked"}`;
+      : `Segment ${l.segment}: ${l.me || l.gunners?.length ? `gunned by ${[...(l.me ? ["you"] : []), ...(l.gunners ?? [])].join(", ")}` : "no gunners ticked"}`;
     return el("li", { className: l.skipped ? "skipped" : bad.length ? "failed" : l.results.length ? "paid" : "", textContent: text });
   }));
   $("hunt-empty").hidden = hunt.log.length > 0;
@@ -1488,7 +1505,7 @@ function details<T>(work: () => T): T | undefined {
   try { return work(); } catch (e) { noteError("run details", String(e)); return undefined; }
 }
 const extras = setupExtras({
-  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()),
+  who: profileKey, pillage: () => tracker.pillage, pillageId: () => runBook.notes.pillageId, atlantisId: () => runBook.atlantisId(), isAtlantis: () => void details(() => runBook.isAtlantis()), counted: () => void bugle.counted(),
   logPath: () => settings.logPath || null, readLog: (path, offset) => invoke("read_log", { path, offset }), ships: () => vesselTypes,
   openWindow: () => invoke("open_history_window"), fresh: () => { renderHistory(); renderCrew(); }, error: noteError,
 });
@@ -1500,7 +1517,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
 if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
-const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, closed: () => renderCoffee() });
+const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, bugle: () => { showTab(settings.mode === "smh" ? "hunt" : "pillage"); bugle.show(); }, closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -1700,7 +1717,7 @@ function renderChecklist() {
   const items = [
     { done: lastLineReadAt !== null || logHasLines, text: "Turn on chat logging in the game", page: "chat-log",
       how: "Ye → Options → Chat → Chat logging. This ticks itself once new lines appear in your log." },
-    { done: !!getToken(), text: "Join us on Discord and sign in (optional)", how: "Meet the other players, share blocklists, and get your tells as Discord DMs.",
+    { done: !!getToken(), text: "Join us on Discord (optional)", how: "Barnacle works without it. Signing in is for sharing blocklists and getting your tells as Discord DMs.",
       action: "Join", run: () => openGuide(GUIDE_STEPS.indexOf("community")), page: "sign-in" },
     { done: !!settings.logPath, text: client ? `Find ${client.pirate}'s chat log` : "Find your chat log",
       how: client ? "Found by itself once chat logging is on. Saved somewhere unusual? Choose it." : "Found by itself once the game is open and chat logging is on.",
@@ -2591,34 +2608,77 @@ async function postGreedyTotal() {
 /** Who the log last said "is dividing the booty": only that pirate's app posts the thank-you. */
 let divider: string | null = null;
 
-/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
-function thankCrew() {
+/**
+ * Types one line for the crew by itself, when you're out of your puzzle and not typing. `say` gets how it went. Resolves to
+ * whether it was typed.
+ */
+function tellCrew(o: { label: string; command: GameCommand; text: string; key: string; wanted: () => boolean; waiting: string; quiet?: number; say: (status: string) => void }): Promise<boolean> {
   const pirate = clientKey();
   const vessel = aboard.vessel;
-  const post = async () => {
-    const status = $("thanks-status");
-    if (!settings.thanks) { status.textContent = ""; return; } // unticked while it waited
-    const why = async () => {
-      if (await isIdle()) return "you've been away from the keyboard.";
-      if (!(await waitQuiet())) return "you kept typing or clicking in the game.";
-      // Another pirate or another ship by now: this isn't the crew to thank
-      return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+  return new Promise((done) => {
+    const post = async () => {
+      if (!o.wanted()) { o.say(""); return false; } // switched off while it waited
+      const why = async () => {
+        if (await isIdle()) return "you've been away from the keyboard.";
+        if (!(await waitQuiet(o.quiet))) return "you kept typing or clicking in the game.";
+        // Another pirate or another ship by now: this isn't the crew to tell
+        return clientKey() !== pirate || aboard.vessel !== vessel ? "you had left the ship." : null;
+      };
+      const no = await why();
+      if (no) { o.say(`${o.label} not posted: ${no}`); return false; }
+      try {
+        const check = await typePost(o.command, o.text, false);
+        void check.shown.then((shown) => o.say(shown === "yes" ? `${o.label} posted at ${check.at.slice(0, 5)}.` : `${o.label}: ${postResult(shown, check.at).replace(/^T/, "t")}`));
+        return true;
+      } catch (e) {
+        if (String(e) !== "not_in_front") noteError(o.label.toLowerCase(), String(e));
+        o.say(`${o.label} not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`);
+        return false;
+      }
     };
-    const no = await why();
-    if (no) { status.textContent = `Thank-you not posted: ${no}`; return; }
-    try {
-      const check = await typePost({ kind: "thanks" }, THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), false);
-      const shown = await check.shown;
-      status.textContent = shown === "yes" ? `Thank-you posted at ${check.at.slice(0, 5)}.` : `Thank-you: ${postResult(shown, check.at).replace(/^T/, "t")}`;
-    } catch (e) {
-      if (String(e) !== "not_in_front") noteError("thank-you", String(e));
-      status.textContent = `Thank-you not posted: ${String(e) === "not_in_front" ? "another program was in front of the game." : String(e)}`;
-    }
-  };
-  setTimeout(() => {
-    if (whenFree("thank-you", () => void post(), "thanks")) $("thanks-status").textContent = "Waiting until you finish your puzzle to thank the crew.";
-  }, 3000);
+    if (whenFree(o.label.toLowerCase(), () => void post().then(done, () => done(false)), o.key)) o.say(o.waiting);
+  });
 }
+
+/** The booty was divided: thank the crew once the booty lines settle, after any puzzle. */
+function thankCrew() {
+  setTimeout(() => void tellCrew({
+    label: "Thank-you", command: { kind: "thanks" }, text: THANKS_LINE.replace(/^(?:\/[a-z]+ )+/, ""), key: "thanks", wanted: () => settings.thanks,
+    waiting: "Waiting until you finish your puzzle to thank the crew.", say: (t) => { $("thanks-status").textContent = t; },
+  }), 3000);
+}
+
+// ---------- The Barnacle Bugle (1.8): bugle.ts, bugletab.ts ----------
+
+/** Whether the Bugle's line took the thank-you's place at the division going on. Null: the Bugle is off. */
+let bugleSaid: Promise<boolean> | null = null;
+const bugle = setupBugle({
+  issue: async () => {
+    const me = client;
+    if (!me) return null;
+    const from = { me: me.pirate, ocean: me.ocean.charAt(0).toUpperCase() + me.ocean.slice(1).toLowerCase(), vessel: currentVessel, aboard: aboardNow(crew).map((m) => m.pirate), notes: structuredClone(runBook.notes), now: Date.now() };
+    const pillage = structuredClone(tracker.pillage), hunting = settings.mode === "smh", lair = structuredClone(kraken.current());
+    const full = { ...from, runs: await runsOf(profileKey()).catch(() => []) };
+    if (!hunting) return pillageFacts(full, pillage);
+    if (runBook.atlantisId() && from.notes.hunt === "atlantis") {
+      const saved = load<{ id?: string; booty?: Booty }>(keyed("ivt_booty"), {});
+      return atlantisFacts(full, saved.id === `${from.notes.id}:atlantis` ? saved.booty ?? null : null);
+    }
+    return lair.run.over && Date.now() - lair.run.over.at > 30 * 60_000 ? null : krakenFacts(full, lair.run, lair.own);
+  },
+  post: (channel, text, code, say) => tellCrew({
+    label: "The Bugle", command: { kind: "bugle", channel, text, code }, text: bugleLine(channel, text, code).replace(/^(?:\/[a-z]+ )+/, ""), key: "bugle", wanted: () => true,
+    waiting: "The Bugle goes out when you finish your puzzle.", quiet: 120_000, say, // dividing takes a lot of clicks
+  }),
+  ready: (copy) => toast("Today's Bugle is out.", false, undefined, { text: "Copy the message", run: copy }),
+  signIn: async () => {
+    const r = await signIn(); // without joining the Discord server: that's only offered on the Warnings tab
+    renderStatus();
+    if (r.ok) { localStorage.removeItem("ivt_banned"); listsError = null; void syncLists(); return null; }
+    return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
+  },
+  error: noteError,
+});
 
 /** A new battle: keep our ship, take the enemy's type from the log line, clear the damage. */
 function startBattleDamage(shipType: string, enemy: string) {
@@ -2797,6 +2857,20 @@ function renderFollowing() {
 let docking = false;
 /** Docked: not always on top, but just above the game, minimising and coming back with it (the native side does it). */
 let followingGame = false;
+/** Not docked: whether the window was last put on top of everything (the way it opens) or among the other windows. */
+let onTop = true;
+/** Docking to a pirate no game window has takes the window off the top and does nothing else. No real pirate has this name. */
+const NOBODY = "Nobodyplaysapiratecalledthis";
+/** Not docked: a normal window, or in front of everything if you want that. */
+function letGo() {
+  if (!followingGame && onTop === settings.onTop) return;
+  const was = followingGame;
+  followingGame = false; onTop = settings.onTop;
+  void (async () => {
+    if (was || onTop) await invoke("undock");
+    if (!onTop) await invoke("dock_to_client", { side: "right", pirate: NOBODY });
+  })().catch(() => { onTop = !settings.onTop; }); // again at the next look
+}
 /** When the window last sat beside the game (0: not docked). A click plays when it snaps into place,
  *  not each time it follows the game, and not again after a hiccup shorter than 2 seconds. */
 let dockedAt = 0;
@@ -2805,7 +2879,7 @@ async function dock() {
   const side = mainDockSide(), free = side === "right" ? "left" : "right";
   if (SHOPPES && localStorage.getItem(BUSINESS_SIDE) !== free) localStorage.setItem(BUSINESS_SIDE, free);
   if (side === "off") {
-    if (followingGame) { followingGame = false; void invoke("undock").catch(() => {}); } // stays on top again
+    if (!docking) letGo();
     if (dockedAt) { dockedAt = 0; undockedSince = Date.now(); }
     return;
   }
@@ -3002,15 +3076,18 @@ async function readLog() {
 
         case "bootyDividing":
           divider = event.pirate;
+          // Now, not after the division: by then four in ten have left. Only the pirate who divides, so the crew reads it once
+          bugleSaid = !catchingUp && client && event.pirate.toLowerCase() === client.pirate.toLowerCase() ? bugle.dividing() : null;
           break;
         case "bootyDivided":
           if (damage.enemyName) { damage.enemyName = null; damageChanged(false); }
           pillageFinished = true;
           if (!catchingUp && settings.mode === "pillage" && settings.thanks) {
             const say = thanksAfterDivision(before, endedBefore, divider, client?.pirate ?? null);
-            if (say === "post") thankCrew(); else if (say) $("thanks-status").textContent = say;
+            if (say === "post") { if (bugleSaid) void bugleSaid.then((said) => { if (!said) thankCrew(); }); else thankCrew(); } else if (say) $("thanks-status").textContent = say;
           }
           divider = null;
+          bugleSaid = null;
           if (!catchingUp && settings.mode === "smh" && huntActive()) finishHunt("The booty was divided", true);
           break;
         case "paid":
@@ -3019,7 +3096,7 @@ async function readLog() {
           onPaymentEvent(event);
           break;
       }
-      if (event.kind === "bootyDivided" && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
+      if (event.kind === "bootyDivided" && !endedBefore && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
       if (details(() => runBook.line(event, before, tracker.pillage))) { runChanged = true; if (settings.mode === "smh") extras.renderBooty(); }
       // Boarding, jobbing, ferries, log-ins, and our ship's name from the first grapple.
       setAboard(nextAboard(aboard, event, damage.enemyName));
@@ -3493,6 +3570,7 @@ setTimeout(() => void refreshBlockades(), 4_000); // once the game window (and s
 // What it says is decided in presence.ts; the native side passes it to the Discord app on this PC, if it's open.
 
 let presenceSent = "";
+let presenceNext: number | undefined;
 let shoppesSince: number | null = null;
 function updatePresence() {
   const now = Date.now();
@@ -3508,7 +3586,7 @@ function updatePresence() {
     ocean,
     kraken: smh ? kraken.going() : null,
     shoppes: shoppesSince === null ? null : { since: shoppesSince, count: businessTab?.count() ?? 0 },
-    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, segment: huntView(hunt.clock, now).segment } : null,
+    hunt: smh && hunt.clock && !hunt.leftAt ? { startedAt: hunt.startedAt, ...huntPart(hunt.clock, now) } : null,
     pillage: !smh && aboard !== NOT_ABOARD && !p.ended && (p.startedAt || p.battles.length)
       ? { startedAt: p.startedAt ?? p.battles[0].startedAt, won: wins, lost: losses } : null,
     blockade: playing.length ? { start: Math.min(...playing.map((b) => b.start)), count: playing.length } : null,
@@ -3516,6 +3594,9 @@ function updatePresence() {
   const text = JSON.stringify(activity);
   if (text === presenceSent) return;
   presenceSent = text;
+  // At the end of a countdown the next part begins: no waiting for the next look, or Discord stands at 0:00
+  clearTimeout(presenceNext);
+  if (activity.end) presenceNext = window.setTimeout(updatePresence, activity.end * 1000 + 1_000 - now);
   invoke("set_discord_activity", { activity }).catch((e) => noteError("discord profile", String(e).slice(0, 80)));
 }
 for (const r of document.querySelectorAll<HTMLInputElement>("input[name=presence]")) {
@@ -3916,7 +3997,7 @@ function signOut() {
   joined = []; viewerName = null; myListInvite = null; membersCache = null; pirateSent = null;
   saveLists();
   rebuildBlocklist();
-  $("signin-text").textContent = "Sign in with Discord to meet the other players, share your list, or join other people's. Your own list works without signing in.";
+  $("signin-text").textContent = "You don't need this: Barnacle works without an account. Sign in with Discord only to share your list, join other people's, or get Discord DMs.";
   renderStatus();
   showTab("warnings");
 }
@@ -3949,7 +4030,13 @@ $<HTMLSelectElement>("ocean-select").addEventListener("change", (e) => { setting
 
 const dockSelect = $<HTMLSelectElement>("dock");
 dockSelect.value = settings.dock;
-dockSelect.addEventListener("change", () => { settings.dock = dockSelect.value as typeof settings.dock; void dock(); });
+dockSelect.addEventListener("change", () => { settings.dock = dockSelect.value as typeof settings.dock; drawOnTop(); void dock(); });
+const onTopBox = $<HTMLInputElement>("on-top");
+/** Docked, it's always just above the game, so there's nothing to choose. */
+function drawOnTop() { $("on-top-row").hidden = settings.dock !== "off"; }
+onTopBox.checked = settings.onTop;
+drawOnTop();
+onTopBox.addEventListener("change", () => { settings.onTop = onTopBox.checked; void dock(); });
 
 const plankBox = $<HTMLInputElement>("autoplank");
 const renderPlankToggle = () => { $("autoplank-label").textContent = plankBox.checked ? "On" : "Off"; };
@@ -4416,7 +4503,8 @@ const addGunner = () => {
   const n = $<HTMLInputElement>("gunner-add").value.trim();
   if (!/^[A-Za-z]+(?:-(?:East|West))?$/.test(n)) return;
   const name = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
-  hunt.gunners = [...new Set([...hunt.gunners, name])];
+  if (name.toLowerCase() === client?.pirate.toLowerCase()) hunt.meGunning = true;
+  else hunt.gunners = [...new Set([...hunt.gunners, name])];
   $<HTMLInputElement>("gunner-add").value = "";
   saveHunt();
   renderHunt();
@@ -4531,7 +4619,7 @@ renderForward();
 // Walks a new person through the setup, doing each step with the app's own controls. 1.8: the chat log is found even
 // before the game is open, their last pillage shows straight away, and the Discord invitation comes right after it.
 let guideStep = 0;
-const ALL_GUIDE_STEPS = ["welcome", "chatlog", "community", "dock", "done"] as const;
+const ALL_GUIDE_STEPS = ["welcome", "reads", "chatlog", "community", "dock", "done"] as const;
 /** What Barnacle is for (2.0). Someone who only keeps shoppes doesn't need a chat log or lists. */
 let usedFor: "pillage" | "shoppes" | "both" = "pillage";
 let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
@@ -4550,6 +4638,11 @@ function helpLink(page: string, label = "How?") {
   const url = help(page);
   return url ? guideButton(label, () => void openUrl(url)) : el("span");
 }
+function linkTo(label: string, page: string) {
+  const b = el("button", { className: "link", textContent: label });
+  b.addEventListener("click", () => void openUrl(help(page)));
+  return b;
+}
 const practiceButton = () => guideButton("Show me a pretend pillage", () => practice.open());
 
 /** What's in the log already: their last pillage, or at least that it can be read. */
@@ -4559,7 +4652,7 @@ function firstLookCard(path: string): HTMLElement {
   const p = seen.pillage;
   if (!p) {
     return el("p", { textContent: seen.lines
-      ? `Barnacle can read it: ${poe(seen.lines)} lines${seen.lastDay ? `, the last ones from ${logDayText(seen.lastDay)}` : ""}. There's no pillage in it yet, so your next one will be the first.`
+      ? `Barnacle can read it: ${seen.lines === 1 ? "1 line" : `${poe(seen.lines)} lines`}${seen.lastDay ? `, the last from ${logDayText(seen.lastDay)}` : ""}. There's no pillage in it yet, so your next one will be the first.`
       : "It's empty for now. It fills up as soon as someone talks in the game." });
   }
   const n = (count: number, one: string, many: string) => el("li", {}, el("b", { textContent: String(count) }), ` ${count === 1 ? one : many}`);
@@ -4583,11 +4676,11 @@ function guideFill(...nodes: HTMLElement[]) {
 function renderGuide() {
   if ($("guide").hidden) return;
   const step = GUIDE_STEPS[guideStep];
-  $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}`;
+  $("guide-step").textContent = `Setup · step ${guideStep + 1} of ${GUIDE_STEPS.length}${step === "community" ? " · optional" : ""}`;
   $<HTMLButtonElement>("guide-back").hidden = guideStep === 0;
-  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : step === "community" && !getToken() ? "Not now" : "Next";
+  $<HTMLButtonElement>("guide-next").textContent = step === "done" ? "Finish" : step === "welcome" ? "Let's start" : step === "community" && !getToken() ? "Skip this step" : "Next";
   $("guide-next").className = step === "community" && !getToken() ? "secondary" : "primary"; // joining is the main button there
-  $<HTMLButtonElement>("guide-skip").hidden = step === "done";
+  $<HTMLButtonElement>("guide-skip").hidden = step === "done" || step === "community"; // that step has its own skip: two would be a puzzle
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
   switch (step) {
     case "welcome":
@@ -4595,20 +4688,36 @@ function renderGuide() {
       guideFill(
         el("p", { textContent: "Barnacle helps you run pillages and sea monster hunts: blocklist warnings, greedy counts and pay, a damage counter, and more." }),
         ...(SHOPPES ? [el("p", { textContent: "It keeps your shoppes and stalls too: rent, orders, staff and what things cost to make." })] : []),
-        el("p", { textContent: "It works by reading the files Puzzle Pirates writes on your computer. Setting it up takes about a minute." }),
+        guideState(true, "No account needed, and you can skip any step"),
         ...(SHOPPES ? [el("h2", { textContent: "What do you want to use it for?" }), el("div", { className: "choices" }, ...([["pillage", "Pillaging and hunts"], ["shoppes", "Shoppes and stalls"], ["both", "Both"]] as const).map(([use, label]) => {
           const b = guideButton(label, () => {
             usedFor = use;
-            GUIDE_STEPS = use === "shoppes" ? ["welcome", "dock", "done"] : ALL_GUIDE_STEPS;
+            GUIDE_STEPS = use === "shoppes" ? ["welcome", "reads", "dock", "done"] : ALL_GUIDE_STEPS;
             if (use === "shoppes") showShoppes(); else if (settings.shoppesView) setMode(settings.mode);
             renderGuide();
           }, usedFor === use);
           b.setAttribute("aria-pressed", String(usedFor === use));
           return b;
         })), el("p", { className: "hint", textContent: "You can use all of it either way. The button at the top switches between them." })] : []),
-        el("p", { textContent: "Curious first? Barney can show you a pretend pillage." }),
         el("div", { className: "choices" }, practiceButton()));
       break;
+    // Said early and plainly: players have been burned by bots that logged their keys. Only what PRIVACY.md and SECURITY.md say.
+    case "reads": {
+      $("guide-title").textContent = "What Barnacle reads";
+      const line = (what: string, more: string) => el("li", {}, el("b", { textContent: what }), ` ${more}`);
+      guideFill(
+        el("ul", { className: "reads" },
+          line("Reads", "the chat log and game log that Puzzle Pirates writes on your PC. They're never uploaded."),
+          ...(SHOPPES ? [line("Looks at", "the game's window, and what you copy in the game, only while you have Watch the game on, for shoppes. The pictures aren't saved or sent.")] : []),
+          line("Types", "four chat commands in the game, for you: /plank, /pay, /mute and /vessel.")),
+        el("h2", { textContent: "What it never does" }),
+        el("ul", { className: "reads never" },
+          line("Never", "asks for or sees your game password."),
+          line("Never", "records what you type."),
+          line("Never", "tracks you. There are no ads either.")),
+        el("p", { className: "hint" }, "All of its code is public. ", linkTo("Privacy page", "privacy"), " · ", linkTo("Security guide", "security")));
+      break;
+    }
     case "chatlog": {
       $("guide-title").textContent = "Your chat log";
       const choose = (label: string, primary = false) => guideButton(label, () => void chooseLog().then(renderGuide), primary);
@@ -4669,7 +4778,7 @@ function renderGuide() {
       const perks = el("ul", {},
         el("li", { textContent: "Ask for help, and get it from other players." }),
         el("li", { textContent: "Hear about new versions first, and say what Barnacle should do next." }),
-        el("li", { textContent: "Signed in, you can share a blocklist with your crew and get your tells as Discord DMs." }));
+        el("li", { textContent: `Signed in, you can share ${SHOPPES ? "a blocklist or a shoppe" : "a blocklist"}, and get your tells as Discord DMs.` }));
       const visit = (label: string) => guideButton(label, () => void openUrl(DISCORD_INVITE));
       const note = signInNote ? [el("p", { className: "state bad", textContent: signInNote })] : [];
       const waiting = $<HTMLButtonElement>("signin-btn").disabled;
@@ -4684,10 +4793,11 @@ function renderGuide() {
         tick.addEventListener("change", () => { $<HTMLInputElement>("signin-join").checked = tick.checked; renderGuide(); });
         const go = guideButton(waiting ? "Waiting for Discord…" : tick.checked ? "Join and sign in" : "Sign in with Discord", () => { $("signin-btn").click(); renderGuide(); }, true);
         go.toggleAttribute("disabled", waiting);
-        guideFill(el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks, ...note,
+        guideFill(guideState(true, `You don't need this. ${SHOPPES ? "Pillages, hunts and shoppes" : "Pillages and hunts"} all work without signing in.`),
+          el("p", { textContent: "Barnacle is made by players, and its Discord server is where they meet." }), perks, ...note,
           labelWith("check", tick, " Join the Barnacle Discord server"),
           el("div", { className: "choices" }, go, visit("Just look around")),
-          el("p", { className: "hint", textContent: "Optional. Your browser opens Discord; come back here afterwards. Barnacle only learns your Discord name and ID, and with the tick it adds you to its server, once." }));
+          el("p", { className: "hint", textContent: "Your browser opens Discord; come back here afterwards. Barnacle only learns your Discord name and ID, not your email. With the tick, it adds you to its server, once." }));
       }
       break;
     }
@@ -4708,7 +4818,8 @@ function renderGuide() {
       $("guide-title").textContent = "You're set";
       if (usedFor === "shoppes") {
         guideFill(el("p", { textContent: "Press Open Barnacle for Business and add your first shoppe. What needs you, like rent or a badge about to dust, shows here too." }),
-          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
+          el("p", { textContent: "Pillage and SMH, at the top, are there whenever you sail." }),
+          el("p", { className: "hint", textContent: "No account needed. Signing in with Discord is only for extras, like sharing a shoppe with your managers." }), el("div", { className: "choices" }, helpLink("shoppes", "How shoppes work")));
         break;
       }
       const coffeeLink = el("button", { className: "link", textContent: "buy Barney a coffee" });
@@ -4717,7 +4828,7 @@ function renderGuide() {
         el("ul", { className: "done" },
           el("li", { textContent: `${settings.logPath ? "✓" : "–"} Chat log ${settings.logPath ? "chosen" : "not chosen yet (Settings › Chat log)"}` }),
           el("li", { textContent: `${clientLogPath ? "✓" : "–"} Game log ${clientLogPath ? "found" : "not found yet (found when the game is open)"}` }),
-          el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in (Warnings tab)"}` }),
+          el("li", { textContent: `${getToken() ? "✓" : "–"} ${getToken() ? "Signed in" : "Not signed in. That's fine: it's only for sharing and Discord DMs"}` }),
           el("li", { textContent: `${settings.dock !== "off" ? "✓ Docked beside the game" : "– Not docked"}` })),
         el("p", { textContent: "The tabs fill in as you play. Every ? explains what's next to it." }),
         el("p", { textContent: SHOPPES ? "Your runs are saved under Pillage, in History. Shoppes, at the top, looks after shoppes and stalls." : "Your runs are saved under Pillage, in History. SMH, at the top, is for Atlantis and the Kraken Hunt." }),
@@ -4729,6 +4840,7 @@ function renderGuide() {
 }
 
 function openGuide(start = 0) {
+  $("guide-body").scrollTop = 0;
   guideStep = Math.max(0, start);
   whoAreYou.refused = false;
   look = null; // read again: there may be a newer pillage
@@ -4741,8 +4853,8 @@ function closeGuide() {
   localStorage.setItem("ivt_guide_done", "1");
   renderStatus();
 }
-$("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] === "done") closeGuide(); else { guideStep++; renderGuide(); } });
-$("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
+$("guide-next").addEventListener("click", () => { if (GUIDE_STEPS[guideStep] === "done") closeGuide(); else { guideStep++; renderGuide(); $("guide-body").scrollTop = 0; } });
+$("guide-back").addEventListener("click", () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); $("guide-body").scrollTop = 0; });
 $("guide-skip").addEventListener("click", closeGuide);
 $("guide-btn").addEventListener("click", () => openGuide());
 $("status-dot").addEventListener("click", () => showTab("settings"));
@@ -4857,6 +4969,7 @@ async function registerShortcuts() {
           showTab("crew");
           void invoke("show_app").catch(() => {}).then(trophies.focus);
         } else if (def.action.type === "krakenDown") { if (settings.mode !== "smh") return; kraken.down(); }
+        else if (def.action.type === "krakenSay") { if (settings.mode !== "smh") return; kraken.say(def.action.what); }
         else dispatch(structuredClone(def.action));
         if (settings.sound) playTick();
       });
@@ -4871,6 +4984,7 @@ function renderShortcuts() {
   $<HTMLInputElement>("shortcuts-on").checked = settings.shortcutsOn;
   $("shortcut-list").hidden = !settings.shortcutsOn;
   $("shortcut-rows").replaceChildren(...SHORTCUTS.map((def) => {
+    const own = def.action.type === "krakenSay" ? kraken.wordsOf(def.action.what) : null;
     const keys = shortcutMap[def.id];
     const btn = el("button", { className: `key-btn${recording === def.id ? " recording" : ""}`,
       textContent: recording === def.id ? "Press the keys… (Esc cancels)" : keys ? prettyKeys(keys) : "Not set" });
@@ -4878,12 +4992,13 @@ function renderShortcuts() {
     const clear = el("button", { className: "link small", textContent: "Clear" });
     clear.addEventListener("click", () => { shortcutMap[def.id] = ""; save("ivt_shortcuts", shortcutMap); void registerShortcuts(); });
     return el("div", { className: "sc-row" },
-      el("span", { className: "sc-label", textContent: def.label }),
+      el("span", { className: "sc-label", textContent: own ? `Kraken: say “${own}”` : def.label }),
       el("span", { className: "sc-keys" }, btn, keys ? clear : ""),
       ...(shortcutErrors[def.id] ? [el("span", { className: "sc-error warn", textContent: shortcutErrors[def.id] })] : []));
   }));
   markShortcutKeys();
   trophies.render();
+  kraken.renderKeys();
 }
 
 function startRecording(id: string) {
@@ -4976,7 +5091,8 @@ const kraken = setupKraken({
   // From the Atlantis tab only: a warning or the crew list isn't taken away when the entry starts
   show: (why) => { if (settings.mode === "smh" && !settings.shoppesView && (why === "bomb" || (settings.autoTabs && activeTab === "hunt"))) showTab("kraken"); },
   confirm: (text) => confirm(text, { title: "End kraken run", kind: "info" }),
-  shortcut: () => (settings.shortcutsOn && shortcutMap.krakenDown && !shortcutErrors.krakenDown ? prettyKeys(shortcutMap.krakenDown) : null),
+  wordsChanged: () => renderShortcuts(),
+  shortcut: (id) => (settings.shortcutsOn && shortcutMap[id] && !shortcutErrors[id] ? prettyKeys(shortcutMap[id]) : null),
 });
 
 renderStatus();

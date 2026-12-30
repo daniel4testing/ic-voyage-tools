@@ -26,6 +26,8 @@ Tick who's gunning, then choose how they're paid:
 
 The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
+**You're in the list too**, at the top. Tick yourself when you're gunning, so the list and **This hunt** show everyone on the guns. Barnacle never types a `/pay` to yourself, and you're not counted in the pay card's total or the pay report.
+
 ### Gunner pay limits
 
 Like greedy pay, gunner pay has limits: **up to 20,000 per segment** or **200,000 for a hunt**. Typing more lowers it to the limit. **Allow higher pay** (the same switch as in the Pillage pay rules) raises them to 50,000 and 1,000,000.
@@ -117,8 +119,24 @@ Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
-- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
+- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing by itself.
 - **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+
+**Your own words:** double-click a message in that list to change it, then press Enter. Esc leaves it as it was, and **Back to Barney's words** undoes your change. In the line for **Down 1** to **Down 4**, `{move}` becomes the move you press. A message can have up to 120 characters: letters, numbers and simple signs. An apostrophe or a question mark is left out. Your words are used for posting, copying and the shortcuts, and stay on this PC.
+
+If you're writing in the chat box when Barnacle posts, your text is set aside for a moment and put back, so the two don't mix.
+
+**Say it yourself:** with keyboard shortcuts on in Settings, each line has its own keys in the game. It goes out at once, whichever choice you made above, and Barnacle doesn't repeat it for that turn.
+
+| Line | Keys |
+|---|---|
+| Kraken down! Tentacles back in 3 turns. | Ctrl + Alt + K |
+| OOZ next! | Ctrl + Alt + O |
+| Head up next! | Ctrl + Alt + H |
+| Bomber sunk! No bombing for now. | Ctrl + Alt + S |
+| Down 1! to Down 4! | Ctrl + Shift + 1 to 4 |
+
+They only post the line: they don't start or stop the count. Change the keys in **Settings › Shortcuts**.
 
 ### The run summary
 

@@ -445,11 +445,23 @@ test("the main window: Shoppes beside Pillage and SMH, with what needs you", asy
   }
 });
 
+test("in a short window, the shoppes tab shows its buttons without scrolling, with a small fix waiting too", async ({ page }) => {
+  await page.setViewportSize({ width: 563, height: 598 });
+  await fakeNative(page, { fixWaiting: 3 });
+  await page.goto("/");
+  await expect(page.locator("#update-banner")).toBeVisible({ timeout: 12_000 });
+  await page.click("#mode-btn");
+  await page.click("#mode-shoppes");
+  for (const id of ["#shoppes-watch", "#shoppes-open"]) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+});
+
 test("setup asks what Barnacle is for, and shoppes alone need no chat log", async ({ page }) => {
   await fakeNative(page, { showGuide: true });
   await page.goto("/");
   await page.getByRole("button", { name: "Shoppes and stalls" }).click();
-  await expect(page.locator("#guide-step")).toHaveText("Setup · step 1 of 3");
+  await expect(page.locator("#guide-step")).toHaveText("Setup · step 1 of 4");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-body")).toContainText("only while you have Watch the game on");
   await page.click("#guide-next");
   await expect(page.locator("#guide-title")).not.toHaveText("Your chat log");
   await page.click("#guide-next");

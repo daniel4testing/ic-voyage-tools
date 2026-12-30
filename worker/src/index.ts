@@ -1,8 +1,13 @@
+import { handleBugle, handleBugleApi } from "./bugle";
+import { mondayLook } from "./bugle-blockades";
+import { marketLook } from "./bugle-market";
 import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
 import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
 import { DAY_TIMER, handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
+import { handlePlayPage } from "./play";
+import { handleLiveApi, handleLivePage, type LiveEnv } from "./live";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
 import { signOutEverywhere, type LimitEnv } from "./gate";
@@ -15,7 +20,9 @@ import { handleHelp, isHelpHost } from "./help";
 import { handleBarney } from "./barneys";
 import { AGREE_BUTTON_ID, handleAgreeButton } from "./rules";
 
-export interface Env extends LimitEnv {
+export { LiveRoom } from "./live"; // 1.9: Cloudflare looks for it here (wrangler.toml)
+
+export interface Env extends LimitEnv, LiveEnv {
   DB: Db;
   DISCORD_PUBLIC_KEY: string;
   /** No longer used (1.6.0): the old Imperial Coalition flag blocklist and its /block command are gone. */
@@ -242,7 +249,7 @@ export default {
   /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     await phoneTimer(env, event.cron, event.scheduledTime);
-    if (event.cron === DAY_TIMER) await sendReminders(env);
+    if (event.cron === DAY_TIMER) { await sendReminders(env); await mondayLook(env.DB, Math.floor(event.scheduledTime / 1000)); await marketLook(env.DB, Math.floor(event.scheduledTime / 1000)); }
   },
 };
 
@@ -270,8 +277,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (url.hostname === "barnacle.here") {
       const phone = await handlePhonePage(request, env); // 2.0: barnacle.here/phone
       if (phone) return phone;
+      const live = await handleLivePage(request, env); // 1.9: barnacle.here/live, the pillage on a phone or tablet
+      if (live) return live;
       const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
       if (join) return join;
+      const play = await handlePlayPage(request, env); // barnacle.here/play and /wait: Barney's games
+      if (play) return play;
+      const bugle = await handleBugle(request, env.DB); // 1.8: barnacle.here/bugle/<code>
+      if (bugle) return bugle;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
     }
@@ -286,7 +299,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "POST" && pathname === "/api/signout-everywhere") return handleSignOutEverywhere(request, env);
   if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
+  if (pathname === "/api/bugle" || pathname.startsWith("/api/bugle/")) return handleBugleApi(request, env, pathname);
   if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
+  if (pathname === "/api/live") return handleLiveApi(request, env);
   if (pathname === "/api/shoppes" || pathname.startsWith("/api/shoppes/")) return handleShoppesApi(request, env, pathname);
   if (pathname === "/api/remind") return handleRemind(request, env);
   if (pathname === "/api/limited") return handleLimited(request, env.DB);

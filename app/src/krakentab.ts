@@ -6,9 +6,9 @@ import { isPreviousLog, ownerFromLines } from "./clientlog";
 import type { HistoryEntry } from "./history";
 import { mmss } from "./hunt";
 import {
-  BOATS_OUT_MS, BOMB_TEXT, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LOOTS, TURN_MS, applyKraken, bombView, callText, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
-  mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry,
-  type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Loot, type OwnBoat, type Tally,
+  BOATS_OUT_MS, CALL_MOVES, ENTRY_MS, GameLogReader, HEAD_TURNS, LINES, LINE_MAX, LOOTS, TURN_MS, applyKraken, bombView, chatEvents, entryEnds, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, lootText,
+  mineFromTotals, newRun, openEntry, parseBreakIn, peteChecking, runLines, runSummary, runSunk, saidText, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry, typeable,
+  type Bomb, type Counts, type KrakenEntry, type KrakenEvent, type KrakenRun, type Line, type Loot, type OwnBoat, type Said, type Tally, type Words,
 } from "./kraken";
 import { cleanPirate } from "./lists";
 import { splitLines } from "./matcher";
@@ -41,7 +41,10 @@ export interface KrakenHost {
   /** An entry has just started, or Head down was pressed from the game. */
   show(why: "entry" | "bomb"): void;
   confirm(text: string): Promise<boolean>;
-  shortcut(): string | null;
+  /** The keys of one of the shortcuts (shortcuts.ts), if they work now. */
+  shortcut(id: string): string | null;
+  /** The player changed a line's words: Settings names its shortcut by them. */
+  wordsChanged(): void;
 }
 
 interface Reading { path: string; offset: number }
@@ -58,8 +61,6 @@ const WARN_WITHIN_MS = 8_000;
 const PLAYED_BY_MS = 12_000;
 /** With less than this left in the turn, its warning comes too late. */
 const WARN_LEFT_MS = 3_000;
-/** Lets go of the shortcut's keys before Barnacle types, or they'd mix with it. */
-const POST_AFTER_PRESS_MS = 800;
 const CALL_AGAIN_MS = 2_000;
 const TAIL = 1024 * 1024;
 
@@ -212,18 +213,35 @@ export function setupKraken(host: KrakenHost) {
 
   // ---------- Bombing ----------
 
-  function warn(text: string, afterPress = false) {
-    if (!autoPost()) return;
-    const send = async () => { $("kr-chat-status").textContent = `"${text}" ${await host.post([text], false)}`; };
-    if (afterPress) setTimeout(() => void send(), POST_AFTER_PRESS_MS); else void send();
+  /** The player's own words for the lines, and what's said now. */
+  const words = load<Words>("ivt_kraken_words", {});
+  const textOf = (what: Said) => saidText(what, words);
+  /** Lines said with a shortcut, and when. */
+  const said = new Map<Said, number>();
+  async function post(text: string, manual: boolean): Promise<string> {
+    const how = await host.post([text], manual);
+    $("kr-chat-status").textContent = `"${text}" ${how}`;
+    return how;
+  }
+  function warn(what: Said) {
+    if (!autoPost() || Date.now() - (said.get(what) ?? 0) < TURN_MS) return; // the ship has just heard it from you
+    void post(textOf(what), false);
+  }
+  /** A line's own shortcut, for when Barnacle's call is wrong, late or off: it goes out at once, with "I copy them" too. */
+  async function say(what: Said) {
+    if (!host.active()) return;
+    const now = Date.now();
+    if (now - (said.get(what) ?? 0) < CALL_AGAIN_MS) return;
+    said.set(what, now);
+    if ((await post(textOf(what), true)).startsWith("Not posted") && said.get(what) === now) said.delete(what);
   }
   let calledAt = 0;
   /** "Down 1": the bomber's own call before the keg lands. The count still starts when the head really goes down. */
-  async function call(move: number) {
+  async function call(move: (typeof CALL_MOVES)[number]) {
     if (Date.now() - calledAt < CALL_AGAIN_MS) return; // a double click calls once
     calledAt = Date.now();
-    if (autoPost()) { warn(callText(move), true); return; }
-    await copyWarning(callText(move));
+    if (autoPost()) { warn(`move${move}`); return; }
+    await copyWarning(textOf(`move${move}`));
   }
   async function copyWarning(text: string) {
     try { await navigator.clipboard.writeText(text); $("kr-chat-status").textContent = `Copied: "${text}"`; }
@@ -241,14 +259,14 @@ export function setupKraken(host: KrakenHost) {
       const at = bomb.auto ? {} : { ...headDown(turns.get(e.pirate) ?? [], e.t), pirate: e.pirate };
       bomb = { ...bomb, ...at, auto: true, mine: bomb.mine || mine };
       renderBomb();
-      if (mine && !told && now - e.t <= WARN_WITHIN_MS) warn(BOMB_TEXT.down);
+      if (mine && !told && now - e.t <= WARN_WITHIN_MS) warn("down");
       return;
     }
     if (now - e.t >= HEAD_TURNS * TURN_MS || !openEntry(run)) return; // read late: that head is up again
     bomb = { ...headDown(turns.get(e.pirate) ?? [], e.t), warned: 0, pirate: e.pirate, auto: true, mine, up: false };
     $("kr-chat-status").textContent = "";
     renderBomb();
-    if (mine && now - e.t <= WARN_WITHIN_MS) warn(BOMB_TEXT.down);
+    if (mine && now - e.t <= WARN_WITHIN_MS) warn("down");
   }
   function down(fromGame = false) {
     if (fromGame && !host.active()) return;
@@ -262,13 +280,13 @@ export function setupKraken(host: KrakenHost) {
     if (fromGame) host.show("bomb");
     $("kr-chat-status").textContent = "";
     renderBomb();
-    warn(BOMB_TEXT.down, true);
+    warn("down");
   }
   function sank() {
     if (!bomb) return;
     bomb = null;
     renderBomb();
-    warn(BOMB_TEXT.sunk, true);
+    warn("sunk");
   }
 
   function renderBomb() {
@@ -277,7 +295,7 @@ export function setupKraken(host: KrakenHost) {
     // Five turns and the game hasn't said the head is back: another keg hit it, in a turn with no tentacles to show it
     const still = !!v && v.late && v.synced && bomb!.auto && !bomb!.up;
     const kit = kits.get(me() ?? "") === "powderboat";
-    const keys = host.shortcut();
+    const keys = host.shortcut("krakenDown");
     $("kr-bomb-on").hidden = $("kr-sank").hidden = !v;
     $("kr-bomb-hint").hidden = !!v;
     $("kr-down").textContent = v ? "Head down again" : "Head down";
@@ -296,7 +314,7 @@ export function setupKraken(host: KrakenHost) {
     const into = TURN_MS - v.leftMs, played = (playedAt.get(bomb.pirate) ?? 0) > Date.now() - into;
     if ((v.turn === 4 || v.turn === 5) && !v.late && bomb.warned < v.turn && (played || into >= PLAYED_BY_MS)) {
       bomb.warned = v.turn;
-      if (bomb.mine && v.leftMs >= WARN_LEFT_MS) warn(BOMB_TEXT[v.turn]);
+      if (bomb.mine && v.leftMs >= WARN_LEFT_MS) warn(v.turn);
     }
   }
 
@@ -308,12 +326,69 @@ export function setupKraken(host: KrakenHost) {
     $("kr-copy").setAttribute("aria-pressed", String(!auto));
     $("kr-chat-how").textContent = auto
       ? "Barnacle types each of these with /vessel at its turn, once the last moves have played, and only while the game or Barnacle is in front."
-      : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing.";
-    $("kr-msgs").replaceChildren(...([["Head down", BOMB_TEXT.down], ["Turn 4", BOMB_TEXT[4]], ["Turn 5", BOMB_TEXT[5]], ["You sank", BOMB_TEXT.sunk]] as const).map(([when, text]) => {
-      const b = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
-      b.addEventListener("click", () => void copyWarning(text));
-      return el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", { textContent: text }), b);
+      : "Copy a warning and paste it in vessel chat yourself. Barnacle types nothing by itself.";
+    if (!rewriting) renderLines();
+    for (const [i, b] of [...$("kr-calls").querySelectorAll("button")].entries()) {
+      const keys = host.shortcut(`sayMove${CALL_MOVES[i]}`);
+      b.title = keys ? `Say it from the game: ${keys}` : "";
+    }
+  }
+
+  /** The line whose words are being changed. */
+  let rewriting: Line | null = null;
+  const WHEN = [["Head down", "down", "sayDown"], ["Turn 4", 4, "sayOoz"], ["Turn 5", 5, "sayHeadUp"], ["You sank", "sunk", "saySunk"], ["Down 1 to 4", "move", null]] as const;
+  function renderLines(focus?: Line) {
+    $("kr-msgs").replaceChildren(...WHEN.map(([when, line, id]) => {
+      if (rewriting === line) return rewrite(when, line);
+      const keys = id && host.shortcut(id);
+      const text = line === "move" ? words.move ?? LINES.move : textOf(line);
+      const change = el("button", { type: "button", className: "kr-words", textContent: text, title: "Double-click to change it" });
+      change.addEventListener("dblclick", () => { rewriting = line; renderLines(); });
+      change.addEventListener("click", (e) => { if (!e.detail) { rewriting = line; renderLines(); } }); // Enter or space on it
+      const copy = el("button", { type: "button", className: "secondary small-btn", textContent: "Copy", ariaLabel: `Copy the warning for ${when.toLowerCase()}` });
+      if (line !== "move") copy.addEventListener("click", () => void copyWarning(textOf(line)));
+      const li = el("li", {}, el("span", { className: "quiet", textContent: when }), el("span", {}, change, ...(keys ? [" ", el("span", { className: "quiet small kr-keys", textContent: keys })] : [])), line === "move" ? "" : copy);
+      if (focus === line) queueMicrotask(() => change.focus());
+      return li;
     }));
+    $("kr-msgs").querySelector("input")?.select();
+  }
+  /** One line's words in a box. Enter or clicking elsewhere keeps them, Esc doesn't. Empty: Barney's words again. */
+  function rewrite(when: string, line: Line) {
+    const box = el("input", { type: "text", value: words[line] ?? LINES[line], maxLength: LINE_MAX, ariaLabel: `Your words for ${when.toLowerCase()}` });
+    const note = el("p", { className: "hint keep warn", hidden: true });
+    const plain = (raw: string) => raw.replaceAll("{move}", "1");
+    const check = () => {
+      note.textContent = typeable(plain(box.value)) === plain(box.value).replace(/\s+/g, " ").trim() ? "" : `Barnacle can't type some of these signs. It says: ${typeable(plain(box.value)) || "Barney's words"}`;
+      note.hidden = !note.textContent;
+    };
+    let done = false;
+    const finish = (value: string | null, back: boolean) => {
+      if (done) return;
+      done = true;
+      rewriting = null;
+      if (value !== null) {
+        const own = value.trim();
+        if (own && own !== LINES[line] && typeable(plain(own))) words[line] = own; else delete words[line];
+        save("ivt_kraken_words", words);
+        host.wordsChanged();
+      }
+      renderLines(back ? line : undefined);
+    };
+    box.addEventListener("input", check);
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      finish(e.key === "Enter" ? box.value : null, true);
+    });
+    box.addEventListener("blur", () => finish(box.value, false));
+    const barneys = el("button", { type: "button", className: "link small", textContent: "Back to Barney's words" });
+    barneys.addEventListener("mousedown", (e) => e.preventDefault()); // or leaving the box would keep its words first
+    barneys.addEventListener("click", () => finish("", true));
+    check();
+    return el("li", { className: "kr-rewrite" }, el("span", { className: "quiet", textContent: when }), el("div", {}, box, note,
+      ...(line === "move" ? [el("p", { className: "hint keep", textContent: "{move} becomes the move you press, 1 to 4." })] : []), barneys));
   }
 
   // ---------- Drawing ----------
@@ -648,8 +723,9 @@ export function setupKraken(host: KrakenHost) {
   const going = () => {
     const first = run.entries[0], last = run.entries.at(-1);
     if (!first || !last || run.over || Date.now() - (last.endedAt ?? entryEnds(last)) > BETWEEN_ENTRIES_MS) return null;
-    return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
+    const end = entryEnds(last);
+    return { startedAt: first.startedAt, endsAt: last.endedAt === null && end > Date.now() ? end : null, sunk: runSunk(run, own()).n };
   };
 
-  return { render, down: () => down(true), inLair: () => !!openEntry(run), going };
+  return { /** The run going on or the last one, and your own pirates, for the Bugle. */ current: () => ({ run, own: own() }), render, down: () => down(true), say: (what: Said) => void say(what), renderKeys: renderChat, wordsOf: (what: Said) => (words[(String(what).startsWith("move") ? "move" : what) as Line] ? textOf(what) : null), inLair: () => !!openEntry(run), going };
 }

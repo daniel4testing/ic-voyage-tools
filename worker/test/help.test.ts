@@ -86,7 +86,7 @@ describe("guides (1.8)", () => {
 });
 
 describe("search engines", () => {
-  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("join/")) // barnacle.here/phone and /join ask not to be listed
+  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("live/") && !n.startsWith("join/") && !n.startsWith("play/") && !n.startsWith("wait/")) // barnacle.here/phone, /live, /join, /play and /wait ask not to be listed
     .map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
   const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
 
