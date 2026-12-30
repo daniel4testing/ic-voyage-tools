@@ -191,6 +191,11 @@ test("an old or wrong code says so, and an iPad shows everything at once", async
   await expect(pad.getByText("Sad Herring").first()).toBeVisible();
   await pad.keyboard.type("fast");
   await expect(pad.locator("#words")).toHaveValue("Hold fast");
+  // The PC's power goes, and nobody tells the page
+  await app.close();
+  await pad.waitForTimeout(500); // its last words arrive first
+  await pad.clock.runFor(45_000);
+  await expect(pad.locator("#state")).toHaveText("PC not here");
   expect(errors).toEqual([]);
   await ctx.close();
 });
