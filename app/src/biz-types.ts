@@ -36,6 +36,11 @@ export interface Reminder { id: string; item: string; qty: number; why: string; 
 /** Something the shoppe needs in its hold for a reminder. */
 export interface Need { id: string; item: string; qty: number; why: string; at: number }
 
+/** What there is to bring up to date from the game, page by page. */
+export type StepKey = "orders" | "wages" | "staff" | "prices" | "inventory" | "products" | "records";
+/** When a page was last brought up to date, also when nothing on it had changed. `who`: somebody you share the shoppe with. Without it, it was you. */
+export interface Look { at: number; who?: string }
+
 export interface Shoppe {
   id: string;
   ocean: string;
@@ -83,6 +88,7 @@ export interface Shoppe {
   atLoss?: string[];
   /** It only supplies your other shoppes, so its profit isn't in its Barnacle Health. */
   supplies?: boolean;
+  seen?: Partial<Record<StepKey, Look>>;
   changedAt: number;
 }
 

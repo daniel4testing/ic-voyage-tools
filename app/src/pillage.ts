@@ -88,7 +88,7 @@ export class PillageTracker {
 
   private startBattle(enemy: string, time: string): Battle {
     this.settleCheck();
-    if (this.pillage.ended) this.reset(); // a new pillage began without the usual mode line
+    if (this.pillage.ended) { this.reset(); this.fresh = false; } // a new pillage began without the usual mode line
     const battle: Battle = { id: this.nextId++, enemy, startedAt: time, result: "ongoing", melee: false, greedies: {} };
     this.pillage.battles.push(battle);
     this.pillage.startedAt ??= time;

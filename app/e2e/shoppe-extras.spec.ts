@@ -16,14 +16,22 @@ test("a small game window: the panel is narrow and a long name is on two lines",
   await page.goto("/business.html");
   await expect(page.locator("body[data-ready]")).toBeAttached();
   await page.evaluate(() => { (window as any).__beside = "docked"; });
+  await page.evaluate(() => {
+    const held: string[] = (window as any).__held = [], box = document.querySelector("#beside")!;
+    new MutationObserver(() => { if (box.classList.contains("reading")) held.push(box.querySelector(".beside-now")!.textContent!); }).observe(box, { childList: true, attributes: true });
+  });
   await page.click("#watch");
   await page.setViewportSize({ width: 340, height: 860 });
   await drawGame(page, { ...PANEL, shoppe: "The Good Old Test Forge", narrow: 143, rows: [row("Iron", "10")], total: "100" });
   const side = page.locator("#beside");
+  // While it reads, it stands out and asks you to stay there. That can be over in a moment, so what it said is kept
+  await expect.poll(() => page.evaluate(() => (window as any).__held.join("\n")), slow).toContain("until I'm done");
   await expect(side).toContainText("The Good Old Test Forge", slow);
+  await expect(side).not.toHaveClass(/reading/, slow);
   await side.getByRole("button", { name: "Add it" }).click();
   await expect(side).not.toContainText("can't see which shoppe");
   await expect(side.locator(".beside-steps > li").first()).toContainText("1 read, and they add up", slow);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reading-done.png` });
 });
 
 test("two tailors with the same rent: what's copied goes to the one you're in", async ({ page }) => {

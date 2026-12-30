@@ -17,8 +17,10 @@ export interface Facts {
   /** `rivals`: how many cost over a tenth more than elsewhere on the island, where going lower wouldn't lose you PoE. */
   prices: { things: number; losses: number; compared: number; rivals: number } | null;
   /** `idle`: orders nobody has started. `stopped`: staff whose badge or labor has run out. */
-  work: { orders: number; idle: number; staff: number; stopped: number } | null;
+  work: { orders: number; idle: number; staff: number; stopped: number; /** An hour: what the staff give, the most it can use, and what no shoppe can use. */ labor?: { have: number; most: number; over: number } | null } | null;
 }
+/** This much of the labor a shoppe can use is as good as all of it: the game doesn't always use every hour. */
+export const FULL = 0.9;
 export type Band = "good" | "fair" | "care" | "trouble";
 export const BANDS: [number, Band, string][] = [[80, "good", "Shipshape"], [60, "fair", "Steady"], [40, "care", "Needs care"], [0, "trouble", "In trouble"]];
 export const bandOf = (score: number) => BANDS.find(([from]) => score >= from)!;
@@ -34,12 +36,14 @@ export function partsOf(f: Facts): Record<PartKey, number | null> {
   const weight = s ? s.things + 2 * s.best : 0, started = w && w.orders ? 1 - clamp((w.idle / w.orders - 0.25) / 0.75) : null, awake = w && w.staff ? 1 - w.stopped / w.staff : null;
   // How many are under cost, and how much of what's for sale that is. What others ask changes by the hour, so with few things to compare it says little
   const under = r && r.things ? (1 / (1 + r.losses / 6) + 1 - r.losses / r.things) / 2 : 0, rival = r ? 1 - (0.35 * r.rivals) / (r.compared + 3) : 1;
+  // The rent is the same however little is made, so labor that's missing counts, and so does labor nobody can use
+  const l = w?.labor, busy = l ? (l.over ? 1 - clamp(l.over / l.most) : clamp(l.have / l.most / FULL)) : null, of = [started, awake, busy].filter((v) => v !== null);
   return {
     profit: p ? (holds === null ? earns : 0.85 * earns! + 0.15 * holds) : null,
     coffers: rents === null ? null : rents < 1 ? 0.6 * clamp(rents) : clamp(0.6 + 0.2 * (rents - 1)),
     stock: s && s.things ? 1 - (s.short + 2 * s.bestShort) / weight : null,
     prices: r && r.things ? under * rival : null,
-    work: started === null ? awake : awake === null ? started : (started + awake) / 2,
+    work: of.length ? of.reduce((n, v) => n + v, 0) / of.length : null,
   };
 }
 /** The coffers won't have the next rent: it's within three days, or what comes in until then isn't enough. */
@@ -66,7 +70,7 @@ export function scoreOf(f: Facts, points = POINTS): number | null {
 
 /** What the coffers should have: the next rent when they can't pay it, and otherwise three. */
 export const aimOf = (c: NonNullable<Facts["coffers"]>) => (cantPay(c) ? 1 : 3) * c.rent;
-export type FixKey = "profit" | "coffers" | "stock" | "losses" | "rivals" | "staff" | "orders";
+export type FixKey = "profit" | "coffers" | "stock" | "losses" | "rivals" | "staff" | "orders" | "labor";
 /** What would help the most, with the points each brings by itself. The score is worked out again with it done, so it's what you'd really get. */
 export function fixes(f: Facts): { key: FixKey; gain: number }[] {
   const now = scoreOf(f);
@@ -76,6 +80,6 @@ export function fixes(f: Facts): { key: FixKey; gain: number }[] {
     ["coffers", c && c.have < aimOf(c) ? { ...f, coffers: { ...c, have: aimOf(c), missed: false } } : null],
     ["stock", s?.short ? { ...f, stock: { ...s, short: 0, bestShort: 0 } } : null],
     ["losses", p?.losses ? { ...f, prices: { ...p, losses: 0 } } : null], ["rivals", p?.rivals ? { ...f, prices: { ...p, rivals: 0 } } : null],
-    ["staff", w?.stopped ? { ...f, work: { ...w, stopped: 0 } } : null], ["orders", w?.idle ? { ...f, work: { ...w, idle: 0 } } : null]];
+    ["staff", w?.stopped ? { ...f, work: { ...w, stopped: 0 } } : null], ["labor", w?.labor && (w.labor.over || w.labor.have < FULL * w.labor.most) ? { ...f, work: { ...w, labor: { ...w.labor, have: w.labor.most, over: 0 } } } : null], ["orders", w?.idle ? { ...f, work: { ...w, idle: 0 } } : null]];
   return tries.flatMap(([key, then]) => { const gain = then ? scoreOf(then)! - now : 0; return gain > 0 ? [{ key, gain }] : []; }).sort((a, b) => b.gain - a.gain);
 }

@@ -3,7 +3,7 @@
 import { crewFromLines, nextCrew } from "./crew";
 import { NOT_ABOARD, nextAboard, parseLine } from "./logparse";
 import { PillageTracker } from "./pillage";
-import { RunBook, type RunRecord } from "./run-details";
+import { RunBook, type PillageRun, type RunRecord } from "./run-details";
 
 const HOUR = 3_600_000;
 const DATE = /^={4,} (\d{4})\/(\d{1,2})\/(\d{1,2}) ={4,}$/;
@@ -42,15 +42,34 @@ export class OldLog {
         this.last = Math.max(this.last, at(this.day));
       }
       const e = parseLine(line);
-      const before = this.tracker.pillage;
+      const before = this.tracker.pillage, endedBefore = before.ended;
       this.tracker.line(e);
       if (!e || this.day === null) continue;
       if (e.kind === "battleStart") this.enemy = e.enemy;
-      if (e.kind === "bootyDivided" && this.tracker.pillage.battles.length) this.book.pillage(this.tracker.pillage, 0, this.last, true);
+      if (e.kind === "bootyDivided" && !endedBefore && this.tracker.pillage.battles.length) this.book.pillage(this.tracker.pillage, 0, this.last, true);
       this.book.line(e, before, this.tracker.pillage, this.last);
       this.aboard = nextAboard(this.aboard, e, this.enemy);
       this.crew = nextCrew(this.crew, e);
     }
+  }
+
+  /**
+   * Pillages already in the history with another day or another pirate's name: before 1.8.0-beta.5.3 the division of a
+   * later hunt could be taken for theirs. The same battles at the same times are the same pillage. They keep their id,
+   * so what the player added to them stays.
+   */
+  corrections(known: RunRecord[]): PillageRun[] {
+    const key = (r: RunRecord) => (r.kind === "pillage" ? r.battles.map((b) => `${b.at} ${b.enemy}`).join("|") : null);
+    const right = new Map<string, PillageRun>();
+    for (const r of this.found.values()) if (r.kind === "pillage" && r.divided) right.set(key(r)!, tidy(r) as PillageRun);
+    const out: PillageRun[] = [];
+    for (const k of known) {
+      const r = k.kind === "pillage" && k.divided ? right.get(key(k)!) : undefined;
+      if (!r || k.kind !== "pillage" || Math.abs(k.endedAt - r.endedAt) < HOUR / 4) continue;
+      out.push({ ...k, startedAt: r.startedAt, endedAt: r.endedAt, minutes: r.minutes, runBy: r.runBy, share: r.share, chests: r.chests, chestPoe: r.chestPoe,
+        vessel: r.vessel ?? k.vessel, aboard: r.aboard, jobbers: r.jobbers });
+    }
+    return out;
   }
 
   /** The runs found that aren't in the history yet. Only those whose division is in the log: for the rest nobody can say whose they were. */

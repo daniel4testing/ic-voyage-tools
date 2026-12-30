@@ -182,17 +182,22 @@ button.chip.pick-item { display: inline-flex; align-items: center; gap: 8px; bor
 .is-beside:not(.said) #undo { display: none; }
 .beside { padding: 14px; display: grid; gap: 12px; align-content: start; } .beside[hidden] { display: none; }
 .beside-top { display: flex; align-items: center; gap: 12px; } .beside-top .bz-face { flex: none; width: 74px; height: 58px; } .beside-top > div:last-child { min-width: 0; }
+/* The same height whether it reads or not, so what's below stays where it is */
+.beside-top { box-sizing: border-box; min-height: 118px; padding: 8px 12px; border: 2px solid transparent; border-radius: 10px; }
+.beside.reading .beside-top, #watch-text.reading { background: var(--yellow); border-color: var(--yellow); color: var(--deck-2); font-weight: 700; }
 .beside-now { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
 .beside-light { font: 400 1.15rem var(--head); color: var(--salt); } .beside-light::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; background: var(--salt); }
-.beside.on .beside-light, .beside.reading .beside-light { color: var(--yellow); } .beside.on .beside-light::before { background: var(--good); } .beside.reading .beside-light::before { background: var(--yellow); }
+.beside.on .beside-light { color: var(--yellow); } .beside.reading .beside-light { color: var(--deck-2); font-size: 1.3rem; } .beside.on .beside-light::before { background: var(--good); } .beside.reading .beside-light::before { background: var(--deck-2); }
 @media (prefers-reduced-motion: no-preference) { body:not(.barney-still) .beside:not(.off) .beside-light::before { animation: beside-blink 1.6s ease-in-out infinite; } }
+@media (prefers-reduced-motion: no-preference) { body:not(.barney-still) :is(.beside.reading .beside-top, #watch-text.reading) { animation: beside-flash 1.1s ease-in-out infinite; } }
+@keyframes beside-flash { 50% { background: var(--brass); border-color: #fff; } }
 @keyframes beside-blink { 50% { opacity: .35; } }
 .beside-tip { margin: 0; font: 400 1rem var(--head); }
 .beside-shoppe { background: var(--deck); border: var(--frame); border-radius: 10px; padding: 10px 14px; } .beside-shoppe h2 { margin: 0 0 4px; font: 400 1.08rem var(--head); overflow-wrap: anywhere; }
 .beside-shoppe ul { list-style: none; margin: 0; padding: 0; } .beside-shoppe li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); color: var(--salt); }
 .beside-shoppe li small { display: block; font-size: .84rem; } .beside-shoppe li.done .tick { color: var(--good); } .beside-shoppe li.more .tick, .beside-shoppe li.more b + small { color: var(--yellow); } .beside-shoppe li.done b, .beside-shoppe li.more b { color: var(--parchment); }
 .bz-form > * { min-width: 0; } .bz-form > .bz-field { max-width: 200px; } .record-edit .bz-form > .bz-field { max-width: none; }
-.beside-steps .news { margin-top: 2px; } .beside-steps .news.more-news { color: var(--good); font-weight: 700; } .beside-steps .news.fresh { color: var(--yellow); }
+.beside-steps .news, .beside-steps .by { margin-top: 2px; } .beside-steps .by.theirs { color: var(--good); font-weight: 700; } .beside-steps .news.more-news { color: var(--good); font-weight: 700; } .beside-steps .news.fresh { color: var(--yellow); }
 .beside-steps { list-style: none; margin: 0; padding: 0; } .beside-steps > li.old .tick { color: var(--good); } .beside-steps > li.old b { color: var(--parchment); } .beside-steps > li > button { align-self: start; }
 .beside-shoppe .beside-staff { margin-top: 5px; } .beside-shoppe .beside-staff li { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 0; font-size: .88rem; } .beside-staff li.done { color: var(--parchment); } .beside-staff li span { overflow-wrap: anywhere; } .beside-others { margin: 0; }
 /* What was said has a place of its own under the list, so it never covers a button */
@@ -243,3 +248,15 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 @media (max-width: 1000px) { .hl { grid-template-columns: 190px minmax(0, 1fr); } .hl-do { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .hl { grid-template-columns: minmax(0, 1fr); } }
 .supplies { margin: 10px 0 14px; }
+/* The labor bar: what the staff give, of what the shoppe can use */
+.lb { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.lb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lb-full { --lb: var(--good); } .lb-room { --lb: #f0d64a; } .lb-low, .lb-over { --lb: #f0a04a; } .lb-word, .lb-line b { color: var(--lb); }
+.lb-bar { position: relative; display: flex; height: 22px; margin: 7px 0; border-radius: 6px; overflow: hidden; background: var(--deck-2); }
+.lb-bar.thin { height: 9px; margin: 4px 0 0; border-radius: 5px; }
+.lb-bar i { display: block; min-width: 3px; font: 700 .8rem/22px Tahoma, sans-serif; text-align: center; color: var(--deck-2); }
+.lb i.basic, .lb-line i.basic { background: #8aa4bd; } .lb i.skilled, .lb-line i.skilled { background: var(--good); } .lb i.expert, .lb-line i.expert { background: var(--brass); }
+.lb i.perhaps, .lb-line i.perhaps { background: repeating-linear-gradient(135deg, #8aa4bd66 0 5px, transparent 5px 10px); }
+.lb-most { position: absolute; top: 0; bottom: 0; width: 3px; background: #f4745c; }
+.lb-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--salt); } .lb-key i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+.lb-line { margin-bottom: 12px; font-size: .88rem; color: var(--salt); }

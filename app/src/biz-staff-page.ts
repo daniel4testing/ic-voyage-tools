@@ -8,9 +8,22 @@ import { LEVEL_NAMES, proper, readLevels, withLevels } from "./biz-levels";
 import { DELUXE_HOURS, NORMAL_HOURS, canDo, dayOf, ownPay, payAt, shareAt, tooMuch, wagesOf, withPay, type Extra } from "./biz-labor";
 import { person, room, talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
+import { laborStrip } from "./biz-labor-bar";
 import { el } from "./util";
 
 let sort: "soon" | "name" = "soon", only = "";
+/** With more pirates than this there's a box to find one. What's typed stays with the page it was typed on. */
+const MANY = 6;
+let find = { at: "", words: "" };
+/** The pirates whose name or note has what was typed, and the box for it. The one you're editing always stays. */
+function finder(at: string, all: Helper[]): { shown: Helper[]; box: HTMLElement[] } {
+  const words = find.at === at ? find.words : "", t = words.trim().toLowerCase();
+  if (all.length <= MANY && !t) return { shown: all, box: [] };
+  const shown = t ? all.filter((h) => state.form === `staff:${h.id}` || h.pirate.toLowerCase().includes(t) || (h.notes ?? "").toLowerCase().includes(t)) : all;
+  const i = text(words, "Find a pirate", 40); i.placeholder = "Find a pirate or a note"; i.dataset.k = `find-staff:${at}`;
+  i.addEventListener("input", () => { find = { at, words: i.value }; render(); });
+  return { shown, box: [row(i, quiet(shown.length === all.length ? `${all.length} pirates` : `${shown.length} of ${all.length} pirates`))] };
+}
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const badgeText = (h: Helper, now: number) => {
@@ -57,7 +70,9 @@ export function samePay(s: Shoppe): HTMLElement[] {
   return own.length ? [el("div", { className: "bz-row" }, hint(`${own.length === 1 ? `${own[0].pirate} has` : `${own.length} pirates have`} their own pay at ${s.name}, and Costs count that.`),
     small("Pay everyone the same", () => void store({ staff: own.map((h) => withPay(h, s, s.wages)) }).then(() => say(`Everyone at ${s.name} gets what the shoppe pays now.`, () => void store({ staff: own }))), `same-pay:${s.id}`))] : [];
 }
-export const wagesCard = (s: Shoppe) => { const inputs = wageInputs(s); return card("What this shoppe pays, an hour", el("div", { className: "bz-fields" }, ...LABORS.map((l, i) => field(`${cap(l)} labor`, inputs[i]))), hint("Staff keep the pay they took the job for, like in the game. A new wage counts for them once they take the job again, or when you click Pay everyone the same.")); };
+/** On a shoppe's own Staff tab it also says when there's nothing to do, for who comes looking for the button. */
+const allSame = (s: Shoppe) => (staff().some((h) => h.jobs.some((j) => j.shoppe === s.id)) && LABORS.some((l) => s.wages[l] !== null) ? [hint("Everyone here already gets what the shoppe pays.")] : []);
+export const wagesCard = (s: Shoppe) => { const inputs = wageInputs(s); return card("What this shoppe pays, an hour", el("div", { className: "bz-fields" }, ...LABORS.map((l, i) => field(`${cap(l)} labor`, inputs[i]))), hint("Staff keep the pay they took the job for, like in the game. When you change a wage here, a button lets you give the new one to everyone.")); };
 
 const readToday = (h: Helper) => !!h.levelsAt && dayStart(h.levelsAt) === dayStart(Date.now());
 
@@ -186,7 +201,8 @@ export function staffPage(): Node[] {
   }
   if (!everyone.length) return out;
   const list = everyone.filter((h) => !only || h.jobs.some((j) => j.shoppe === only)).sort((a, b) => (sort === "name" ? a.pirate.localeCompare(b.pirate) : soonest(a) - soonest(b) || a.pirate.localeCompare(b.pirate)));
-  out.push(card("Everyone", table(headRow("Pirate", "Works at", "Also good at", "#Jobs", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), list.flatMap((h) => {
+  const { shown, box } = finder("", list);
+  out.push(card("Everyone", ...box, table(headRow("Pirate", "Works at", "Also good at", "#Jobs", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), shown.flatMap((h) => {
     const next = renewals(h).sort((a, b) => a - b)[0] ?? null;
     const line = el("tr", {}, el("td", { className: "wrap" }, who(h)), el("td", { className: "wrap" }, ...h.jobs.map((j) => { const s = shoppeById(j.shoppe); return el("span", { className: "chip" }, s?.name ?? "?", ...(s && craftOf(h, s.trade).level ? [levelMark(craftOf(h, s.trade).level!)] : []), ...(s && payAt(s, h) !== null ? [el("b", { className: "pay", textContent: String(payAt(s, h)), title: "PoE an hour for their best labor" })] : [])); }), ...(h.jobs.length ? [] : [quiet("Nowhere")])),
       el("td", { className: "wrap" }, ...PUZZLE_TRADES.filter((t) => !worksIn(h.jobs, t) && [`skilled`, `expert`].includes(craftOf(h, t).level ?? "")).map((t) => el("span", { className: "chip" }, PUZZLES[t]!, levelMark(craftOf(h, t).level!)))),
@@ -194,7 +210,7 @@ export function staffPage(): Node[] {
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, null)))] : [line];
   }), "everyone"), hint(`"Renew labor by" shows the nearest date. Labor stops when a pirate hasn't done that puzzle for ${LABOR_DAYS} days, and each puzzle has its own. Someone who doesn't log in for ${AWAY_DAYS} days loses all their jobs. The number beside a shoppe is what they earn there an hour, for the best labor they can do.`)));
   const paying = shoppes().filter((s) => !only || s.id === only);
-  if (paying.length) out.push(card("What your shoppes pay, an hour", table(headRow("Shoppe", "#Basic", "#Skilled", "#Expert"), paying.map((s) => el("tr", {}, el("td", { className: "wrap" }, s.name), ...wageInputs(s).map((i) => td(i, "num"))))), ...paying.flatMap(samePay), hint("Change a wage here when you change it in the game. Staff keep the pay they took the job for until they take it again, or until you click Pay everyone the same.")));
+  if (paying.length) out.push(card("What your shoppes pay, an hour", table(headRow("Shoppe", "#Basic", "#Skilled", "#Expert"), paying.map((s) => el("tr", {}, el("td", { className: "wrap" }, s.name), ...wageInputs(s).map((i) => td(i, "num"))))), ...paying.flatMap(samePay), hint("Change a wage here when you change it in the game. Staff keep the pay they took the job for until they take it again. After a change, a button here lets you give the new one to everyone.")));
   return out;
 }
 /** Only what was filled in. */
@@ -230,11 +246,15 @@ export function shoppeStaff(s: Shoppe): Node[] {
   const over = tooMuch(shoppes(), staff(), now).get(s.id);
   if (over && !state.form) out.push(overCard(s, over));
   if (!state.form) {
+    const strip = laborStrip(s, null);
+    if (strip.length) out.push(card("How much labor it has", ...strip));
     out.push(wagesCard(s));
-    out.push(...samePay(s));
+    const same = samePay(s);
+    out.push(...(same.length ? same : allSame(s)));
   }
+  const { shown, box } = finder(s.id, here);
   if (!here.length) out.push(el("section", { className: "hp empty" }, talk("sad", SAYINGS.noStaff), el("p", { textContent: "Nobody here yet. Add them by hand, or watch the game and open Manage labor force, then Staff." })));
-  else out.push(card("", table(headRow("Pirate", "Labor", "Pay an hour", "Hours a day", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), here.flatMap((h) => {
+  else out.push(card("", ...box, table(headRow("Pirate", "Labor", "Pay an hour", "Hours a day", ...(badges ? ["Badge dusts"] : []), "Renew labor by", ""), shown.flatMap((h) => {
     const line = el("tr", {}, el("td", { className: "wrap" }, who(h)), td(laborText(h, s.trade)), td(payText(h, s)), el("td", { className: "wrap" }, hoursText(h, s, now)), ...(badges ? [td(badgeText(h, now))] : []), td(renewText(PUZZLES[s.trade] ? craftOf(h, s.trade).renewBy : null, now)), td(small("Edit", () => open(`staff:${h.id}`), `staff:${h.id}`)));
     return state.form === `staff:${h.id}` ? [line, el("tr", { className: "det" }, el("td", { colSpan: 7 }, helperForm(h, s)))] : [line];
   })), hint(dayText(s, now)), ...(PUZZLES[s.trade] ? [hint("Levels come from everyone's public pirate page, once a day when you open this shoppe.")] : [])));

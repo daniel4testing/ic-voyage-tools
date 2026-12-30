@@ -29,6 +29,7 @@ import { nameNow, renamed } from "./biz-names";
 import { followShoppe, showCard } from "./biz-show";
 import { canInvite, invitesCard, joinCard, openInvites, openJoin, sharedLine, sharedTop, sharingTab } from "./biz-share-page";
 import { mineCard, openMine } from "./biz-mine";
+import { laborLine } from "./biz-labor-bar";
 import { healthBadge, healthSaying, losing, suppliesBox } from "./biz-health-card";
 import { needsSetup, setupLeft } from "./biz-setup";
 import { overview, overviewLinks } from "./biz-overview";
@@ -86,7 +87,7 @@ export function listPage(): Node[] {
     return el("article", { className: "shop" }, inside, ...healthBadge(s), el("h2", { className: "sign", textContent: s.name }),
       el("p", { className: "shop-what", textContent: [sizeName(s), s.island && shortIsland(s.island), s.role === "owner" ? "Owner" : "Manager"].filter(Boolean).join(" · ") }),
       el("ul", { className: "shop-due" }, ...(loses ? [el("li", { textContent: "Costs more than it earns" })] : []), ...(mine.length ? mine.slice(0, 3).map((d) => el("li", {}, dueLine(d))) : loses ? [] : [el("li", {}, quiet(needsSetup(s) ? `Not set up yet: ${setupLeft(s).done} of ${setupLeft(s).all}` : "All good"))]), ...(mine.length > 3 ? [el("li", {}, quiet(`and ${mine.length - 3} more`))] : []), ...rentLine(s, now)),
-      ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
+      ...laborLine(s), ...sharedLine(s), ...(s.notes ? [el("p", { className: "shop-note", textContent: s.notes.length > 90 ? `${s.notes.slice(0, 87)}…` : s.notes })] : []), row(main("Open", () => go(s.id), `open:${s.id}`), deleteLink(s)));
   })));
   return out;
 }
@@ -326,7 +327,7 @@ function costPage(s: Shoppe): Node[] {
   }
   const done = shown.filter((c) => !c.missing.length), rest = shown.filter((c) => c.missing.length), dock = done.filter((c) => !c.recipe.toOrder), made = done.filter((c) => c.recipe.toOrder);
   const limited = (item: string) => { const now = orderable(item); return now === null ? [] : [el("small", { className: "isl quiet", textContent: now ? "Limited edition, to order now" : "Limited edition, not to order now" })]; }, left = (n: number | null) => td(n === null ? quiet("–") : `${n >= 0 ? "+" : "−"}${price(Math.abs(n))}`, n === null ? "num" : n >= 0 ? "num won" : "num lost");
-  const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
+  const openIt = (c: MadeCost) => small("Open recipe", () => { showRecipe(c.recipe.item, c.recipe.toOrder ? 1 : c.recipe.makes * 10, s.id); state.page = "recipes"; state.form = null; render(); scrollTo(0, 0); });
   const withThem = (v: number, d: MadeCost["doubloons"]) => (d?.poe ? [el("small", { className: "isl kb", textContent: `${poe(v + d.poe)} with doubloons` })] : []);
   const parts = (c: MadeCost) => [td(price(c.materials), "num"), td(price(c.labor), "num"), ...(taxes ? [td(price(c.tax), "num")] : []), ...(c.doubloons ? [doubloonCell(c.doubloons, c.recipe.makes)] : []), el("td", { className: "num" }, ...(c.from ? [quiet("from ")] : []), el("b", { textContent: price(c.each) }), ...(c.recipe.toOrder ? withThem(c.each, c.doubloons) : []))];
   const doubs = list.some((c) => c.doubloons), wide = 7 + Number(!!taxes) + Number(doubs);

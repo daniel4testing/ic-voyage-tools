@@ -61,12 +61,23 @@ describe("a shoppe's score", () => {
     expect(fixes(but({ coffers: coffers({ have: 3800, days: 1 }), stock: f.stock })).map((x) => x.key)).toEqual(["coffers"]);
     expect(fixes(but({ profit: { week: -2500, before: null, rent: 5000 } }))[0].key).toBe("profit");
   });
+  it("labor counts with the orders and staff: too little, enough, and more than anybody can use", () => {
+    const labor = (have: number, over = 0) => but({ work: { ...good.work!, labor: { have, most: 20, over } } }), at = (have: number, over = 0) => scoreOf(labor(have, over))!;
+    expect(at(4)).toBeLessThan(at(12)); expect(at(12)).toBeLessThan(at(18));
+    expect(at(18)).toBe(at(20)); // nearly all of it is as good as all
+    expect(at(28, 8)).toBeLessThan(at(20));
+    expect(at(20)).toBeGreaterThanOrEqual(scoreOf(good)!);
+    expect(scoreOf(but({ work: { ...good.work!, labor: null } }))).toBe(scoreOf(good));
+    expect(fixes(labor(4)).find((x) => x.key === "labor")!.gain).toBe(at(20) - at(4));
+    expect(fixes(labor(28, 8)).some((x) => x.key === "labor")).toBe(true);
+    expect(fixes(labor(19)).some((x) => x.key === "labor")).toBe(false);
+  });
   it("stays between 0 and 100, and nothing good ever lowers it", () => {
     let seed = 7;
     const R = (a: number, b: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return a + (Math.floor(seed / 65536) % (b - a + 1)); };
     for (let i = 0; i < 5000; i++) {
       const things = R(1, 20), best = R(0, Math.min(3, things)), short = R(0, things), bestShort = R(Math.max(0, short - things + best), Math.min(best, short)), rent = R(1000, 9000), orders = R(0, 20), staff = R(0, 9), n = R(1, 15), compared = R(0, n);
-      const f: Facts = { supplies: R(0, 9) === 0, profit: R(0, 4) ? { week: R(-9000, 20_000), before: R(0, 2) ? R(-9000, 20_000) : null, rent } : null, coffers: R(0, 4) ? { have: R(0, 40_000), rent, days: R(0, 6), flow: R(0, 4) ? R(-500, 4000) : null, missed: false } : null, stock: { things, short, best, bestShort }, prices: { things: n, losses: R(0, n), compared, rivals: R(0, compared) }, work: { orders, idle: R(0, orders), staff, stopped: R(0, staff) } }, was = scoreOf(f);
+      const f: Facts = { supplies: R(0, 9) === 0, profit: R(0, 4) ? { week: R(-9000, 20_000), before: R(0, 2) ? R(-9000, 20_000) : null, rent } : null, coffers: R(0, 4) ? { have: R(0, 40_000), rent, days: R(0, 6), flow: R(0, 4) ? R(-500, 4000) : null, missed: false } : null, stock: { things, short, best, bestShort }, prices: { things: n, losses: R(0, n), compared, rivals: R(0, compared) }, work: { orders, idle: R(0, orders), staff, stopped: R(0, staff), labor: R(0, 2) ? { have: R(0, 60), most: R(1, 45), over: R(0, 3) ? 0 : R(1, 20) } : null } }, was = scoreOf(f);
       if (was === null) continue;
       expect(was).toBeGreaterThanOrEqual(0); expect(was).toBeLessThanOrEqual(mostOf(f).most);
       for (const x of fixes(f)) expect(was + x.gain).toBeLessThanOrEqual(100);

@@ -3,7 +3,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { INVENTORY, PRICES } from "./business-seed";
+import { INVENTORY, PRICES, drawGame } from "./business-seed";
 import { fakeNative } from "./fake-native";
 
 test.use({ actionTimeout: 10_000 });
@@ -105,6 +105,46 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await expect(bob.page.getByRole("alert")).toContainText("already used");
   await bob.button("Cancel").click();
   // Both windows quiet: nothing goes back and forth
+  await ann.page.waitForTimeout(6000);
+  const saves = s.count();
+  await ann.page.waitForTimeout(6000);
+  expect(s.count()).toBe(saves);
+  expect([...ann.errors, ...bob.errors]).toEqual([]);
+  await ann.close(); await bob.close();
+});
+
+test("beside the game: who brought each page up to date last, and Barney doesn't ask for it again", async ({ browser }) => {
+  test.slow();
+  const s = server(), ann = await pirate(browser, s, "ann"), bob = await pirate(browser, s, "bob"), slow = { timeout: 40_000 };
+  await ann.add("Test Forge", "Iron monger");
+  const invite = await share(ann);
+  await join(bob, invite);
+  await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
+  await ann.paste(INVENTORY);
+  await expect(ann.page.locator("#undo")).toContainText("What's in the hold");
+  await expect.poll(() => s.all[0].parts.shoppe.version, { timeout: 15_000 }).toBeGreaterThan(2);
+  // Bob walks in: it looks for what the others did right then
+  const beside = async (p: Pirate, more = {}) => {
+    await p.page.evaluate(() => { (window as any).__beside = "docked"; });
+    await p.page.click("#watch");
+    await p.page.setViewportSize({ width: 340, height: 900 });
+    await drawGame(p.page, { shoppe: "Test Forge", trade: "Iron Monger", owner: "Ann", managers: ["Bob"], tax: ["Weekly tax:", "7,250", "Due in 5 days."], ...more });
+    return (name: string) => p.page.locator("#beside .beside-steps > li", { has: p.page.locator(`b:text-matches("^${name}")`) });
+  };
+  const step = await beside(bob, { wages: { pay: ["21", "34", "8"], charge: ["35", "45", "60"] } });
+  await expect(step("Inventory").locator(".by.theirs")).toHaveText("Updated just now by Ann", slow);
+  await expect(step("Prices").locator(".by")).toHaveCount(0);
+  await expect(step("Wages")).toContainText("Read just now", slow);
+  await expect(step("Wages").locator(".by")).toHaveCount(0);
+  // Ann sees that the wages are done, and by whom
+  await ann.look();
+  await expect(ann.page.locator(".hp", { hasText: "Latest changes" })).toContainText("Bob", { timeout: 15_000 });
+  const hers = await beside(ann);
+  await expect(hers("Wages").locator(".by.theirs")).toContainText("by Bob", slow);
+  await expect(hers("Inventory")).toContainText("just now"); // what she did herself says so as before
+  await expect(hers("Inventory").locator(".by")).toHaveCount(0);
+  if (process.env.SHOTS) { await ann.page.screenshot({ path: `${process.env.SHOTS}/beside-ann.png` }); await bob.page.screenshot({ path: `${process.env.SHOTS}/beside-bob.png` }); }
+  // Nothing goes back and forth
   await ann.page.waitForTimeout(6000);
   const saves = s.count();
   await ann.page.waitForTimeout(6000);

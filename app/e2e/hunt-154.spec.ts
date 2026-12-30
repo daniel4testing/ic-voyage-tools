@@ -37,7 +37,9 @@ test("a segment end read late still times the break from the line; seen gunners 
   await page.clock.runFor(1500);
   await expect(page.locator("#gunner-list")).toContainText("Gravee");
   await expect(page.locator("#gunner-list")).toContainText("Gunnerhoe");
-  await expect(page.locator("#gunner-list")).not.toContainText("Pengybr");
+  // You're offered once, at the top, and not ticked: leaving a gun yourself doesn't list you a second time
+  await expect(page.locator("#gunner-list > li", { hasText: "Pengybr" })).toHaveText(["Pengybr (you, not paid)"]);
+  await expect(page.locator("#gunner-list > li").first().locator("input")).not.toBeChecked();
   await expect(page.locator("#gunner-list")).not.toContainText("Saltmarsh"); // carpenter, not a gunner
   await expect(page.locator("#gunner-list")).not.toContainText("Earlybird"); // only swapped before the hunt
   // Someone who came aboard but hasn't gunned: folded away under "Others aboard", not in the open list (beta.3)

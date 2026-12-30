@@ -5,7 +5,7 @@ import type { Everything, Usual } from "./biz-db";
 import { optionsOf } from "./biz-colors";
 import { renamed } from "./biz-names";
 import { RECIPES } from "./biz-tree";
-import { SIZES, TRADES, isStall, newShoppe, type Goal, type Helper, type Job, type Product, type Shoppe } from "./biz-types";
+import { SIZES, TRADES, isStall, newShoppe, type Goal, type Helper, type Job, type Look, type Product, type Shoppe, type StepKey } from "./biz-types";
 
 // ---------- Locking ----------
 
@@ -85,7 +85,7 @@ export interface Told { at: number; who: string; what: string }
 /** A goal for this shoppe alone: which ocean and shoppe it is goes without saying. */
 export type Aim = Omit<Goal, "ocean" | "shoppes" | "changedAt">;
 /** 2 added the goals (2.0.0-beta.3); there are none in 1. */
-export interface Doc { v: 1 | 2; goals?: Rec<Aim>; /** The game's Products table (2.0.0-beta.4.1); an older Barnacle doesn't send it. */ products?: { products: Product[]; at: number }; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
+export interface Doc { v: 1 | 2; goals?: Rec<Aim>; /** The game's Products table (2.0.0-beta.4.1); an older Barnacle doesn't send it. */ products?: { products: Product[]; at: number }; /** Who brought each page up to date last, and when. An older Barnacle doesn't keep it. */ seen?: Rec<Required<Look>>; at: number; about: Rec; /** Things read from the game together, each with when. */ stock: Pick<Shoppe, "stock" | "stockAt">; coffers: Pick<Shoppe, "coffers" | "coffersAt">; orders: Pick<Shoppe, "orders" | "ordersAt" | "ordersTotal">;
   reminders: Rec; needs: Rec; staff: Rec<Mate>; usual: Rec<Usual>; choices: Choices; told: Told[] }
 export interface Records { lines: Line[]; spans: [number, number][] }
 export interface Person { id: string; name: string; owner: boolean; you: boolean; joinedAt: number }
@@ -118,13 +118,13 @@ type Around = Pick<Everything, "staff"> & { goals?: Goal[] };
 /** Goals with other shoppes in them stay on this PC: the others couldn't see all of it. */
 const only = (all: Around, id: string) => (all.goals ?? []).filter((g) => g.shoppes.length === 1 && g.shoppes[0] === id);
 const strip = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-export function docOf(s: Shoppe, all: Around, choices: Choices, told: Told[]): Doc {
+export function docOf(s: Shoppe, all: Around, choices: Choices, told: Told[], /** Your name there: what has no name on it was you. */ me = ""): Doc {
   const mine = materials(s.trade), staff: Rec<Mate> = {};
   for (const h of all.staff) {
     const job = h.jobs.find((j) => j.shoppe === s.id);
     if (job && h.ocean === s.ocean) staff[low(h.pirate)] = strip({ pirate: h.pirate, badge: h.badge, deluxe: h.deluxe, notes: h.notes, crafts: h.crafts ?? {}, levelsAt: h.levelsAt, pay: job.pay });
   }
-  return { v: 2, goals: Object.fromEntries(only(all, s.id).map((g) => [g.id, { id: g.id, name: g.name, by: g.by, items: g.items, poe: g.poe }])), at: s.changedAt, about: Object.fromEntries(ABOUT.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])), ...(s.products ? { products: { products: s.products, at: s.productsAt ?? 0 } } : {}),
+  return { v: 2, ...(s.seen ? { seen: Object.fromEntries(Object.entries(s.seen).map(([k, l]) => [k, { at: l.at, who: l.who ?? me }])) } : {}), goals: Object.fromEntries(only(all, s.id).map((g) => [g.id, { id: g.id, name: g.name, by: g.by, items: g.items, poe: g.poe }])), at: s.changedAt, about: Object.fromEntries(ABOUT.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])), ...(s.products ? { products: { products: s.products, at: s.productsAt ?? 0 } } : {}),
     stock: { stock: s.stock, stockAt: s.stockAt }, coffers: { coffers: s.coffers, coffersAt: s.coffersAt }, orders: { orders: s.orders, ordersAt: s.ordersAt, ordersTotal: s.ordersTotal },
     reminders: Object.fromEntries(s.reminders.map((r) => [r.id, r])), needs: Object.fromEntries(s.needs.map((n) => [n.id, n])), staff,
     // Which of your shoppes makes it is only known here
@@ -163,12 +163,19 @@ export function mergeDocs(base: Doc | null, mine: Doc, theirs: Doc): Doc {
   for (const k of ["was", "charged", "ignored", "uncompared", "atLoss"]) if (!about[k] && mine.about[k]) about[k] = mine.about[k];
   if (about.supplies === undefined && mine.about.supplies !== undefined) about.supplies = mine.about.supplies;
   const told = [...theirs.told, ...mine.told.filter((m) => !theirs.told.some((t) => eq(m, t)))].sort((x, y) => y.at - x.at).slice(0, TOLD);
-  return { v: 2, goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, ...(products ? { products } : {}), at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
+  const seen = newestSeen(theirs.seen, mine.seen);
+  return { v: 2, ...(Object.keys(seen).length ? { seen } : {}), goals: theirs.goals ? each(b?.goals, mine.goals ?? {}, theirs.goals, newer) : mine.goals ?? {}, ...(products ? { products } : {}), at: Math.max(mine.at, theirs.at), about, stock: read(b?.stock, mine.stock, theirs.stock, "stockAt"), coffers: read(b?.coffers, mine.coffers, theirs.coffers, "coffersAt"), orders: read(b?.orders, mine.orders, theirs.orders, "ordersAt"),
     reminders: each(b?.reminders, mine.reminders, theirs.reminders, newer), needs: each(b?.needs, mine.needs, theirs.needs, newer), staff: each(b?.staff, mine.staff, theirs.staff, newer, true),
     usual: each(b?.usual, mine.usual, theirs.usual, newer), choices: { ...theirs.choices, ...each(b?.choices, mine.choices, theirs.choices, newer) } as Choices, told };
 }
-/** Whether two are the same to everybody else: when it was saved and the list of changes don't count. */
-export const sameDoc = (a: Doc, b: Doc) => eq({ ...a, at: 0, told: 0 }, { ...b, at: 0, told: 0 });
+/** Whether two are the same to everybody else: when it was saved, the list of changes and who looked when (`moreSeen`) don't count. */
+export const sameDoc = (a: Doc, b: Doc) => eq({ ...a, at: 0, told: 0, seen: 0 }, { ...b, at: 0, told: 0, seen: 0 });
+/** Each page's newest look, whoever's it was. */
+const newestSeen = (a: Doc["seen"], b: Doc["seen"]) => { const out = { ...a }; for (const [k, l] of Object.entries(b ?? {})) if (!out[k] || l.at > out[k].at) out[k] = l; return out; };
+/** Whether `mine` has a look the others don't know of. Without any in `theirs`, an older Barnacle left them out: only what's newer than
+ *  `since` is sent then, or the two would go on correcting each other. */
+export const moreSeen = (mine: Doc, theirs: Doc, since: number) => Object.entries(mine.seen ?? {}).some(([k, l]) => l.at > (theirs.seen ? theirs.seen[k]?.at ?? 0 : since));
+export const sameSeen = (a: Doc, b: Doc) => eq(a.seen ?? {}, b.seen ?? {});
 
 const written = (l: Line) => `${l.at}|${l.poe}|${l.text}`, lineKey = (l: Line) => written(l) + (l.by === undefined ? "" : words(l.by));
 /** `from` without what's in `these`, each as often as it's there. */
@@ -192,10 +199,11 @@ export function mergeRecords(base: Records | null, mine: Records, theirs: Record
 
 export interface Put { shoppe: Shoppe; staff: Helper[]; goals: Goal[]; noGoals: string[] }
 /** What changes on this PC for a shoppe to say what `d` says. `old` is what it said before, so what's gone from it goes here too. */
-export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around): Put {
+export function putDoc(d: Doc, old: Doc, s: Shoppe, all: Around, me = ""): Put {
   const shoppe = newShoppe({ ...s, ...(d.about as Partial<Shoppe>), ...d.stock, ...d.coffers, ...d.orders, ...(d.products ? { products: d.products.products, productsAt: d.products.at } : {}), reminders: Object.values(d.reminders) as Shoppe["reminders"], needs: Object.values(d.needs) as Shoppe["needs"], changedAt: d.at } as Shoppe);
   // Renamed by somebody whose Barnacle doesn't keep the old names yet
   if (!d.about.was && shoppe.name !== s.name) shoppe.was = renamed(s, shoppe.name).was;
+  if (d.seen) shoppe.seen = Object.fromEntries(Object.entries(d.seen).map(([k, l]) => [k, l.who === me ? { at: l.at } : l])) as Shoppe["seen"];
   shoppe.reminders.sort((a, b) => a.at - b.at); shoppe.needs.sort((a, b) => a.at - b.at);
   const staff: Helper[] = [];
   for (const [key, m] of Object.entries(d.staff)) {
@@ -235,6 +243,7 @@ export function checkDoc(v: unknown, say: (part: string) => void = () => {}): Do
     && (m.badge === null || m.badge === "yes" || (rec(m.badge) && typeof (m.badge as { dusts: unknown }).dusts === "number")) && (m.notes === undefined || typeof m.notes === "string") && (m.pay === undefined || (rec(m.pay) && Object.values(m.pay).every(num))))) return no("staff");
   if (!rec(d.usual) || !Object.entries(d.usual).every(([k, u]) => rec(u) && u.item === k && typeof u.way === "string" && num(u.price) && num(u.qty)) || !rec(d.choices) || !Object.values(d.choices).every((c) => ["earned", "spent", "moved"].includes(c))) return no("material prices");
   if (d.goals !== undefined && (!rec(d.goals) || !Object.entries(d.goals).every(([k, g]) => rec(g) && g.id === k && typeof g.name === "string" && g.name.length <= 200 && num(g.by) && num(g.poe) && Array.isArray(g.items) && g.items.every((i) => rec(i) && typeof i.item === "string" && typeof i.qty === "number")))) return no("goals");
+  if (d.seen !== undefined && (!rec(d.seen) || Object.keys(d.seen).length > 20 || !Object.values(d.seen).every((l) => rec(l) && typeof l.at === "number" && Number.isFinite(l.at) && typeof l.who === "string" && l.who.length <= 60))) return no("latest looks");
   if (typeof d.at !== "number" || !Array.isArray(d.told) || !d.told.every((t) => rec(t) && typeof t.at === "number" && typeof t.who === "string" && typeof t.what === "string")) return no("latest changes");
   return d;
 }
@@ -278,4 +287,16 @@ export function news(before: Doc, after: Doc): string[] {
 export function tell(told: Told[], who: string, what: string[], at: number): Told[] {
   const left = told.filter((t) => !(t.who === who && what.includes(t.what) && at - t.at < 3_600_000));
   return [...what.map((w) => ({ at, who, what: w })), ...left].slice(0, TOLD);
+}
+
+/** Who brought a page of this shoppe up to date last. No `who`: it isn't known. */
+export interface LastLook { at: number; who: string | null; you: boolean }
+const TOLD_AS: Partial<Record<StepKey, string>> = { orders: "read the orders", records: "added Building Records", products: "updated the products" };
+/** For a shoppe that's shared. `at`: when that page was last read, as the shoppe itself knows it; a look that's older wasn't the last. */
+export function lastLook(s: Shoppe, page: StepKey, at: number | null, l: Link): LastLook | null {
+  const seen = s.seen?.[page], me = l.people.find((p) => p.you)?.name, told = l.base?.told.find((t) => t.what === TOLD_AS[page]);
+  const found = [...(seen ? [{ at: seen.at, who: seen.who ?? null, you: seen.who === undefined || seen.who === me }] : []), ...(told ? [{ at: told.at, who: told.who || null, you: told.who === me }] : [])].sort((a, b) => b.at - a.at)[0];
+  // The newest line in the Building Records says nothing about when they were copied
+  if (page !== "records" && at !== null && at > (found?.at ?? 0) + 60_000) return { at, who: null, you: false };
+  return found ?? null;
 }

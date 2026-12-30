@@ -52,6 +52,8 @@ Without a connection, your changes are kept and sent later. If two of you change
 
 A shared shoppe says when somebody last changed it, and who, on its card in **All shoppes** and at the top of every tab. The Sharing tab lists who changed what in the shoppe, and when. The newest 30 are kept.
 
+While you [watch the game](shoppe-orders.md#watching-the-game), the small window says under each page who brought it up to date last, and when, like **Updated 12 minutes ago by Testmate**. So nobody reads or copies the same thing twice. It counts as an update when nothing had changed too, and Barney doesn't ask you to copy what somebody else copied that day. When there's no name, somebody with an older Barnacle did it.
+
 ## Leaving or stopping
 
 - **Leave it**: you keep the shoppe on your PC as it is, and don't get what changes after that.

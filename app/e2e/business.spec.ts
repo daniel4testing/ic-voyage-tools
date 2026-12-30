@@ -51,6 +51,46 @@ test("a shoppe is added, pasted prices give its costs, and it's all there after 
   expect(errors).toEqual([]);
 });
 
+test("a recipe opened from a shoppe's costs has that shoppe's wages and prices, not another one's of the same type", async ({ page }) => {
+  await business(page);
+  await addShoppe(page, "Test Forge", "Iron monger", WAGES);
+  await paste(page, PRICES);
+  await expect(page.locator("#undo")).toContainText("Prices and stock");
+  await button(page, "‹ All shoppes").click();
+  await addShoppe(page, "Second Anvil", "Iron monger", { "basic labor": "40", "skilled labor": "50", "expert labor": "60" });
+  await paste(page, PRICES.replace("400,1,10", "400,1,14").replace("1,60,0", "1,90,0"));
+  await expect(page.locator("#undo")).toContainText("Second Anvil: Prices and stock");
+  const each = page.locator(".hk > *").nth(1), at = page.getByLabel("Made at");
+  const open = async (name: string) => {
+    await page.locator(".bz-nav [data-page=shoppes]").click();
+    if (await button(page, "‹ All shoppes").count()) await button(page, "‹ All shoppes").click();
+    await page.locator(".shop, .hp", { hasText: name }).getByRole("button", { name: "Open", exact: true }).click();
+    await button(page, "Costs").click();
+    const row = cell(page, "Large cannon balls"), cost = (await row.locator("td.num b").first().textContent())!;
+    await row.getByRole("button", { name: "Open recipe" }).click();
+    await expect(at.locator("option:checked")).toHaveText(name);
+    await expect(page.locator(".tree")).toContainText(`at ${name}`);
+    await expect(each).toContainText(cost);
+    return cost;
+  };
+  const second = await open("Second Anvil"), first = await open("Test Forge");
+  expect(second).not.toBe(first);
+  // Made somewhere else by hand: that's kept, until it's opened from a shoppe again
+  await at.selectOption({ label: "Second Anvil" });
+  await expect(page.locator(".tree")).toContainText("at Second Anvil");
+  await expect(each).toContainText(second);
+  await page.reload();
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await expect(at.locator("option:checked")).toHaveText("Second Anvil");
+  await page.locator(".tree").getByRole("button", { name: "Change" }).first().click();
+  await page.locator("#ways").getByLabel("Where it's made").selectOption({ label: "Test Forge" });
+  await page.locator("#ways").getByRole("button", { name: "Save" }).click();
+  await expect(each).toContainText(first);
+  await expect(at.locator("option:checked")).toHaveText("Test Forge");
+  expect(await open("Second Anvil")).toBe(second);
+  for (const width of [480, 1180]) { await page.setViewportSize({ width, height: 860 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recipe-${width}.png` }); }
+});
+
 test("sales tax is in the costs, read again when it changed, from the game's website", async ({ page }) => {
   await fakeNative(page, { taxes: { emerald: TAXES }, settings: { ivt_business_window: "pengybr@emerald" } });
   await page.goto("/business.html");
@@ -354,11 +394,14 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await button(page, "Save").click();
   await expect(cell(page, "Testmate")).toContainText("Pengybr's alt");
   await expect(cell(page, "Testmate")).not.toContainText("their own pay");
+  await expect(page.locator("#page")).toContainText("Everyone here already gets what the shoppe pays.");
   // The shoppe pays more now: only somebody who takes the job again gets it
   await page.getByLabel("Basic labor at Test Forge, an hour").fill("15");
   await page.getByLabel("Basic labor at Test Forge, an hour").press("Tab");
   await expect(page.locator("#undo")).toContainText("One pirate already there keeps the pay");
   await expect(cell(page, "Testmate")).toContainText("10their own pay");
+  await expect(page.locator("#page")).not.toContainText("Everyone here already gets");
+  if (process.env.PAY_SHOTS) await page.screenshot({ path: `${process.env.PAY_SHOTS}/pay-button.png`, fullPage: true });
   await button(page, "Pay everyone the same").click();
   await expect(page.locator("#undo")).toContainText("Everyone at Test Forge gets what the shoppe pays now");
   await expect(cell(page, "Testmate")).not.toContainText("their own pay");
@@ -390,6 +433,17 @@ test("wages: changed on the Staff page, who was there keeps theirs, and one pira
   await button(page, "Open").click();
   await button(page, "Costs").click();
   await expect(page.locator("#page")).toContainText("on average: 22 basic");
+  // The recipe says so too: 2 basic hours at what the pirate gets
+  await page.locator(".bz-nav [data-page=recipes]").click();
+  await page.locator(".pick-item", { hasText: "Large cannon balls" }).click();
+  await page.getByLabel("How many", { exact: true }).fill("10"); await page.keyboard.press("Tab");
+  const labor = page.locator("#recipe-labor");
+  await expect(labor.locator("tr", { hasText: "Basic" }).locator("td")).toHaveText(["Basic", "2", "22", "44"]);
+  await expect(labor).toContainText("the average of the staff at Test Forge");
+  await expect(labor).toContainText("15 for basic");
+  await page.locator(".bz-nav [data-page=shoppes]").click();
+  if (!(await button(page, "Costs").count())) await button(page, "Open").click();
+  await button(page, "Costs").click();
   await button(page, "Pay everyone the same").click();
   await expect(page.locator("#page")).not.toContainText("on average: 22 basic");
 });
@@ -591,7 +645,14 @@ product.sword.new,Plasma cutter,true,0`);
   await expect(page.locator(".tree")).toContainText("Black enamel");
   await expect(page.locator(".tree")).not.toContainText("Sword enamel");
   await expect(page.locator(".hero h1, .hero-side h1").first()).toContainText("Cutlass (red, black)");
-  await expect(page.locator(".hp", { hasText: "What an order costs others" })).toContainText((36 + 240 + 50 + 190 + 300 + 800 + 1000).toLocaleString("en-US"));
+  // What's paid and what's charged stand apart, and only what's paid is in the cost
+  const labor = page.locator("#recipe-labor");
+  await expect(labor.locator("tr", { hasText: "Basic" }).locator("td")).toHaveText(["Basic", "10", "25", "250", "30"]);
+  await expect(labor.locator("tr", { hasText: "Skilled" }).locator("td")).toHaveText(["Skilled", "20", "30", "600", "40"]);
+  await expect(labor.locator("tr", { hasText: "Expert" })).toHaveCount(0);
+  await expect(labor.locator("h2")).toContainText("850");
+  await expect(labor).toContainText("What you pay is what Test Forge pays its staff");
+  await expect(page.locator(".hp", { has: page.getByRole("heading", { name: /What an order.*costs others/ }) })).toContainText((36 + 240 + 50 + 190 + 300 + 800 + 1000).toLocaleString("en-US"));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cutlass.png`, fullPage: true });
   expect(errors).toEqual([]);
 });

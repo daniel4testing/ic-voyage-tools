@@ -82,6 +82,39 @@ test("old records aren't counted, and a shoppe that supplies the others isn't lo
   await expect(health(page)).toContainText("Needs care");
 });
 
+test("the labor bar: on every shoppe, under the score and on the Staff tab, and it counts", async ({ page }) => {
+  const errors = await start(page);
+  const crew = async (n: number) => { await page.evaluate(async (n) => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); }), t = db.transaction("staff", "readwrite");
+    t.objectStore("staff").clear();
+    for (let i = 0; i < n; i++) t.objectStore("staff").put({ id: `m${i}`, ocean: "emerald", pirate: `Mate${String.fromCharCode(97 + i)}`, badge: "yes", jobs: [{ shoppe: "1" }], levelsAt: Date.now(), crafts: { "Iron monger": { level: i % 3 ? "basic" : "expert", renewBy: null } }, changedAt: 1 });
+    await new Promise((ok) => { t.oncomplete = ok; });
+    db.close();
+  }, n); await page.reload(); }, card = page.locator(".shop", { hasText: "Stubborn Anvil" }).locator(".lb-line");
+  await crew(3);
+  await expect(card).toContainText("Not enough, room for 12 more");
+  await expect(page.locator(".shop", { hasText: "Kelp and Colour" }).locator(".lb-line")).toHaveCount(0); // nobody works there
+  await open(page);
+  await expect(health(page).locator(".lb")).toContainText("3 of 15 an hour, 20%");
+  await expect(health(page).locator(".lb")).toContainText("Rent costs 9.9 PoE for each hour of labor. With all the labor it can use, that would be 2.0.");
+  await expect(health(page).locator(".lb-bar i")).toHaveText(["2", "1"]);
+  const few = await score(page);
+  await page.locator('[data-k="labor-look"]').click();
+  await expect(page.locator(".hp", { hasText: "How much labor it has" }).locator(".lb")).toContainText("3 of 15");
+  await page.getByText("‹ All shoppes").click();
+  await crew(14);
+  await expect(card).toContainText("Full");
+  await open(page);
+  expect(await score(page)).toBeGreaterThan(few);
+  await page.getByText("‹ All shoppes").click();
+  await crew(19);
+  await expect(card).toContainText("4 too much");
+  await expect(card.locator(".lb-most")).toHaveCount(1);
+  await open(page);
+  for (const width of [480, 1180]) { await page.setViewportSize({ width, height: 860 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0); }
+  expect(errors).toEqual([]);
+});
+
 test("a shoppe with nothing in it yet has no score, only what to set up", async ({ page }) => {
   await start(page);
   await change(page, { stock: [], stockAt: null, coffers: null, coffersAt: null, orders: [], ordersAt: null }, { id: "3" });

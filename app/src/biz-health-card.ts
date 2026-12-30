@@ -8,13 +8,14 @@ import { bestOf, connected, upTo } from "./biz-known";
 import { coffersNow } from "./biz-ledger";
 import { cardWith, check, hint, line, link, poe, row, small } from "./biz-look";
 import { lossCount } from "./biz-loss";
+import { laborOf, laborStrip } from "./biz-labor-bar";
 import { compare, marketAt } from "./biz-market";
 import { SAYINGS, type Mood } from "./biz-sayings";
 import { needsSetup } from "./biz-setup";
 import { choices, costs, patch, say, shoppeById, shoppes, staff, state, type Tab } from "./biz-state";
 import { taxesOf } from "./biz-tax";
 import { craftOf, daysTo, hasBadges, type Shoppe } from "./biz-types";
-import { plural, quiet } from "./history-look";
+import { num, plural, quiet } from "./history-look";
 import { el } from "./util";
 
 const DAY = 86_400_000;
@@ -65,9 +66,11 @@ function work(s: Shoppe, now: number): Look {
 
   const over = (t: number | null) => t !== null && daysTo(t, now) < 0, people = staff().filter((h) => h.jobs.some((j) => j.shoppe === s.id)), waiting = fresh(s.ordersAt, OLD_ORDERS) ? s.orders.filter((o) => !isReady(o) && !isAbandoned(o)) : [];
   const stopped = people.filter((h) => over(craftOf(h, s.trade).renewBy) || (hasBadges(s.ocean) && !!h.badge && h.badge !== "yes" && over(h.badge.dusts))).length;
+  // With badges that aren't filled in, it would look like less than it is
+  const use = laborOf(s), labor = use && !use.unset ? { have: use.has + use.perhaps, most: use.most, over: use.over } : null;
   if (!people.length && !waiting.length) gaps.work = fresh(s.ordersAt, OLD_ORDERS) ? { words: "No orders and no staff" } : { words: "Open Manage orders", tab: "orders" };
   return { gaps, f: { supplies: !!s.supplies, profit, coffers, stock: read ? { things: kept.length, short: short.length, best: top(kept), bestShort: top(short), sold } : null,
-    prices: read ? { things, losses, compared: c.length, rivals: dear } : null, work: { orders: waiting.length, idle: waiting.filter((o) => /^not started/i.test(o.last)).length, staff: people.length, stopped } } };
+    prices: read ? { things, losses, compared: c.length, rivals: dear } : null, work: { orders: waiting.length, idle: waiting.filter((o) => /^not started/i.test(o.last)).length, staff: people.length, stopped, labor } } };
 }
 
 const NAMES: Record<PartKey, string> = { profit: "Profit", coffers: "Rent and coffers", stock: "Stock", prices: "Prices", work: "Orders and staff" };
@@ -79,6 +82,7 @@ function wordsOf(key: FixKey, f: Facts): [string, Tab] {
   if (key === "stock") { const best = s!.bestShort, all = best === s!.short; return [`Restock ${plural(s!.short, "thing", "things")}${!best ? "" : all ? (best > 1 ? ", all best sellers" : ", a best seller") : best > 1 ? `, ${best} of them best sellers` : ", one a best seller"}`, "restock"]; }
   if (key === "losses") return [`Fix ${plural(p!.losses, "price", "prices")} under what it costs you`, "costs"];
   if (key === "rivals") return [`Look at ${plural(p!.rivals, "price", "prices")} well above others here`, "prices"];
+  if (key === "labor") { const l = w!.labor!, n = (v: number) => num(Math.max(1, Math.round(v))); return [l.over ? `Move ${n(l.over)} labor an hour it can't use to another shoppe` : `Find staff for ${n(l.most - l.have)} more labor an hour`, "staff"]; }
   return key === "staff" ? [`Get ${plural(w!.stopped, "pirate", "pirates")} working again`, "staff"] : [`Get ${plural(w!.idle, "order", "orders")} started`, "orders"];
 }
 
@@ -110,7 +114,7 @@ export function healthCard(s: Shoppe, go: (tab: Tab) => void): HTMLElement[] {
   const said = score === null ? "Too much is missing or too old for a score." : why === "missed" ? "The coffers were too low on rent day. That counts before everything else." : why === "rent" ? "The coffers can't pay the next rent. That counts before everything else." : why === "loss" ? "It costs more than it earns. The bigger the loss, the lower the score can get." : why === "unknown" ? "It can only be Shipshape when Barnacle knows the profit." : "";
   const c = top(el("div", { className: "hl" }, dial(score), el("div", {}, ...PARTS.map(part)), el("div", { className: "hl-do" }, el("h3", { textContent: score === null ? "To get a score" : list.length ? "What helps the most" : "Nothing to fix" }), ...list, ...(said ? [hint(said, why === "unknown" ? "" : "warn")] : []),
     // Making things for your own shoppes looks like losing PoE
-    ...(why === "loss" && shoppes().length > 1 ? [row(link("It only supplies my other shoppes", () => supply(s, true), "supplies-link"))] : []))));
+    ...(why === "loss" && shoppes().length > 1 ? [row(link("It only supplies my other shoppes", () => supply(s, true), "supplies-link"))] : []))), ...laborStrip(s, () => go("staff")));
   c.classList.add(`h-${score === null ? "none" : bandOf(score)[1]}`);
   return [c];
 }

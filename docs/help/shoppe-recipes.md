@@ -6,11 +6,19 @@ Pick something to make, and how many. **Recipes** draws everything that goes int
 
 ## The production tree
 
+With several shoppes that can make it, the list after **at** says which one does, and its wages and prices count. **Open recipe** on a shoppe's **Costs** picks that shoppe.
+
 Click **Change** on any part to say how you got it (made, bought dockside, from a bid ticket, plundered or traded) and what you paid. One thing can come from several places: say how many came from each. **Use this every time** remembers it for everything the same shoppe makes. Your other shoppes keep their own.
 
 What you plundered counts as free. If one of your shoppes sells it, Barnacle shows for how much, so you know what you're using up.
 
 **Clear my changes** puts this tree back to how Barnacle worked it out. **Start over** empties the page, so you can pick something else to make. What you set with **Use this every time** stays, also after those two.
+
+## Labor
+
+**Labor** under the tree shows the hours of each labor and what you pay for them. When some of a shoppe's staff have another pay than the shoppe's, it counts the average of what the staff get, because pirates keep the pay they took the job for.
+
+The cost counts what you pay, not what you charge. What you charge others stands beside it once Barnacle read it from **Wages and Charged rates**, and it only counts in **What an order costs others**.
 
 ## Colors
 
