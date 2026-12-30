@@ -2,7 +2,7 @@
 //!
 //! It talks only to the Discord desktop app on this PC, through the named pipe Discord opens for this.
 //! No sign-in, no token, and nothing goes to our server. The app window can only choose two short lines of
-//! text, a start or end time, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); everything else is fixed here.
+//! text, a start time, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); everything else is fixed here.
 //! Discord loads Barney's picture from barnacle.here by itself; the app doesn't ask the site for anything.
 //! If Discord isn't running, nothing happens; it's tried again every 15 seconds.
 
@@ -59,8 +59,6 @@ pub struct Activity {
     state: Option<String>,
     /// When it started, in seconds since 1970: Discord counts up from it.
     start: Option<u64>,
-    /// When it ends: Discord counts down to it instead.
-    end: Option<u64>,
     slot: Slot,
     /// The date and time on this PC, "2026-12-25-1405". Discord keeps a copy of each picture address, so a new
     /// one is what makes it look for a new Barney.
@@ -101,11 +99,7 @@ impl Activity {
         });
         if let Some(d) = &self.details { a["details"] = json!(d); }
         if let Some(s) = &self.state { a["state"] = json!(s); }
-        if let Some(t) = self.end {
-            a["timestamps"] = json!({ "end": t });
-        } else if let Some(t) = self.start {
-            a["timestamps"] = json!({ "start": t });
-        }
+        if let Some(t) = self.start { a["timestamps"] = json!({ "start": t }); }
         a
     }
 }
@@ -210,7 +204,7 @@ mod tests {
     use std::sync::{mpsc, Mutex};
 
     fn asked(details: Option<&str>, stamp: &str) -> Activity {
-        Activity { details: details.map(String::from), state: None, start: Some(1_797_000_000), end: None, slot: Slot::Blockade, stamp: stamp.into() }
+        Activity { details: details.map(String::from), state: None, start: Some(1_797_000_000), slot: Slot::Blockade, stamp: stamp.into() }
     }
     fn activity(details: Option<&str>) -> Activity {
         asked(details, "2026-12-25-1405").checked(false).unwrap()
@@ -252,16 +246,6 @@ mod tests {
         let mut no_time = asked(None, "2026-12-25-1405");
         no_time.start = None;
         assert_eq!(no_time.checked(false).unwrap().start, Some(*OPENED));
-    }
-
-    #[test]
-    fn counts_down_to_an_end_or_up_from_a_start() {
-        let up = activity(None).to_json();
-        assert_eq!(up["timestamps"], json!({ "start": 1_797_000_000u64 }));
-        let mut down = asked(None, "2026-12-25-1405");
-        down.start = None;
-        down.end = Some(1_797_001_800);
-        assert_eq!(down.checked(false).unwrap().to_json()["timestamps"], json!({ "end": 1_797_001_800u64 }));
     }
 
     #[test]
