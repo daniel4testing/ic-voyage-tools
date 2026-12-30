@@ -59,6 +59,11 @@ describe("which Barney shows", () => {
       .toEqual([false, true, true, true, true, false, false]);
     expect(covers({ from_day: "2026-10-25", to_day: "2026-10-31", yearly: 0 }, "2027-10-28")).toBe(false);
   });
+  it("New Year goes over Santa on its two days only", () => {
+    const newyear = { id: 2, barney: "newyear", slot: "usual" as const, from_day: "2026-12-31", to_day: "2027-01-01", yearly: 0 };
+    expect(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-07", "2027-12-31"].map((d) => choose("usual", "all", d, 100, [], [santa, newyear])))
+      .toEqual(["santa", "newyear", "newyear", "santa", "calm", "santa"]);
+  });
   it("shown now beats the schedule, the beta's own beats everyone's, and the newest schedule wins", () => {
     const later = { ...santa, id: 2, barney: "ux" };
     expect(choose("usual", "all", "2026-12-20", 100, [], [santa, later])).toBe("ux");

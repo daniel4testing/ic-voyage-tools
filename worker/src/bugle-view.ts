@@ -29,7 +29,7 @@ export function map(stops: Stop[], w: number, most: number, cls: string, label: 
 
 export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, captainPage: string | null): string {
   const t = (s: string) => esc(named(s, hidden)), few = o.legend === "blank" || o.legend === "thanks", wanted = o.wanted.filter(([, n]) => !isNamed(n, hidden));
-  const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = on("blockades") ? o.nums : o.nums.filter(([, l]) => !/^(blockade|island)/.test(l));
+  const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = on("blockades") || ed?.special ? o.nums : o.nums.filter(([, l]) => !/^(blockade|island)/.test(l));
   const captains = ed?.captains.filter((c) => !isNamed(c.name, hidden)) ?? [], jobs = ed?.jobs.filter((j) => !isNamed(j.name, hidden)) ?? [];
   const maps = (label: string) => `<div class="map">${map(o.stops, 900, 5, "wide", label)}${map(o.stops, 340, 3, "tall", label)}</div>`;
   const quote = `<blockquote>"${t(o.quote)}"<small>Barney, speaking from the hull</small></blockquote>`;
@@ -51,11 +51,11 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     ...(ed ? [
       captains.length && on("captains") && section("pirate", "Captains in the news", `<p>${t(ed.captainIntro)}</p><ul class="exp isles">${captains.map((c) => `<li><div><b><a href="/${esc(c.address)}">${t(c.name)}</a></b><p>${t(c.text)}</p></div></li>`).join("")}</ul>`),
       ed.market && on("market") && section("chest", "At the market", `<p>${t(ed.market.intro)}</p><ul class="exp isles">${ed.market.list.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${esc(m.fact)}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market.small)}</p>`),
-      on("world") && section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
+      !!ed.world.length && on("world") && section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
       jobs.length && on("jobs") && section("coin", "Help wanted", `<p>${t(ed.jobIntro)}</p><ul class="exp isles">${jobs.map((j) => `<li><div><b>${esc(j.shoppe)}</b><p>${esc(j.where)}${j.where ? ". " : ""}${t(j.text)}</p><p>Send a /tell to <a href="/${esc(j.address)}">${t(j.name)}</a>.</p></div></li>`).join("")}</ul>`),
       on("ads") && section("star", "Paid for with coffee", `<ul class="exp ads">${ed.ads.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     ] : []),
-    !few && on("notices") && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
+    !few && !!o.notices.length && on("notices") && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
     `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>${ed ? esc(ed.cta) : "Get yer own ship in the news"}</h3><p>${t(ed ? ed.how : o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
   ].filter(Boolean).join("\n");
   return `<main class="w sheet"><span class="nail"></span><article class="paper${o.legend ? " legend" : ""}">${page}</article></main>

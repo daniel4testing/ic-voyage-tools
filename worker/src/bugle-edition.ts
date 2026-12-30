@@ -19,6 +19,8 @@ export interface Edition {
   skip?: SectionId[];
   /** The section the headline is about, so it doesn't stay without it. */
   about?: SectionId;
+  /** A one-off paper about a chat (bugle-special.ts), not about an ocean: `ocean` is then the edition's own name. */
+  special?: boolean;
   /** Its draft can only be opened with this. Gone once it's published. */
   draft?: string;
   /** The headline is the admin's own: it stays when the draft is printed again. */
@@ -32,7 +34,7 @@ export interface Edition {
   jobIntro: string; jobs: { shoppe: string; where: string; name: string; text: string; address: string }[];
 }
 /** Turn this on when 1.8 is what /download gives: the paper then also advertises the Bugle, Kraken Hunt and pirate pages. */
-export const BUGLE_IS_OUT: boolean = false;
+export const BUGLE_IS_OUT: boolean = true;
 const RECENT = 14 * 86_400_000, MOST_CAPTAINS = 4, MOST_JOBS = 6;
 
 /** What the paper may say about a captain: only from the parts of the page that are showing. */

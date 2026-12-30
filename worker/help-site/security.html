@@ -26,16 +26,17 @@
 <article>
 <h1>Barnacle: security and file guide</h1>
 <p>This document explains, in plain terms, what Barnacle can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
-<p><em>Parts marked 2.0 are about a version still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
+<p><em>Parts marked 1.9 or 2.0 are about versions still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only five kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>), <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line), and <code>/crew</code> or <code>/vessel</code> with the Barnacle Bugle&#39;s line (from 1.8, once you switch it on), which always ends with an address on barnacle.here/bugle. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
-<li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you or the Barnacle Bugle when you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
+<li>The app <strong>types into Puzzle Pirates only five kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>), <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, one fixed thank-you line, or from 1.9 your own words from a phone you linked), and <code>/crew</code> or <code>/vessel</code> with the Barnacle Bugle&#39;s line (from 1.8, once you switch it on), which always ends with an address on barnacle.here/bugle. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>It only types <strong>when you click a button</strong>, or when you tap one on a phone or tablet you linked and allowed to (from 1.9), or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you or the Barnacle Bugle when you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
+<li><strong>A linked phone or tablet</strong> (from 1.9, off unless you link one) sees the pillage, and can only ask. Everything between it and your PC is encrypted with a key only those two have (AES-256-GCM); our server passes it on and stores nothing. Paying, and typing anything at all, are two switches on the PC that start off. The PC checks every tap again: it pays only pirates who are owed, and only that amount; it does a tap once, and never one older than 12 seconds; and the same rules hold as for automatic features (game or app in front, somebody at the PC in the last 5 minutes). Words to say can&#39;t start with a slash, so they can&#39;t become another command. A code links one device, once, within 10 minutes. At most two can be linked, and Barnacle asks on the PC whether a new one is yours. Unlinking works at once. Code: <code>src/live.ts</code>, <code>src/live-lock.ts</code>, <code>src-tauri/src/live.rs</code>, <code>worker/src/live.ts</code>, <code>docs/site/live/</code>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
 <li>From 1.2 it can also read <strong>public Yoweb pirate pages</strong> (<code>&lt;ocean&gt;.puzzlepirates.com/yoweb/pirate.wm</code>) to show jobbers&#39; duty-puzzle standings, but only for the skills you tick in the Crew tab, at most once a day per pirate and one at a time. From 1.8, in SMH mode, it reads their public trophy pages the same way, for pirates you look up or, once you tick <strong>Kraken</strong>, job applicants. Grey Havens&#39; rules allow reading public ocean pages at a normal pace.</li>
-<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page, Barnacle Bugle, shared shoppes and phone notifications you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
+<li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page, Barnacle Bugle, shared shoppes, phone notifications and linked phones you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
@@ -170,7 +171,7 @@
 </tr>
 </tbody></table>
 </div>
-<p><strong>What the Worker never receives:</strong> your chat log, your tells, your game password, your pillage or greedy data (except hand-off codes, pirate pages and issues of the Barnacle Bugle you make), or anything about your PC (except its time zone, for phone notifications).</p>
+<p><strong>What the Worker never receives</strong> (or, for a linked phone, can&#39;t read): your chat log, your tells, your game password, your pillage or greedy data (except hand-off codes, pirate pages and issues of the Barnacle Bugle you make), or anything about your PC (except its time zone, for phone notifications).</p>
 <p><strong>Sign-in scope:</strong> the Discord sign-in uses the <code>identify</code> scope (<code>worker/src/auth.ts</code>), which gives the Worker your Discord user ID and name. In the app, when <strong>Join the Barnacle Discord server</strong> is ticked, it adds <code>guilds.join</code>: the Worker uses that sign-in&#39;s access token once, right away, to add you to the Barnacle server (<code>BARNACLE_GUILD_ID</code>), and doesn&#39;t keep it. That shared server is what lets the bot send your Discord DMs.</p>
 <p><strong>Who can sign in:</strong> anyone with a Discord account can sign in from the app (for shared lists and Discord DMs). From 1.6.0 there&#39;s no flag channel check any more; shared lists check membership on every request (<code>getAppUser</code>, tested in <code>worker/test/lists.test.ts</code>).</p>
 <p><strong>Sign out everywhere</strong> (from 1.7, Settings › Account): the Worker notes when you pressed it (<code>sign_outs</code>, <code>0012_sign_outs.sql</code>: your Discord ID and the time, deleted after 30 days) and refuses every sign-in made before that, on any PC and on the web pages. A PC signed out this way keeps the copies of joined lists it already had. Plain <strong>Sign out</strong> only forgets the sign-in on that PC.</p>
@@ -185,6 +186,7 @@
 <li><strong>Pirate pages</strong> (1.8, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
 <li><strong>The Barnacle Bugle</strong> (1.8, <code>worker/src/bugle.ts</code>), at <code>barnacle.here/bugle/&lt;code&gt;</code>, six random letters and digits. Making one takes the app&#39;s sign-in; at most 40 a day for each account. The app sends facts, never sentences: the Worker checks each one, takes only names made of letters and numbers in the sizes a real trip can have, and writes the text itself, so nobody can put their own words or links on a page. <strong>The check has a limit:</strong> like pirate pages, it trusts what the app read on that PC, so somebody who changes the app could make up a trip. Pages run no scripts, carry <code>noindex</code>, and say they&#39;re jokes. Taking a name off needs no sign-in and works only for a name in that issue: anyone with the link can do it, and it can&#39;t be undone, which is on purpose. A banned account&#39;s issues don&#39;t show.</li>
 <li><strong>The Bugle&#39;s ocean edition</strong> (1.8, <code>worker/src/bugle-edition.ts</code>): a paper about a whole ocean, made only from the admin page. It takes one number and the hiring shoppes from pirate pages that are switched on, only from the parts their owners show, and never other pirates named there. A draft opens only with a random key in its link, until the admin publishes it.</li>
+<li><strong>The Bugle&#39;s special edition</strong> (1.8, <code>worker/src/bugle-special.ts</code>): a one-off paper about a chat players had, made only by the admin. The admin pastes the chat in a private page on their own Claude account, where Claude writes the words, and brings only the finished paper to the admin page. The chat never reaches the Worker. The Worker takes plain words in set sizes, no web addresses, one of our own pictures, and only pirate names that can be taken off again; a name that&#39;s left off everybody&#39;s pages is left off here on every ocean. It&#39;s a draft, behind the same random key, until the admin publishes it.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all. From 2.0 it also switches limited edition ships and paints on and off.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
@@ -201,7 +203,7 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (2.0): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (1.8): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
@@ -236,7 +238,7 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change, or the Barnacle Bugle&#39;s line (from 1.8): <code>/crew /shout</code> or <code>/vessel /shout</code>, up to 175 plain characters of your own message (no slash and no dot inside a word, so no other command or web address), and then always <code>https://barnacle.here/bugle/</code> with a six-character code, which the native code adds itself. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program. From 1.8 the whole line goes to Windows in one go (<code>src-tauri/typing</code>), so your own keys can&#39;t end up in it. It checks whether Ctrl, Alt and Shift are held down, and no other key. What you&#39;re writing in the chat box is cut with the same keys and pasted back right after.</td>
+<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters (from 1.9 also your own words from a linked phone, without a slash in front), or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change, or the Barnacle Bugle&#39;s line (from 1.8): <code>/crew /shout</code> or <code>/vessel /shout</code>, up to 175 plain characters of your own message (no slash and no dot inside a word, so no other command or web address), and then always <code>https://barnacle.here/bugle/</code> with a six-character code, which the native code adds itself. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program. From 1.8 the whole line goes to Windows in one go (<code>src-tauri/typing</code>), so your own keys can&#39;t end up in it. It checks whether Ctrl, Alt and Shift are held down, and no other key. What you&#39;re writing in the chat box is cut with the same keys and pasted back right after.</td>
 </tr>
 <tr>
 <td><code>dock_to_client</code>, <code>undock</code></td>
@@ -339,6 +341,11 @@
 <td>The window can only choose two lines of up to 128 characters, a start or end time, the date and hour, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship, crew or shoppe name, and never money or stock. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
 </tr>
 <tr>
+<td><code>music_watch</code>, <code>music_press</code></td>
+<td>The music bar (from 2.0, <code>src/music.rs</code>): asks Windows&#39; own media controls for the title, artist and length of what&#39;s playing, and asks that player to play, pause or skip</td>
+<td>Only &quot;toggle&quot;, &quot;next&quot; and &quot;previous&quot; can be pressed. What&#39;s playing goes to the main window only: never saved, never sent. Switched off in Settings, it stops asking</td>
+</tr>
+<tr>
 <td><code>find_chat_log</code></td>
 <td>When you switch to another pirate, looks for that pirate&#39;s chat log next to the log you chose before</td>
 <td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
@@ -352,6 +359,11 @@
 <td><code>list_chat_logs</code></td>
 <td>Finds chat logs before the game is open (1.8), so the setup guide can ask &quot;Is this you?&quot;</td>
 <td>Reads only the <strong>file names</strong> in the same folders as <code>search_chat_logs</code>, and returns only files named like a chat log (<code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>, on one of the game&#39;s four oceans). The app then reads the end of each (with <code>read_log_tail</code>) only to check it really is a chat log. Used only while the setup guide is on that step.</td>
+</tr>
+<tr>
+<td><code>live_open</code>, <code>live_send</code>, <code>live_close</code></td>
+<td>The connection to a phone or tablet you linked (1.9, <code>src/live.rs</code>)</td>
+<td>Main window only. The window gives a room number (32 hex digits, checked) and the encrypted text, up to 50,000 bytes; the address is fixed in the native code: <code>wss://lists.barnacle.here/api/live</code>. At most two connections: one for your phones, one while linking. Nothing connects until you link a phone or click <strong>Link a phone or tablet</strong>.</td>
 </tr>
 <tr>
 <td><code>save_list_file</code>, <code>open_list_file</code></td>
@@ -370,7 +382,7 @@
 </tr>
 </tbody></table>
 </div>
-<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app doesn&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at what&#39;s on the clipboard only when you paste something, or click a paste button (when it types a command it sets the clipboard&#39;s contents aside for about a second, without looking at them: see <a href="#honest-limits-and-risks">Honest limits</a>): <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app doesn&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at what&#39;s on the clipboard only when you paste something, or click a paste button (when it types a command it sets the clipboard&#39;s contents aside for about a second, without looking at them: see <a href="#honest-limits-and-risks">Honest limits</a>): <strong>Paste a screenshot</strong> (1.8) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
 <p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 1.8 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
@@ -494,7 +506,7 @@
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
-<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone and barnacle.here/join run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
+<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone, barnacle.here/join, barnacle.here/play and barnacle.here/wait run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
 </tr>
 <tr>
 <td><code>help-site/</code></td>
@@ -565,6 +577,10 @@
 <td>What goods cost on each ocean, one line a day, for the Bugle&#39;s ocean edition: public prices only, kept 400 days (1.8)</td>
 </tr>
 <tr>
+<td><code>src/live.ts</code></td>
+<td>A linked phone or tablet (1.9): the page at barnacle.here/live, and the room (a Durable Object) where your PC and your phone meet. A room&#39;s name is 128 random bits. It passes encrypted messages between them, up to 60,000 characters and 60 in ten seconds, and stores and logs nothing</td>
+</tr>
+<tr>
 <td><code>src/phone.ts</code>, <code>src/phone-news.ts</code>, <code>src/push.ts</code></td>
 <td>Phone notifications (2.0): the app&#39;s and the phone page&#39;s requests, the timer (dates every 5 minutes, one ocean&#39;s market list at a time), what&#39;s worth telling, and sending it encrypted</td>
 </tr>
@@ -605,7 +621,7 @@
 <td>Adds when each shared list was last used, so lists unused for over 2 years can be deleted (1.6.0)</td>
 </tr>
 <tr>
-<td><code>src/bugle.ts</code>, <code>src/bugle-facts.ts</code>, <code>src/bugle-press.ts</code>, <code>src/bugle-blockades.ts</code>, <code>src/bugle-edition.ts</code>, <code>src/bugle-edition-jokes.ts</code>, <code>src/bugle-market.ts</code>, <code>src/bugle-market-jokes.ts</code>, <code>src/bugle-jokes.ts</code>, <code>src/bugle-view.ts</code></td>
+<td><code>src/bugle.ts</code>, <code>src/bugle-facts.ts</code>, <code>src/bugle-press.ts</code>, <code>src/bugle-blockades.ts</code>, <code>src/bugle-edition.ts</code>, <code>src/bugle-edition-jokes.ts</code>, <code>src/bugle-special.ts</code>, <code>src/bugle-market.ts</code>, <code>src/bugle-market-jokes.ts</code>, <code>src/bugle-jokes.ts</code>, <code>src/bugle-view.ts</code></td>
 <td>The Barnacle Bugle (1.8): the check on what the app sends, making and deleting an issue, taking a name off and the admin&#39;s part; which jokes may be printed for which facts; the weekend&#39;s blockade results from the game&#39;s public list, kept for ten weeks; the jokes; and the page</td>
 </tr>
 <tr>
@@ -967,6 +983,18 @@
 <td>The page at barnacle.here/join (2.0), which an invite to a shared shoppe opens. It shows the code and loads nothing from other sites</td>
 </tr>
 <tr>
+<td><code>docs/site/play/</code></td>
+<td>The kids&#39; game at barnacle.here/play (<code>worker/src/play.ts</code>). It sends nothing, may not connect to anything (<code>connect-src &#39;none&#39;</code>), and keeps only its sound switch, in the browser</td>
+</tr>
+<tr>
+<td><code>docs/site/wait/</code></td>
+<td>Barney&#39;s game for long waits at barnacle.here/wait, served and limited the same way. It keeps its best score, the endings found and its sound switch, in the browser</td>
+</tr>
+<tr>
+<td><code>docs/site/live/</code></td>
+<td>The page at barnacle.here/live (1.9): the pillage on a phone or tablet. Its content policy lets it load from and talk to barnacle.here only</td>
+</tr>
+<tr>
 <td><code>docs/site/phone/</code></td>
 <td>The page at barnacle.here/phone (2.0): its look, its script, and the small part that shows a notification when it arrives. It loads nothing from other sites</td>
 </tr>
@@ -1039,6 +1067,14 @@
 <td>The native part: reading the chat log, finding the game window, idle time, typing the allowed commands (with validation), docking, the enemy window, the shortcut, updater and restart plugins, and the sign-in listener</td>
 </tr>
 <tr>
+<td><code>src-tauri/src/live.rs</code></td>
+<td>The connection to a linked phone (1.9): only to our Worker&#39;s one address for it</td>
+</tr>
+<tr>
+<td><code>src/live.ts</code>, <code>src/live-lock.ts</code></td>
+<td>Linking a phone or tablet, what it&#39;s shown, checking its taps, and the encryption (1.9)</td>
+</tr>
+<tr>
 <td><code>src-tauri/src/listfile.rs</code></td>
 <td>Saves and opens blocklist files, and checks what&#39;s in them (1.8)</td>
 </tr>
@@ -1053,6 +1089,14 @@
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>
 <td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/music.rs</code>, <code>src/music.ts</code></td>
+<td>The music bar: what&#39;s playing on your PC, from Windows&#39; own media controls</td>
+</tr>
+<tr>
+<td><code>src/surprise.ts</code>, <code>src/songs/</code></td>
+<td>Barney&#39;s surprise songs: when they play, and the seven songs, stored in the app</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>
