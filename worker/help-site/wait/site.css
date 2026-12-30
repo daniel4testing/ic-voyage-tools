@@ -1,0 +1,7 @@
+/* barnacle.here/wait: the page around the game */
+html,body{height:100%}
+body{margin:0;background:#0f2129;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0}
+#game{padding-bottom:env(safe-area-inset-bottom,0)}
+footer{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:7px 14px;background:#16303a;border-top:2px solid #c8a14b;font-size:14px;line-height:1.35}
+footer a{display:inline-block;padding:9px 0;color:#eadfc4;text-underline-offset:3px}
+.wait-game footer button{flex:none;background:#24495a;color:#eadfc4;padding:0 13px}

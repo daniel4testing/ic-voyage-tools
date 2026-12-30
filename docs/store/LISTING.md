@@ -38,7 +38,9 @@ It works by reading the game's own log files on your computer. It types only the
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
 **What's new in this version** (1.8):
-• Kraken Hunt: a new tab for sea monster hunts, with the entry clock, who brought what and the bombing turns, and a warning to get out of the zone.
+• Kraken Hunt: a new tab for sea monster hunts, with the entry clock, who brought what and the bombing turns, and a warning to get out of the zone. You can put the calls in your own words.
+• Atlantis: tick yourself as a gunner too. Barnacle never tries to pay you.
+• Not docked, Barnacle is now an ordinary window that can go behind others. A tickbox keeps it in front.
 • Your pirate page: a web page about your pirate that you can share, only if you switch it on, with only what you choose.
 • The Barnacle Bugle: when you divide the booty, Barney can write a funny newspaper about the trip and post its link in crew chat. It asks you first.
 • Full history: your pillages, Atlantis runs and kraken runs in one window, with your PoE and routes.

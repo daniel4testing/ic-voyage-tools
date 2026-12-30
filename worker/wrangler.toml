@@ -33,6 +33,16 @@ name = "API_LIMIT"
 namespace_id = "1702"
 simple = { limit = 120, period = 60 }
 
+# 1.9: the rooms where the app and a phone meet (src/live.ts). They keep nothing: this only names the class. The free plan
+# has room for it (100,000 requests a day, and 20 messages count as one).
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "live-1"
+new_sqlite_classes = ["LiveRoom"]
+
 # 2.0: phone notifications (src/phone.ts). The first sends each player's notification for the day; the second looks at one
 # ocean's public market list each time, so at each ocean once an hour, and only if somebody asked for market alerts.
 [triggers]

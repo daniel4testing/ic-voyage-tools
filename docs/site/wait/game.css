@@ -1,0 +1,38 @@
+/* Barney's long wait, the waiting game (game.js). Everything is inside .wait-game, so the app can use it as it is. */
+.wait-game{--ink:#2a2208;--deck:#16303a;--parchment:#eadfc4;--salt:#9db0b2;--brass:#c8a14b;position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  background:#0f2129;color:var(--parchment);font:16px/1.45 "Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+.wait-game *{box-sizing:border-box;min-width:0}
+.wg-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:pointer;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wg-sea{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wg-hud{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:start;pointer-events:none;
+  font-weight:700;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 5px #2a220880}
+.wg-score{font-size:30px;line-height:1}
+.wg-best{font-size:16px;line-height:1.3}
+.wg-say{position:absolute;top:54px;left:16px;right:16px;margin-top:22px;text-align:center;pointer-events:none;font-weight:700;font-size:18px;line-height:1.3;text-wrap:balance;
+  color:#fff;text-shadow:0 2px 0 var(--ink),0 0 6px #2a2208a0}
+.wg-card{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:min(370px,calc(100% - 32px));padding:16px 20px 18px;text-align:center;
+  background:var(--deck);border:3px solid var(--ink);border-radius:14px;box-shadow:0 5px 0 #2a220866}
+.wg-card h2{margin:0;font:700 30px/1.05 Georgia,"Times New Roman",serif;text-wrap:balance}
+.wg-card p{margin:8px 0 0}
+.wait-game .wg-card button{margin-top:14px;padding:0 24px;background:var(--brass);color:var(--ink);font-weight:700}
+.wg-card.wg-alarm{background:#e0715a;color:#231008}
+.wait-game .wg-alarm button{background:#231008;color:#fff}
+.wg-over{top:auto;bottom:7%}
+.wg-over h2{font-size:52px;font-variant-numeric:tabular-nums}
+.wg-won{top:auto;bottom:12px;width:min(480px,calc(100% - 20px));display:grid;grid-template-columns:58px 1fr;gap:0 12px;align-items:center;text-align:left;padding:10px 14px 12px}
+.wg-won h2{font-size:22px}.wg-won p{margin:3px 0 0;font-size:15px;line-height:1.35}.wait-game .wg-won button{margin-top:8px}
+.wg-won .wg-prize{height:64px;width:58px}
+.wg-shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.2;color:var(--salt)}
+.wg-shelf svg{display:block;height:44px;margin:0 auto 3px}
+.wg-shelf .wg-no svg{filter:brightness(0);opacity:.55}
+.wg-trip{position:absolute;top:22px;left:50%;width:min(38%,300px);height:6px;margin-left:calc(min(38%,300px)/-2);border-radius:3px;background:#2a220855;box-shadow:0 0 0 2px #2a2208;pointer-events:none}
+.wg-trip i{display:block;height:100%;border-radius:3px;background:#ffd94a}
+.wg-trip b{position:absolute;right:-9px;top:-7px;width:20px;height:20px;border-radius:50%;background:#ffd94a;border:2px solid #2a2208;color:#2a2208;font:700 13px/16px Georgia,serif;text-align:center}
+.wait-game button{font:inherit;min-height:44px;border:0;border-radius:9px;cursor:pointer;touch-action:manipulation}
+.wait-game :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.wg-count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:700 110px/1 Georgia,serif;color:#fff;text-shadow:0 5px 0 var(--ink)}
+.wg-stage:focus{outline:none}
+/* a phone on its side */
+@media(max-height:470px){.wg-card{top:6px;padding:9px 16px 10px}.wg-over{top:auto;bottom:6px}.wg-over h2{font-size:34px}.wg-card p{margin-top:4px}.wg-shelf{margin-top:8px}.wg-shelf svg{height:28px}.wait-game .wg-card button{margin-top:8px}}
+.wait-game [hidden]{display:none!important}
