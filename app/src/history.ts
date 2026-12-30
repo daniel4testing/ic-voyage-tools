@@ -8,7 +8,9 @@ export type HistoryEntry =
       run?: string }
   | { kind: "hunt"; endedAt: number; minutes: number | null; segments: number; treasure: number; gunnerPay: number }
   /** A kraken run (1.8): minutes are the time spent in lairs. */
-  | { kind: "kraken"; endedAt: number; minutes: number | null; entries: number; eggs: number; pods: number; ink: number; other: number; bombs: number; topEggs: string | null };
+  | { kind: "kraken"; endedAt: number; minutes: number | null; entries: number; eggs: number; pods: number; ink: number; other: number; bombs: number; topEggs: string | null }
+  /** A sink run (1.9): ships sunk on purpose. `kept` is what the host has left after giving money back. */
+  | { kind: "sink"; endedAt: number; minutes: number | null; ships: string[]; pirates: number; price: number; kept: number; startedAt: number };
 
 const DAY = 86_400_000;
 
@@ -37,12 +39,13 @@ export function topText(e: Extract<HistoryEntry, { kind: "pillage" }>): string {
 
 /** Tab-separated, for pasting into a spreadsheet. */
 export function historyTable(entries: HistoryEntry[]): string {
-  const rows = [["Type", "Ended", "Minutes", "Battles", "Won", "Plunder / treasure", "Greedies", "Top greedier", "Segments", "Greedy / gunner pay", "Kraken entries", "Eggs", "Pods", "Ink", "Other"].join("\t")];
+  const rows = [["Type", "Ended", "Minutes", "Battles", "Won", "Plunder / treasure", "Greedies", "Top greedier", "Segments", "Greedy / gunner pay", "Kraken entries", "Eggs", "Pods", "Ink", "Other", "Ships sunk"].join("\t")];
   for (const e of entries) {
     const when = new Date(e.endedAt).toISOString().slice(0, 16).replace("T", " ");
     rows.push(e.kind === "pillage"
       ? ["Pillage", when, e.minutes ?? "", e.battles, e.won, e.plunder, e.greedies, e.top ?? "", "", e.paid].join("\t")
       : e.kind === "hunt" ? ["Hunt", when, e.minutes ?? "", "", "", e.treasure, "", "", e.segments, e.gunnerPay].join("\t")
+      : e.kind === "sink" ? ["Sink run", when, e.minutes ?? "", "", "", e.kept, "", "", "", "", "", "", "", "", "", e.ships.length].join("\t")
       : ["Kraken", when, e.minutes ?? "", "", "", "", "", "", "", "", e.entries, e.eggs, e.pods, e.ink, e.other].join("\t"));
   }
   return rows.join("\n");
