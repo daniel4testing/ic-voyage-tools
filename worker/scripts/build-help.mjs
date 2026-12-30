@@ -77,8 +77,8 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["badges", "second-screen", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "music-bar"]);
-const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${["badges", "second-screen"].includes(name) ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
+export const TESTING = new Set(["second-screen", "badges", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "music-bar"]);
+const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${["second-screen", "badges"].includes(name) ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
 const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
