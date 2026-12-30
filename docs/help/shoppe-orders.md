@@ -57,13 +57,13 @@ If you play in full screen, Windows may not show him over the game.
 
 ## Is this shoppe yours?
 
-When you go into a shoppe you own or manage that isn't on your list, or open one's orders, wages or staff, Barnacle asks if it's yours. **Add it** adds it with what it read. **Not mine** forgets it, and it won't ask again until you open the window again.
+When you go into a shoppe you own or manage that isn't on your list, or open one's orders, wages or staff, Barnacle asks if it's yours. **Add it** adds it with what it read. If it could be one of yours with [a new name](shoppes.md#when-a-shoppe-gets-a-new-name), it asks that first. **Not mine** forgets it, and it won't ask again until you open the window again.
 
 ## What the Orders tab shows
 
 - **Ready** can be delivered or picked up.
 - **Being made** has work done on it. **Not started** doesn't yet.
-- **Abandoned** orders weren't picked up for 40 days.
+- **Abandoned** orders weren't picked up for 40 days. The owner or a manager can deliver them now, so they're also under **Needs you**. If one takes doubloons, whoever delivers it pays them.
 
 The same thing for the same buyer is on one line. **Next one ready** comes from what the game said when Barnacle read it, like "8 hours", so it's about right and not exact. A line with **?** may be read wrong: check it in the game.
 

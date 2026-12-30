@@ -16,16 +16,19 @@
 <main>
 <div class="talk"><img id="face" src="/img/pirate/coin.svg" alt="" width="104" height="104"><p id="words">Somebody trusts you with their shoppe. I'd trust you with a spoon. We'll see.</p></div>
 <section id="has" hidden>
-<h1>Your invite code</h1>
-<p>Somebody wants to run a Puzzle Pirates shoppe or stall with you. With this code, you both see the same orders, staff, prices and numbers in Barnacle.</p>
+<h1 id="has-title">Your invite</h1>
+<ul class="shoppes" id="shoppes" hidden></ul>
+<p>Somebody wants to run this with you in Puzzle Pirates. You both see the same orders, staff, prices and numbers in Barnacle.</p>
+<a class="go" id="open" href="barnacle://join">Open Barnacle</a>
+<p class="small">Nothing opened? That needs Barnacle 2.0.0-beta.5.2 or newer on this PC. Copy the invite instead, and paste it in Barnacle.</p>
 <p class="code" id="code"></p>
-<button id="copy" type="button">Copy the code</button>
+<button id="copy" class="quiet" type="button">Copy the invite</button>
 <p class="small" id="said" role="status">It works once, for seven days. Don't post it where others can read it.</p>
 </section>
 <section id="none">
 <h1 id="none-title">There's no code in this link</h1>
 <p>An invite link has the code at its end. Ask for the whole link again, or paste the code into Barnacle if you have it.</p>
-<noscript><p>This page needs JavaScript to show the code.</p></noscript>
+<noscript><p>This page needs JavaScript to show the invite.</p></noscript>
 </section>
 <section>
 <h1>Don't have Barnacle yet?</h1>
@@ -37,9 +40,9 @@
 <section>
 <h1>Then join the shoppe</h1>
 <ol>
-<li>In Barnacle, click <b>Shoppes</b> at the top.</li>
-<li>Click <b>Join a shoppe</b>, and sign in with Discord if it asks.</li>
-<li>Paste the code. That's it.</li>
+<li>Click <b>Open Barnacle</b> above. Or in Barnacle, click <b>Shoppes</b> at the top, then <b>Join a shoppe</b>, and paste the invite.</li>
+<li>Sign in with Discord if it asks.</li>
+<li>Click <b>Join it</b>. That's it.</li>
 </ol>
 <p class="small">Already have that shoppe in Barnacle? The two become one.</p>
 </section>
