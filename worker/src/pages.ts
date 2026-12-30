@@ -5,7 +5,8 @@
 import type { Db } from "./db";
 import { dmAdmin, esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
 import { OCEANS, isOcean, normalizePirateName, type Ocean } from "./names";
-import { PAGE_CSS, SECTIONS, cleanContent, cleanLook, dutyWithout, joinContent, pageBody, type Content, type Tab } from "./page-view";
+import { badge, badgeLine, badgeName, cardFile, levelOf } from "./badges";
+import { PAGE_CSS, SECTIONS, badgesShown, cleanContent, cleanLook, dutyWithout, joinContent, pageBody, type Content, type Tab } from "./page-view";
 import { PHRASE_SECONDS, newPhrase, wordsOf } from "./phrases";
 
 const MOST_PAGES = 12; // for each account
@@ -23,15 +24,20 @@ const pageOf = (db: Db, key: string) => db.prepare("SELECT * FROM pirate_pages W
 /** The page at an address on barnacle.here: the admin can change it, so it isn't always the pirate's name. */
 const pageAt = (db: Db, address: string) => db.prepare("SELECT * FROM pirate_pages WHERE address = ?").bind(address).first<PageRow>();
 const read = <T>(text: string | null): T | null => { try { return text ? (JSON.parse(text) as T) : null; } catch { return null; } };
-const mine = (p: PageRow) => ({ key: p.key, address: p.address, ocean: p.ocean, pirate: p.pirate, on: !!p.is_on, paused: !!p.paused, takenDown: !!p.taken_down, look: read(p.look), content: read(p.content), updatedAt: p.updated_at });
+const mine = (p: PageRow, until: number) => ({ first: p.created_at < until, key: p.key, address: p.address, ocean: p.ocean, pirate: p.pirate, on: !!p.is_on, paused: !!p.paused, takenDown: !!p.taken_down, look: read(p.look), content: read(p.content), updatedAt: p.updated_at });
+
+/** When 2.0 came out: the admin says so on the admin page (remind.ts). A page made before that has the First Barnacles badge. */
+async function firstUntil(db: Db): Promise<number> {
+  try { return (await db.prepare("SELECT value FROM meta WHERE key = 'remind_go'").first<{ value: number }>())?.value ?? Infinity; } catch { return Infinity; }
+}
 
 /** /api/pages…: only for the app's sign-in, and only your own pages. */
 export async function handlePages(request: Request, env: ModEnv, pathname: string): Promise<Response> {
   const s = await requestSession(request, env.SESSION_SECRET);
   if (!s || s.kind !== "app") return json({ error: "Sign in with Discord first." }, 401);
-  const db = env.DB, now = nowSeconds(), what = pathname.slice("/api/pages".length);
+  const db = env.DB, now = nowSeconds(), until = await firstUntil(db), what = pathname.slice("/api/pages".length);
   if (what === "" && request.method === "GET") {
-    const pages = (await db.prepare("SELECT * FROM pirate_pages WHERE owner = ? ORDER BY key").bind(s.uid).all<PageRow>()).results.map(mine);
+    const pages = (await db.prepare("SELECT * FROM pirate_pages WHERE owner = ? ORDER BY key").bind(s.uid).all<PageRow>()).results.map((p) => mine(p, until));
     const waiting = (await db.prepare("SELECT key FROM pirate_page_claims WHERE user_id = ?").bind(s.uid).all<{ key: string }>()).results.map((c) => c.key);
     return json({ pages, waiting });
   }
@@ -54,7 +60,7 @@ export async function handlePages(request: Request, env: ModEnv, pathname: strin
     if (!asked || asked.key !== who.key || asked.expires_at < now) return json({ error: "That phrase has run out. Get another one." }, 410);
     if (wordsOf(String(body.said ?? "")) !== wordsOf(asked.phrase)) return json({ error: "Those weren't the words of the phrase." }, 400);
     await db.prepare("DELETE FROM pirate_page_phrases WHERE user_id = ?").bind(s.uid).run(); // it works once
-    if (page?.owner === s.uid) return json({ ok: true, page: mine(page) });
+    if (page?.owner === s.uid) return json({ ok: true, page: mine(page, until) });
     if (page?.settled) return json({ error: "That pirate's page belongs to someone else." }, 409);
     if (!page) {
       const has = await db.prepare("SELECT COUNT(*) AS n FROM pirate_pages WHERE owner = ?").bind(s.uid).first<{ n: number }>();
@@ -62,7 +68,7 @@ export async function handlePages(request: Request, env: ModEnv, pathname: strin
       if (await pageAt(db, who.key)) return json({ error: "That address is in use. Use the contact form on barnacle.here, and we'll sort it out." }, 409);
       await db.prepare("INSERT OR IGNORE INTO pirate_pages (key, address, ocean, pirate, owner, owner_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(who.key, who.key, who.ocean, who.pirate, s.uid, s.name, now, now).run();
       const made = await pageOf(db, who.key);
-      if (made?.owner === s.uid) return json({ ok: true, page: mine(made) });
+      if (made?.owner === s.uid) return json({ ok: true, page: mine(made, until) });
     }
     const waits = await db.prepare("SELECT COUNT(*) AS n FROM pirate_page_claims WHERE user_id = ? AND key != ?").bind(s.uid, who.key).first<{ n: number }>();
     if ((waits?.n ?? 0) >= MOST_CLAIMS) return json({ error: "You already have claims waiting to be settled. Settle those first." }, 409);
@@ -88,9 +94,10 @@ export async function handlePages(request: Request, env: ModEnv, pathname: strin
     // Off: the layout stays and everything that was shown is deleted
     const content = sent ? joinContent(read<Content>(page.content), sent) : null;
     if (content?.duty) content.duty = dutyWithout(content.duty, look.hide); // what another PC sent before a station was left out
+    if (content?.badges) { if (look.on.includes("badges")) content.badges = content.badges.filter((b) => !look.hideBadges?.includes(b.id)); else delete content.badges; }
     await db.prepare("UPDATE pirate_pages SET is_on = ?, look = ?, content = ?, owner_name = ?, updated_at = ? WHERE key = ? AND owner = ?")
       .bind(on ? 1 : 0, JSON.stringify(look), content && JSON.stringify(content), s.name, now, page.key, s.uid).run();
-    return json({ ok: true, page: mine((await pageOf(db, page.key))!) });
+    return json({ ok: true, page: mine((await pageOf(db, page.key))!, until) });
   }
   if (what === "/delete") {
     // A paused page can't be deleted from under the other claim: the claim would win by itself
@@ -109,8 +116,8 @@ const HEADERS = {
   "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
   "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
-const html = (title: string, about: string, body: string, status = 200) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
-<meta property="og:site_name" content="Barnacle"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}"><link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/pirate.css"></head><body>${body}</body></html>`, { status, headers: HEADERS });
+const html = (title: string, about: string, body: string, status = 200, picture = "social-card.png") => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+<meta property="og:site_name" content="Barnacle"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}"><meta property="og:image" content="https://barnacle.here/img/${esc(picture)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/pirate.css"></head><body>${body}</body></html>`, { status, headers: HEADERS });
 
 /** "emerald/pengybr" from what comes after barnacle.here. Null when it can't be a page's address. */
 function addressOf(path: string): string | null {
@@ -132,9 +139,12 @@ export async function handlePiratePage(request: Request, db: Db): Promise<Respon
   // One answer for every reason, so it doesn't tell who has a page that's off
   if (!page || !page.is_on || page.paused || page.taken_down || !look || !content || (await isBanned(db, page.owner)))
     return html("No page here · Barnacle", "The free helper for Puzzle Pirates.", `<div class="pf c-sea"><div class="in"><section><h1>There's no page here</h1><p class="none">This pirate has no Barnacle page, or it's switched off for now.</p><p><a class="button" href="/">What's Barnacle?</a></p></section></div></div>`, 404);
-  const tab = url.searchParams.get("tab") as Tab | null;
-  return html(`${page.pirate} on the ${page.ocean} ocean`, look.motto || "Pillages, sea monsters and shoppes, from Barnacle.",
-    pageBody({ address, ocean: page.ocean, pirate: page.pirate, look, content, tab, pic: (f) => `/img/pirate/${f}`, link: (t) => `/${address}${t === "pillages" ? "" : `?tab=${t}`}` }));
+  const tab = url.searchParams.get("tab") as Tab | null, first = page.created_at < (await firstUntil(db));
+  // A link to one badge (?badge=ink): its picture and name show under the link. Only one that's really on the page
+  const asked = badgesShown(look, content, first).find((b) => b.id === url.searchParams.get("badge")), b = asked && badge(asked.id), level = b ? levelOf(b, asked.n) : 0;
+  return html(b ? `${page.pirate} earned ${badgeName(b, level)}` : `${page.pirate} on the ${page.ocean} ocean`,
+    b ? `${badgeLine(b, asked.n)}. See the page, and find your own badges with Barnacle, the free helper for Puzzle Pirates.` : look.motto || "Pillages, sea monsters and shoppes, from Barnacle.",
+    pageBody({ address, ocean: page.ocean, pirate: page.pirate, look, content, tab, first, badge: b?.id, pic: (f) => `/img/pirate/${f}`, link: (t) => `/${address}${t === "pillages" ? "" : `?tab=${t}`}` }), 200, b ? `badge/${cardFile(b, level)}` : undefined);
 }
 
 // ---------- The admin page ----------
