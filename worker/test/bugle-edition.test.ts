@@ -1,48 +1,19 @@
 // 1.8: the Bugle's ocean edition: made on the admin page, a draft until it's published, and only with what players put on
 // their own pages. Every pirate and shoppe here is made up.
-import Database from "better-sqlite3";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { finished } from "../src/bugle-blockades";
 import { pressEdition, withSections, type OpenPage, type SectionId } from "../src/bugle-edition";
 import { issuePage } from "../src/bugle-view";
-import type { Db, DbStatement } from "../src/db";
-import worker from "../src/index";
 import { DEFAULT_LOOK, type Content, type Look } from "../src/page-view";
-import { signSession } from "../src/session";
+import { ADMIN, now, setup } from "./bugle-admin";
 
-const SECRET = "session-secret", ADMIN = "100000000000000009", now = () => Math.floor(Date.now() / 1000);
 const list = readFileSync(new URL("../../app/test/fixtures/blockades-emerald-2026-12-20-pukru-live.json", import.meta.url), "utf8");
 const look = (...on: Look["on"]): Look => ({ ...DEFAULT_LOOK, on });
 const content = (more: Partial<Content>): Content => ({ pc: "pc", runs: 3, ...more });
 const latest = [{ at: Date.now() - 86_400_000, route: null, from: null, to: null, ship: "Soggy Biscuit", won: 7, battles: 8, poe: 12_345, kb: null, edited: null }];
 const shoppes: Content["shoppes"] = [{ name: "Pretend Planks", trade: "Shipyard", island: "Admiral Island", role: "owner", about: "come on in", hiring: true }, { name: "Quiet Quills", trade: "Tailor", island: null, role: "owner", about: "" }];
 
-function setup() {
-  const raw = new Database(":memory:");
-  for (const f of readdirSync(new URL("../migrations/", import.meta.url)).sort()) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
-  const statement = (sql: string, params: unknown[] = []): DbStatement => ({
-    bind: (...values) => statement(sql, values),
-    first: async () => (raw.prepare(sql).get(...params) as never) ?? null,
-    all: async () => ({ results: raw.prepare(sql).all(...params) as never[] }),
-    run: async () => ({ meta: { changes: raw.prepare(sql).run(...params).changes } }),
-  });
-  const db: Db = { prepare: (sql) => statement(sql), batch: async (all) => { for (const s of all) await s.run(); } };
-  const env = { DB: db, SESSION_SECRET: SECRET, ADMIN_DISCORD_ID: ADMIN, ASSETS: { fetch: async () => new Response("nope", { status: 404 }) } };
-  const page = (pirate: string, l: Look, c: Content, more: { on?: number; ocean?: string; down?: number } = {}) => raw.prepare("INSERT INTO pirate_pages (key, address, ocean, pirate, owner, owner_name, is_on, taken_down, look, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'Secretdiscord', ?, ?, ?, ?, 1, ?)")
-    .run(`${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), `${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), more.ocean ?? "Emerald", pirate, `1000000000000000${pirate.length + 10}`, more.on ?? 1, more.down ?? 0, JSON.stringify(l), JSON.stringify(c), now());
-  const cookie = async (uid: string) => `ivt_session=${await signSession({ uid, name: "Admin", exp: now() + 3600, checked: now(), kind: "admin" }, SECRET)}`;
-  const admin = async (form?: Record<string, string> | [string, string][], uid = ADMIN) => {
-    const headers = { Cookie: await cookie(uid) };
-    const text = await (await worker.fetch(new Request("https://lists.barnacle.here/admin", { headers }), env as never)).text();
-    if (!form) return text;
-    const t = /name="t" value="([^"]+)"/.exec(text)?.[1] ?? "";
-    const res = await worker.fetch(new Request("https://lists.barnacle.here/admin/do", { method: "POST", headers, body: new URLSearchParams([["t", t], ...(Array.isArray(form) ? form : Object.entries(form))]) }), env as never);
-    return res.text();
-  };
-  const open = async (path: string, form?: Record<string, string>) => { const res = await worker.fetch(new Request(`https://barnacle.here${path}`, form ? { method: "POST", body: new URLSearchParams(form) } : {}), env as never); return { status: res.status, text: await res.text() }; };
-  return { raw, admin, open, page };
-}
 beforeEach(() => { vi.stubGlobal("fetch", async () => new Response(list)); });
 afterEach(() => vi.unstubAllGlobals());
 
