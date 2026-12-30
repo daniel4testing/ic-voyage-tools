@@ -34,6 +34,10 @@
     <span id="mode-banner-text"></span>
     <span class="row"><button id="mode-banner-yes" class="primary small-btn">Switch</button><button id="mode-banner-no" class="link">Not now</button></span>
   </div>
+  <div id="live-banner" class="mode-banner" role="alert" hidden>
+    <span id="live-banner-text"></span>
+    <span class="row"><button id="live-banner-ok" class="primary small-btn" type="button">It's mine</button><button id="live-banner-unlink" class="link" type="button">Unlink it</button></span>
+  </div>
 
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="warnings" aria-selected="true">Warnings<span id="badge" class="badge" hidden></span></button>
@@ -838,6 +842,7 @@
             <ul id="live-phones" class="live-list"></ul>
             <div id="live-code" class="live-code" hidden>
               <p>Point its camera at this. It works once, for 10 minutes.</p>
+              <p class="hint keep"><b>Only scan it with your own phone or tablet.</b> Whoever scans it sees your pillage and can tap. Don't show it on a stream or in a screenshot.</p>
               <div id="live-qr" class="live-qr"></div>
               <p class="hint keep">No camera? Open <b>barnacle.here/live</b> there and type <b id="live-code-text" class="live-text"></b></p>
               <button id="live-cancel" class="link" type="button">Cancel</button>

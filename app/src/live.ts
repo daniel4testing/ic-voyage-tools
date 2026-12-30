@@ -19,9 +19,10 @@ export interface LiveHost {
   plank(id: unknown): Promise<LiveDone>;
   noteError(what: string, why: string): void;
 }
-interface Linked { id: string; key: string; label: string; addedAt: number }
+/** `fresh`: just linked, and nobody at the PC has said it's theirs yet. */
+interface Linked { id: string; key: string; label: string; addedAt: number; fresh?: boolean }
 interface Kept { room: string; phones: Linked[]; say: boolean; pay: boolean; quick: string[] }
-const KEY = "ivt_live", CODE_MS = 10 * 60_000, BEAT_MS = 10_000, MOST_LINKED = 5, MOST_LINES = 6;
+const KEY = "ivt_live", CODE_MS = 10 * 60_000, BEAT_MS = 10_000, MOST_LINKED = 2, MOST_LINES = 6;
 const QUICK = ["Swords up!", "Bilge, please", "Sails, please", "Porting soon"];
 type Slot = "live" | "link";
 
@@ -41,7 +42,7 @@ export function setupLive(host: LiveHost) {
   // ---------- Linking ----------
 
   async function start() {
-    if (kept.phones.length >= MOST_LINKED) { problem = `You can link ${MOST_LINKED} at once. Unlink one first.`; return render(); }
+    if (kept.phones.length >= MOST_LINKED) { problem = `You can link ${MOST_LINKED}, like a phone and a tablet. Unlink one first.`; return render(); }
     const text = newLinkCode(), mine = { text, key: await linkKey(text), until: Date.now() + CODE_MS };
     code = mine; problem = "";
     await open("link", await linkRoom(text));
@@ -57,7 +58,7 @@ export function setupLive(host: LiveHost) {
     if (!code) return; // two at once: the first has it
     code = null;
     kept.room ||= newRoom();
-    const phone: Linked = { id: newPhoneId(), key: newLiveKey(), label: label || "Phone", addedAt: Date.now() };
+    const phone: Linked = { id: newPhoneId(), key: newLiveKey(), label: label || "Phone", addedAt: Date.now(), fresh: true };
     kept.phones.push(phone);
     keep();
     await send("link", from, await lockLive(key, `pc>${from}`, { room: kept.room, id: phone.id, key: phone.key }));
@@ -69,6 +70,7 @@ export function setupLive(host: LiveHost) {
   async function unlink(ids: string[]) {
     const gone = kept.phones.filter((p) => ids.includes(p.id));
     kept.phones = kept.phones.filter((p) => !ids.includes(p.id));
+    problem = "";
     keep(); // first: from here on nothing it asks is done
     render();
     await Promise.all(gone.filter((p) => here.includes(p.id)).map(async (p) => send("live", p.id, await lockLive(p.key, `pc>${p.id}`, { gone: true }))));
@@ -148,12 +150,19 @@ export function setupLive(host: LiveHost) {
     kept.quick = lines.filter((l) => !cantSay(l)).slice(0, MOST_LINES);
     keep(); void tell();
   });
+  /** The newest device nobody has said is theirs: a notice on every tab, until it's answered. */
+  const unknown = () => [...kept.phones].reverse().find((p) => p.fresh);
+  $("live-banner-ok").addEventListener("click", () => { const p = unknown(); if (p) { delete p.fresh; keep(); render(); } });
+  $("live-banner-unlink").addEventListener("click", () => { const p = unknown(); if (p) void unlink([p.id]); });
   $("live-link").addEventListener("click", () => void start());
   $("live-jump").addEventListener("click", (e) => { e.preventDefault(); $("live-link").scrollIntoView({ block: "center" }); $("live-link").focus(); });
   $("live-cancel").addEventListener("click", stopLinking);
   $("live-unlink-all").addEventListener("click", () => void unlink(kept.phones.map((p) => p.id)));
 
   function render() {
+    const p = unknown();
+    $("live-banner").hidden = !p;
+    if (p) $("live-banner-text").textContent = `A new device was linked to Barnacle: ${p.label}, at ${new Date(p.addedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Is it yours?`;
     $("live-code").hidden = !code;
     $("live-link").hidden = !!code;
     $("live-link").textContent = kept.phones.length ? "Link another" : "Link a phone or tablet";

@@ -70,7 +70,7 @@ async function battle(app: Page) {
 }
 const shot = async (page: Page, name: string) => { if (SHOTS) { await page.locator("#toast").evaluate((t) => { (t as HTMLElement).hidden = true; }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 async function link(app: Page, phone: Page) {
-  await app.click('.tabs [data-tab="settings"]').catch(() => app.getByRole("button", { name: "Settings" }).first().click());
+  await app.click('.tabs [data-tab="settings"]');
   await app.click("#live-link");
   if (SHOTS) await app.locator("#live-code").evaluate((e) => e.closest("dl")!.scrollIntoView()).then(() => app.screenshot({ path: `${SHOTS}/pc-code.png` }));
   await phone.goto(`${SITE}/live#${await app.locator("#live-code-text").textContent()}`);
@@ -84,6 +84,13 @@ test("a phone is linked with the code, shows the pillage, and its taps pay and t
   expect(phone.url()).toBe(`${SITE}/live`); // the code doesn't stay in the address
   await expect(app.locator("#live-phones")).toContainText("Connected now");
   await expect(app.locator("#live-code")).toBeHidden();
+  await expect(app.locator("#live-banner")).toContainText(/new device was linked to Barnacle: Computer, at .* Is it yours/);
+  await app.reload(); // it asks until it's answered
+  await expect(phone.locator("#state")).toHaveText("Live");
+  if (SHOTS) await app.screenshot({ path: `${SHOTS}/pc-notice.png` });
+  await app.click("#live-banner-ok");
+  await expect(app.locator("#live-banner")).toBeHidden();
+  await app.click('.tabs [data-tab="settings"]');
   await battle(app);
   await expect(phone.locator("#page")).toContainText("Gluttonous Halibut");
   await expect(phone.locator("#page")).toContainText("1 won, 0 lost");
@@ -198,4 +205,37 @@ test("an old or wrong code says so, and an iPad shows everything at once", async
   await expect(pad.locator("#state")).toHaveText("PC not here");
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test("two devices at most, one code each, and one that isn't yours is unlinked from the notice", async ({ page: app, browser }) => {
+  const { rooms, errors } = await start(app), one = await browser.newContext(), two = await browser.newContext(), phone = await rooms.page(one), pad = await rooms.page(two);
+  // Both scan the same code: only one is linked
+  await app.click('.tabs [data-tab="settings"]');
+  await app.click("#live-link");
+  await expect(app.locator("#live-code")).toContainText("Only scan it with your own phone");
+  const code = await app.locator("#live-code-text").textContent();
+  await Promise.all([phone, pad].map((p) => p.goto(`${SITE}/live#${code}`)));
+  await expect(app.locator("#live-phones li")).toHaveCount(1);
+  const live = async (p: Page) => (await p.locator("#state").textContent()) === "Live";
+  await expect.poll(async () => [await live(phone), await live(pad)].filter(Boolean).length).toBe(1);
+  await app.waitForTimeout(1500);
+  expect([await live(phone), await live(pad)].filter(Boolean)).toHaveLength(1);
+  const [late, first] = (await live(phone)) ? [pad, phone] : [phone, pad];
+  await app.click("#live-banner-ok");
+  await expect(late.getByRole("alert")).toContainText("doesn't work any more", { timeout: 20_000 });
+  // Its own code works, both are live, and a third has no place
+  await link(app, late);
+  await expect(first.locator("#state")).toHaveText("Live");
+  await expect(app.locator("#live-phones li")).toHaveCount(2);
+  await app.click("#live-link");
+  await expect(app.locator("#live-msg")).toContainText("Unlink one first");
+  await expect(app.locator("#live-code")).toBeHidden();
+  // The notice is on every tab, and unlinks the new one only
+  await app.click('.tabs [data-tab="pillage"]');
+  await app.getByRole("button", { name: "Unlink it" }).click();
+  await expect(late.locator("#page")).toContainText("unlinked in Barnacle");
+  await expect(app.locator("#live-banner")).toBeHidden();
+  await expect(first.locator("#state")).toHaveText("Live");
+  expect(errors).toEqual([]);
+  await one.close(); await two.close();
 });

@@ -8,7 +8,9 @@ Your phone or tablet can be Barnacle's second screen: battles, greedies and warn
 
 1. In Barnacle, open **Settings › Phone or tablet** and click **Link a phone or tablet**.
 2. Point the phone's camera at the code and open the link. No camera? Open **barnacle.here/live** there and type the code.
-3. That's it. The code works once, for ten minutes. You can link up to five.
+3. That's it. The code works once, for ten minutes. Only scan it with your own phone: whoever scans it sees your pillage and can tap. Barnacle tells you on the PC when a device is linked, and you can unlink it right there.
+
+You can link two, such as a phone and a tablet, each with its own code.
 
 Next time, open **barnacle.here/live** again and it connects by itself. On an iPhone or iPad, a bookmark works best. Barnacle has to be open on your PC, but it can stay behind the game.
 
