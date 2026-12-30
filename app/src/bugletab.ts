@@ -39,6 +39,8 @@ export function setupBugle(host: BugleHost) {
   const box = $("bugle"), body = $("bugle-body");
   const set = () => load<Settings>(SETTINGS, {}), last = () => load<Last | null>(LAST, null);
   let status = "", busy = false, editing = false;
+  /** The message being changed, until Save or Cancel. What goes out is always the saved one. */
+  let draft: string | null = null;
   const say = (t: string) => { status = t; const s = document.getElementById("bugle-status"); if (s) s.textContent = t; };
   const channel = (): BugleChannel => (set().send === "vessel" ? "vessel" : "crew");
   const line = (l: Last) => bugleLine(channel(), bugleText(set().text ?? BUGLE_TEXT, l.headline), l.code);
@@ -84,20 +86,30 @@ export function setupBugle(host: BugleHost) {
     body.replaceChildren(...parts);
   }
 
-  /** Your own words. The link isn't part of them: it's always added at the end. */
+  /** Your own words, kept with Save. The link isn't part of them: it's always added at the end. */
   function message(s: Settings) {
-    const text = el("textarea", { id: "bugle-text", rows: 3, maxLength: BUGLE_MAX, value: s.text ?? BUGLE_TEXT, spellcheck: true }), preview = el("p", { id: "bugle-preview", className: "bugle-preview" }), note = el("p", { id: "bugle-note", className: "hint keep warn" });
+    const text = el("textarea", { id: "bugle-text", rows: 3, maxLength: BUGLE_MAX, value: draft ?? s.text ?? BUGLE_TEXT, spellcheck: true }), preview = el("p", { id: "bugle-preview", className: "bugle-preview" }), note = el("p", { id: "bugle-note", className: "hint keep warn" }), title = el("summary");
+    const saved = s.text ?? BUGLE_TEXT, changed = () => (text.value.trim() || BUGLE_TEXT) !== saved.trim();
     const show = () => {
       const raw = text.value, plain = plainText(raw.replaceAll("{headline}", "HEADLINE")), l = last(), all = plainText(raw.replaceAll("{headline}", l?.headline ?? SAMPLE));
       preview.textContent = bugleLine(channel(), bugleText(raw, l?.headline ?? SAMPLE), l?.code ?? "abc234");
       note.textContent = /\/|\.(?=[A-Za-z0-9])/.test(raw) ? "Other links and commands can't be in the message. The Bugle's link is added at the end." : plain !== raw.replaceAll("{headline}", "HEADLINE").replace(/\s+/g, " ").trim() ? "The game's chat only takes plain letters, so some signs are left out." : all.length > BUGLE_MAX ? "Too long for one chat line, so the end is cut off." : "";
       note.hidden = !note.textContent;
+      title.textContent = changed() ? "Change the message (not saved yet)" : "Change the message";
     };
-    text.addEventListener("input", () => { const t = text.value.trim(), now = set(); if (t && t !== BUGLE_TEXT) now.text = text.value; else delete now.text; save(SETTINGS, now); show(); });
-    const d = el("details", { id: "bugle-message", open: editing }, el("summary", { textContent: "Change the message" }),
+    const typing = () => { draft = changed() ? text.value : null; say(""); show(); };
+    text.addEventListener("input", typing);
+    const close = (t: string) => { draft = null; editing = false; status = t; draw(); $("bugle-message").querySelector("summary")!.focus({ preventScroll: true }); };
+    const keep = () => {
+      const t = text.value.trim(), was = changed(), now = set();
+      if (t && t !== BUGLE_TEXT) now.text = t; else delete now.text;
+      save(SETTINGS, now);
+      close(was ? "Saved. That's the message from now on." : "");
+    };
+    const d = el("details", { id: "bugle-message", open: editing }, title,
       el("label", {}, "Your message", text), el("p", { className: "hint keep", textContent: "{headline} becomes the headline of that day's issue. The link always comes at the end." }),
       note, el("p", { className: "small", textContent: "In the game's chat:" }), preview,
-      button("Back to Barney's words", "link", () => { const now = set(); delete now.text; save(SETTINGS, now); text.value = BUGLE_TEXT; show(); }));
+      el("div", { className: "btn-row" }, button("Save", "primary small-btn", keep), button("Cancel", "secondary small-btn", () => close("")), button("Back to Barney's words", "link", () => { text.value = BUGLE_TEXT; typing(); })));
     d.addEventListener("toggle", () => { editing = d.open; });
     show();
     return d;

@@ -22,7 +22,7 @@ The Bugle's line takes the place of [the thank-you](pillage.md#after-the-pillage
 
 ## Your own message
 
-Open **Change the message** on the card and write what you like. **{headline}** becomes the headline of that day's issue. The link always comes at the end, and other links or commands can't be in the message. You see the whole line below it, just as it'll be in the game. **Back to Barney's words** puts the first message back.
+Open **Change the message** on the card and write what you like. **{headline}** becomes the headline of that day's issue. The link always comes at the end, and other links or commands can't be in the message. You see the whole line below it, just as it'll be in the game. Press **Save** when you're happy with it: until then the old message goes out. **Cancel** leaves it as it was, and **Back to Barney's words** puts the first message back in the box.
 
 ## What's in it
 
