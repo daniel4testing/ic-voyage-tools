@@ -8,6 +8,7 @@ import { LEVEL_NAMES, proper, readLevels, withLevels } from "./biz-levels";
 import { DELUXE_HOURS, NORMAL_HOURS, canDo, dayOf, ownPay, payAt, shareAt, tooMuch, wagesOf, withPay, type Extra } from "./biz-labor";
 import { person, room, talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
+import { laborStrip } from "./biz-labor-bar";
 import { el } from "./util";
 
 let sort: "soon" | "name" = "soon", only = "";
@@ -245,6 +246,8 @@ export function shoppeStaff(s: Shoppe): Node[] {
   const over = tooMuch(shoppes(), staff(), now).get(s.id);
   if (over && !state.form) out.push(overCard(s, over));
   if (!state.form) {
+    const strip = laborStrip(s, null);
+    if (strip.length) out.push(card("How much labor it has", ...strip));
     out.push(wagesCard(s));
     const same = samePay(s);
     out.push(...(same.length ? same : allSame(s)));

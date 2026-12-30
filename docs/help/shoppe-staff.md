@@ -34,6 +34,19 @@ Barnacle reminds you a few days before a badge dusts.
 
 A labor badge gives 24 hours of labor a day, and a deluxe one 72. All of a pirate's jobs share them, and the best-paying one goes first while it has work. Each shoppe's **Staff** tab shows who works there first, who goes to a better-paying shoppe of yours before, and how many hours a day you can count on. It's an estimate: Barnacle doesn't know jobs at other people's shoppes, and a badge that isn't filled in doesn't count.
 
+## The labor bar
+
+A shoppe can only use so much labor an hour, by its type and size, and its rent is the same however little it makes. The bar shows how much of that its staff give. It's on every shoppe in **All shoppes**, under [Barnacle Health](shoppe-health.md) and on the shoppe's **Staff** tab.
+
+- **The colors** are basic, skilled and expert labor, by the best each pirate can do.
+- **The striped part** only comes when those pirates' other shoppes have no work for them.
+- **The dark part** is room for more. From 90% on it says **Full**, because the game doesn't always use every hour.
+- **The red line** is the most the shoppe can use, when its staff give more.
+
+Under Barnacle Health and on the **Staff** tab it also says what the rent costs for each hour of labor, and what that would be with all the labor the shoppe can use.
+
+It's worked out from the staff, jobs, pay and badges Barnacle knows. Read the shoppe's **Staff** page in the game and fill in the badges to make it right. On Cerulean there's no bar: an account's pirates share their hours there, and Barnacle doesn't know who belongs together.
+
 ## Too much labor
 
 Each shoppe can only use so many hours a day, by its type and size. When its staff have at least a whole badge's day more than that, and none of their other shoppes takes it, Barnacle warns you, says who has hours to spare and which of your shoppes have room. A little extra is fine: the game doesn't always use every hour. Staff without a badge filled in aren't counted.

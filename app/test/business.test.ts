@@ -9,7 +9,7 @@ import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from 
 import { addsUp } from "../src/biz-read";
 import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
-import { dayOf, tooMuch } from "../src/biz-labor";
+import { dayOf, tooMuch, useOf } from "../src/biz-labor";
 import { shoppesFrom } from "../src/biz-mine";
 import { orderTax, parseTaxes } from "../src/biz-tax";
 import { INVENTORY, MY_SHOPPES, PRICES, TAXES } from "../e2e/business-seed";
@@ -232,6 +232,19 @@ describe("hours of labor, shared between jobs", () => {
     expect(over(both)).toBeUndefined(); // paid best there, but the other shoppe takes the rest
     expect(over([...many(4), mate("basic", { id: "x", jobs: [{ shoppe: low.id }, { shoppe: "elsewhere" }] })])).toBeUndefined();
     expect(dueNow([low], many(6), NOW, [low, high]).map((d) => d.text)).toEqual(["48 hours of labor a day more than it can use"]);
+  });
+  it("the labor bar: an hour's labor by level, of the most a shoppe can use", () => {
+    const crew = (n: number, level: "basic" | "skilled" | "expert", jobs = [{ shoppe: low.id }]) => Array.from({ length: n }, (_, i) => mate(level, { id: `${level}${i}`, pirate: `${level}${i}`, jobs }));
+    const use = (staff: Helper[], s = low) => useOf(s, staff, [low, high], NOW);
+    expect(use([])).toBeNull();
+    expect(use([...crew(2, "basic"), ...crew(1, "expert")])).toEqual({ by: { basic: 2, skilled: 0, expert: 1 }, has: 3, perhaps: 0, most: 4, over: 0, unset: 0 });
+    expect(use(crew(6, "basic"))).toMatchObject({ has: 6, most: 4, over: 2 });
+    expect(use(crew(5, "expert", [{ shoppe: low.id }, { shoppe: high.id }]))).toMatchObject({ has: 0, perhaps: 5, over: 0 }); // the other one pays more
+    // The same pay at both: what doesn't fit here is used there, and isn't too much
+    const twin = shoppe("Twin", "Weavery", { wages: low.wages }), both = crew(12, "basic", [{ shoppe: low.id }, { shoppe: twin.id }]);
+    expect(useOf(low, both, [low, twin], NOW)).toMatchObject({ has: 4, most: 4, over: 0 });
+    expect(use([mate("basic", { badge: null, jobs: [{ shoppe: low.id }] })])).toMatchObject({ has: 0, unset: 1 });
+    expect(useOf({ ...low, ocean: "cerulean" }, crew(2, "basic"), [low], NOW)).toBeNull(); // an account's pirates share their hours there
   });
   it("72 with a deluxe badge, none once it dusted or labor stopped, and no guess without one", () => {
     expect(day(high, mate("expert", { deluxe: true })).sure).toBe(72);

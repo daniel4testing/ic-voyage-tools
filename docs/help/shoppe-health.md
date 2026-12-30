@@ -25,7 +25,7 @@ Five parts add up to 100 points:
 - **Rent and coffers, 20:** one rent in the coffers is most of it, three rents is all of it. You don't have to leave all your profit there.
 - **Stock, 20:** how much of what has a minimum is above it. Your three best sellers count three times. What you ignore on [Restock](shoppe-stock.md) doesn't count.
 - **Prices, 15:** prices [under what it costs you](shoppe-costs.md#selling-at-a-loss), and prices more than a tenth above the cheapest on [your island](shoppe-prices.md). If matching that one would lose you PoE, it doesn't count against you.
-- **Orders and staff, 15:** orders nobody has started, and staff whose badge or labor has run out.
+- **Orders and staff, 15:** orders nobody has started, and staff whose badge or labor has run out, and how much of the [labor it can use](shoppe-staff.md#the-labor-bar) the shoppe has. From 90% on that's full marks. Labor no shoppe of yours can use takes points off too. When some badges aren't filled in, labor isn't counted.
 
 Some things hold the score down, however good the rest is:
 

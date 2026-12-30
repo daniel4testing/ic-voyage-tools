@@ -248,3 +248,15 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 @media (max-width: 1000px) { .hl { grid-template-columns: 190px minmax(0, 1fr); } .hl-do { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .hl { grid-template-columns: minmax(0, 1fr); } }
 .supplies { margin: 10px 0 14px; }
+/* The labor bar: what the staff give, of what the shoppe can use */
+.lb { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.lb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lb-full { --lb: var(--good); } .lb-room { --lb: #f0d64a; } .lb-low, .lb-over { --lb: #f0a04a; } .lb-word, .lb-line b { color: var(--lb); }
+.lb-bar { position: relative; display: flex; height: 22px; margin: 7px 0; border-radius: 6px; overflow: hidden; background: var(--deck-2); }
+.lb-bar.thin { height: 9px; margin: 4px 0 0; border-radius: 5px; }
+.lb-bar i { display: block; min-width: 3px; font: 700 .8rem/22px Tahoma, sans-serif; text-align: center; color: var(--deck-2); }
+.lb i.basic, .lb-line i.basic { background: #8aa4bd; } .lb i.skilled, .lb-line i.skilled { background: var(--good); } .lb i.expert, .lb-line i.expert { background: var(--brass); }
+.lb i.perhaps, .lb-line i.perhaps { background: repeating-linear-gradient(135deg, #8aa4bd66 0 5px, transparent 5px 10px); }
+.lb-most { position: absolute; top: 0; bottom: 0; width: 3px; background: #f4745c; }
+.lb-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--salt); } .lb-key i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+.lb-line { margin-bottom: 12px; font-size: .88rem; color: var(--salt); }
