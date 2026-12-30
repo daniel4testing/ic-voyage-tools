@@ -666,8 +666,7 @@ export function setupKraken(host: KrakenHost) {
   const going = () => {
     const first = run.entries[0], last = run.entries.at(-1);
     if (!first || !last || run.over || Date.now() - (last.endedAt ?? entryEnds(last)) > BETWEEN_ENTRIES_MS) return null;
-    const end = entryEnds(last);
-    return { startedAt: first.startedAt, endsAt: last.endedAt === null && end > Date.now() ? end : null, sunk: runSunk(run, own()).n };
+    return { startedAt: first.startedAt, sunk: runSunk(run, own()).n };
   };
 
   return { render, down: () => down(true), say: (what: Said) => void say(what), renderKeys: renderChat, inLair: () => !!openEntry(run), going };
