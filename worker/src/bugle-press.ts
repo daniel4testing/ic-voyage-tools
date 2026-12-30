@@ -2,6 +2,7 @@
 // known, and lines this captain's last issues used wait their turn. Pirates' names stay marked in the text ("[[Name]]"), so
 // a pirate who takes their name off later is gone from every line of it (bugle-view.ts).
 import type { BlockadeNews, BlockadeResult } from "./bugle-blockades";
+import type { Edition } from "./bugle-edition";
 import { JOKES as P } from "./bugle-jokes";
 
 export type ExpeditionKind = keyof typeof P.exp;
@@ -31,11 +32,13 @@ export interface Issue {
   stop: { rare: boolean; label: string; head: string; text: string } | null; legend: string | null;
   /** Mondays: the weekend's blockades, [island, what happened]. */
   blockades?: { intro: string; list: Pair[] };
+  /** The paper about a whole ocean, made on the admin page (bugle-edition.ts). */
+  edition?: Edition;
 }
 
 /** mulberry32: numbers that look random and are the same for the same seed. */
 export const seeded = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const n0 = (x: number) => x.toLocaleString("en-US");
+export const n0 = (x: number) => x.toLocaleString("en-US");
 export const mark = (name: string) => `[[${name}]]`;
 /** The text as people read it. `hidden`: lower-case names that don't want to be in it. */
 export function named(text: string, hidden: ReadonlySet<string>): string {
@@ -48,8 +51,8 @@ type Fields = Record<string, string | number | undefined>;
 type Pair = [string, string];
 const ONE: Record<string, string> = { ships: "ship", losses: "loss", wins: "win", battles: "battle", greedies: "greedy", trips: "trip", times: "time", eggs: "egg", entries: "entry", hauls: "haul", chests: "chest", pirates: "pirate" };
 
-interface Desk { R: () => number; f: Fields; used: Set<string>; keys: string[]; pick(a: string[], more?: Fields): string; pair(a: Pair[], more?: Fields): Pair; maybe(a: string[], more?: Fields): string | null; fill(s: string, more?: Fields): string }
-function desk(R: () => number, f: Fields, used: Set<string>, keys: string[]): Desk {
+export interface Desk { R: () => number; f: Fields; used: Set<string>; keys: string[]; pick(a: string[], more?: Fields): string; pair(a: Pair[], more?: Fields): Pair; maybe(a: string[], more?: Fields): string | null; fill(s: string, more?: Fields): string }
+export function desk(R: () => number, f: Fields, used: Set<string>, keys: string[]): Desk {
   const ok = (s: string, F: Fields) => [...s.matchAll(/\{(\w+)\}/g)].every((m) => F[m[1]] !== undefined);
   const fill = (s: string, more: Fields = {}) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(more[k] ?? f[k] ?? ""))
     .replace(/\b1 (ships|losses|wins|battles|greedies|trips|times|eggs|entries|hauls|chests|pirates)\b/g, (_, x: string) => `1 ${ONE[x]}`);
@@ -71,7 +74,7 @@ function desk(R: () => number, f: Fields, used: Set<string>, keys: string[]): De
 }
 
 const dateOf = (day: string) => new Date(`${day}T12:00:00Z`);
-const longDate = (day: string) => dateOf(day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+export const longDate = (day: string) => dateOf(day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const weekday = (day: string) => dateOf(day).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const lasted = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
@@ -93,8 +96,8 @@ function posters(d: Desk) {
   return { on, wanted, post };
 }
 const sortedBy = (by: Record<string, number>) => Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-function shuffled<T>(d: Desk, a: T[]): T[] { const out = [...a]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(d.R() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
-function scraps(d: Desk, n: number): Pair[] {
+export function shuffled<T>(d: Desk, a: T[]): T[] { const out = [...a]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(d.R() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
+export function scraps(d: Desk, n: number): Pair[] {
   return shuffled<() => Pair>(d, [() => d.pair(P.ads), () => ["Weather", d.pick(P.weather)], () => ["Correction", d.pick(P.corrections)], () => d.pair(P.lost), () => ["Letters", d.pick(P.letters)], () => ["Yer stars", d.pick(P.stars)], () => ["Handy tip", d.pick(P.tips)], () => ["Sport", d.pick(P.sport)]])
     .slice(0, n).map((make) => make());
 }
@@ -261,22 +264,40 @@ function hunt(x: KrakenFacts | AtlantisFacts, R: () => number, used: Set<string>
 }
 
 const MOST_BLOCKADES = 4;
+const nthOf = (n: number) => ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n] ?? `${n}th`;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** The weekend's blockades: a report on Mondays, and now and then a word about one of them on the other days. */
+const fields = (r: BlockadeResult): Fields => ({ island: r.island, winner: r.winner, loser: r.loser, score: `${r.won} to ${r.lost}`, rounds: r.won + r.lost });
+const runFields = (r: BlockadeResult, n: number): Fields => ({ ...fields(r), n, nth: nthOf(n) });
+
+/** The report of the weekend's blockades, `most` of them, and the one it starts with. Null: there were none. */
+export function blockadeReport(d: Desk, news: BlockadeNews, most: number): { block: NonNullable<Issue["blockades"]>; lead: BlockadeResult } | null {
+  if (!news.results.length) return null;
+  const run = (r: BlockadeResult) => news.runs?.[r.id], told = new Set<string>(); // one line about each flag's run
+  const line = (r: BlockadeResult) => {
+    const k = run(r)?.kind, about = k === "losing" ? r.loser : k === "winning" ? r.winner : "";
+    if (k && !told.has(about)) {
+      if (about) told.add(about);
+      return d.pick(P.blockade.runs[k], runFields(r, run(r)!.n));
+    }
+    return d.pick(P.blockade[r.king === "won" ? "kingwon" : r.king === "lost" ? "kinglost" : r.won === 2 && r.lost === 1 && d.R() < 0.7 ? "close" : r.held ? "held" : "taken"], fields(r));
+  };
+  // The longest runs first, then the king, then the close ones: they make the best news
+  const best = shuffled(d, news.results).sort((a, b) => (run(b)?.n ?? 0) - (run(a)?.n ?? 0) || Number(!!b.king) - Number(!!a.king) || b.lost - a.lost).slice(0, most);
+  return { block: { intro: d.pick(P.blockade.intro), list: best.map((r) => [r.island, upper(line(r))]) }, lead: best[0] };
+}
+/** A report on Mondays, and now and then a word about one of them on the other days. */
 function blockades(o: Issue, x: Facts, news: BlockadeNews, seed: number, used: Set<string>, keys: string[]) {
   if (o.legend) return;
-  const monday = dateOf(x.day).getUTCDay() === 1, d = desk(seeded(seed ^ 0x5ea), {}, used, keys);
-  const fields = (r: BlockadeResult): Fields => ({ island: r.island, winner: r.winner, loser: r.loser, score: `${r.won} to ${r.lost}`, rounds: r.won + r.lost });
-  if (monday && news.results.length) {
-    const list = (r: BlockadeResult) => P.blockade[r.king === "won" ? "kingwon" : r.king === "lost" ? "kinglost" : r.won === 2 && r.lost === 1 && d.R() < 0.7 ? "close" : r.held ? "held" : "taken"];
-    // The king first, then the close ones: they make the best news
-    const best = shuffled(d, news.results).sort((a, b) => Number(!!b.king) - Number(!!a.king) || b.lost - a.lost).slice(0, MOST_BLOCKADES);
-    o.blockades = { intro: d.pick(P.blockade.intro), list: best.map((r) => [r.island, upper(d.pick(list(r), fields(r)))]) };
-  } else if (monday && news.seen) o.notices[o.notices.length - 1] = d.pair(P.blockade.quiet);
-  else if (!monday && news.results.length && d.R() < 1 / 3) {
+  const monday = dateOf(x.day).getUTCDay() === 1, d = desk(seeded(seed ^ 0x5ea), {}, used, keys), run = (r: BlockadeResult) => news.runs?.[r.id];
+  const say = (p: Pair) => { o.notices[o.notices.length - 1] = p; };
+  if (monday) {
+    const report = blockadeReport(d, news, MOST_BLOCKADES);
+    if (report) o.blockades = report.block;
+    else if (news.seen) say(d.pair(P.blockade.quiet));
+  } else if (news.results.length && d.R() < 1 / 3) {
     // Without the king's fleet: he owns nothing for long, and the lines are about flags
-    const can = news.results.filter((r) => !r.king), r = can[Math.floor(d.R() * can.length)];
-    if (r) o.notices[o.notices.length - 1] = d.pair(P.blockade.gossip, fields(r));
+    const all = news.results.filter((r) => !r.king), runs = all.filter(run), can = runs.length && d.R() < 0.6 ? runs : all, r = can[Math.floor(d.R() * can.length)], k = r && run(r);
+    if (r) say(k && d.R() < 0.8 ? d.pair(P.blockade.rungossip[k.kind], runFields(r, k.n)) : d.pair(P.blockade.gossip, fields(r)));
   }
 }
 

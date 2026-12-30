@@ -67,3 +67,5 @@ body{padding-block:22px 40px}img.pic{display:block;width:100%;height:auto;aspect
 .small-paper input{font:16px Tahoma,sans-serif;min-height:44px;width:100%;padding:0 12px;border:2px solid var(--edge);border-radius:10px;background:#fff;color:var(--navy);margin-bottom:12px}
 @media(max-width:700px){.map .wide{display:none}.map .tall{display:block}.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.get img{width:84px}}
 .isles{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:700px){.isles{grid-template-columns:1fr}}
+.ads{grid-template-columns:repeat(3,minmax(0,1fr))}.ads li{border-style:dashed;border-color:var(--red)}.exp a,.note a{color:inherit}.note{border-left:4px solid var(--sun);padding-left:12px}@media(max-width:700px){.ads{grid-template-columns:1fr}}
+.exp .fact{font-weight:700}.up{color:var(--red)}.down{color:#2c6e49}.paper .small{font-size:14px;margin:10px 0 0}

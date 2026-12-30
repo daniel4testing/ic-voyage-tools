@@ -15,6 +15,7 @@ Barnacle sits beside Puzzle Pirates and takes care of the busywork during pillag
 • Damage counter: count damage in the other ship's cannonballs, with keyboard shortcuts and battle turns.
 • Full history: every pillage, Atlantis run and kraken run you lead, with your own PoE, routes and best battles.
 • Your pirate page (optional): a page on the web with your best runs, showing only what you choose. Off until you switch it on.
+• The Barnacle Bugle (optional): a funny newspaper page about each pillage or hunt, with its link posted in crew chat, or copied by you.
 • Crew: who's aboard, jobbers and applicants, and their Yoweb standings in the duty puzzles you choose.
 • Discord DMs (optional): tells, alerts and chosen chat sent to your own Discord DMs while you're idle or puzzling. Nothing is stored.
 
@@ -28,7 +29,7 @@ It works by reading the game's own log files on your computer. It types only the
 5. Atlantis: a segment timer in step with the game, gunner pay at every break and a pay report
 6. Damage counter in the other ship's cannonballs, with keyboard shortcuts and a compact score for vessel chat
 7. Full history of your pillages and hunts, with your own PoE and routes
-8. Your own pirate page on the web, showing only what you choose, off until you switch it on
+8. Your own pirate page on the web, and a funny newspaper about each trip, both off until you switch them on
 9. Crew list with jobbers and applicants, and their Yoweb standings in the duty puzzles you choose
 10. Optional Discord DMs: tells and chosen chat sent to you while you're idle or puzzling, never stored
 
@@ -37,8 +38,11 @@ It works by reading the game's own log files on your computer. It types only the
 **Copyright and trademark info:** © 2026 Pengybr. Puzzle Pirates is a trademark of Grey Havens. Barnacle is a fan-made tool, not affiliated with or endorsed by Grey Havens.
 
 **What's new in this version** (1.8):
-• Kraken Hunt: a new tab for sea monster hunts, with the entry clock, who brought what and the bombing turns, and a warning to get out of the zone.
+• Kraken Hunt: a new tab for sea monster hunts, with the entry clock, who brought what and the bombing turns, and a warning to get out of the zone. You can put the calls in your own words.
+• Atlantis: tick yourself as a gunner too. Barnacle never tries to pay you.
+• Not docked, Barnacle is now an ordinary window that can go behind others. A tickbox keeps it in front.
 • Your pirate page: a web page about your pirate that you can share, only if you switch it on, with only what you choose.
+• The Barnacle Bugle: when you divide the booty, Barney can write a funny newspaper about the trip and post its link in crew chat. It asks you first.
 • Full history: your pillages, Atlantis runs and kraken runs in one window, with your PoE and routes.
 • Easier setup: Barnacle looks for your chat log by itself, and a pretend pillage shows how it works.
 • Blocklists: save one as a file for another PC, or mute everyone on it in the game.
@@ -96,7 +100,7 @@ Kept under 2,000 characters, in case the box has a limit.
 
 ---
 
-Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and own log on the PC, and types a few chat commands (/pay, /plank, /mute, /vessel) into the game when the player asks or an automatic option is on. One is on from the start: a fixed thank-you line after a pillage (tickbox on the Pillage tab). The game's third-party software rules allow this.
+Barnacle is a companion app for the online game Puzzle Pirates (Grey Havens). It reads the game's chat log and own log on the PC, and types a few chat commands (/pay, /plank, /mute, /vessel, /crew) into the game when the player asks or an automatic option is on. One is on from the start: a fixed thank-you line after a pillage (tickbox on the Pillage tab). The game's third-party software rules allow this.
 
 Testing without the game: every tab and setting opens, and Settings, Help, Pretend pillage plays an example. Discord sign-in is optional, only for online features.
 
@@ -104,6 +108,7 @@ New in 1.8:
 - Kraken Hunt, a full history window and blocklist files, all kept on the PC. /mute is typed only for pirates on a list, after the player clicks Mute.
 - Small fixes: the app checks GitHub for corrected copies of its own pages for the same version, signed with our key. The native program never changes this way. Can be turned off in Settings.
 - Online, off until switched on: a public page about the player's pirate, made after signing in with Discord. Pages that break our terms can be taken down.
+- Online, off until switched on: the Barnacle Bugle, a joke newspaper page about a trip. Barnacle posts its link in the player's crew chat once per trip, or the player copies it. Deleted after 30 days.
 - It reads the game's public pages (blockades, pirates, trophies) at a slow pace.
 
 Discord profile: tells the Discord app on the PC to show "Playing Barnacle". Settings chooses how much.
