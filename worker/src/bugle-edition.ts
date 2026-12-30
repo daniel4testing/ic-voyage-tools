@@ -19,6 +19,8 @@ export interface Edition {
   skip?: SectionId[];
   /** The section the headline is about, so it doesn't stay without it. */
   about?: SectionId;
+  /** A one-off paper about a chat (bugle-special.ts), not about an ocean: `ocean` is then the edition's own name. */
+  special?: boolean;
   /** Its draft can only be opened with this. Gone once it's published. */
   draft?: string;
   /** The headline is the admin's own: it stays when the draft is printed again. */
