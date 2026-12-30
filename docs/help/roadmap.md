@@ -1,12 +1,13 @@
 # What's coming in 2.0
 
-Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 1.9 adds badges to those pages, 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
+Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 1.9 adds badges to those pages and sink runs in Atlantis, 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
 
 ## Next: 1.9
 
 | What | Where in the app | Status |
 |---|---|---|
 | **Badges** | [Your pirate page](pirate-page.md): [badges](badges.md) for runs you led, streaks, your best runs and your crew, with a picture to share in Discord | Being built |
+| **Sink runs** | Atlantis tab: [sinking on purpose for injuries](smh.md#sink-runs). Who paid, who owes before the next sink, the ships that went down, and money to give back | Being built |
 
 ## After that: 2.0
 

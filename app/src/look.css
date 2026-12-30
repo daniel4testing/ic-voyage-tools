@@ -1093,3 +1093,21 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .wait-boat.still .wb-ship { animation: none; }
 @keyframes wb-sail { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
 @keyframes wb-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(2px) rotate(3deg); } }
+
+/* ---- 1.9: sink runs, the other half of the Atlantis tab (sinktab.ts) ---- */
+.hunt-kind { margin-bottom: 0.6rem; }
+.sink-view .panel > p { margin: 0.4rem 0; }
+.sr-first { display: flex; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.6rem; } .sr-first .bn { width: 72px; height: 58px; flex: none; }
+.sr-first p { margin: 0; } .sr-first ol { margin: 0.4rem 0 0; padding-left: 1.2rem; } .sr-first li { margin: 0.15rem 0; }
+.sr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; } .sr-two label { font-size: 0.88rem; color: var(--salt); }
+.sr-two input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.2rem; }
+.sink-view .check { margin: 0.6rem 0; } .sink-view .panel .row { flex-wrap: wrap; gap: 0.5rem; }
+.sr-list li { gap: 0.6rem; } .sr-who { min-width: 0; overflow-wrap: anywhere; } .sr-who small { display: block; color: var(--salt); font-size: 0.8rem; }
+.sr-right { flex: none; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sr-right .owe { color: #f4a492; } .sr-right .ok { color: var(--good); } .sr-right .off { color: var(--salt); font-weight: 400; }
+.sr-ask { border-top: 4px solid var(--sun); } .sr-for { display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 1 1 100%; } .sr-for select { flex: 1; min-width: 0; }
+.sr-say { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem; }
+.sr-add { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.4rem; margin-top: 0.4rem; } .sr-add input { min-width: 0; width: 100%; box-sizing: border-box; } .sr-add button { margin: 0; }
+.sr-totals { margin: 0.6rem 0; } .sr-totals div { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.12rem 0; } .sr-totals dt { color: var(--salt); } .sr-totals dd { margin: 0; font-weight: 700; }
+.sr-past { margin-top: 0.8rem; } .sr-past summary { cursor: pointer; color: #a9c9e6; }
+#sr-over h1 { position: relative; }
