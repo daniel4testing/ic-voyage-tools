@@ -9,6 +9,7 @@
 //   docs/PRIVACY.md       → /privacy
 //   docs/SECURITY.md      → /security
 //   docs/help/img/*       → /img/*
+//   docs/site/live/*      → /live         (1.9: the pillage, live on a phone or tablet)
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
 //   docs/site/play/*      → /play         (the kids' game)
 //   docs/site/wait/*      → /wait         (Barney's game for long waits)
@@ -41,6 +42,7 @@ export const DESCRIPTIONS = {
   setup: "Set up Barnacle beside your Puzzle Pirates window: the setup guide, docking, tabs and layouts.",
   warnings: "Keep a Puzzle Pirates blocklist, share it, and get a warning when a listed pirate applies or comes aboard. Blockade warnings too.",
   pillage: "Count greedy hits live on a Puzzle Pirates pillage, set your own pay rules and top basher bonus, and pay everyone with /pay.",
+  "second-screen": "Use your phone or iPad as a second screen for Barnacle: your Puzzle Pirates pillage live, and taps to pay, post, plank and talk.",
   damage: "Count sea battle damage in Puzzle Pirates: shots, rocks and rams on both ships, how close each is to max, and the score for vessel chat.",
   smh: "A segment timer and gunner pay for Puzzle Pirates sea monster hunts (SMH), kept in step with the game.",
   crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
@@ -73,8 +75,8 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page", "music-bar", "bugle"]);
-const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${name === "bugle" ? "1.8" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
+export const TESTING = new Set(["second-screen", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "history", "pirate-page", "music-bar", "bugle"]);
+const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${name === "second-screen" ? "1.9" : name === "bugle" ? "1.8" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
 const address = (name) => `${SITE}/${name === "index" ? "" : name}`;
@@ -274,6 +276,8 @@ export function buildSite() {
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
   // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
+  // 1.9: barnacle.here/live, the pillage on a phone or tablet (src/live.ts serves it)
+  for (const f of readdirSync(join(DOCS, "site", "live"))) files[`live/${f}`] = readFileSync(join(DOCS, "site", "live", f));
   // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
   // barnacle.here/play, the kids' game, and /wait, Barney's game for long waits (src/play.ts serves them)
