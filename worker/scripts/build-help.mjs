@@ -16,6 +16,7 @@ import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { SCENES } from "../../docs/barney/bugle-scenes.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
+import { EVERY, SECRET, medal, medalFile } from "../src/badges.ts";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
@@ -61,6 +62,7 @@ export const DESCRIPTIONS = {
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
   bugle: "The Barnacle Bugle: a funny newspaper page about each Puzzle Pirates pillage, kraken hunt or Atlantis run, for your crew to read.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages and sea monster hunts, showing only what you choose.",
+  badges: "Badges for your Puzzle Pirates pirate page: what each one takes, bronze, silver and gold, and how to show one in Discord.",
   roadmap: "What's coming to Barnacle, the free Puzzle Pirates app: shoppe keeping, Evade mode, expeditions and shared live pillages.",
   troubleshooting: "Barnacle isn't warning, counting greedies or finding your Puzzle Pirates chat log? Common problems and how to fix them.",
   terms: "The terms of use for Barnacle, a free, unofficial helper app for Puzzle Pirates.",
@@ -71,7 +73,7 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-const TESTING_19 = ["second-screen"]; // 1.9
+const TESTING_19 = ["second-screen", "badges"]; // 1.9
 export const TESTING = new Set([...TESTING_19, "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing"]);
 const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${TESTING_19.includes(name) ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
@@ -271,6 +273,11 @@ export function buildSite() {
   for (const [id, icon] of Object.entries({ skull: "skull", pirate: "pirate", anchorlight: "anchorlight", compass: "compass", chest: "chest", coins: "coin", kraken: "kraken", keg: "keg", flag: "flag", bottle: "bottle" }))
     files[`img/pirate/${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${icon}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   for (const img of readdirSync(join(DOCS, "site", "pirate"))) files[`img/pirate/${img}`] = readFileSync(join(DOCS, "site", "pirate", img));
+  // 1.9: the badges' medals, drawn around those same pictures, and the picture each one has under a link (badge-cards.mjs)
+  const inMedal = (f) => (f.endsWith(".png") ? `data:image/png;base64,${files[`img/pirate/${f}`].toString("base64")}` : files[`img/pirate/${f}`].toString());
+  for (const { badge, level } of EVERY) files[`img/pirate/${medalFile(badge, level)}`] = medal(badge, level, inMedal(badge.icon));
+  files[`img/pirate/${SECRET}`] = medal({ steps: [1] }, 1, '<svg viewBox="0 0 60 60"><path d="M20 22a10 10 0 1 1 15 9q-5 3-5 9" fill="none" stroke="#f0d64a" stroke-width="6" stroke-linecap="round"/><circle cx="30" cy="50" r="3.6" fill="#f0d64a"/></svg>');
+  for (const img of readdirSync(join(DOCS, "site", "badge"))) files[`img/badge/${img}`] = readFileSync(join(DOCS, "site", "badge", img));
   // 2.0: barnacle.here/phone, which links a phone for shoppe notifications (src/phone.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
   // 1.9: barnacle.here/live, the pillage on a phone or tablet (src/live.ts serves it)

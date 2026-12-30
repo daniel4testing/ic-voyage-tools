@@ -21,7 +21,7 @@ import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type Block
 import { setupLive } from "./live";
 import { stillOwed } from "./live-lock";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
-import { playDock, playTick, playWarning } from "./sound";
+import { onWarning, playDock, playTick, playWarning } from "./sound";
 import { barneyReact } from "./barney-react";
 import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } from "./barney-moments";
 import { startSantaHat } from "./santa-hat";
@@ -35,6 +35,7 @@ import { setupTrophies } from "./trophytab";
 import { $, el, load, save } from "./util";
 import { COFFEE_KEY, COFFEE_URL, coffeeDue, coffeeLater, coffeeNote, coffeeState, coffeeThanks } from "./coffee";
 import { DISCORD_INVITE, help } from "./links";
+import { startWaiting } from "./waiting";
 import { FIRST_LOOK_BYTES, candidates, dayText, firstLook, logDayText, type Candidate, type FirstLook, type FoundLog } from "./firstlook";
 import { setupPractice } from "./practice";
 import { DEFAULT_MY_LIST, MY_LIST, cleanPirate, combine, editableLists, has, upsert, without, type JoinedList, type ListEntry, type MyList, DAY_MS, MAX_DAYS, ended, untilText, withoutEnded } from "./lists";
@@ -53,6 +54,7 @@ import { SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
+import { setupBadges } from "./badge-card";
 import { setupPhone } from "./phonetab";
 import { setupSharing } from "./biz-share-sync";
 import { setupNew } from "./newtab";
@@ -275,6 +277,7 @@ function showTab(name: string) {
   }
   placeBugle(name);
   if (name === "highlights") void businessTab?.refresh();
+  badges.tab(name);
   if (name === "damage" && splitFailed) { splitFailed = false; renderDamage(); } // try Split again
   void updateEnemyWindow();
 }
@@ -1519,6 +1522,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
   return r.error === "timeout" ? "Sign-in took too long. Try again." : r.error === "banned" ? BANNED_TEXT : "Sign-in didn't finish. Try again.";
 } });
 if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
+const badges = setupBadges({ who: clientKey, busy: () => battleInProgress(), sendPage: pages.send, openPage: () => document.querySelector<HTMLElement>("#you-page")!.click(), error: noteError });
 const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, bugle: () => { showTab(settings.mode === "smh" ? "hunt" : "pillage"); bugle.show(); }, closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
@@ -1589,7 +1593,11 @@ type AwayKind = "tell" | "job" | "warn" | "won" | "lost" | "hunt" | "blockade";
 let away: { since: number | null; items: { kind: AwayKind; text: string }[] } = { since: null, items: [] };
 const AWAY_LABEL: Record<AwayKind, string> = { tell: "Tell", job: "Applied", warn: "Blocklist", won: "Battle", lost: "Battle", hunt: "Hunt", blockade: "Blockade" };
 
+/** What Barney's waiting game says when it stops for the real one (waiting.ts). A finished battle can wait. */
+const NEEDS_YOU: Partial<Record<AwayKind, string>> = { tell: "A tell came in", job: "Somebody wants to job", warn: "Blocklist warning", hunt: "News from the hunt", blockade: "A blockade is coming up" };
 function noteAway(kind: AwayKind, text: string) {
+  const needs = NEEDS_YOU[kind];
+  if (needs && !catchingUp) waiting.needsYou(needs, text, (kind === "warn" || kind === "blockade") && settings.sound); // those two sound by themselves
   if (away.since === null || catchingUp) return;
   away.items.push({ kind, text });
   away.items.splice(0, Math.max(0, away.items.length - 40));
@@ -1810,6 +1818,7 @@ function renderCoffee() {
   if (!card || !coffeeReady) return;
   const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
   newIn20.busy(busy);
+  badges.tab();
   const show = coffeeDue(coffee, Date.now()) && !busy && $("new20").hidden;
   if (show) {
     const note = coffeeNote(coffee);
@@ -2821,6 +2830,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  badges.pirate();
   void businessTab?.refresh();
   runBook.load(loadRunNotes());
   extras.switched();
@@ -3024,7 +3034,7 @@ async function readLog() {
           break;
         case "battleStart":
           startBattleDamage(event.shipType, event.enemy);
-          if (!catchingUp) autoTab("damage");
+          if (!catchingUp) { autoTab("damage"); waiting.needsYou("Battle stations!", `${event.enemy} is alongside.`); }
           break;
         case "session":
         case "ferry":
@@ -3035,6 +3045,7 @@ async function readLog() {
         case "huntStart":
           krakenVoyage = lairName(/Exploring (.+)\.\s*$/.exec(line)?.[1] ?? "") !== null;
           if (!catchingUp && settings.mode === "pillage") offerMode("smh");
+          if (!catchingUp) waiting.needsYou("It's starting!", event.place ? `Your ship is now exploring ${event.place}.` : "Your ship is now exploring."); // Atlantis, a lair...
           break;
         case "pillageStart":
           krakenVoyage = false;
@@ -4082,6 +4093,16 @@ barneyBox.addEventListener("change", () => {
   document.body.classList.toggle("barney-still", !barneyBox.checked);
 });
 
+// Barney's waiting game (1.9), and the little boat that leads to it
+let warnedAt = 0;
+onWarning(() => { warnedAt = Date.now(); });
+const waiting = startWaiting({
+  quiet: () => !clientState.inBattle && !inPuzzle() && !kraken.inLair() && !hunt.clock && Date.now() - warnedAt > 5 * 60_000 && !document.querySelector(".modal:not([hidden])"),
+  here: async () => (await invoke<number>("idle_seconds").catch(() => 999)) < 60,
+  sound: () => settings.sound,
+  left: () => badges.played(),
+});
+
 $("test-btn").addEventListener("click", () => {
   raise({ id: 0, kind: "boarded", pirate: "Testpirate", ocean: currentOcean() ?? "Emerald", reason: "This is a test warning.",
     addedBy: "nobody", time: new Date().toTimeString().slice(0, 8), at: Date.now() });
@@ -5041,6 +5062,7 @@ $("shortcuts-reset").addEventListener("click", () => {
 
 loadHunt();
 loadHistory();
+badges.pirate();
 void businessTab?.refresh();
 extras.refresh(4000);
 

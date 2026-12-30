@@ -591,6 +591,10 @@
 <td>What a pirate page looks like, and the check on everything it shows. The app&#39;s preview uses the same file</td>
 </tr>
 <tr>
+<td><code>src/badges.ts</code></td>
+<td>The badges on a pirate page (1.9): names, levels and medals. The app uses the same file. The Worker works out each level itself from the number it&#39;s sent</td>
+</tr>
+<tr>
 <td><code>src/db.ts</code></td>
 <td>The parts of the database the Worker uses, so the tests run the same code on SQLite</td>
 </tr>
@@ -839,6 +843,14 @@
 <tr>
 <td><code>src/duty-stats.ts</code></td>
 <td>Adds up the game&#39;s duty reports for a pirate page (1.8)</td>
+</tr>
+<tr>
+<td><code>src/badge-count.ts</code>, <code>src/badge-card.ts</code></td>
+<td>Counts badges from the run history, and Barney&#39;s card for a new one (1.9)</td>
+</tr>
+<tr>
+<td><code>src/waiting.ts</code>, <code>src/waiting-game.ts</code>, <code>src/game-badges.ts</code></td>
+<td>Barney&#39;s small waiting game (1.9): the boat that leads to it, the game itself (<code>docs/site/wait/game.js</code>, stored in the app, sends nothing), and the badges it gives</td>
 </tr>
 <tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>

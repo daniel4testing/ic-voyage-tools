@@ -27,7 +27,7 @@ export function setupPages(o: { who: () => string | null; signIn: () => Promise<
       if (!now?.on || page.paused) return;
       const r = await sendPage(who, now, page.content);
       if (r.status !== 200) o.error("pirate page", r.data.error ?? String(r.status));
-      else { const after = kept(who); if (after?.turnOn) keep(who, { ...after, turnOn: undefined }); }
+      else { const after = kept(who); if (after && (after.turnOn || after.address !== page.address)) keep(who, { ...after, turnOn: undefined, address: page.address }); }
     } catch (e) { o.error("pirate page", String(e)); }
     finally { sending = false; }
   }
@@ -46,6 +46,8 @@ export function setupPages(o: { who: () => string | null; signIn: () => Promise<
   });
 
   return {
+    /** Now, not in a while: a badge was just earned. */
+    send: () => soon(0),
     /** Something the pirate being followed said out loud. */
     heard(pirate: string, text: string, at: string) {
       const l = load<Listen | null>(PAGE_LISTEN, null), who = o.who();

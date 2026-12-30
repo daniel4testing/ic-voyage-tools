@@ -2,14 +2,17 @@ import "@fontsource/bree-serif/latin-400.css";
 // My page (2.0): make barnacle.here/<ocean>/<pirate>. The main window hears the phrase in the chat log and signs in; the rest is here.
 import { invoke } from "@tauri-apps/api/core";
 import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, STATIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Station, type Tab } from "../../worker/src/page-view";
+import { BADGES, FIRST, LEVELS, badgeLine, badgeName, levelOf, medalFile, SECRET, type Badge } from "../../worker/src/badges";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
 import { SHOPPES } from "./edition";
 import { readDuty } from "./duty-stats";
+import { gameFound } from "./game-badges";
+import { askBadges } from "./history-ask";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
 import { NOTHING, shownFields } from "./biz-show";
 import type { Shoppe } from "./biz-types";
-import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
+import { PAGES_KEY, PAGE_BADGES, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, badgeLink, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
 import { talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
@@ -114,7 +117,7 @@ async function claimed(said: string, at: string) {
 
 const preview = el("div", { className: "preview" }), shadow = preview.attachShadow({ mode: "open" });
 function drawPreview() {
-  const v = { address: page?.address ?? key(), ocean: ocean(), pirate: pirate(), look: mine.look, content: content ?? { pc: "", runs: 0 }, tab, pic, link: () => null };
+  const v = { address: page?.address ?? key(), ocean: ocean(), pirate: pirate(), look: mine.look, content: content ?? { pc: "", runs: 0 }, tab, first: page?.first, pic, link: () => null };
   shadow.innerHTML = `<style>${PAGE_CSS} .pf{min-height:0}</style>${pageBody(v)}`; // pageBody escapes everything it's given
 }
 shadow.addEventListener("click", (e) => {
@@ -131,15 +134,29 @@ async function edit() {
   const look = page!.look ?? here?.look ?? DEFAULT_LOOK;
   // One the server doesn't know of yet, or doesn't list for an older Barnacle, goes after the others
   const order = [...look.order, ...(Object.keys(SECTIONS) as Section[]).filter((s) => !look.order.includes(s))];
-  mine = { on: page!.on, look: { ...(here?.turnOn ? withShoppes(look) : look), order }, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
+  badgeCounts = null;
+  mine = { on: page!.on, address: page!.address, look: { ...(here?.turnOn ? withShoppes(look) : look), order }, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
   keep(who!, mine);
   if (SHOPPES) shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
   if (now !== turn) return;
   drawEditor();
-  await count();
+  if (localStorage.getItem(PAGE_BADGES)) showBadges();
+  else await count();
+}
+/** Opened from the card of a new badge: that click switches them on, first on the page if they weren't there yet. */
+function showBadges() {
+  localStorage.removeItem(PAGE_BADGES);
+  if (!mine.look.on.includes("badges")) mine.look = { ...mine.look, on: [...mine.look.on, "badges"], order: ["badges", ...mine.look.order.filter((s) => s !== "badges")] };
+  tab = null;
+  drawEditor();
+  changed(true);
 }
 let counts = 0;
+/** The number for each badge, also the ones that aren't earned yet. Null: still counting. */
+let badgeCounts: Record<string, number> | null = null;
 async function count() {
+  const whose = who!, at = turn;
+  void askBadges(whose).then((c) => { if (at === turn && JSON.stringify(c) !== JSON.stringify(badgeCounts)) { badgeCounts = c; drawBadges(); } }).catch((e) => console.warn("badges", e));
   const now = turn, n = ++counts; // two quick changes: an older count that ends last mustn't undo the newer one
   try { const c = await buildContent(who!, mine, page?.content ?? null); if (now === turn && n === counts) { content = c; drawPreview(); } } catch (e) { say(`The history couldn't be read (${String(e)}).`); }
 }
@@ -175,6 +192,7 @@ function drawEditor() {
     if (!(await send())) { mine = { ...mine, on: !mine.on }; on.checked = mine.on; keep(who!, mine); }
     on.disabled = false;
     title.textContent = mine.on ? "Page is online" : "Page is off";
+    drawBadges();
   });
   const copy = small("Copy", () => void navigator.clipboard.writeText(`https://${address()}`).then(() => { copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy"; }, 2000); }));
   const motto = text(mine.look.motto, "Motto", MOTTO_MAX), wrong = hint("");
@@ -198,6 +216,7 @@ function drawEditor() {
     card("", el("div", { className: "pw-on" }, title, on), el("div", { className: "address" }, el("code", { textContent: address() }), copy),
       hint(page!.takenDown ? "This page was taken down for breaking the terms of use. If you think that's wrong, use the contact form on barnacle.here." : "Turn it off and on whenever you like. Off, everything it shows is deleted from the server, and the address stays yours. Anyone who knows the address can see it while it's on; search engines are asked not to list it."), remove),
     card("What shows, in this order", order(), hint("Drag to change the order, or press the up and down keys. Pirates who sailed with you shows other players' names.")),
+    badgesCard(),
     dutyCard(),
     ...(SHOPPES ? [shops()] : []),
     card("Picture", ...Object.entries(PICTURES).flatMap(([group, list]) => [hint(group), el("div", { className: `pics ${group.toLowerCase()}` }, ...Object.entries(list).map(([id, name]) =>
@@ -227,6 +246,7 @@ function order(): HTMLElement {
       mine.turnOn = undefined;
       mine.look = { ...mine.look, on: c.input.checked ? [...mine.look.on, s] : mine.look.on.filter((x) => x !== s) };
       li.className = c.input.checked ? "" : "off";
+      if (s === "badges") drawBadges();
       if (s === "duty") document.querySelector(".duty")!.replaceWith(dutyCard());
       if (s === "shoppes" || s === "monsters" || s === "duty") tab = c.input.checked ? s : null; // see what was just switched on
       changed(true);
@@ -260,6 +280,33 @@ function order(): HTMLElement {
   }
   return ul;
 }
+
+/** Every badge: what it takes, how far you are, and which ones show. */
+function badgesCard(): HTMLElement {
+  const on = mine.look.on.includes("badges"), link = mine.on && on;
+  const one = (b: Badge) => {
+    const n = b.id === FIRST ? Number(!!page!.first) : (badgeCounts?.[b.id] ?? 0), level = levelOf(b, n), secret = !!b.secret && !level, next = secret ? 0 : b.steps[level], num = (x: number) => Math.round(x).toLocaleString("en-US");
+    const k = check("", !mine.look.hideBadges?.includes(b.id)), li = el("li", { className: level ? "" : "off" }, el("img", { src: pic(secret ? SECRET : medalFile(b, Math.max(1, level))), alt: "" }),
+      el("div", {}, el("b", { textContent: level ? badgeName(b, level) : secret ? "???" : b.name }), el("span", { textContent: level ? badgeLine(b, n) : secret ? "A secret of Barney's game" : b.how }),
+        ...(next && b.id !== FIRST ? [el("small", { textContent: `${num(n)} of ${num(next)} for ${LEVELS[level + 1]}` })] : [])));
+    if (!level) return li;
+    k.input.ariaLabel = `Show ${b.name}`;
+    k.input.addEventListener("change", () => { mine.look = { ...mine.look, hideBadges: k.input.checked ? mine.look.hideBadges?.filter((x) => x !== b.id) : [...(mine.look.hideBadges ?? []), b.id] }; tab = null; drawBadges(); changed(true); });
+    if (link && k.input.checked) {
+      const copy = small("Copy link", () => void navigator.clipboard.writeText(badgeLink(who!, mine, b.id)).then(() => { copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy link"; }, 2000); }));
+      copy.ariaLabel = `Copy a link to ${b.name}`;
+      li.append(copy);
+    }
+    if (on) li.append(k.box);
+    return li;
+  };
+  const c = card("Your badges", hint(!on ? "Tick Badges in the list above to put them on your page." : link ? "Untick one to leave it off your page. Paste a badge's link in Discord and its picture shows there." : "Untick one to leave it off your page. Switch the page on, and each badge gets a link to share."),
+    ...(badgeCounts ? [el("ul", {}, ...BADGES.filter((b) => !b.game || gameFound() || badgeCounts![b.id] > 0).map(one)), ...(gameFound() ? [] : [hint("Barney keeps a few more to himself. He'll show you, once you find out where.")])] : [hint("Counting…")]),
+    hint("Only the game's own numbers count, from the runs in your full history. Sailed before you had Barnacle? Open the full history and add past runs from your chat log."));
+  c.classList.add("badges");
+  return c;
+}
+function drawBadges() { document.querySelector(".badges")?.replaceWith(badgesCard()); }
 
 /** Whether Barnacle reads the game's duty report file, and which stations show. The same switch as "On duty" in the list. */
 function dutyCard(): HTMLElement {
@@ -323,7 +370,7 @@ window.addEventListener("storage", (e) => {
   void count();
 });
 // Opened again from the main window, maybe for another pirate
-window.addEventListener("storage", (e) => { if (e.key === PAGE_WHO && e.newValue !== who) void start(); });
+window.addEventListener("storage", (e) => { if (e.key === PAGE_WHO && e.newValue !== who) void start(); else if (e.key === PAGE_BADGES && e.newValue && page && !page.paused) showBadges(); });
 helpBeside(document.querySelector<HTMLElement>("main")!, PAGE_HELP);
 windowFoot($("foot"), { page: "pirate-page" });
 void start().then(() => { document.body.dataset.ready = "1"; });
