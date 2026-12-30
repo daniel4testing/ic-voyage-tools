@@ -1,6 +1,6 @@
 // The "Sink run" half of the Atlantis tab (1.9). What's owed is worked out in sinkrun.ts; this draws it, keeps it
 // between restarts, and gives money back (only when you click, one /pay at a time, each checked against the game).
-import { BARNEY_COIN } from "./barney-faces";
+import { BARNEY_SNORKEL } from "./barney-faces";
 import { barneyPaid } from "./barney-moments";
 import type { HistoryEntry } from "./history";
 import { payCommand } from "./hunt";
@@ -60,7 +60,7 @@ export function setupSink(host: SinkHost) {
   let notes = new Map<string, string>(); // what went wrong with a payment back
   const keep = () => { save(host.key("ivt_sink"), run); if (run?.over) toHistory(); };
   const last = () => load<{ sinks: number; price: number }>("ivt_sink_last", { sinks: 10, price: 15_000 });
-  $("sr-barney").innerHTML = BARNEY_COIN;
+  $("sr-barney").innerHTML = BARNEY_SNORKEL;
 
   function toHistory() {
     if (!run?.over) return;

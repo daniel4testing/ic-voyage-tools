@@ -1097,7 +1097,7 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 /* ---- 1.9: sink runs, the other half of the Atlantis tab (sinktab.ts) ---- */
 .hunt-kind { margin-bottom: 0.6rem; }
 .sink-view .panel > p { margin: 0.4rem 0; }
-.sr-first { display: flex; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.6rem; } .sr-first .bn { width: 58px; height: 54px; flex: none; }
+.sr-first { display: flex; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.6rem; } .sr-first .bn { width: 72px; height: 58px; flex: none; }
 .sr-first p { margin: 0; } .sr-first ol { margin: 0.4rem 0 0; padding-left: 1.2rem; } .sr-first li { margin: 0.15rem 0; }
 .sr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; } .sr-two label { font-size: 0.88rem; color: var(--salt); }
 .sr-two input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.2rem; }
