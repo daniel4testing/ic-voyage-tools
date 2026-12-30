@@ -1,6 +1,7 @@
 // 1.8: the pages of The Barnacle Bugle. No scripts and no inline styles: the look is docs/site/bugle/bugle.css, and the
 // pictures are made by scripts/build-help.mjs.
 import { isNamed, named, type Issue, type Stop } from "./bugle-press";
+import type { SectionId } from "./bugle-edition";
 import { esc } from "./moderation";
 
 const ic = (k: string) => `<span class="i i-${esc(k)}"></span>`;
@@ -28,7 +29,8 @@ export function map(stops: Stop[], w: number, most: number, cls: string, label: 
 
 export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, captainPage: string | null): string {
   const t = (s: string) => esc(named(s, hidden)), few = o.legend === "blank" || o.legend === "thanks", wanted = o.wanted.filter(([, n]) => !isNamed(n, hidden));
-  const ed = o.edition, captains = ed?.captains.filter((c) => !isNamed(c.name, hidden)) ?? [], jobs = ed?.jobs.filter((j) => !isNamed(j.name, hidden)) ?? [];
+  const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = on("blockades") || ed?.special ? o.nums : o.nums.filter(([, l]) => !/^(blockade|island)/.test(l));
+  const captains = ed?.captains.filter((c) => !isNamed(c.name, hidden)) ?? [], jobs = ed?.jobs.filter((j) => !isNamed(j.name, hidden)) ?? [];
   const maps = (label: string) => `<div class="map">${map(o.stops, 900, 5, "wide", label)}${map(o.stops, 340, 3, "tall", label)}</div>`;
   const quote = `<blockquote>"${t(o.quote)}"<small>Barney, speaking from the hull</small></blockquote>`;
   const section = (icon: string, title: string, inside: string) => `${rope}<section><h3>${ic(icon)}${esc(title)}</h3>${inside}</section>`;
@@ -36,24 +38,24 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     `<header><h1>${esc(o.title)}</h1><p class="tag">${t(o.tag)}</p><p class="date"><span>${esc(o.ocean)} ${ed ? "edition" : "Ocean"}</span><span>${esc(o.date)}</span><span>Price: ${t(o.price)}</span></p></header>`,
     `<div class="lead">${o.legend ? '<b class="seal">Legendary issue</b>' : ""}<h2>${t(o.head)}</h2>${o.sub ? `<p>${t(o.sub)}</p>` : ""}</div>`,
     `<figure><img class="pic" src="/bugle/${esc(o.scene)}.svg" alt="" width="1000" height="480"><figcaption>${t(o.caption)}</figcaption></figure>`,
-    `<dl class="nums n${o.nums.length}">${o.nums.map(([v, l]) => `<div><dd>${o.legend === "blank" ? "?" : esc(v)}</dd><dt>${esc(l)}</dt></div>`).join("")}</dl>`,
+    `<dl class="nums n${nums.length}">${nums.map(([v, l]) => `<div><dd>${o.legend === "blank" ? "?" : esc(v)}</dd><dt>${esc(l)}</dt></div>`).join("")}</dl>`,
     o.stop && `<aside class="stop${o.stop.rare ? " file" : ""}"><b>${esc(o.stop.label)}</b><h3>${t(o.stop.head)}</h3><p>${t(o.stop.text)}</p></aside>`,
-    section("swords", o.legend ? "The whole story" : named(o.storyhead, hidden), `${ed?.note ? `<p class="note"><b>From the editor:</b> ${esc(ed.note)}</p>` : ""}<div class="story${o.legend ? " one" : ""}">${o.story.map((p, i) => `<p>${t(p)}</p>${i === Math.min(1, o.story.length - 1) && !o.legend ? quote : ""}`).join("")}</div>`),
+    !on("story") ? !!ed?.note && section("scroll", "From the editor", `<p class="note">${esc(ed.note)}</p>`) : section("swords", o.legend ? "The whole story" : named(o.storyhead, hidden), `${ed?.note ? `<p class="note"><b>From the editor:</b> ${esc(ed.note)}</p>` : ""}<div class="story${o.legend ? " one" : ""}">${o.story.map((p, i) => `<p>${t(p)}</p>${i === Math.min(1, o.story.length - 1) && !o.legend ? quote : ""}`).join("")}</div>`),
     o.ex.length && !o.legend && section("compass", "Off the chart", `<ul class="exp">${o.ex.map((e) => `<li>${ic(e.icon)}<div><b>${esc(e.label)}</b><p>${t(e.story)}</p></div></li>`).join("")}</ul>`),
     !few && wanted.length && section("skull", "Most wanted aboard", `<ul class="wanted">${wanted.map(([i, n, s]) => `<li><h4>Wanted</h4><div class="pic">${ic(i)}</div><b>${t(n)}</b>${t(s)}</li>`).join("")}</ul>`),
     !few && o.haul.length && section("chest", "What came up from the deep", `<ul class="haul">${o.haul.map(([l, v]) => `<li>${ic("chest")}<strong>${esc(v)}</strong>${esc(l)}</li>`).join("")}</ul>`),
     !few && o.stops.length && (o.scene === "kraken"
       ? section("kraken", "Into the lair and back", `<p>What the crew brought back from each entry. X marks the best one.</p>${maps("Map of the entries into the kraken's lair")}`)
       : section("compass", "Where the booty came from", `<p>${o.stops.some((s) => s.k === "top") ? "PoE per pirate from each battle, in order. X marks the richest" : "Every battle, in order"}${o.ex.length ? ", stars mark expeditions" : ""}.</p>${maps("Treasure map of the battles and expeditions")}`)),
-    o.blockades && section("anchor", "The weekend's blockades", `<p>${t(o.blockades.intro)}</p><ul class="exp isles">${o.blockades.list.map(([i, x]) => `<li><div><b>${t(i)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
+    o.blockades && on("blockades") && section("anchor", "The weekend's blockades", `<p>${t(o.blockades.intro)}</p><ul class="exp isles">${o.blockades.list.map(([i, x]) => `<li><div><b>${t(i)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     ...(ed ? [
-      captains.length && section("pirate", "Captains in the news", `<p>${t(ed.captainIntro)}</p><ul class="exp isles">${captains.map((c) => `<li><div><b><a href="/${esc(c.address)}">${t(c.name)}</a></b><p>${t(c.text)}</p></div></li>`).join("")}</ul>`),
-      ed.market && section("chest", "At the market", `<p>${t(ed.market.intro)}</p><ul class="exp isles">${ed.market.list.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${esc(m.fact)}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market.small)}</p>`),
-      section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
-      jobs.length && section("coin", "Help wanted", `<p>${t(ed.jobIntro)}</p><ul class="exp isles">${jobs.map((j) => `<li><div><b>${esc(j.shoppe)}</b><p>${esc(j.where)}${j.where ? ". " : ""}${t(j.text)}</p><p>Send a /tell to <a href="/${esc(j.address)}">${t(j.name)}</a>.</p></div></li>`).join("")}</ul>`),
-      section("star", "Paid for with coffee", `<ul class="exp ads">${ed.ads.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
+      captains.length && on("captains") && section("pirate", "Captains in the news", `<p>${t(ed.captainIntro)}</p><ul class="exp isles">${captains.map((c) => `<li><div><b><a href="/${esc(c.address)}">${t(c.name)}</a></b><p>${t(c.text)}</p></div></li>`).join("")}</ul>`),
+      ed.market && on("market") && section("chest", "At the market", `<p>${t(ed.market.intro)}</p><ul class="exp isles">${ed.market.list.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${esc(m.fact)}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market.small)}</p>`),
+      !!ed.world.length && on("world") && section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
+      jobs.length && on("jobs") && section("coin", "Help wanted", `<p>${t(ed.jobIntro)}</p><ul class="exp isles">${jobs.map((j) => `<li><div><b>${esc(j.shoppe)}</b><p>${esc(j.where)}${j.where ? ". " : ""}${t(j.text)}</p><p>Send a /tell to <a href="/${esc(j.address)}">${t(j.name)}</a>.</p></div></li>`).join("")}</ul>`),
+      on("ads") && section("star", "Paid for with coffee", `<ul class="exp ads">${ed.ads.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     ] : []),
-    !few && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
+    !few && !!o.notices.length && on("notices") && section("scroll", "Notices from the galley", `<ul class="scraps">${o.notices.filter(([, x]) => x).map(([h, x]) => `<li><b>${t(h)}</b>${t(x)}</li>`).join("")}</ul>`),
     `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>${ed ? esc(ed.cta) : "Get yer own ship in the news"}</h3><p>${t(ed ? ed.how : o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
   ].filter(Boolean).join("\n");
   return `<main class="w sheet"><span class="nail"></span><article class="paper${o.legend ? " legend" : ""}">${page}</article></main>

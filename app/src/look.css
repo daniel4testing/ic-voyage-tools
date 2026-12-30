@@ -905,6 +905,10 @@ body.barney-still .blockade-card .bk-art * { animation: none !important; }
 .kr-chat .seg, .kr-chat p, #kr-totals p { margin: 0.5rem 0 0 !important; }
 .kr-msgs { list-style: none; margin: 0.4rem 0 0; padding: 0; }
 .kr-msgs li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-size: 0.83rem; }
+.kr-words { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; box-shadow: none; min-height: 0; cursor: text; overflow-wrap: anywhere; }
+.kr-words:hover { text-decoration: underline dotted; }
+.kr-msgs .kr-rewrite { grid-template-columns: 4.6rem minmax(0, 1fr); align-items: start; }
+.kr-rewrite input { width: 100%; }
 .kr-both { align-self: flex-start; font-size: 0.75rem; font-weight: 700; border-radius: 8px; padding: 1px 8px; }
 #tab-kraken .panel .kr-both { color: var(--navy); background: var(--good); }
 .kr-loot { font-variant-numeric: tabular-nums; }

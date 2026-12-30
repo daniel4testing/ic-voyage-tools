@@ -188,7 +188,7 @@ test("bombing: copied by hand unless you choose otherwise, then typed at its tur
   await expect(page.locator("#kr-turns .now")).toContainText("Turn 3");
   expect(await typed()).toEqual([]);
   await page.click("#kr-chat summary");
-  await page.click("#kr-msgs li:nth-child(3) button");
+  await page.click("#kr-msgs li:nth-child(3) .small-btn");
   expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Head up next!");
 
   await page.click("#kr-post");
@@ -403,4 +403,47 @@ test("a shortcut for each line: it goes out at once, by hand too, and isn't said
   await press("Ctrl+Alt+KeyO");
   await page.clock.runFor(36_000);
   expect((await typed()).slice(2)).toEqual(["Kraken down! Tentacles back in 3 turns.", "OOZ next!", "Head up next!"]);
+});
+
+test("a double-click changes a message: it's what's posted, copied and named in Settings, until Barney's words come back", async ({ page }) => {
+  await openKraken(page, one);
+  await page.click("#kr-chat summary");
+  await page.click("#kr-post");
+  const typed = async () => (await calls(page, "game_command")).map((c: any) => c.command.text);
+  const row = (when: string) => page.locator("#kr-msgs li", { hasText: when });
+
+  await row("Head down").locator(".kr-words").dblclick();
+  await expect(page.locator("#kr-msgs input")).toBeFocused();
+  await page.keyboard.type("Kraken's napping, tents in 3");
+  await expect(page.locator(".kr-rewrite .warn")).toContainText("It says: Krakens napping, tents in 3");
+  await page.keyboard.press("Enter");
+  await expect(row("Head down")).toContainText("Krakens napping, tents in 3");
+  await page.click("#kr-down");
+  await page.clock.runFor(500);
+  expect(await typed()).toEqual(["Krakens napping, tents in 3"]);
+
+  // With the keyboard, and Esc keeps it as it was
+  await row("Turn 4").locator(".kr-words").press("Enter");
+  await page.keyboard.type("nope");
+  await page.keyboard.press("Escape");
+  await expect(row("Turn 4")).toContainText("OOZ next!");
+
+  // The Down buttons' line; clicking elsewhere keeps it
+  await row("Down 1 to 4").locator(".kr-words").dblclick();
+  await page.keyboard.type("Lands on {move}!");
+  await page.click("#kr-chat-how");
+  await page.click("#kr-calls button:nth-child(2)");
+  await page.clock.runFor(500);
+  expect((await typed()).at(-1)).toBe("Lands on 2!");
+  await expect(page.locator("#shortcut-rows")).toContainText("Kraken: say “Lands on 4!”");
+
+  // Still there after a restart, and back to Barney's
+  await page.reload();
+  await page.clock.runFor(4_000);
+  await page.click('.tabs [data-tab="kraken"]');
+  await page.click("#kr-chat summary");
+  await row("Head down").locator(".kr-words").dblclick();
+  await page.click("text=Back to Barney's words");
+  await expect(row("Head down")).toContainText("Kraken down! Tentacles back in 3 turns.");
+  await expect(row("Down 1 to 4")).toContainText("Lands on {move}!");
 });

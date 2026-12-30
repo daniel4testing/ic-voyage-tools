@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ownerFromLines } from "../src/clientlog";
 import {
-  BOMB_TEXT, ENTRY_MS, GameLogReader, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
+  BOMB_TEXT, ENTRY_MS, saidText, typeable, GameLogReader, applyKraken, bombView, chatEvents, entryLeft, entryLines, fixLoot, fixSunk, headDown, headsSunk, krakenChat, lairName, lootOf, mineFromTotals, newRun, openEntry,
   parseBreakIn, runLines, runSummary, setBomber, sunkText, tallyEntry, tallyRun, timeOutEntry, type KrakenEvent, type KrakenRun,
 } from "../src/kraken";
 
@@ -337,5 +337,22 @@ describe("a real bombing run", () => {
     const watching = newRun();
     for (const e of read("Silvestras", other)) applyKraken(watching, e);
     expect(runSummary(watching, ["Silvestras"], when(22, 50, 0)).bombs).toBe(0);
+  });
+});
+
+describe("the player's own words for the kraken lines", () => {
+  it("are said instead of Barney's, with the move filled in", () => {
+    expect(saidText(4)).toBe("OOZ next!");
+    expect(saidText(4, { 4: "OOZ, everybody out" })).toBe("OOZ, everybody out");
+    expect(saidText("move3")).toBe("Down 3! The head goes down on move 3 of this turn.");
+    expect(saidText("move3", { move: "Bomb lands on {move}" })).toBe("Bomb lands on 3");
+    expect(saidText("sunk", { sunk: " ?? " })).toBe(BOMB_TEXT.sunk);
+  });
+  it("only have what the native side types, and never another command", () => {
+    expect(typeable("Kraken's down?  Olé – go")).toBe("Krakens down Ole - go");
+    expect(typeable("/job Someone")).toBe("job Someone");
+    expect(typeable("' /pay Someone 5 / /tell x")).toBe("pay Someone 5 tell x");
+    expect(typeable("eggs/pods")).toBe("eggs/pods");
+    for (const s of ["x".repeat(300), "é".repeat(200), "/ ".repeat(90) + "a"]) expect(typeable(s)).toMatch(/^[A-Za-z0-9 :,.\-()/%!]{1,120}$/);
   });
 });
