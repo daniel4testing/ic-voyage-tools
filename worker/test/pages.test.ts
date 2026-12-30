@@ -227,7 +227,7 @@ describe("what can be on a page", () => {
     const c = cleanContent({ ...content(), mates: [{ pirate: "Goodmate", n: 1 }], shoppes: [{ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "", coffers: 5000, orders: [1] }], secret: 1 }, ["month", "shoppes"])!;
     expect(Object.keys(c).sort()).toEqual(["month", "pc", "runs", "shoppes"]);
     expect(c.shoppes![0]).toEqual({ name: "Forge", trade: "Iron monger", island: null, role: "owner", about: "" });
-    expect(cleanLook({ order: ["mates", "mates", "x"], on: ["x", "month"] })).toMatchObject({ order: ["mates", ...DEFAULT_LOOK.order.filter((s) => s !== "mates" && s !== "duty")], on: ["month"], picture: "cheer" });
+    expect(cleanLook({ order: ["mates", "mates", "x"], on: ["x", "month"] })).toMatchObject({ order: ["mates", ...DEFAULT_LOOK.order.filter((s) => s !== "mates" && s !== "duty" && s !== "badges")], on: ["month"], picture: "cheer" });
     expect(cleanContent({ month: { perHour: Infinity, won: -5, battles: "7" } }, ["month"])!.month).toEqual({ perHour: null, won: 0, battles: 0, kb: 0, pillages: 0 });
   });
   it("a shoppe shows what it sells and that it's hiring, and nothing else", () => {
@@ -300,5 +300,56 @@ describe("on duty", () => {
     const front = await (await o.open("/emerald/testmate")).text(), tab = await (await o.open("/emerald/testmate?tab=monsters")).text();
     for (const has of ["Kraken Hunt", "311", "most ink in a run, 25 Dec"]) expect(front).toContain(has);
     for (const has of ["ink I brought", "88"]) expect(tab).toContain(has);
+  });
+});
+
+describe("badges", () => {
+  const on = (more: object = {}) => ({ look: look({ on: ["badges", "month", "monsters"], ...more }), content: content({ badges: [{ id: "ink", n: 114 }, { id: "helm", n: 12 }], monsters: { atlantis: { runs: 5, citadels: 1, chests: 9 }, kraken: null } }) });
+  const kept = (o: ReturnType<typeof setup>) => (JSON.parse((o.raw.prepare("SELECT content FROM pirate_pages").get() as any).content) as Content).badges;
+  it("only known, earned ones are kept, and First Barnacles can't be asked for", () => {
+    const c = cleanContent({ ...content(), badges: [{ id: "ink", n: 114 }, { id: "ink", n: 9e9 }, { id: "helm", n: 9 }, { id: "first", n: 1 }, { id: "<x>", n: 99 }, { id: "dry", n: "50" }] }, ["badges"])!;
+    expect(c.badges!.map((b) => b.id)).toEqual(["ink"]);
+    expect(cleanContent({ ...content(), badges: [{ id: "ink", n: 114 }] }, ["month"])!.badges).toBeUndefined();
+  });
+  it("show on the first tab, and the sea monster ones on theirs too", async () => {
+    const o = setup();
+    await o.claim(ann); await save(o, ann, on());
+    const html = await (await o.open("/emerald/testmate")).text(), sea = await (await o.open("/emerald/testmate?tab=monsters")).text();
+    for (const has of ["badge-ink-2.svg", "badge-helm-1.svg", "badge-first-1.svg", "114 ink in one kraken run", 'href="/badges"']) expect(html).toContain(has);
+    expect(sea).toContain("badge-ink-2.svg");
+    expect(sea).not.toContain("badge-helm");
+    expect(html).toContain("img/social-card.png");
+  });
+  it("a link to one shows its name and picture, only if it's on the page", async () => {
+    const o = setup(), see = async (id: string) => (await o.open(`/emerald/testmate?badge=${encodeURIComponent(id)}`)).text();
+    await o.claim(ann); await save(o, ann, on({ hideBadges: ["helm"] }));
+    const html = await see("ink");
+    expect(html).toContain('og:title" content="Testmate earned Inky Fingers, silver"');
+    expect(html).toContain("https://barnacle.here/img/badge/ink-2.png");
+    expect(html).toContain('class="t lit"');
+    for (const id of ["helm", "dry", '"><script>', "constructor"]) { const h = await see(id); expect(h, id).not.toContain("earned"); expect(h).not.toMatch(/<script/i); }
+    expect(kept(o)!.map((b) => b.id)).toEqual(["ink"]); // what's left out isn't kept either
+  });
+  it("First Barnacles is for pages made before 2.0 came out", async () => {
+    const o = setup(), has = async () => (await (await o.open("/emerald/testmate")).text()).includes("badge-first");
+    await o.claim(ann); await save(o, ann, on());
+    expect((await o.api(ann, "GET", "")).data.pages[0].first).toBe(true);
+    o.raw.prepare("INSERT INTO meta (key, value) VALUES ('remind_go', ?)").run(now() + 100);
+    expect(await has()).toBe(true);
+    o.raw.prepare("UPDATE meta SET value = ? WHERE key = 'remind_go'").run(now() - 100);
+    expect(await has()).toBe(false);
+    expect((await o.api(ann, "GET", "")).data.pages[0].first).toBe(false);
+  });
+  it("one earned on another PC stays, also when an older Barnacle saves the page", async () => {
+    const o = setup();
+    await o.claim(ann); await save(o, ann, on());
+    await save(o, ann, { ...on(), content: content({ pc: "pc2", runs: 90, badges: [{ id: "helm", n: 60 }] }) });
+    expect(kept(o)).toEqual([{ id: "ink", n: 114 }, { id: "helm", n: 60 }]);
+    await save(o, ann, { ...on(), content: content({ pc: "pc2", runs: 91 }) });
+    expect(kept(o)).toHaveLength(2);
+    await save(o, ann);
+    expect(kept(o)).toHaveLength(2); // the default look has badges on
+    await save(o, ann, { look: look({ on: ["month"] }) });
+    expect(kept(o)).toBeUndefined();
   });
 });

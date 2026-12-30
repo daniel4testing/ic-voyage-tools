@@ -18,6 +18,7 @@ The phrase works once. If nothing happens after you say it, check that Barnacle 
 
 Tick what you want, and drag to change the order:
 
+- **Badges** (from 1.9) for what you've done, also ticked to begin with. See [Badges](badges.md)
 - **Last 30 days**, **Proudest moments**, **Favourites** and **Latest pillages**, which are ticked to begin with
 - **By ship and by day**
 - **Pirates who sailed with you**, which shows other players' names, so think of them first

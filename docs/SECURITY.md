@@ -235,6 +235,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/remind.ts` | **Remind me** for 2.0 (1.8): asking and taking it back, only for your own account. The text of both DMs is fixed. Nothing goes to everyone before the admin presses a button on the admin page and confirms it; then a timer sends five every 5 minutes, and each row is deleted once its DM is sent |
 | `src/shared-shoppes.ts` | Shared shoppes (2.0): who may read and save them, invites, leaving and deleting, the page an invite opens, and the admin's part |
 | `src/page-view.ts` | What a pirate page looks like, and the check on everything it shows. The app's preview uses the same file |
+| `src/badges.ts` | The badges on a pirate page (1.9): names, levels and medals. The app uses the same file. The Worker works out each level itself from the number it's sent |
 | `src/db.ts` | The parts of the database the Worker uses, so the tests run the same code on SQLite |
 | `migrations/0009_retention.sql` | Adds when each shared list was last used, so lists unused for over 2 years can be deleted (1.6.0) |
 | `src/bugle.ts`, `src/bugle-facts.ts`, `src/bugle-press.ts`, `src/bugle-blockades.ts`, `src/bugle-edition.ts`, `src/bugle-edition-jokes.ts`, `src/bugle-special.ts`, `src/bugle-market.ts`, `src/bugle-market-jokes.ts`, `src/bugle-jokes.ts`, `src/bugle-view.ts` | The Barnacle Bugle (1.8): the check on what the app sends, making and deleting an issue, taking a name off and the admin's part; which jokes may be printed for which facts; the weekend's blockade results from the game's public list, kept for ten weeks; the jokes; and the page |
@@ -299,6 +300,8 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/biz-levels.ts` | Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page |
 | `src/biz-art.ts`, `src/biz-art.css`, `src/biz-sayings.ts`, `src/shoppe-pics/`, `scripts/shoppe-scenes.py` | How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet |
 | `src/duty-stats.ts` | Adds up the game's duty reports for a pirate page (2.0) |
+| `src/badge-count.ts`, `src/badge-card.ts` | Counts badges from the run history, and Barney's card for a new one (1.9) |
+| `src/waiting.ts`, `src/waiting-game.ts`, `src/game-badges.ts` | Barney's small waiting game (1.9): the boat that leads to it, the game itself (`docs/site/wait/game.js`, stored in the app, sends nothing), and the badges it gives |
 | `mypage.html`, `src/page-window.ts`, `src/page-window.css` | My page (2.0): the phrase, the editor and the preview |
 | `src/page-stats.ts`, `src/page-api.ts` | Working out what the page shows, from runs you led, and sending it |
 | `src/pagetab.ts` | The main window's part: listening for the phrase in the chat log, and sending a page that's on again after a pillage |
