@@ -4,7 +4,7 @@ Add the pirates who work for you, with up to three jobs each (six on Obsidian). 
 
 ![Staff, their badges and labor](img/shoppe-staff.png)
 
-**Staff** at the top of the window has everyone. A shoppe's own **Staff** tab has who works there.
+**Staff** at the top of the window has everyone. A shoppe's own **Staff** tab has who works there. With more than six pirates on a page, type part of a name or of a note in **Find a pirate** to see only those.
 
 ## Basic, skilled or expert
 
