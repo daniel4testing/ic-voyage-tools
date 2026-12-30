@@ -34,7 +34,7 @@ export interface Edition {
   jobIntro: string; jobs: { shoppe: string; where: string; name: string; text: string; address: string }[];
 }
 /** Turn this on when 1.8 is what /download gives: the paper then also advertises the Bugle, Kraken Hunt and pirate pages. */
-export const BUGLE_IS_OUT: boolean = false;
+export const BUGLE_IS_OUT: boolean = true;
 const RECENT = 14 * 86_400_000, MOST_CAPTAINS = 4, MOST_JOBS = 6;
 
 /** What the paper may say about a captain: only from the parts of the page that are showing. */
