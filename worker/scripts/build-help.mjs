@@ -11,6 +11,8 @@
 //   docs/help/img/*       → /img/*
 //   docs/site/live/*      → /live         (1.9: the pillage, live on a phone or tablet)
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
+//   docs/site/play/*      → /play         (the kids' game)
+//   docs/site/wait/*      → /wait         (Barney's game for long waits)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -47,10 +49,12 @@ export const DESCRIPTIONS = {
   crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
   "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
+  "music-bar": "See what's playing and pause or skip it from Barnacle, the free Puzzle Pirates app: works with Spotify, YouTube in a browser and most players.",
   quartermaster: "QuarterMaster (QM) for Puzzle Pirates no longer works. See which of its jobs Barnacle, a free Windows app, does today: planking, pay, damage and crew.",
   shoppes: "Keep your Puzzle Pirates shoppes and stalls in order: rent, orders, staff, restocking, production costs and recipes, in Barnacle for Business.",
   "shoppe-orders": "Keep track of a Puzzle Pirates shoppe's orders in Barnacle: it reads the Manage Orders and Staff pages while you look at them.",
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
+  "shoppe-health": "Barnacle Health gives your Puzzle Pirates shoppe or stall a score from 0 to 100, and says what would help it the most.",
   "shoppe-prices": "See which shoppes on your Puzzle Pirates island sell cheaper than you or pay more for materials, from the game's public market list.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
@@ -74,7 +78,7 @@ export const DESCRIPTIONS = {
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
 const TESTING_19 = ["second-screen", "badges"]; // 1.9
-export const TESTING = new Set([...TESTING_19, "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing"]);
+export const TESTING = new Set([...TESTING_19, "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "music-bar"]);
 const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${TESTING_19.includes(name) ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
@@ -284,6 +288,8 @@ export function buildSite() {
   for (const f of readdirSync(join(DOCS, "site", "live"))) files[`live/${f}`] = readFileSync(join(DOCS, "site", "live", f));
   // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
+  // barnacle.here/play, the kids' game, and /wait, Barney's game for long waits (src/play.ts serves them)
+  for (const game of ["play", "wait"]) for (const f of readdirSync(join(DOCS, "site", game)).filter((f) => !f.endsWith(".d.ts"))) files[`${game}/${f}`] = readFileSync(join(DOCS, "site", game, f));
   // 1.8: the Barnacle Bugle's look, its pictures and their link previews (src/bugle.ts serves the pages)
   for (const f of readdirSync(join(DOCS, "site", "bugle"))) files[`bugle/${f}`] = readFileSync(join(DOCS, "site", "bugle", f));
   for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;

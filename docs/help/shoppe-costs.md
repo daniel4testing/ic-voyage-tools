@@ -48,6 +48,31 @@ The numbers come from YPPedia, the game's wiki. A **?** means it has no number, 
 
 **Waiting for a price** says what Barnacle still needs for each product: a wage, or the price of a material. [Paste the prices](shoppe-stock.md#pasting-prices-and-stock) to fill in most of them at once, and type the others under **What you pay for materials**.
 
+## Selling at a loss
+
+A wage goes up, or iron gets dearer, and a price that used to be fine now loses you PoE. **Less than it costs you**, at the top of Costs, lists every price that brings in less than you pay:
+
+![Prices that are less than they cost you](img/shoppe-losses.png)
+
+- **What you sell on the dock:** your selling price is under what one costs you to make, or to buy.
+- **One order:** the order price is under what the whole order costs you. This needs your **Products** table, so your own price adjustments count.
+- **Use/cost:** you charge less for a material than you pay for it.
+- **Labor you charge:** an hour is charged at less than the staff are paid.
+
+The shoppe then also says so under **Needs you**, and so does the main window. Barnacle only looks at things it knows the whole cost of, and only at what the shoppe takes orders for once it has your **Products**.
+
+On purpose, like a price for your flag? Tick **Ignore** beside it, and there's no more warning about it. **Show ignored** lists what you ticked. On a shared shoppe, it counts for the other managers too.
+
+## Working out a bid
+
+Is a bid ticket cheaper than the dock? Click **Work out a bid** at the top of Costs, and fill in what you want, your bid for one and how many. Barnacle adds the game's fee and says what each one really costs you, next to what you offer on the dock and the cheapest one for sale on the island.
+
+![What a bid ticket really costs](img/shoppe-bid.png)
+
+The fee is 5% of the goods, plus 10 PoE, or plus 5% of your bid for one when that's more. That last part is paid once for each ticket, so one big ticket costs less than several small ones. Several small ones do fill faster.
+
+It only does the sums. You place the bid in the game, under **Manage Inventory**, **Market Bidding**, where you also see what others are bidding.
+
 ## How you get it
 
 Not everything comes from the dock. Under **What you pay for materials**, pick how you get each one:

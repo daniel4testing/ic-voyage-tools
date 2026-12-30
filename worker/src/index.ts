@@ -6,6 +6,7 @@ import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation"
 import { handlePages, handlePiratePage } from "./pages";
 import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
 import { DAY_TIMER, handlePhoneApi, handlePhonePage, phoneTimer } from "./phone";
+import { handlePlayPage } from "./play";
 import { handleLiveApi, handleLivePage, type LiveEnv } from "./live";
 import { handleHandoff } from "./handoff";
 import { finishLogin, getAppUser, logout, startAppLogin, startLogin } from "./auth";
@@ -280,6 +281,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (live) return live;
       const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
       if (join) return join;
+      const play = await handlePlayPage(request, env); // barnacle.here/play and /wait: Barney's games
+      if (play) return play;
       const bugle = await handleBugle(request, env.DB); // 1.8: barnacle.here/bugle/<code>
       if (bugle) return bugle;
       const page = await handlePiratePage(request, env.DB);

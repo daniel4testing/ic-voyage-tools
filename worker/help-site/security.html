@@ -26,7 +26,7 @@
 <article>
 <h1>Barnacle: security and file guide</h1>
 <p>This document explains, in plain terms, what Barnacle can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
-<p><em>Parts marked 1.9 or 2.0 are about a version still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
+<p><em>Parts marked 1.9 or 2.0 are about versions still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
@@ -208,7 +208,7 @@
 <tbody><tr>
 <td><code>read_log</code></td>
 <td>Reads new lines from the chat log file</td>
-<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (2.0): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
+<td>Read-only, and from 1.7 the native code itself opens only game logs on this PC (<code>src/logpath.rs</code>): a file named like the game&#39;s logs (<code>yohoho*.log</code> or <code>&lt;Pirate&gt;_&lt;ocean&gt;_…</code>), or one with chat log lines in it. Network addresses (<code>\\server\…</code>) are refused without being contacted. The app only passes the file you picked (or found for another of your pirates). It carries on from where it last stopped, up to 2 MB back, so a battle isn&#39;t missed while you were on another pirate or the app was closed; older history isn&#39;t processed, unless you click <strong>Add past runs from my chat log</strong> (1.8): then the file is read once from the start, only to find past pillages and Atlantis runs. Lines it catches up on never trigger auto-plank, sounds or automatic posts.</td>
 </tr>
 <tr>
 <td><code>read_log_tail</code></td>
@@ -346,6 +346,11 @@
 <td>The window can only choose two lines of up to 128 characters, a start or end time, the date and hour, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship, crew or shoppe name, and never money or stock. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
 </tr>
 <tr>
+<td><code>music_watch</code>, <code>music_press</code></td>
+<td>The music bar (from 2.0, <code>src/music.rs</code>): asks Windows&#39; own media controls for the title, artist and length of what&#39;s playing, and asks that player to play, pause or skip</td>
+<td>Only &quot;toggle&quot;, &quot;next&quot; and &quot;previous&quot; can be pressed. What&#39;s playing goes to the main window only: never saved, never sent. Switched off in Settings, it stops asking</td>
+</tr>
+<tr>
 <td><code>find_chat_log</code></td>
 <td>When you switch to another pirate, looks for that pirate&#39;s chat log next to the log you chose before</td>
 <td>Reads only the <strong>file names</strong> in that one folder, looking for ones starting with the pirate&#39;s name and ocean. Never opens or reads other files.</td>
@@ -382,7 +387,7 @@
 </tr>
 </tbody></table>
 </div>
-<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app doesn&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at what&#39;s on the clipboard only when you paste something, or click a paste button (when it types a command it sets the clipboard&#39;s contents aside for about a second, without looking at them: see <a href="#honest-limits-and-risks">Honest limits</a>): <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app doesn&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at what&#39;s on the clipboard only when you paste something, or click a paste button (when it types a command it sets the clipboard&#39;s contents aside for about a second, without looking at them: see <a href="#honest-limits-and-risks">Honest limits</a>): <strong>Paste a screenshot</strong> (1.8) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
 <p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 1.8 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
@@ -506,7 +511,7 @@
 </tr>
 <tr>
 <td><code>src/help.ts</code></td>
-<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone and barnacle.here/join run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
+<td>The help site on <strong>barnacle.here</strong> (and the older <strong>helpme.ostras.net</strong>, so old links keep working): serves only the pages in <code>help-site/</code>, read-only, with a strict page policy (no scripts at all; only barnacle.here/phone, barnacle.here/join, barnacle.here/play and barnacle.here/wait run their own script). None of the blocklist&#39;s addresses answer on the help address.</td>
 </tr>
 <tr>
 <td><code>help-site/</code></td>
@@ -979,6 +984,14 @@
 <td>The page at barnacle.here/join (2.0), which an invite to a shared shoppe opens. It shows the code and loads nothing from other sites</td>
 </tr>
 <tr>
+<td><code>docs/site/play/</code></td>
+<td>The kids&#39; game at barnacle.here/play (<code>worker/src/play.ts</code>). It sends nothing, may not connect to anything (<code>connect-src &#39;none&#39;</code>), and keeps only its sound switch, in the browser</td>
+</tr>
+<tr>
+<td><code>docs/site/wait/</code></td>
+<td>Barney&#39;s game for long waits at barnacle.here/wait, served and limited the same way. It keeps its best score, the endings found and its sound switch, in the browser</td>
+</tr>
+<tr>
 <td><code>docs/site/live/</code></td>
 <td>The page at barnacle.here/live (1.9): the pillage on a phone or tablet. Its content policy lets it load from and talk to barnacle.here only</td>
 </tr>
@@ -1077,6 +1090,14 @@
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>
 <td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/music.rs</code>, <code>src/music.ts</code></td>
+<td>The music bar: what&#39;s playing on your PC, from Windows&#39; own media controls</td>
+</tr>
+<tr>
+<td><code>src/surprise.ts</code>, <code>src/songs/</code></td>
+<td>Barney&#39;s surprise songs: when they play, and the seven songs, stored in the app</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>

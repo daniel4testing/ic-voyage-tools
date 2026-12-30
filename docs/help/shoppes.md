@@ -35,6 +35,7 @@ What needs you is on the **Shoppes** tab, never here.
 - [Orders, and watching the game](shoppe-orders.md)
 - [Stock, prices and rent](shoppe-stock.md)
 - [Prices on your island](shoppe-prices.md)
+- [Barnacle Health: how your shoppe is doing](shoppe-health.md)
 - [What things cost you to make](shoppe-costs.md)
 - [Goals](shoppe-goals.md)
 - [The ledger: what your shoppes earn](shoppe-ledger.md)
@@ -60,7 +61,8 @@ Everything Barnacle fills in by itself can also be typed: look for **Edit**, or 
 
 Click **Open** on a shoppe. Its **Overview** shows what matters first, and every block has a link to the tab with the rest:
 
-- **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, and things down to their minimum. **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
+- **Barnacle Health:** [one number from 0 to 100](shoppe-health.md) for how the shoppe is doing, and what would help it the most. It's on each shoppe in **All shoppes** too.
+- **Needs you:** what to do next, the most urgent first: orders that are ready, badges about to dust, labor to renew, things down to their minimum, abandoned orders you can deliver, and prices that are [less than they cost you](shoppe-costs.md#selling-at-a-loss). **Look** takes you to the right tab. The same list for all your shoppes is under **Shoppes** in the main window.
 - **Profit:** what the shoppe earned in the last 7 days, next to the 7 days before and up to six weeks back, with what's in the coffers and when the rent comes out of them. It needs the [Building Records](shoppe-ledger.md). If you last copied them days ago, it counts up to that day and says so.
 - **Others sell cheaper** and **Others pay more:** your prices next to those of [the other shoppes on the island](shoppe-prices.md).
 - **Best sellers:** the three things that earned the most in 4 weeks, on the dock and in orders together.
@@ -71,9 +73,21 @@ The game takes the rent from the coffers by itself, so it's only among what need
 
 ## Settings
 
-**Settings**, beside the shoppe's name, has what the shoppe is: its type, size, island, owner, managers, rent, coffers and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. The switch that puts it on [your pirate page](pirate-page.md) is there too.
+**Settings**, beside the shoppe's name, has what the shoppe is: its type, size, island, owner, managers, rent, coffers and wages. Click **Edit** to change them. Barnacle fills in most of it when it reads the shoppe in the game. The switch that puts it on [your pirate page](pirate-page.md) is there too, and the one that leaves its profit out of [Barnacle Health](shoppe-health.md#a-shoppe-that-supplies-your-others).
 
 **Delete this shoppe** also deletes its orders and records. It takes a second click, and you can undo it for a few seconds. **Delete** is on each card in **All shoppes** too.
+
+## When a shoppe gets a new name
+
+You can give a shoppe another name in the game. In Barnacle it stays the same shoppe, with its records, orders, staff, goals and sharing:
+
+- **While Barnacle watches the game:** when you walk into a shoppe with a name it doesn't know, and one of yours has the same type and the same people, it asks **Was this** and the old name. **Yes, rename it** gives yours the new name. **No, add it as new** adds another shoppe.
+- **With Add my shoppes:** beside a new name you can pick the shoppe it was. Barnacle picks it already when there's only one it can be.
+- **By hand:** click **Settings**, then **Edit**, and change the name.
+
+Barnacle remembers the old names. The game can show one until the next reboot, in the orders for example, and what the Building Records said before doesn't change. All of it still counts for the same shoppe. The old names are under **Settings**, **Edit**, where you can take one out, or add one if you renamed a shoppe before Barnacle remembered them.
+
+If you added the new name as another shoppe by mistake, delete that one and rename the old one.
 
 ## More than one ocean
 
