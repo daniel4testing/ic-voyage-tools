@@ -11,7 +11,7 @@ import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
-import { shipFromLogType } from "./ships";
+import { shipFromLogType, shipById } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent, type ChatChannel } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
 import { DEFAULT_RULES, PAY_LIMITS, PillageTracker, limitsFor, overLimits, parseRules, withinLimits, battleGreedies, computePayouts, countGreedies, currentBattle, fixScore, greedyBattleLines, greedyTotalLines, owedOf, pillageScore, summarize, summaryLines, type Battle, type PayRules, type Pillage } from "./pillage";
@@ -21,6 +21,7 @@ import { barneyBattle, barneyDock, barneyWaiting, barneyPaid, barneyDozeIn } fro
 import { startSantaHat } from "./santa-hat";
 import { setupTabOrder } from "./taborder";
 import { setupKraken } from "./krakentab";
+import { setupSink } from "./sinktab";
 import { FILE_REASON, setupListPanel, type SavedEntry } from "./listpanel";
 import { lairName } from "./kraken";
 import { presenceFor, presenceLevel, type PresenceLevel } from "./presence";
@@ -1565,6 +1566,7 @@ function renderHistory() {
   );
   // Each entry's saved run. What was deleted in the full history, or was somebody else's, isn't listed here either.
   const detail = (e: HistoryEntry) => {
+    if (e.kind === "sink") return undefined; // sink runs aren't in the full history
     const kind = e.kind === "hunt" ? "atlantis" : e.kind;
     return saved?.runs.find((r) => (e.kind === "pillage" && e.run ? r.id === e.run : r.kind === kind && Math.abs(r.endedAt - e.endedAt) < 10 * 60_000));
   };
@@ -1580,6 +1582,9 @@ function renderHistory() {
     : e.kind === "kraken"
     ? el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "Kraken" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.entries} ${e.entries === 1 ? "entry" : "entries"}${e.minutes !== null ? `. ${fmtMin(e.minutes)} in lairs` : ""}` })),
         el("div", { className: "num" }, `${e.eggs} ${e.eggs === 1 ? "egg" : "eggs"}`, el("span", { className: "quiet small", textContent: `${e.pods} ${e.pods === 1 ? "pod" : "pods"}, ${e.ink} ink, ${e.other} other` })))
+    : e.kind === "sink"
+    ? el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "Sink run" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.ships.length} ${e.ships.length === 1 ? "ship" : "ships"} sunk, ${e.pirates} ${e.pirates === 1 ? "pirate" : "pirates"}` })),
+        el("div", { className: "num" }, poe(e.kept), el("span", { className: "quiet small", textContent: `${poe(e.price)} a sink` })))
     : el("li", {}, el("div", {}, el("b", {}, el("span", { className: "tag", textContent: "SMH" }), when(e.endedAt)), el("span", { className: "quiet small", textContent: `${e.segments} segments${e.minutes !== null ? `. ${fmtMin(e.minutes)}` : ""}` })),
         el("div", { className: "num" }, poe(e.treasure), el("span", { className: "quiet small", textContent: `gunner pay ${poe(e.gunnerPay)}` })))));
   $("history-empty").hidden = listed.length > 0;
@@ -2207,7 +2212,7 @@ async function payAll() {
   if (done > 0 && !stopPaying && $("pay-btn").textContent === "Nobody left to pay") barneyPaid($("pay-btn"));
 }
 
-function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>) {
+function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unknownCommand" }>, sinkMoney = false) {
   if (e.kind === "unknownCommand") {
     // Our /pay got mixed with something typed by hand ("Unknown command '/shout/pay'"): nothing was paid
     if (awaitingPay && /\/pay\b/i.test(e.text)) awaitingPay.resolve(false, LOST);
@@ -2217,7 +2222,7 @@ function onPaymentEvent(e: Extract<LogEvent, { kind: "paid" | "payFailed" | "unk
   if (e.kind === "paid") {
     if (!catchingUp) { recentPays.push({ pirate: e.pirate.toLowerCase(), amount: e.amount, at: Date.now() }); if (recentPays.length > 100) recentPays.shift(); }
     // Gunner pay in a monster hunt isn't greedy pay.
-    if (settings.mode === "pillage" && !payingGunners) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); details(() => runBook.paid(greediesPaid())); }
+    if (settings.mode === "pillage" && !payingGunners && !sinkMoney) { paid[e.pirate] = (paid[e.pirate] ?? 0) + e.amount; savePillage(); details(() => runBook.paid(greediesPaid())); }
     // A gunner paid by hand: counted right away, and that Success is used up so auto-pay won't pay them again
     if (!catchingUp && noteHandPaidGunner(e.pirate, e.amount)) { const r = recentPays[recentPays.length - 1]; if (r) r.used = true; renderHunt(); }
     if (awaitingPay && awaitingPay.pirate.toLowerCase() === e.pirate.toLowerCase()) awaitingPay.resolve(true);
@@ -2779,6 +2784,7 @@ async function followClient(next: { pirate: string; ocean: string }) {
   loadProfile();
   loadHunt();
   loadHistory();
+  sink.load();
   void businessTab.refresh();
   runBook.load(loadRunNotes());
   extras.switched();
@@ -2936,6 +2942,7 @@ async function readLog() {
     let crewChanged = false;
     let pillageFinished = false;
     let runChanged = false;
+    let sinkChanged = false;
     for (const line of splitLines(chunk.text)) {
       const event = parseLine(line);
       if (awaitedPosts.length && !catchingUp) checkPosted(line);
@@ -2956,6 +2963,8 @@ async function readLog() {
       else if (event.kind === "tell") trophies.saw(event.pirate, "sent a tell", event.time);
       else if (event.kind === "chat") trophies.saw(event.pirate, `${CHAT_NAMES[event.channel] ?? event.channel} chat`, event.time);
       if (event.kind === "left" || event.kind === "planked") namesSeen.delete([...namesSeen.keys()].find((n) => n.toLowerCase() === event.pirate.toLowerCase()) ?? "");
+      const forSink = sink.line(event, pastTime(event.time, Date.now())); // before the ship is left: a sinking needs its name
+      if (forSink) sinkChanged = true;
       switch (event.kind) {
         case "applied":
         case "boarded": {
@@ -3057,7 +3066,7 @@ async function readLog() {
         case "paid":
         case "payFailed":
         case "unknownCommand":
-          onPaymentEvent(event);
+          onPaymentEvent(event, forSink);
           break;
       }
       if (event.kind === "bootyDivided" && !endedBefore && tracker.pillage.battles.length) details(() => runBook.pillage(tracker.pillage, greediesPaid(), pastTime(event.time, Date.now()), true));
@@ -3073,11 +3082,12 @@ async function readLog() {
     if (chunk.offset >= chunk.size) catchingUp = false; // caught up
     // Save where we got to. Straight away if a battle, greedy or result was recorded, so a restart
     // (e.g. to install an update) can never read those lines again and count them twice.
-    rememberOffset(pillageChanged || countedSinceSave || runChanged);
+    rememberOffset(pillageChanged || countedSinceSave || runChanged || sinkChanged);
     countedSinceSave = false;
     if (pillageChanged) { savePillage(); renderPillage(); renderDamage(); }
     if (pillageFinished) recordPillage();
     if (crewChanged || pillageChanged) { save(keyed("ivt_crew"), crew); renderCrew(); }
+    if (sinkChanged || crewChanged) sink.render();
     if (crewChanged && settings.mode === "smh") renderHunt(); // "Others aboard" on the Hunt tab
   } catch (e) {
     const message = typeof e === "string" ? e : "Can't read the chat log";
@@ -4121,7 +4131,7 @@ onPostClick("greedy-battle-btn", async () => {
 });
 /** The game's chat takes one short line at a time, so a long list is copied line by line: Copy takes the first
  *  line and shows them all, each with its own Copy button. The lines stay as they were when Copy was clicked. */
-async function copyLines(box: "greedy-lines" | "hunt-lines" | "kr-lines", status: HTMLElement, lines: string[], what: string) {
+async function copyLines(box: "greedy-lines" | "hunt-lines" | "kr-lines" | "sr-lines", status: HTMLElement, lines: string[], what: string) {
   $(box).hidden = true;
   if (lines.length === 1) {
     try { await navigator.clipboard.writeText(lines[0]); status.textContent = `${what} copied.`; }
@@ -5051,6 +5061,42 @@ listPanel = setupListPanel({
 });
 
 // ---------- Kraken (1.8): krakentab.ts ----------
+
+// ---------- Sink runs (1.9): sinktab.ts ----------
+
+const sink = setupSink({
+  me: () => client?.pirate ?? null,
+  key: keyed,
+  crew: () => aboardNow(crew).map((m) => m.pirate),
+  ship: () => {
+    const v = clientState.vessel;
+    return { name: currentVessel ?? v?.name ?? null, type: shipById((v && (!currentVessel || v.name === currentVessel) ? v.ship : currentVessel ? vesselTypes[currentVessel] : null) ?? null)?.name ?? null };
+  },
+  readTail: async () => (settings.logPath ? await invoke<string>("read_log_tail", { path: settings.logPath, maxBytes: 1024 * 1024 }) : ""),
+  post: (lines) => postLines(lines, true),
+  copy: (lines, what) => copyLines("sr-lines", $("sr-status"), lines, what),
+  pay: async (pirate, amount, since) => {
+    try { return await payOne(pirate, amount, since, true); }
+    catch (e) {
+      noteError("sink run pay", String(e));
+      return { ok: false, note: String(e) === "not_in_front" ? "another program was in front of the game." : String(e), stop: true };
+    }
+  },
+  paying: () => paying || payingGunners,
+  setPaying: (on) => { paying = on; payingGunners = on; }, // both: a pirate's own money isn't greedy pay either
+  stopPay: () => awaitingPay?.resolve(false, "Stopped"),
+  history: () => historyEntries,
+  setHistory: (entry, startedAt) => {
+    const others = historyEntries.filter((h) => !(h.kind === "sink" && h.startedAt === startedAt));
+    historyEntries = entry ? [entry, ...others].sort((a, b) => b.endedAt - a.endedAt).slice(0, 200) : others;
+    save(keyed("ivt_history"), historyEntries);
+    renderHistory();
+  },
+  note: (text) => noteAway("hunt", text),
+  coffee: { on: () => !coffee.off && coffee.nextAt - Date.now() <= 61 * 86_400_000, /* not for a while after a coffee */ buy: () => { void openUrl(COFFEE_URL); setCoffee(coffeeThanks(coffee, Date.now())); sink.render(); } },
+  confirm: (text, title) => confirm(text, { title, kind: "info" }),
+});
+sink.load();
 
 /** This voyage is to a kraken lair, going by its name in the chat log: SMH mode opens on that tab. */
 let krakenVoyage = false;
