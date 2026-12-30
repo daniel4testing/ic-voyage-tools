@@ -83,11 +83,34 @@ test("your own message: the link stays, and other links don't get in", async ({ 
   await expect(page.locator("#bugle-note")).toContainText("Other links and commands can't be in the message.");
   await expect(page.locator("#bugle-preview")).toHaveText("/vessel /shout Go to evilexamplex https://barnacle.here/bugle/abc234");
   await page.fill("#bugle-text", "Cheers! {headline}");
+  await page.click("#bugle-message button:text-is(\"Save\")");
+  await expect(page.locator("#bugle-text")).toBeHidden();
+  await expect(page.locator("#bugle-status")).toHaveText("Saved. That's the message from now on.");
   await append(page, CHAT, battle + "[21:00:00] Pengybr is dividing the booty.\n");
   await expect.poll(async () => (await typed(page, "bugle")).map((c: any) => c.command), { timeout: 15000 }).toEqual([{ kind: "bugle", channel: "vessel", text: "Cheers! Brigands ask for their hats back", code: "abc234" }]);
   await page.click('.tabs [data-tab="pillage"]');
+  await page.click("#bugle-message summary");
   await page.click("#bugle >> text=Back to Barney's words");
   await expect(page.locator("#bugle-text")).toHaveValue(/^Extra, extra!/);
+  await page.click("#bugle-message button:text-is(\"Save\")");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_bugle")!))).toEqual({ send: "vessel" });
+});
+
+test("a message goes out only once it's saved, and Cancel leaves the old one", async ({ page }) => {
+  await open(page, { send: "crew", text: "Old words. {headline}" });
+  const box = page.locator("#bugle-text"), title = page.locator("#bugle-message summary"), save = page.locator("#bugle-message button:text-is(\"Save\")");
+  await title.click();
+  await expect(title).toHaveText("Change the message");
+  await box.fill("Half a mess");
+  await expect(title).toHaveText("Change the message (not saved yet)");
+  await append(page, CHAT, battle + "[21:00:00] Pengybr is dividing the booty.\n");
+  await expect.poll(async () => (await typed(page, "bugle")).map((c: any) => c.command.text), { timeout: 15000 }).toEqual(["Old words. Brigands ask for their hats back"]);
+  await page.click('.tabs [data-tab="pillage"]');
+  await expect(box).toHaveValue("Half a mess"); // the card was drawn again meanwhile, and it's still there
+  await page.click("#bugle-message button:text-is(\"Cancel\")");
+  await expect(box).toBeHidden(); await expect(title).toHaveText("Change the message");
+  await title.click(); await expect(box).toHaveValue("Old words. {headline}");
+  await save.click(); await expect(box).toBeHidden(); await expect(page.locator("#bugle-status")).toHaveText("");
 });
 
 test("after an Atlantis hunt too, with the chests once they're counted", async ({ page }) => {
