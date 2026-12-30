@@ -234,7 +234,7 @@ a{color:#7cc0ea}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{tex
 th{color:#d1b82a;font-weight:700}td.reason{max-width:26rem;overflow-wrap:anywhere}.quiet{color:#9fb3bb}.small{font-size:13px}
 form.inline{display:inline}button{font:inherit;padding:4px 12px;border-radius:12px;border:1px solid #7f7442;background:#2b5670;color:#e6ecee;cursor:pointer}
 button.danger{background:#7a2e2e;border-color:#b55}input{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}
-.flash{background:#1f4a30;border:1px solid #3c8a5a;padding:8px 12px;border-radius:8px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.flash{background:#1f4a30;border:1px solid #3c8a5a;padding:8px 12px;border-radius:8px;position:sticky;top:8px;z-index:1}h2[id]{scroll-margin-top:72px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 ${BARNEY_CSS}${LIMITED_CSS}`;
 const ADMIN_HEADERS = {
   "content-type": "text/html; charset=utf-8",
@@ -334,7 +334,8 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       return adminPage(`<p>Unknown action. <a href="/admin">Back</a></p>`, 400);
     }
     const back = String(form.get("back") ?? "/admin");
-    return new Response(null, { status: 303, headers: { Location: `${back.startsWith("/admin") ? back : "/admin"}${back.includes("?") ? "&" : "?"}done=${encodeURIComponent(done)}` } });
+    const [path, part] = (back.startsWith("/admin") ? back : "/admin").split("#"); // what was done goes before the #, or the page never sees it
+    return new Response(null, { status: 303, headers: { Location: `${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(done)}${part ? `#${part}` : ""}` } });
   }
   if (request.method !== "GET") return new Response("Not allowed", { status: 405 });
 
