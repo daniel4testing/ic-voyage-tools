@@ -2,7 +2,7 @@ import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, b
 // Barnacle for Business (2.0), in its own window like the full history: your shoppes, their orders, staff and costs.
 // Everything is kept on this PC (biz-db.ts). When it opens it asks barnacle.here which limited editions can be ordered now (biz-limited.ts). It asks the game's website for three
 // things: a pirate's public page, once a day for who works at a shoppe you open, or when you click for it (biz-levels.ts), and the ocean's Tax Rates page, at most once an hour while you look at costs, or when you click for it (biz-tax.ts),
-// and its market list, at most once an hour while you look at a shoppe's prices, or when you click for it (biz-market.ts).
+// and its market list, at most once an hour while you look at a shoppe's prices or the Supply run, or when you click for it (biz-market.ts).
 import { copiedPicture, pastedPicture } from "./booty-read";
 import { applyPage, applyPaste, looked, shoppeSeen, type Change } from "./biz-apply";
 import { couldBe, namesOf, renamed } from "./biz-names";
@@ -15,6 +15,7 @@ import { openPhone, phonePage } from "./biz-phone-page";
 import { ledgerPage, takeRecords } from "./biz-ledger-page";
 import { parseRecords } from "./biz-ledger";
 import { goalsPage } from "./biz-goals-page";
+import { supplyPage } from "./biz-supply-page";
 import { recipePage } from "./biz-recipe-page";
 import { clip, foundCard, go, listPage, shoppePage } from "./biz-shoppe-page";
 import { freshen, staffPage } from "./biz-staff-page";
@@ -48,16 +49,16 @@ const notMine = new Set<string>();
 
 /** While costs are showing: reads the tax values again when they're too old (biz-tax.ts decides). */
 function keepTaxes() {
-  const showing = state.page === "recipes" || state.page === "ledger" || (state.page === "shoppes" && state.shoppe && (state.tab === "costs" || state.tab === "prices" || state.tab === "ledger"));
+  const showing = state.page === "recipes" || state.page === "supply" || state.page === "ledger" || (state.page === "shoppes" && state.shoppe && (state.tab === "costs" || state.tab === "prices" || state.tab === "ledger"));
   if (document.hidden || !showing) return;
   void freshTaxes(state.ocean).then((news) => { if ((news === "new" || news === "same") && !state.form) render(); });
 }
 setInterval(keepTaxes, 5 * 60_000);
-/** While a shoppe's prices are showing: the same for the ocean's market list (biz-market.ts). */
+/** While a shoppe's prices or the Supply run are showing: the same for the ocean's market list (biz-market.ts). */
 function keepMarket() {
   const s = state.page === "shoppes" ? shoppeById(state.shoppe) : null;
-  if (document.hidden || side.on() || !s?.island || (state.tab !== "overview" && state.tab !== "prices")) return;
-  void freshMarket(s.ocean).then((news) => { if (news !== "not yet" && !state.form) render(); });
+  if (document.hidden || side.on() || (state.page !== "supply" && (!s?.island || (state.tab !== "overview" && state.tab !== "prices")))) return;
+  void freshMarket(s?.ocean ?? state.ocean).then((news) => { if (news !== "not yet" && !state.form) render(); });
 }
 setInterval(keepMarket, 5 * 60_000);
 void freshLimited().then((news) => { if (news) { takeNewRecipes(); if (!state.form && document.body.dataset.ready) render(); } });
@@ -69,7 +70,7 @@ function draw() {
   if (state.shoppe && !shoppe) state.shoppe = null;
   const cards = found?.panel ? [askFound()] : [];
   side.draw();
-  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "goals" ? goalsPage() : state.page === "ledger" ? ledgerPage() : state.page === "phone" ? phonePage() : listPage()));
+  $("page").replaceChildren(...cards, ...(shoppe ? shoppePage(shoppe) : state.page === "recipes" ? recipePage() : state.page === "staff" ? staffPage() : state.page === "goals" ? goalsPage() : state.page === "ledger" ? ledgerPage() : state.page === "supply" ? supplyPage() : state.page === "phone" ? phonePage() : listPage()));
   for (const b of document.querySelectorAll<HTMLElement>(".bz-nav [data-page]")) { b.classList.toggle("on", b.dataset.page === state.page); if (b.dataset.page === state.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   const oceans = [...new Set([state.ocean, ...state.all.shoppes.map((s) => s.ocean)])];
   const pickOcean = $<HTMLSelectElement>("ocean");
