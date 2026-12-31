@@ -12,6 +12,8 @@ import { setup } from "./bugle-admin";
 const at = (t: string) => Date.parse(`${t}:00Z`) / 1000;
 const row = (day: string, b: number, w: number, l: number) => `<tr><td>${day}</td>\n<td align="right">${b}</td>\n<td align="right">${w}</td>\n<td align="right">${l}</td>\n<td align="right">1</td>\n<td align="right">0</td>\n<td align="right">10 mins\n2 secs\n</td></tr>`;
 const record = (days: [string, number, number, number][]) => `<title>Crew Battle Records</title><table>\n<tr><th colspan="7">Overall battle stats</th></tr>\n<tr><td><u>Date</u></td><td><u>Battles</u></td><td><u>Wins</u></td><td><u>Losses</u></td><td><u>PVP wins</u></td><td><u>PVP losses</u></td><td><u>Avg. duration</u></td></tr>\n${days.map((d) => row(...d)).join("\n")}\n</table><br><table><tr><th>Recent PVP battles</th></tr><tr><td>7 pirates from</td></tr></table>`;
+/** The page of a crew that hasn't fought all week: no table of days at all. */
+const idle = `<title>Crew Battle Records</title><table>\n<tr><th colspan="3">Recent PVP battles</th></tr>\n</table>\n<p><a href="info.wm?crewid=13">Back to crew info</a>`;
 const fame = (names: Record<number, string>) => Object.entries(names).map(([id, n]) => `<td><a href="/yoweb/crew/info.wm?crewid=${id}">${n}</a></td>`).join("\n");
 const crew = (id: number, battles: number, wins: number, losses: number, name = `Pretend Crew ${id}`) => ({ id, name, battles, wins, losses, days: 5, seconds: 600 });
 afterEach(() => vi.unstubAllGlobals());
@@ -25,7 +27,7 @@ function game(names: Record<number, string>, daily: Record<number, [number, numb
     if (!url.startsWith("https://emerald.")) return new Response("busy", { status: 503 });
     if (url.includes("/ratings/")) return new Response(fame(names));
     const id = +url.split("=")[1], today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(clock * 1000));
-    return new Response(record(daily[id] ? Array.from({ length: 7 }, (_, i) => [addDays(today, -1 - i), ...daily[id]] as [string, number, number, number]) : []));
+    return new Response(daily[id] ? record(Array.from({ length: 7 }, (_, i) => [addDays(today, -1 - i), ...daily[id]] as [string, number, number, number])) : idle);
   });
   const db: Db = { prepare: (sql) => stmt(sql), batch: async (all) => { for (const x of all) await x.run(); } };
   const stmt = (sql: string, p: unknown[] = []): ReturnType<Db["prepare"]> => ({ bind: (...v) => stmt(sql, v), first: async () => (s.raw.prepare(sql).get(...p) as never) ?? null, all: async () => ({ results: s.raw.prepare(sql).all(...p) as never[] }), run: async () => ({ meta: { changes: s.raw.prepare(sql).run(...p).changes } }) });
@@ -39,6 +41,7 @@ describe("the game's pages", () => {
     expect(crewList("<html>down for repairs</html>")).toBeNull();
     expect(battleDays(record([["2027-01-02", 1224, 1176, 38]]))).toEqual([{ day: "2027-01-02", battles: 1224, wins: 1176, losses: 38, pvpWins: 1, pvpLosses: 0, seconds: 602 }]);
     expect(battleDays(record([]))).toEqual([]);
+    expect(battleDays(idle)).toEqual([]); expect(battleDays(idle.split("<p>")[0])).toBeNull(); // cut off halfway
     expect(battleDays("<html>down</html>")).toBeNull();
     expect(battleDays(record([["2027-01-02", 5, 4, 1]]).replace(">4<", ">four<"))).toBeNull();
   });

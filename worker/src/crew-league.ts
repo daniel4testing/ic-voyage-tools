@@ -36,6 +36,8 @@ export function crewList(html: string): { id: number; name: string }[] | null {
 
 /** The days on a crew's battle record. Only days with a battle are on it, so none is an answer too. Null: this isn't the page. */
 export function battleDays(html: string): DayRecord[] | null {
+  // A crew that hasn't fought all week has the page without the table
+  if (!html.includes("Overall battle stats") && html.includes("Crew Battle Records") && html.includes("Recent PVP battles") && html.includes("Back to crew info")) return [];
   const start = html.indexOf("Overall battle stats"), table = start < 0 ? "" : html.slice(start, html.indexOf("</table>", start) + 1 || undefined);
   if (!table) return null;
   const out: DayRecord[] = [];
