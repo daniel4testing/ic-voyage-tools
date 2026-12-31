@@ -439,7 +439,7 @@
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
-<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look, the daily look at prices and the Crew League below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. No shoppe&#39;s name is kept. For the Crew League, it reads each ocean&#39;s public fame list and then each crew&#39;s public battle record, twice a week (Monday and Thursday), one page every five minutes for each ocean; that also happens with nobody at a PC, and the same button stops it.</td>
+<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look, the daily look at prices and the Crew League below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. No shoppe&#39;s name is kept. For the Crew League, it reads each ocean&#39;s public fame list and then each crew&#39;s public battle record, twice a week (Monday and Thursday), one page every five minutes for each ocean; that also happens with nobody at a PC, and the same button stops it. The Blockade League asks the game for nothing more: it keeps the finished blockades from the list the Bugle already reads.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -570,6 +570,10 @@
 <td>The Crew League: the crews on each ocean&#39;s public fame list, their battles won and lost by day, and each week&#39;s finished table. No pirates</td>
 </tr>
 <tr>
+<td><code>migrations/0022_blockade_league.sql</code></td>
+<td>The Blockade League: every finished blockade, with its island, flags, rounds and points, and the flags that asked to be left out. No pirates</td>
+</tr>
+<tr>
 <td><code>migrations/0019_market.sql</code></td>
 <td>What goods cost on each ocean, one line a day, for the Bugle&#39;s ocean edition: public prices only, kept 400 days (1.8)</td>
 </tr>
@@ -623,7 +627,11 @@
 </tr>
 <tr>
 <td><code>src/crew-league.ts</code>, <code>src/crew-league-table.ts</code>, <code>src/crew-league-view.ts</code>, <code>src/crew-league-jokes.ts</code></td>
-<td>The Crew League at <code>barnacle.here/league</code>: reading crews&#39; public battle records twice a week, the week&#39;s table, its pages and a crew&#39;s card, and its lines in the Bugle&#39;s ocean edition. No sign-in; the only script is <code>league.js</code>, which copies a link</td>
+<td>The Crew League at <code>barnacle.here/league</code>: reading crews&#39; public battle records twice a week, the week&#39;s table, its pages and a crew&#39;s card, and its lines in the Bugle&#39;s ocean edition. No sign-in; the only script is <code>league.js</code>, which copies a link and closes the list of oceans</td>
+</tr>
+<tr>
+<td><code>src/blockade-league.ts</code>, <code>src/blockade-league-view.ts</code>, <code>src/league-shell.ts</code></td>
+<td>The Blockade League at <code>barnacle.here/league/blockades</code>: keeping the finished blockades from the game&#39;s public list, counting them by weekend, month and year, its pages and a flag&#39;s card, and the frame both leagues share. No sign-in</td>
 </tr>
 <tr>
 <td><code>src/retention.ts</code></td>

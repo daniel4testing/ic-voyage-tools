@@ -13,7 +13,7 @@
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
 //   docs/site/play/*      → /play         (the kids' game)
 //   docs/site/wait/*      → /wait         (Barney's game for long waits)
-//   docs/site/league/*    → /league       (the Crew League's look; the Worker makes its pages)
+//   docs/site/league/*    → /league       (the look of the Crew League and the Blockade League; the Worker makes their pages)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -66,6 +66,7 @@ export const DESCRIPTIONS = {
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
   "crew-league": "How the Crew League ranks Puzzle Pirates crews each week by battles won, and how to share your crew's card on Discord.",
+  "blockade-league": "How the Blockade League ranks Puzzle Pirates flags by islands taken and kept, each weekend, month and year, on Emerald, Meridian and Cerulean.",
   bugle: "The Barnacle Bugle: a funny newspaper page about each Puzzle Pirates pillage, kraken hunt or Atlantis run, for your crew to read.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages, sea monster hunts and shoppes, showing only what you choose.",
   badges: "Badges for your Puzzle Pirates pirate page: what each one takes, bronze, silver and gold, and how to show one in Discord.",
@@ -293,7 +294,7 @@ export function buildSite() {
   for (const game of ["play", "wait"]) for (const f of readdirSync(join(DOCS, "site", game)).filter((f) => !f.endsWith(".d.ts"))) files[`${game}/${f}`] = readFileSync(join(DOCS, "site", game, f));
   // 1.8: the Barnacle Bugle's look, its pictures and their link previews (src/bugle.ts serves the pages)
   for (const f of readdirSync(join(DOCS, "site", "bugle"))) files[`bugle/${f}`] = readFileSync(join(DOCS, "site", "bugle", f));
-  // The Crew League's look and its copy button (src/crew-league-view.ts serves the pages)
+  // The two leagues' look and their small script (src/crew-league-view.ts and src/blockade-league-view.ts serve the pages)
   for (const f of readdirSync(join(DOCS, "site", "league"))) files[`league/${f}`] = readFileSync(join(DOCS, "site", "league", f));
   for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;
   for (const id of ["swords", "skull", "pirate", "star", "bottle", "compass", "scroll", "anchor", "book", "ball", "coin", "chest", "kraken", "hourglass"])
@@ -303,7 +304,7 @@ export function buildSite() {
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
   const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
-  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
+  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
 

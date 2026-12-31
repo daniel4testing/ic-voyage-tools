@@ -11,6 +11,7 @@ import { isSignedOut, tooFast, type LimitEnv } from "./gate";
 import { phoneAction, phonesSection } from "./phone";
 import { remindAction, remindSection } from "./remind";
 import { sharedShoppesSection, shoppesAction } from "./shared-shoppes";
+import { blockadeAction, blockadeSection } from "./blockade-league";
 import { leagueAction, leagueSection } from "./crew-league";
 import { bugleAction, buglesSection } from "./bugle";
 import { managePage, pageAction, pagesSection } from "./pages";
@@ -319,6 +320,8 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       done = await bugleAction(env.DB, action, form, s.uid, now);
     } else if (action.startsWith("league-")) {
       done = await leagueAction(env.DB, action, form);
+    } else if (action.startsWith("blockade-")) {
+      done = await blockadeAction(env.DB, action, form);
     } else if (action.startsWith("remind-")) {
       done = await remindAction(env.DB, action, now);
     } else if (action.startsWith("phone-")) {
@@ -402,6 +405,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
 ${await buglesSection(env.DB, btn, when, token)}
 ${await leagueSection(env.DB, btn, esc, token)}
+${await blockadeSection(env.DB, btn, esc, token)}
 ${await remindSection(env.DB, btn, when)}
 ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}

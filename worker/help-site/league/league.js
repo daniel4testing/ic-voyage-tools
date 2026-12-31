@@ -1,4 +1,10 @@
-// The copy button on a crew's page. Without scripts the link is still there to select.
+// The list of oceans closes with a click beside it or with Escape.
+const pick = document.querySelector(".pick");
+if (pick) {
+  document.addEventListener("click", (e) => { if (!pick.contains(e.target)) pick.open = false; });
+  pick.addEventListener("keydown", (e) => { if (e.key === "Escape" && pick.open) { pick.open = false; pick.querySelector("summary").focus(); } });
+}
+// The copy button on a crew's or a flag's page. Without scripts the link is still there to select.
 const button = document.getElementById("copy"), link = document.getElementById("link");
 if (button && link && navigator.clipboard) {
   button.hidden = false;
