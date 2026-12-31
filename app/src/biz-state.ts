@@ -14,7 +14,7 @@ import { keepPay, paidAt } from "./biz-labor";
 export type Tab = "overview" | "orders" | "staff" | "restock" | "prices" | "costs" | "goals" | "ledger" | "sharing" | /** Behind its own button, not among the tabs. */ "settings";
 export const state = {
   me: "", ocean: "emerald",
-  page: "shoppes" as "shoppes" | "recipes" | "staff" | "goals" | "ledger" | "phone",
+  page: "shoppes" as "shoppes" | "recipes" | "staff" | "goals" | "ledger" | "phone" | "supply",
   shoppe: null as string | null, tab: "overview" as Tab,
   /** A form that's open. The page isn't drawn again under it when something else changes. */
   form: null as string | null,

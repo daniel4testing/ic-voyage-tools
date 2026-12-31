@@ -133,15 +133,16 @@ export const cleanShoppes = (db: Db, now: number) => {
     ...TABLES.map((t) => db.prepare(`DELETE FROM ${t} WHERE shoppe_id IN (SELECT id FROM shared_shoppes WHERE last_used < ?)`).bind(old)), db.prepare("DELETE FROM shared_shoppes WHERE last_used < ?").bind(old)];
 };
 
-// ---------- barnacle.here/join: what an invite link opens ----------
+// ---------- barnacle.here/join: what an invite link opens, and /supply: a Supply run on the phone ----------
 
 const JOIN_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache",
 };
-/** The code is after the # of the link, which a browser never sends: the page's own script shows it, and it can't connect to anything. */
+/** The code, or the list, is after the # of the link, which a browser never sends: the page's own script shows it, and it can't connect to anything. */
 export async function handleJoinPage(request: Request, env: { ASSETS?: Fetcher }): Promise<Response | null> {
-  const url = new URL(request.url), file = ({ "/join": "/join/page", "/join/": "/join/page", "/join/page.js": "/join/page.js", "/join/page.css": "/join/page.css" } as Record<string, string>)[url.pathname];
+  const url = new URL(request.url), file = ({ "/join": "/join/page", "/join/": "/join/page", "/join/page.js": "/join/page.js", "/join/page.css": "/join/page.css",
+    "/supply": "/supply/page", "/supply/": "/supply/page", "/supply/page.js": "/supply/page.js", "/supply/page.css": "/supply/page.css" } as Record<string, string>)[url.pathname];
   if (!file || !env.ASSETS || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const res = await env.ASSETS.fetch(new Request(`${url.origin}${file}`)), out = new Response(res.body, res);
   for (const [k, v] of Object.entries(JOIN_HEADERS)) out.headers.set(k, v);

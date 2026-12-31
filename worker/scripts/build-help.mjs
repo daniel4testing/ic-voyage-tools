@@ -50,6 +50,7 @@ export const DESCRIPTIONS = {
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
   "shoppe-health": "Barnacle Health gives your Puzzle Pirates shoppe or stall a score from 0 to 100, and says what would help it the most.",
   "shoppe-prices": "See which shoppes on your Puzzle Pirates island sell cheaper than you or pay more for materials, from the game's public market list.",
+  "shoppe-supply": "Plan a supply run for your Puzzle Pirates shoppes: where each herb, mineral or dye is cheapest, when a bid ticket is worth it, and the sail home.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
   "shoppe-goals": "Set goals for your Puzzle Pirates shoppes, like stocking up for a blockade or saving for an upgrade, and see how far you are.",
@@ -267,6 +268,8 @@ export function buildSite() {
   for (const f of readdirSync(join(DOCS, "site", "phone"))) files[`phone/${f}`] = readFileSync(join(DOCS, "site", "phone", f));
   // 2.0: barnacle.here/join, which an invite to a shared shoppe opens (src/shared-shoppes.ts serves it)
   for (const f of readdirSync(join(DOCS, "site", "join"))) files[`join/${f}`] = readFileSync(join(DOCS, "site", "join", f));
+  // 2.0: barnacle.here/supply, a Supply run on the phone (served the same way)
+  for (const f of readdirSync(join(DOCS, "site", "supply"))) files[`supply/${f}`] = readFileSync(join(DOCS, "site", "supply", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)

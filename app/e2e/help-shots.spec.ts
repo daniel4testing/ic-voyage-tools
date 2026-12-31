@@ -5,8 +5,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
 import { MARKET, TAXES } from "./business-seed";
+import { SUPPLY_MARKET } from "./supply-seed";
 import { drawGame } from "./business-seed";
-import { seedGoals, seedMoves, seedSharing, seedShoppes } from "./shoppe-world";
+import { seedGoals, seedMoves, seedSharing, seedShoppes, seedSupply } from "./shoppe-world";
 import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
@@ -410,4 +411,24 @@ test("my-page", async ({ page }) => {
   await page.getByRole("button", { name: "Set up my page" }).click();
   await expect(page.locator(".preview")).toContainText("Last 30 days");
   await until(page, "my-page", ".pw", 900);
+});
+
+// The Supply run (2.0): its own two shoppes and prices
+test("the supply run", async ({ page }) => {
+  await fakeNative(page, { market: { emerald: SUPPLY_MARKET }, settings: { ivt_business_window: "pengybr@emerald", ivt_seen_business: "1" } });
+  await page.setViewportSize({ width: 1180, height: 1240 });
+  await page.goto("/business.html");
+  await page.evaluate(seedShoppes); await page.evaluate(seedSupply);
+  await page.evaluate(() => localStorage.setItem("ivt_supply", JSON.stringify({ emerald: { home: "Scrimshaw Island", bids: { "Nettle|Bowditch Island": { price: 105, at: Date.now() } } } })));
+  await page.reload();
+  await page.click('[data-page="supply"]');
+  await page.locator(".plan tbody tr").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply");
+  await page.click('[data-k="supply:Nettle"]');
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply-bid");
+  await page.click('[data-k="supply:back"]'); await page.click('[data-k="supply:trip"]');
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply-trip");
 });

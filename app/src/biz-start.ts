@@ -6,6 +6,7 @@ import { setup, setupLeft } from "./biz-setup";
 import { cardWith, link, small } from "./biz-look";
 import { quiet } from "./history-look";
 import { phoneSettings } from "./phone-data";
+import { everSeen } from "./biz-supply-state";
 import { openPhone } from "./biz-phone-page";
 import { qhelp } from "./window-help";
 import { go } from "./biz-shoppe-page";
@@ -22,6 +23,7 @@ function steps(): Step[] {
     { done: all.length > 0, what: "Add your shoppes", how: "Barnacle finds the ones you own or manage on your public pirate page.", help: "shoppes#adding-a-shoppe", word: "Add my shoppes", go: openMine },
     { done: all.some(whole), what: "Set up a shoppe", how: "Go to it in the game. Barnacle sits beside the game and ticks off its orders, wages, staff, prices and inventory.", help: "shoppe-orders#setting-up-a-shoppe", word: "Set it up", go: () => { const s = first(whole); go(s.id); setup.start(s); } },
     { done: all.some((s) => s.recordsAt !== null), optional: true, what: "See what you earn (optional)", how: "Copy the Building Records in the game and paste them here.", help: "shoppe-ledger", word: "Show me", go: at((s) => s.recordsAt !== null, "ledger") },
+    { done: everSeen(), optional: true, what: "Plan a supply run (optional)", how: "What your shoppes are short of, where it's cheapest, and the way home.", help: "shoppe-supply", word: "Show me", go: () => { state.page = "supply"; state.shoppe = null; state.form = null; render(); } },
     { done: goals().length > 0, optional: true, what: "Set a goal (optional)", how: "Stock up for a blockade or save for an upgrade, and see how far you are.", help: "shoppe-goals", word: "Show me", go: () => { state.page = "goals"; state.shoppe = null; open("goal:new"); } },
     { done: state.links.size > 0, optional: true, what: "Run it together (optional)", how: "Invite your managers, and you all see the same numbers.", help: "shoppe-sharing", word: "Show me", go: at((s) => state.links.has(s.id), "sharing") },
     { done: phoneSettings().on, optional: true, what: "Get it on your phone (optional)", how: "Rent, badges and labor, even with your PC off.", help: "shoppe-phone", word: "Look", go: () => { openPhone(); state.page = "phone"; state.shoppe = null; state.form = null; render(); } },
