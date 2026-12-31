@@ -42,11 +42,11 @@ const crew = ["Seaspray", "Marrowind", "Brinehart", "Quillfin", "Tidewell", "Sal
 
 test("warnings", async ({ page }) => {
   await fakeNative(page, { ...base, blocklist: [
-    { pirate: "Grimwake", ocean: "Emerald", reason: "Left mid-battle with the booty, twice." },
+    { pirate: "Grimbilge", ocean: "Emerald", reason: "Left mid-battle with the booty, twice." },
     { pirate: "Scuttlebrow", ocean: "Emerald", reason: "Planked the crew's navigator for fun." }] });
   await page.goto("/");
   await page.waitForTimeout(1200);
-  await append(page, CHAT, crew.slice(0, 4).map((p) => line(`${p} has come aboard.`)).join("") + line("Scuttlebrow has come aboard.") + line("Grimwake has applied for the posted job."));
+  await append(page, CHAT, crew.slice(0, 4).map((p) => line(`${p} has come aboard.`)).join("") + line("Scuttlebrow has come aboard.") + line("Grimbilge has applied for the posted job."));
   await page.waitForTimeout(1500);
   await page.click("[data-tab=warnings]");
   await page.waitForTimeout(600);

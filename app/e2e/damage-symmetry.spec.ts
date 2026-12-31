@@ -1,4 +1,4 @@
-// The two compact damage cards line up row for row, whatever the names (feedback from Mollellie, beta 9).
+// The two compact damage cards line up row for row, whatever the names (a player's feedback, beta 9).
 import { expect, test } from "@playwright/test";
 import { PENGYBR, fakeNative } from "./fake-native";
 

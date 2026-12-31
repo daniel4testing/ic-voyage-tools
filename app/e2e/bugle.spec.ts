@@ -54,7 +54,7 @@ test("no connection: the thank-you goes out as usual", async ({ page }) => {
 
 test("someone else divides, or old lines are read: no Bugle", async ({ page }) => {
   await open(page, { send: "crew" }, { files: { [CHAT]: start + battle + "[21:00:00] Pengybr is dividing the booty.\n" }, settings: { ivt_log_offsets: JSON.stringify({ [CHAT]: start.length }) } });
-  await append(page, CHAT, "[21:01:00] Tange is dividing the booty.\n");
+  await append(page, CHAT, "[21:01:00] Tangbarrel is dividing the booty.\n");
   await page.waitForTimeout(4000);
   expect(await sent(page)).toHaveLength(0);
   expect(await typed(page, "bugle")).toHaveLength(0);

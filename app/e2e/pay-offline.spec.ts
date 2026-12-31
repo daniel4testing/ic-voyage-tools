@@ -13,24 +13,24 @@ test("'That user is not online': left out of the Pay button until Try again", as
     ivt_rules: JSON.stringify({ rate: 200, minGreedies: 1 }) } });
   await page.goto("/");
   await page.waitForTimeout(1200);
-  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Monlizzy") + greedy("21:21:10", "Gagne") + won("21:22:00"));
+  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Moonbilge") + greedy("21:21:10", "Gannetkeel") + won("21:22:00"));
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#gv-pillage");
   await expect(page.locator("#pay-btn")).toHaveText("Pay 2 pirates (400 PoE)");
   await page.click("#pay-btn");
   await page.click("#pay-go");
-  // Gagne logged off: the game refuses; Monlizzy is paid
-  await expect.poll(() => pays(page)).toEqual(["Gagne"]);
+  // Gannetkeel logged off: the game refuses; Moonbilge is paid
+  await expect.poll(() => pays(page)).toEqual(["Gannetkeel"]);
   await append(page, CHAT, "[22:00:00] Unable to pay: That user is not online.\n");
-  await expect.poll(() => pays(page)).toEqual(["Gagne", "Monlizzy"]);
-  await append(page, CHAT, "[22:00:05] Success: 200 pieces of eight sent to Monlizzy.\n");
+  await expect.poll(() => pays(page)).toEqual(["Gannetkeel", "Moonbilge"]);
+  await append(page, CHAT, "[22:00:05] Success: 200 pieces of eight sent to Moonbilge.\n");
   await expect(page.locator("#pay-status")).toHaveText("1 paid, 1 offline (not paid).");
-  await expect(page.locator("#greedy-rows tr", { hasText: "Gagne" })).toContainText("Offline: not paid");
-  await expect(page.locator("#pay-btn")).toHaveText("Nobody left to pay"); // not asking to pay Gagne again
-  // Another battle: only those online are offered; Gagne stays out
-  await append(page, CHAT, "[22:10:00] You intercepted the Xebec 'Thick Bass'!\n" + greedy("22:11:00", "Monlizzy") + greedy("22:11:10", "Gagne") + won("22:12:00"));
+  await expect(page.locator("#greedy-rows tr", { hasText: "Gannetkeel" })).toContainText("Offline: not paid");
+  await expect(page.locator("#pay-btn")).toHaveText("Nobody left to pay"); // not asking to pay Gannetkeel again
+  // Another battle: only those online are offered; Gannetkeel stays out
+  await append(page, CHAT, "[22:10:00] You intercepted the Xebec 'Thick Bass'!\n" + greedy("22:11:00", "Moonbilge") + greedy("22:11:10", "Gannetkeel") + won("22:12:00"));
   await expect(page.locator("#pay-btn")).toHaveText("Pay 1 pirate (200 PoE)");
-  // Gagne's back: Try again puts him in the next payment, with everything he's owed
-  await page.locator("#greedy-rows tr", { hasText: "Gagne" }).locator("button", { hasText: "Try again" }).click();
+  // Gannetkeel's back: Try again puts him in the next payment, with everything he's owed
+  await page.locator("#greedy-rows tr", { hasText: "Gannetkeel" }).locator("button", { hasText: "Try again" }).click();
   await expect(page.locator("#pay-btn")).toHaveText("Pay 2 pirates (600 PoE)");
 });

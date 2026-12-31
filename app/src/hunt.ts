@@ -213,7 +213,7 @@ export function huntPaid(log: PaidLog[], bonus?: { amount: number; results: { pi
   return { rows, total: rows.reduce((s, r) => s + r.total, 0), segments: log.length };
 }
 
-/** The report for vessel chat: "Gunner pay so far (6 segments): Nornirishh 30,000, …, total 65,000 PoE". */
+/** The report for vessel chat: "Gunner pay so far (6 segments): Norbilge 30,000, …, total 65,000 PoE". */
 export function huntReportLines(paid: ReturnType<typeof huntPaid>, over: boolean, max = 120): string[] {
   const seg = `${paid.segments} ${paid.segments === 1 ? "segment" : "segments"}`;
   const label = `Gunner pay ${over ? "this hunt" : "so far"} (${seg})`;

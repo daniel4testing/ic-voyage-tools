@@ -23,7 +23,7 @@ function play(logs: { pirate: string; chat?: string[]; game?: string[] }[], run:
 const row = (run: KrakenRun, pirate: string, own = ["Pengybr"], now = LATER) => tallyEntry(run.entries.at(-1)!, own, now).rows.find((r) => r.pirate === pirate)?.counts;
 
 const START = "[01:34:00] 7 lifeboats have been removed from yer hold and provided to the crew.";
-const END = ["[02:04:29] Imperial Barnacle disengaged from the battle.", "[02:04:29] Elerrina has come aboard.", "[02:04:30] A displeased kraken dips into the dark depths and disappears."];
+const END = ["[02:04:29] Imperial Barnacle disengaged from the battle.", "[02:04:29] Elderbilge has come aboard.", "[02:04:30] A displeased kraken dips into the dark depths and disappears."];
 const trip = (from: string) => [g(from, "Skirmish did start."), g(from, "Enabling environment mod for skirmish [mod=kraken]"), g(from, "Kraken head added. [monster=12]")];
 const dock = (t: string) => g(t, "Skirmish should finish. [executing=true, sinkings=0]");
 const pick = (t: string, what = "unit of kraken's ink") => `[${t}] Ye've picked up 1 ${what}. Return to a safe zone to keep this treasure!`;
@@ -32,12 +32,12 @@ describe("kraken lines", () => {
   it("reads the chat log's", () => {
     expect(krakenChat("7 lifeboats have been removed from yer hold and provided to the crew.", 1, "Pengybr")).toEqual({ kind: "start", t: 1, boats: 7 });
     expect(krakenChat("1 lifeboat has been removed from yer hold and provided to the crew.", 1, "Pengybr")).toMatchObject({ kind: "start", boats: 1 });
-    expect(krakenChat("Elerrina loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle", 1, "Pengybr")).toEqual({ kind: "load", t: 1, pirate: "Elerrina", loot: "ink", n: 1, ship: "Imperial Barnacle" });
-    expect(krakenChat("Elerrina loaded 1 kraken's egg safely aboard the Imperial Barnacle.", 1, "Pengybr")).toMatchObject({ loot: "eggs", ship: "Imperial Barnacle" });
+    expect(krakenChat("Elderbilge loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle", 1, "Pengybr")).toEqual({ kind: "load", t: 1, pirate: "Elderbilge", loot: "ink", n: 1, ship: "Imperial Barnacle" });
+    expect(krakenChat("Elderbilge loaded 1 kraken's egg safely aboard the Imperial Barnacle.", 1, "Pengybr")).toMatchObject({ loot: "eggs", ship: "Imperial Barnacle" });
     expect(krakenChat("The booty has been divided!", 1, "Pengybr")).toMatchObject({ kind: "over" });
     expect(krakenChat("This vessel is now Evading.", 1, "Pengybr")).toMatchObject({ kind: "over", why: "The ship is now Evading" });
     // Chat can't fake them
-    expect(krakenChat('Elerrina says, "Bob loaded 1 egg safely aboard the X"', 1, "Pengybr")).toBeNull();
+    expect(krakenChat('Elderbilge says, "Bob loaded 1 egg safely aboard the X"', 1, "Pengybr")).toBeNull();
   });
   it("sorts the loot", () => {
     expect(["kraken's egg", "cephalo pod", "unit of kraken's ink", "cuttle box", "tentacle locker"].map(lootOf)).toEqual(["eggs", "pods", "ink", "other", "other"]);
@@ -54,7 +54,7 @@ describe("kraken lines", () => {
     expect(chatEvents(["[23:55:00] 2 lifeboats have been removed from yer hold", "====== 2026/12/20 ======", "[00:05:00] hi"], now, "Pengybr")).toEqual([]);
   });
   it("tells whose game log it is from the boat with their name", () => {
-    expect(ownerFromLines([g("01:34:05", "Vessel change [ovid=-1, nvid=900]"), g("01:34:05", "Got vessel object [vobj=Pengybr (900, Midnight Aurora, harpoonboat)]"), g("01:34:06", "Got vessel object [vobj=Elerrina (901, Midnight Aurora, rowboat)]")])).toBe("Pengybr");
+    expect(ownerFromLines([g("01:34:05", "Vessel change [ovid=-1, nvid=900]"), g("01:34:05", "Got vessel object [vobj=Pengybr (900, Midnight Aurora, harpoonboat)]"), g("01:34:06", "Got vessel object [vobj=Elderbilge (901, Midnight Aurora, rowboat)]")])).toBe("Pengybr");
     expect(ownerFromLines([g("01:34:05", "Vessel change [ovid=-1, nvid=6713577]"), g("01:34:05", "Got vessel object [vobj=Imperial Barnacle (6713577, Midnight Aurora, smsloop_rogue)]")])).toBeNull();
   });
 });
@@ -88,12 +88,12 @@ describe("counting an entry", () => {
   it("two games: each load once, the missed ones filled in, and yours not twice", () => {
     const load = (t: string, p: string) => `[${t}] ${p} loaded 1 unit of kraken's ink safely aboard the Imperial Barnacle`;
     const run = play([
-      { pirate: "Pengybr", chat: [START, pick("01:40:00"), load("01:41:00", "Elerrina"), load("01:50:00", "Silvestras"), ...END], game: [...trip("01:34:10"), dock("01:42:20")] },
-      { pirate: "Silvestras", chat: [START.replace("01:34:00", "01:34:01"), load("01:41:01", "Elerrina"), load("01:42:20", "Pengybr"), load("01:45:00", "Elthoron"), pick("01:48:00"), ...END], game: [...trip("01:34:10"), dock("01:50:00")] },
+      { pirate: "Pengybr", chat: [START, pick("01:40:00"), load("01:41:00", "Elderbilge"), load("01:50:00", "Silverbilge"), ...END], game: [...trip("01:34:10"), dock("01:42:20")] },
+      { pirate: "Silverbilge", chat: [START.replace("01:34:00", "01:34:01"), load("01:41:01", "Elderbilge"), load("01:42:20", "Pengybr"), load("01:45:00", "Elmbarrel"), pick("01:48:00"), ...END], game: [...trip("01:34:10"), dock("01:50:00")] },
     ]);
     expect(run.entries).toHaveLength(1);
     const t = tallyEntry(run.entries[0], ["Pengybr"], LATER);
-    expect(Object.fromEntries(t.rows.map((r) => [r.pirate, r.counts.ink]))).toEqual({ Elerrina: 1, Elthoron: 1, Pengybr: 1, Silvestras: 1 });
+    expect(Object.fromEntries(t.rows.map((r) => [r.pirate, r.counts.ink]))).toEqual({ Elderbilge: 1, Elmbarrel: 1, Pengybr: 1, Silverbilge: 1 });
   });
   it("leaves out loads aboard another ship", () => {
     const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Jo loaded 1 kraken's egg safely aboard the Hot Carp"] }], newRun(), "Imperial Barnacle");
@@ -144,10 +144,10 @@ describe("entries and runs", () => {
     expect(run.entries).toEqual([]);
   });
   it("sums a run up in lines the app may type", () => {
-    const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Elerrina loaded 1 kraken's egg safely aboard the X", "[01:43:00] Elerrina loaded 1 kraken's egg safely aboard the X", "[01:44:00] Jo loaded 1 cephalo pod safely aboard the X", ...END] }]);
-    expect(runLines(run, ["Pengybr"], LATER)).toEqual(["Kraken run, 1 entry: 2 eggs, 1 pod, most eggs: Elerrina with 2, most pods: Jo with 1"]);
-    expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: Elerrina 2 eggs, Jo 1 pod"]);
-    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ entries: 1, minutes: 30, topEggs: { pirates: ["Elerrina"], n: 2 } });
+    const run = play([{ pirate: "Pengybr", chat: [START, "[01:41:00] Elderbilge loaded 1 kraken's egg safely aboard the X", "[01:43:00] Elderbilge loaded 1 kraken's egg safely aboard the X", "[01:44:00] Jo loaded 1 cephalo pod safely aboard the X", ...END] }]);
+    expect(runLines(run, ["Pengybr"], LATER)).toEqual(["Kraken run, 1 entry: 2 eggs, 1 pod, most eggs: Elderbilge with 2, most pods: Jo with 1"]);
+    expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: Elderbilge 2 eggs, Jo 1 pod"]);
+    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ entries: 1, minutes: 30, topEggs: { pirates: ["Elderbilge"], n: 2 } });
     expect(tallyRun(run, ["Pengybr"], LATER).total).toEqual({ eggs: 2, pods: 1, ink: 0, other: 0 });
     expect(runLines(newRun(), [], LATER)).toEqual(["Kraken run, 0 entries: no treasure"]);
   });
@@ -155,7 +155,7 @@ describe("entries and runs", () => {
     const run = newRun(), t0 = at("01:40:00");
     applyKraken(run, { kind: "start", t: t0, boats: 2 });
     const down = (t: number, pirate: string, mine: boolean) => applyKraken(run, { kind: "headdown", t: t0 + t, pirate, mine });
-    down(60_000, "Pengybr", true); down(160_000, "Silvestras", false); down(160_000, "Pengybr", true);
+    down(60_000, "Pengybr", true); down(160_000, "Silverbilge", false); down(160_000, "Pengybr", true);
     expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 2, by: ["Pengybr"], named: 2, mine: 2 });
     expect(entryLines(run, 0, ["Pengybr"], LATER)).toEqual(["Kraken entry 1: no treasure, kraken sunk 2 times by Pengybr"]);
     fixSunk(run.entries[0], 5);
@@ -168,12 +168,12 @@ describe("entries and runs", () => {
     const run = newRun(), t0 = at("01:00:00");
     applyKraken(run, { kind: "start", t: t0, boats: 2 });
     applyKraken(run, { kind: "headdown", t: t0 + 60_000, pirate: "Pengybr", mine: false });
-    setBomber(run.entries[0], "Elerrina");
-    expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 1, by: ["Elerrina"], named: 1, mine: 0 });
-    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ bombs: 0, sunk: { n: 1, by: ["Elerrina"] } });
+    setBomber(run.entries[0], "Elderbilge");
+    expect(headsSunk(run.entries[0], ["Pengybr"])).toEqual({ n: 1, by: ["Elderbilge"], named: 1, mine: 0 });
+    expect(runSummary(run, ["Pengybr"], LATER)).toMatchObject({ bombs: 0, sunk: { n: 1, by: ["Elderbilge"] } });
     applyKraken(run, { kind: "end", t: t0 + ENTRY_MS });
     applyKraken(run, { kind: "start", t: t0 + ENTRY_MS + 240_000, boats: 2 });
-    expect(run.entries[1].bomber).toBe("Elerrina");
+    expect(run.entries[1].bomber).toBe("Elderbilge");
     applyKraken(run, { kind: "headdown", t: t0 + ENTRY_MS + 300_000, pirate: "Pengybr", mine: true });
     expect(headsSunk(run.entries[1], ["Pengybr"])).toEqual({ n: 1, by: ["Pengybr"], named: 1, mine: 1 });
     setBomber(run.entries[0], null);
@@ -193,12 +193,12 @@ describe("entries and runs", () => {
   });
   // Dec 25 2026: once with the lifeboats line, once without it (the start came from the game log a second later)
   it("knows who went out in the boats, treasure or not", () => {
-    const left = (t: string) => ["Elerrina", "Plinga", "Zenzeus"].map((p) => `[${t}] ${p} has left the vessel.`);
+    const left = (t: string) => ["Elderbilge", "Plankabilge", "Zenbilge"].map((p) => `[${t}] ${p} has left the vessel.`);
     const swabbie = "[02:12:00] A swabbie has left the vessel.";
-    const first = play([{ pirate: "Pengybr", chat: ["[02:10:00] Bythestars has left the vessel.", swabbie, START.replace(/^\[[\d:]+\]/, "[02:13:18]"), ...left("02:13:18"), "[02:20:00] Catchase has left the vessel."] }]);
-    expect(first.entries[0].crew).toEqual(["Elerrina", "Plinga", "Zenzeus", "Catchase"]);
+    const first = play([{ pirate: "Pengybr", chat: ["[02:10:00] Bythebilge has left the vessel.", swabbie, START.replace(/^\[[\d:]+\]/, "[02:13:18]"), ...left("02:13:18"), "[02:20:00] Cratechase has left the vessel."] }]);
+    expect(first.entries[0].crew).toEqual(["Elderbilge", "Plankabilge", "Zenbilge", "Cratechase"]);
     const second = play([{ pirate: "Pengybr", chat: left("01:00:14"), game: [g("01:00:15", "Enabling environment mod for skirmish [mod=kraken]", "048")] }]);
-    expect(second.entries[0]).toMatchObject({ approx: true, crew: ["Elerrina", "Plinga", "Zenzeus"] });
+    expect(second.entries[0]).toMatchObject({ approx: true, crew: ["Elderbilge", "Plankabilge", "Zenbilge"] });
   });
   it("reads the game's counter", () => {
     expect([parseBreakIn("18:40"), parseBreakIn("1840"), parseBreakIn("30:00")]).toEqual([1_120_000, 1_120_000, ENTRY_MS]);
@@ -331,12 +331,12 @@ describe("a real bombing run", () => {
   });
   it("with two games open it's one bomb, and somebody else's keg isn't yours", () => {
     const run = newRun();
-    const other = LOG.map((l) => l.replace("powderboat", "rowboat").replaceAll("Pengybr", "Silvestras").replace("22:46:45:429", "22:46:45:600"));
-    for (const e of [...read("Silvestras", other), ...read()].sort((a, b) => a.t - b.t)) applyKraken(run, e);
+    const other = LOG.map((l) => l.replace("powderboat", "rowboat").replaceAll("Pengybr", "Silverbilge").replace("22:46:45:429", "22:46:45:600"));
+    for (const e of [...read("Silverbilge", other), ...read()].sort((a, b) => a.t - b.t)) applyKraken(run, e);
     expect(runSummary(run, ["Pengybr"], when(22, 50, 0)).bombs).toBe(1);
     const watching = newRun();
-    for (const e of read("Silvestras", other)) applyKraken(watching, e);
-    expect(runSummary(watching, ["Silvestras"], when(22, 50, 0)).bombs).toBe(0);
+    for (const e of read("Silverbilge", other)) applyKraken(watching, e);
+    expect(runSummary(watching, ["Silverbilge"], when(22, 50, 0)).bombs).toBe(0);
   });
 });
 

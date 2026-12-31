@@ -3,7 +3,7 @@ export interface Seed { count: number; who: string; days?: number }
 export function seedRuns({ count, who, days = 1.5 }: Seed) {
   let s = 7;
   const rnd = (n: number) => { s = (s * 48271) % 2147483647; return s % n; };
-  const crew = ["Marrowind", "Sicksf", "Brinehart", "Tidewell", "Oakenrum", "Quillfin", "Seaspray", "Gullwing", "Kettledrum", "Saltbeard"];
+  const crew = ["Marrowind", "Sickbilge", "Brinehart", "Tidewell", "Oakenrum", "Quillfin", "Seaspray", "Gullwing", "Kettledrum", "Saltbilge"];
   const fish = ["Hot Mummichog", "Shy Tarpon", "Grumpy Goby", "Salty Snook", "Dire Dorado", "Quiet Cod", "Bold Bream", "Lucky Ling"];
   const ships = ["sloop", "baghlah", "fanchuan"], enemies = ["Longship", "Xebec", "War Brig", "Dhow", "Cutter", "Merchant Brig"];
   const me = who.charAt(0).toUpperCase() + who.slice(1, who.indexOf("@"));

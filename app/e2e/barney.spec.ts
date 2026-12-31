@@ -7,7 +7,7 @@ const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const base = {
   windows: [PENGYBR],
   signedIn: true,
-  blocklist: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Stole" }],
+  blocklist: [{ pirate: "Grimbilge", ocean: "Emerald", reason: "Stole" }],
   files: { [CHAT]: "[19:00:00] Going aboard the Hot Carp...\n" },
   settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }) },
 };
@@ -27,7 +27,7 @@ test("his eyes pop on a blocklist warning, then calm down", async ({ page }) => 
   await fakeNative(page, base);
   await page.goto("/");
   await page.waitForTimeout(1500); // let the app read the log first, so this line is new, not catch-up
-  await append(page, CHAT, "[19:06:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[19:06:00] Grimbilge has come aboard.\n");
   await expect(page.locator("body")).toHaveClass(/barney-alarm/);
   expect(await eyeAnimation(page)).toBe("bn-alarm");
   await expect(page.locator("body")).not.toHaveClass(/barney-alarm/, { timeout: 6000 });
@@ -41,7 +41,7 @@ test("Animate Barney off: he sits still, and still looks alarmed on a warning", 
   await expect(page.locator("body")).toHaveClass(/barney-still/);
   expect(await eyeAnimation(page)).toBe("none");
   await page.waitForTimeout(1500); // let the app read the log first, so this line is new, not catch-up
-  await append(page, CHAT, "[19:06:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[19:06:00] Grimbilge has come aboard.\n");
   await expect(page.locator("body")).toHaveClass(/barney-alarm/);
   expect(await eyeAnimation(page)).toBe("none");
   const scale = await page.locator("header.bar .barney .bn-eye").first().evaluate((e) => getComputedStyle(e).transform);
