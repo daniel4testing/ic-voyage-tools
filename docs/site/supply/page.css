@@ -1,0 +1,14 @@
+/* barnacle.here/supply (2.0): on top of the phone page's look */
+[hidden] { display: none !important; }
+.where h1 { font-size: 1.8rem; margin: 0; } .where p { margin: 0 0 12px; }
+.left { display: flex; justify-content: space-between; align-items: baseline; } .left b { font: 400 1.6rem var(--head); color: #f4e04d; }
+.meter { height: 12px; border-radius: 9px; background: var(--deck-2); overflow: hidden; margin: 8px 0; } .meter i { display: block; height: 100%; width: 0; background: #8fd694; }
+section h2 { font: 400 1.25rem var(--head); margin: 0 0 4px; }
+.tick { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center; width: 100%; min-height: 56px; margin: 0; padding: 10px 0; text-align: left; font: 1.05rem/1.35 system-ui, sans-serif; color: var(--parchment); background: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--outline); }
+h2 + .tick { border-top: 0; }
+.tick i { width: 26px; height: 26px; border: 2px solid #6f8b9a; border-radius: 7px; display: grid; place-items: center; font: 900 1rem system-ui, sans-serif; } .tick[aria-pressed=true] i { background: #8fd694; border-color: #8fd694; color: var(--deck-2); }
+.tick[aria-pressed=true] .w { opacity: .6; text-decoration: line-through; }
+.tick .p { text-align: right; } .tick b { display: block; } .tick small { display: block; color: var(--salt); }
+.dearer { margin: 0 0 12px 40px; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .steps button:only-child, .steps button[hidden] + button, .steps button:has(+ button[hidden]) { grid-column: 1 / -1; }
+@media (max-width: 340px) { .tick { gap: 8px; } }
