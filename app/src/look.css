@@ -1112,3 +1112,4 @@ body.barney-still .mus .zz { opacity: 0.6; }
 .sr-totals { margin: 0.6rem 0; } .sr-totals div { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.12rem 0; } .sr-totals dt { color: var(--salt); } .sr-totals dd { margin: 0; font-weight: 700; }
 .sr-past { margin-top: 0.8rem; } .sr-past summary { cursor: pointer; color: #a9c9e6; }
 #sr-over h1 { position: relative; }
+#year-note-barney .bz-face { width: 62px; height: 49px; } #year-note-barney .talk { gap: 12px; } #year-note-barney .bubble { padding: 7px 11px; } #year-note-barney .bubble p { font-size: .92rem; }
