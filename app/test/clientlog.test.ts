@@ -9,7 +9,7 @@ describe("client log lines", () => {
     expect(parseClientLine("2026/12/09 18:43:34:271 INFO hn.doLog: Hand execution finished.")).toMatchObject({ kind: "turnEnd" });
     expect(parseClientLine("2026/10/26 02:47:29:066 INFO Vessel change [ovid=5399611, nvid=-1]")).toMatchObject({ kind: "vesselChange", from: 5399611, to: -1 });
     expect(parseClientLine("2026/10/26 04:09:13:055 INFO Entering game gunnery.GunneryObject:799343(Pengybr):0.")).toMatchObject({ kind: "puzzleStart", game: "gunnery", players: ["Pengybr"] });
-    expect(parseClientLine("2026/12/09 21:22:28:240 INFO hn.doLog: Entering game data.SwordObject:194050(Pengybr, Breadbox, Rob Fightin'):0.")).toMatchObject({ kind: "puzzleStart", game: "sword", players: ["Pengybr", "Breadbox", "Rob Fightin'"] });
+    expect(parseClientLine("2026/12/09 21:22:28:240 INFO hn.doLog: Entering game data.SwordObject:194050(Pengybr, Breadbarrel, Rob Fightin'):0.")).toMatchObject({ kind: "puzzleStart", game: "sword", players: ["Pengybr", "Breadbarrel", "Rob Fightin'"] });
     expect(parseClientLine("2026/12/09 21:31:00:000 INFO hn.doLog: Popped top of stack into view [fromStack=class com.threerings.yohoho.sea.vessel.client.lq, replaced=class com.threerings.piracy.puzzle.duty.navi.NaviPanel]")).toMatchObject({ kind: "puzzleEnd" });
     expect(parseClientLine("2026/12/09 18:42:25:822 INFO hn.doLog: Unable to compute path from +416+528 to -104+258; warping.")).toBeNull();
   });

@@ -6,7 +6,7 @@ export function isOcean(value: string): value is Ocean {
 }
 
 // Pirate names are a single word of letters, optionally with an -East or -West
-// suffix added after ocean merges (e.g. "Yassenn-West").
+// suffix added after ocean merges (e.g. "Yawnkeel-West").
 const NAME_RE = /^([a-z]+)(?:-(east|west))?$/i;
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();

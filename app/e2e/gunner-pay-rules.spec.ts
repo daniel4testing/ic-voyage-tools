@@ -18,14 +18,14 @@ async function hunt(page: Page, left = "0:20") {
     settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await chat(page, "Freaper has come aboard.");
-  await chat(page, "Ohfroggyone has come aboard.");
+  await chat(page, "Frothkeel has come aboard.");
+  await chat(page, "Ohfrogkeel has come aboard.");
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", left);
   await page.click("#sync-go");
-  await tickGunner(page, "Freaper");
-  await tickGunner(page, "Ohfroggyone");
+  await tickGunner(page, "Frothkeel");
+  await tickGunner(page, "Ohfrogkeel");
 }
 /** A segment ends: the clock reaches it and the game confirms it. */
 async function segmentEnds(page: Page) {
@@ -72,7 +72,7 @@ test("per segment: the typed amount is what's paid", async ({ page }) => {
   await page.check("#gunner-auto");
   await segmentEnds(page);
   await expect.poll(async () => (await pays(page)).length).toBe(1);
-  expect((await pays(page))[0]).toEqual({ kind: "pay", pirate: "Freaper", amount: 7500 });
+  expect((await pays(page))[0]).toEqual({ kind: "pay", pirate: "Frothkeel", amount: 7500 });
 });
 
 test("fixed for the hunt: nothing at the breaks; at the division, gunners with the minimum segments are paid", async ({ page }) => {
@@ -86,24 +86,24 @@ test("fixed for the hunt: nothing at the breaks; at the division, gunners with t
 
   await segmentEnds(page); // segment 1: both gunning
   await expect(page.locator("#hunt-paycard")).toBeHidden();
-  await expect(page.locator("#hunt-log")).toContainText("Segment 1: gunned by Freaper, Ohfroggyone");
-  // Ohfroggyone stops gunning
-  await tickGunner(page, "Ohfroggyone");
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: gunned by Frothkeel, Ohfrogkeel");
+  // Ohfrogkeel stops gunning
+  await tickGunner(page, "Ohfrogkeel");
   await page.clock.runFor(74_000 + 630_000 - 21_000);
-  await segmentEnds(page); // segment 2: Freaper only
-  await expect(page.locator("#hunt-log")).toContainText("Segment 2: gunned by Freaper");
+  await segmentEnds(page); // segment 2: Frothkeel only
+  await expect(page.locator("#hunt-log")).toContainText("Segment 2: gunned by Frothkeel");
   expect(await pays(page)).toHaveLength(0);
 
   await chat(page, "The booty has been divided!");
   await page.clock.runFor(1500);
   await expect(page.locator("#hunt-over")).toBeVisible();
-  await expect(page.locator("#paycard-note")).toContainText("Not paid, fewer than 2 segments: Ohfroggyone (1)");
+  await expect(page.locator("#paycard-note")).toContainText("Not paid, fewer than 2 segments: Ohfrogkeel (1)");
   await expect.poll(async () => (await pays(page)).length).toBe(1);
-  expect((await pays(page))[0]).toEqual({ kind: "pay", pirate: "Freaper", amount: 50000 });
-  await chat(page, "Success: 50,000 pieces of eight sent to Freaper.");
+  expect((await pays(page))[0]).toEqual({ kind: "pay", pirate: "Frothkeel", amount: 50000 });
+  await chat(page, "Success: 50,000 pieces of eight sent to Frothkeel.");
   await page.clock.runFor(2000);
   await expect(page.locator("#hunt-paycard")).toBeHidden();
-  await expect(page.locator("#hunt-over-text")).toContainText("Gunners paid: Freaper, 50,000 each.");
+  await expect(page.locator("#hunt-over-text")).toContainText("Gunners paid: Frothkeel, 50,000 each.");
   const history = JSON.parse((await page.evaluate(() => localStorage.getItem("ivt_history:pengybr@emerald")))!);
   expect(history[0].gunnerPay).toBe(50000);
 });
@@ -116,7 +116,7 @@ test("fixed for the hunt, ended by hand: the pay card shows but nothing is paid 
   await page.click("#hunt-end");
   await page.clock.runFor(1500);
   await expect(page.locator("#paycard-title")).toHaveText("Hunt over: gunner pay");
-  await expect(page.locator("#paycard-who")).toContainText("Freaper (1), Ohfroggyone (1) 50,000 each (100,000 PoE)");
+  await expect(page.locator("#paycard-who")).toContainText("Frothkeel (1), Ohfrogkeel (1) 50,000 each (100,000 PoE)");
   await page.clock.runFor(5000);
   expect(await pays(page)).toHaveLength(0);
   // Don't pay: the card goes away
@@ -132,21 +132,21 @@ test("you can tick yourself: it shows in the hunt, and you're never paid", async
   await expect(me.locator("input")).toBeChecked();
   await page.check("#gunner-auto");
   await segmentEnds(page);
-  await expect(page.locator("#paycard-who")).toHaveText("Pay Freaper, Ohfroggyone 5,000 each (10,000 PoE).");
-  for (const [i, pirate] of ["Freaper", "Ohfroggyone"].entries()) {
+  await expect(page.locator("#paycard-who")).toHaveText("Pay Frothkeel, Ohfrogkeel 5,000 each (10,000 PoE).");
+  for (const [i, pirate] of ["Frothkeel", "Ohfrogkeel"].entries()) {
     await expect.poll(async () => (await pays(page)).length).toBe(i + 1);
     await chat(page, `Success: 5,000 pieces of eight sent to ${pirate}.`);
     await page.clock.runFor(3000);
   }
   await expect(page.locator("#hunt-paycard")).toBeHidden(); // everyone owed is paid: you don't keep the card open
-  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Freaper, Ohfroggyone 5,000 each; you gunned too");
-  expect((await pays(page)).map((c: any) => c.pirate)).toEqual(["Freaper", "Ohfroggyone"]);
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Frothkeel, Ohfrogkeel 5,000 each; you gunned too");
+  expect((await pays(page)).map((c: any) => c.pirate)).toEqual(["Frothkeel", "Ohfrogkeel"]);
 });
 
 test("only yourself ticked, by typing your own name: nobody to pay, per segment or fixed", async ({ page }) => {
   await hunt(page);
-  await tickGunner(page, "Freaper");
-  await tickGunner(page, "Ohfroggyone");
+  await tickGunner(page, "Frothkeel");
+  await tickGunner(page, "Ohfrogkeel");
   await page.fill("#gunner-add", "pengybr");
   await page.locator("#gunner-add").press("Enter");
   await expect(page.locator("#gunner-list > li").first().locator("input")).toBeChecked();

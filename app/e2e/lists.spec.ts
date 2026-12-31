@@ -13,12 +13,12 @@ test("My list works without signing in: add a pirate, get warned, edit it", asyn
   await expect(page.locator("#lists-rows li").first()).toContainText("0 pirates · only on this PC");
   await page.click("#add-block-btn");
   await expect(page.locator("#bf-list-row")).toBeHidden(); // only one list to pick
-  await page.fill("#bf-pirate", "saltbeard");
+  await page.fill("#bf-pirate", "saltbilge");
   await page.fill("#bf-reason", "Left mid-pillage");
   await page.click("#bf-save");
-  await expect(page.locator("#toast")).toContainText("Saltbeard is on My list.");
+  await expect(page.locator("#toast")).toContainText("Saltbilge is on My list.");
   await expect(page.locator("#lists-rows li").first()).toContainText("1 pirate · only on this PC");
-  await append(page, CHAT, "[19:10:00] Saltbeard has come aboard.\n");
+  await append(page, CHAT, "[19:10:00] Saltbilge has come aboard.\n");
   const card = page.locator("#alerts li").first();
   await expect(card).toContainText("Left mid-pillage");
   await expect(card).toContainText("On My list");
@@ -26,7 +26,7 @@ test("My list works without signing in: add a pirate, get warned, edit it", asyn
 });
 
 test("share your list: invitation link, a new link, names only, and stop sharing", async ({ page }) => {
-  await fakeNative(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Left mid-pillage" }, { pirate: "Tidewalker", ocean: "Cerulean", reason: "Spam" }] });
+  await fakeNative(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Left mid-pillage" }, { pirate: "Tidewalker", ocean: "Cerulean", reason: "Spam" }] });
   await page.goto("/");
   await page.waitForTimeout(1200);
   await page.click("#lists-manage-btn");
@@ -35,7 +35,7 @@ test("share your list: invitation link, a new link, names only, and stop sharing
   await page.locator("#lm-share button", { hasText: "Share this list" }).click();
   await expect(page.locator("#lists-msg")).toContainText("Shared.");
   const sent = (await api(page, "POST")).find((c: any) => c.path === "/api/lists");
-  expect(JSON.parse(sent.json)).toMatchObject({ name: "Pengybr's list", showReasons: true, entries: [{ pirate: "Saltbeard" }, { pirate: "Tidewalker" }] });
+  expect(JSON.parse(sent.json)).toMatchObject({ name: "Pengybr's list", showReasons: true, entries: [{ pirate: "Saltbilge" }, { pirate: "Tidewalker" }] });
   const link = page.locator("#lm-share input[type=text]").first();
   await expect(link).toHaveValue(/^https:\/\/lists\.example\/l\/INVITE1/);
   await expect(page.locator("#lists-rows li").first()).toContainText("shared by invitation");
@@ -48,10 +48,10 @@ test("share your list: invitation link, a new link, names only, and stop sharing
   await expect.poll(async () => (await api(page, "POST")).some((c: any) => c.path.endsWith("/settings") && JSON.parse(c.json).showReasons === false)).toBe(true);
   // Edits now go to the shared copy
   await page.click("#add-block-btn");
-  await page.fill("#bf-pirate", "Grimwake");
+  await page.fill("#bf-pirate", "Grimbilge");
   await page.fill("#bf-reason", "Steals");
   await page.click("#bf-save");
-  await expect.poll(async () => (await api(page, "POST")).some((c: any) => c.path.endsWith("/change") && JSON.parse(c.json).pirate === "Grimwake")).toBe(true);
+  await expect.poll(async () => (await api(page, "POST")).some((c: any) => c.path.endsWith("/change") && JSON.parse(c.json).pirate === "Grimbilge")).toBe(true);
   // Stop sharing: the online copy is deleted; the list stays on this PC
   await page.locator("#lm-share button", { hasText: "Stop sharing" }).click();
   await expect(page.locator("#lists-msg")).toContainText("only on this PC now");
@@ -61,7 +61,7 @@ test("share your list: invitation link, a new link, names only, and stop sharing
 
 const icList = (role: FakeList["role"], joined: boolean): FakeList => ({
   id: "S1", name: "IC blocklist", owner: "Pengy", role, showReasons: false, invite: "https://lists.example/l/ICINVITE123456", joined, version: 1,
-  entries: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Secret reason", by: "Annabelle" }], members: [],
+  entries: [{ pirate: "Grimbilge", ocean: "Emerald", reason: "Secret reason", by: "Annabelle" }], members: [],
 });
 
 test("join a list by invitation: warned about its pirates, names only, can't edit; switch off and leave", async ({ page }) => {
@@ -73,7 +73,7 @@ test("join a list by invitation: warned about its pirates, names only, can't edi
   await page.click("#join-go");
   await expect(page.locator("#lists-msg")).toContainText('You joined "IC blocklist"');
   await expect(page.locator("#lists-rows li").nth(1)).toContainText("1 pirate · by Pengy");
-  await append(page, CHAT, "[19:10:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[19:10:00] Grimbilge has come aboard.\n");
   const card = page.locator("#alerts li").first();
   await expect(card).toContainText("On IC blocklist");
   await expect(card).toContainText("shares names only"); // no reason shown

@@ -15,10 +15,10 @@ const b = (...results: string[]) => results.map((result) => ({ result, cut: resu
 describe("counting for badges", () => {
   it("counts the runs you led, a winning streak over several pillages, and your best ones", () => {
     const n = countBadges([
-      run("b", "pillage", 1, { battles: b("won", "won", "lost", "won"), share: 500, aboard: ["Marrowind", "Sicksf"] }),
+      run("b", "pillage", 1, { battles: b("won", "won", "lost", "won"), share: 500, aboard: ["Marrowind", "Sickbilge"] }),
       run("a", "pillage", 0, { battles: b("lost", "won", "won"), aboard: ["marrowind", "Pengybr"] }), // earlier, though it's listed later
       run("empty", "pillage", 2),
-      run("job", "pillage", 3, { runBy: "Tange", battles: b(...Array(30).fill("won")), share: 9e6, aboard: ["Other"] }),
+      run("job", "pillage", 3, { runBy: "Tangbarrel", battles: b(...Array(30).fill("won")), share: 9e6, aboard: ["Other"] }),
       run("left", "pillage", 3, { runBy: null, battles: b("won") }),
     ], []);
     expect(n).toMatchObject({ helm: 2, more: 3, dry: 4, pockets: 3500, company: 2, old: 2, help: 1, deep: 0, ink: 0 });
@@ -31,7 +31,7 @@ describe("counting for badges", () => {
     expect(at()).toBe(0);
   });
   it("counts the crew's ink in a run you led, and the heads you bombed on anybody's", () => {
-    const n = countBadges([run("k", "kraken", 0, { loot: { Pengybr: loot(40), Sicksf: loot(70) }, bombs: 2 }), run("j", "kraken", 1, { runBy: "Tange", loot: { Tange: loot(900) }, bombs: 3 }), run("d", "atlantis", 2)], []);
+    const n = countBadges([run("k", "kraken", 0, { loot: { Pengybr: loot(40), Sickbilge: loot(70) }, bombs: 2 }), run("j", "kraken", 1, { runBy: "Tangbarrel", loot: { Tangbarrel: loot(900) }, bombs: 3 }), run("d", "atlantis", 2)], []);
     expect(n).toMatchObject({ ink: 110, lights: 5, deep: 1, help: 1 });
   });
   it("leaves out hidden and deleted runs, and takes no notice of corrections by hand", () => {
