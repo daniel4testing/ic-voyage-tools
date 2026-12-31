@@ -32,7 +32,7 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n[21:02:05] Jackley has come aboard.\n[21:02:09] Gingervitus has come aboard.\n");
+  await append(page, CHAT, "[21:02:00] Blinkbarrel has come aboard.\n[21:02:05] Jackabilge has come aboard.\n[21:02:09] Gingerbilge has come aboard.\n");
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="hunt"]');
 
@@ -42,11 +42,11 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   await expect(page.locator("#hunt-seg")).toHaveText("Segment 1");
   await expect(page.locator("#hunt-left")).toHaveText("0:20");
 
-  // Tick two gunners (Gingervitus is only a backup today), 7,000 each. Pirates who haven't gunned yet are
+  // Tick two gunners (Gingerbilge is only a backup today), 7,000 each. Pirates who haven't gunned yet are
   // folded under "Others aboard" (beta.3).
   await expect(page.locator("#gunner-list details.others summary")).toHaveText("Others aboard (3)");
-  await tickGunner(page, "Blindbob");
-  await tickGunner(page, "Jackley");
+  await tickGunner(page, "Blinkbarrel");
+  await tickGunner(page, "Jackabilge");
   await page.fill("#gunner-amount", "7,000");
   await page.locator("#gunner-amount").blur();
 
@@ -54,19 +54,19 @@ test("sync the clock, a segment ends, gunners are paid; Pete holds the break", a
   await page.clock.runFor(21_000);
   await expect(page.locator("#hunt-phase")).toContainText("duty report");
   await expect(page.locator("#paycard-title")).toHaveText("Segment 1 ended");
-  await expect(page.locator("#paycard-who")).toHaveText("Pay Blindbob, Jackley 7,000 each (14,000 PoE).");
+  await expect(page.locator("#paycard-who")).toHaveText("Pay Blinkbarrel, Jackabilge 7,000 each (14,000 PoE).");
 
   // Pay: one /pay each, confirmed by the game's "Success" lines.
   await page.click("#paycard-pay");
   await expect.poll(async () => (await calls(page, "game_command")).length).toBe(1);
-  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blindbob.\n");
+  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blinkbarrel.\n");
   await page.clock.runFor(1500);
   await expect.poll(async () => (await calls(page, "game_command")).length).toBe(2);
-  await append(page, CHAT, "[21:03:02] Success: 7,000 pieces of eight sent to Jackley.\n");
+  await append(page, CHAT, "[21:03:02] Success: 7,000 pieces of eight sent to Jackabilge.\n");
   await page.clock.runFor(1500);
   const pays = (await calls(page, "game_command")).map((c: any) => c.command);
-  expect(pays).toEqual([{ kind: "pay", pirate: "Blindbob", amount: 7000 }, { kind: "pay", pirate: "Jackley", amount: 7000 }]);
-  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Blindbob, Jackley 7,000 each");
+  expect(pays).toEqual([{ kind: "pay", pirate: "Blinkbarrel", amount: 7000 }, { kind: "pay", pirate: "Jackabilge", amount: 7000 }]);
+  await expect(page.locator("#hunt-log")).toContainText("Segment 1: paid Blinkbarrel, Jackabilge 7,000 each");
   await expect(page.locator("#hunt-paycard")).toBeHidden();
 
   // Segment 2 runs 10:30 after the break. Purser Pete appears at its end and holds the break.
@@ -99,7 +99,7 @@ test("gunner pay doesn't count as greedy pay", async ({ page }) => {
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.waitForTimeout(1200);
-  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blindbob.\n");
+  await append(page, CHAT, "[21:03:00] Success: 7,000 pieces of eight sent to Blinkbarrel.\n");
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => localStorage.getItem("ivt_paid:pengybr@emerald"))).toBeNull();
 });
@@ -109,12 +109,12 @@ test("automatic gunner pay never pays while the officer is away from the keyboar
   await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n");
+  await append(page, CHAT, "[21:02:00] Blinkbarrel has come aboard.\n");
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  await tickGunner(page, "Blindbob");
+  await tickGunner(page, "Blinkbarrel");
   await page.check("#gunner-auto");
   // Away for 6 minutes when the segment ends (the game confirms it): nothing is typed
   await page.evaluate(() => { (window as any).__idle = 360; });

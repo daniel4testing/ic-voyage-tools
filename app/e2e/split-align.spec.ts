@@ -1,5 +1,5 @@
 // Split layout: docked at the same height, the main window's card and the enemy window's card line up
-// row for row (Mollellie's feedback, beta 9). The enemy window's strip takes the tabs row's height.
+// row for row (a player's feedback, beta 9). The enemy window's strip takes the tabs row's height.
 import { expect, test, type Page } from "@playwright/test";
 import { PENGYBR, fakeNative } from "./fake-native";
 

@@ -20,8 +20,8 @@ test("pirates paid after an earlier battle are paid the difference after the nex
     ivt_rules: JSON.stringify({ rate: 200, minGreedies: 1 }) } });
   await page.goto("/");
   await page.waitForTimeout(1200);
-  // Battle 1: Monlizzy 2, Gagne 1 (and me)
-  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Monlizzy") + greedy("21:21:10", "Monlizzy") + greedy("21:21:20", "Gagne") + greedy("21:21:30", "Pengybr") + won("21:22:00"));
+  // Battle 1: Moonbilge 2, Gannetkeel 1 (and me)
+  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Moonbilge") + greedy("21:21:10", "Moonbilge") + greedy("21:21:20", "Gannetkeel") + greedy("21:21:30", "Pengybr") + won("21:22:00"));
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#gv-pillage");
   await expect(page.locator("#pay-btn")).toHaveText("Pay 2 pirates (600 PoE)");
@@ -33,11 +33,11 @@ test("pirates paid after an earlier battle are paid the difference after the nex
   sent = await confirmPays(page, 1);
   await expect(page.locator("#pay-btn")).toHaveText("Nobody left to pay");
 
-  // Battle 2 against a ship with the same name: Monlizzy 1 more, Redwi new
-  await append(page, CHAT, "[21:40:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:41:00", "Monlizzy") + greedy("21:41:10", "Redwi") + won("21:42:00"));
+  // Battle 2 against a ship with the same name: Moonbilge 1 more, Reedkeel new
+  await append(page, CHAT, "[21:40:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:41:00", "Moonbilge") + greedy("21:41:10", "Reedkeel") + won("21:42:00"));
   await expect(page.locator("#pay-btn")).toHaveText("Pay 2 pirates (400 PoE)");
-  await expect(page.locator("#greedy-rows tr", { hasText: "Monlizzy" })).toContainText("200 more owed");
-  await expect(page.locator("#greedy-rows tr", { hasText: "Gagne" })).toContainText("Paid");
+  await expect(page.locator("#greedy-rows tr", { hasText: "Moonbilge" })).toContainText("200 more owed");
+  await expect(page.locator("#greedy-rows tr", { hasText: "Gannetkeel" })).toContainText("Paid");
   await page.click("#pay-btn");
   await page.click("#pay-go");
   await expect.poll(async () => (await typed(page)).filter((t: any) => t.command.kind === "pay").length).toBe(3);
@@ -45,9 +45,9 @@ test("pirates paid after an earlier battle are paid the difference after the nex
   await expect.poll(async () => (await typed(page)).filter((t: any) => t.command.kind === "pay").length).toBe(4);
   await confirmPays(page, 3);
   const all = (await typed(page)).filter((t: any) => t.command.kind === "pay").map((t: any) => [t.command.pirate, t.command.amount]);
-  expect(all).toEqual([["Monlizzy", 400], ["Gagne", 200], ["Monlizzy", 200], ["Redwi", 200]]); // only the difference
+  expect(all).toEqual([["Moonbilge", 400], ["Gannetkeel", 200], ["Moonbilge", 200], ["Reedkeel", 200]]); // only the difference
   await expect(page.locator("#pay-btn")).toHaveText("Nobody left to pay");
-  await expect(page.locator("#greedy-rows tr", { hasText: "Monlizzy" })).toContainText("Paid");
+  await expect(page.locator("#greedy-rows tr", { hasText: "Moonbilge" })).toContainText("Paid");
 });
 
 test("messages held during a puzzle are typed one after another, never at the same time", async ({ page }) => {
@@ -61,8 +61,8 @@ test("messages held during a puzzle are typed one after another, never at the sa
   await append(page, GAME, "2026/12/11 21:15:00:000 INFO hn.doLog: Entering game navi.NaviObject:2(Pengybr):0.\n");
   await page.clock.runFor(2000);
   // Two battles end while puzzling: two greedy counts are held
-  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Monlizzy") + won("21:22:00") +
-    "[21:30:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:31:00", "Gagne") + won("21:32:00"));
+  await append(page, CHAT, start + "[21:20:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:21:00", "Moonbilge") + won("21:22:00") +
+    "[21:30:00] You intercepted the Xebec 'Hot Mummichog'!\n" + greedy("21:31:00", "Gannetkeel") + won("21:32:00"));
   await page.clock.runFor(8000);
   expect((await typed(page)).length).toBe(0); // held
   // The puzzle ends: both posts go, one after the other

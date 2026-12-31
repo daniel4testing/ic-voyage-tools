@@ -40,7 +40,7 @@ describe("what he finds", () => {
 });
 
 describe("what he asks for", () => {
-  test("what's missing or old, in Daniel's order", () => {
+  test("what's missing or old, in order", () => {
     const s = { id: "1", productsAt: undefined, recordsAt: null };
     expect(due(s, NOW)).toEqual(ALL);
     wasCopied("1", "prices", NOW); wasCopied("2", "inventory", NOW);

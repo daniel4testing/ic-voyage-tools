@@ -11,7 +11,7 @@ describe("hunt lines in the chat log", () => {
     expect(parseLine("[21:54:36] Ye received 970 pieces of eight from treasure recently hauled aboard!")).toMatchObject({ kind: "treasure", amount: 970 });
     expect(parseLine("[21:54:36] The purser is checking a manifest. Stand by.")).toMatchObject({ kind: "peteStart" });
     expect(parseLine("[21:54:52] Manifest checked.")).toMatchObject({ kind: "peteEnd" });
-    expect(parseLine('[12:00:00] Tange tells ye, "are you coming?"')).toEqual({ kind: "tell", pirate: "Tange", text: "are you coming?", time: "12:00:00" });
+    expect(parseLine('[12:00:00] Tangbarrel tells ye, "are you coming?"')).toEqual({ kind: "tell", pirate: "Tangbarrel", text: "are you coming?", time: "12:00:00" });
   });
 });
 
@@ -111,7 +111,7 @@ describe("history", () => {
   const now = Date.UTC(2026, 11, 10);
   const e: HistoryEntry[] = [
     { kind: "pillage", endedAt: now - 3_600_000, minutes: 100, battles: 5, won: 4, lost: 1, plunder: 300_000, greedies: 12, top: "Marrowind", topGreedies: 5, paid: 60_000 },
-    { kind: "pillage", endedAt: now - 2 * 86_400_000, minutes: 60, battles: 3, won: 3, lost: 0, plunder: 100_000, greedies: 4, top: "Sicksf", topGreedies: 2, paid: 20_000 },
+    { kind: "pillage", endedAt: now - 2 * 86_400_000, minutes: 60, battles: 3, won: 3, lost: 0, plunder: 100_000, greedies: 4, top: "Sickbilge", topGreedies: 2, paid: 20_000 },
     { kind: "hunt", endedAt: now - 86_400_000, minutes: 80, segments: 7, treasure: 9_000, gunnerPay: 140_000 },
     { kind: "pillage", endedAt: now - 9 * 86_400_000, minutes: 30, battles: 1, won: 1, lost: 0, plunder: 1, greedies: 0, top: null, topGreedies: 0, paid: 0 },
   ];

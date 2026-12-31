@@ -76,7 +76,7 @@ test("tabs switch by themselves: Damage when a battle starts, Pillage 10 s after
 });
 
 test("only a real chat log can be chosen: the game's .exe is refused", async ({ page }) => {
-  await fakeNative(page, { ...base, files: { ...base.files, "C:\\Games\\Notes.txt": "shopping list\nmilk\n", "C:\\logs\\Tange_emerald_x": "[21:00:00] Hello\n" } });
+  await fakeNative(page, { ...base, files: { ...base.files, "C:\\Games\\Notes.txt": "shopping list\nmilk\n", "C:\\logs\\Tangbarrel_emerald_x": "[21:00:00] Hello\n" } });
   await page.goto("/");
   await page.click('.tabs [data-tab="settings"]');
   await page.evaluate(() => { (window as any).__pick = "C:\\Program Files\\Puzzle Pirates\\PuzzlePirates.exe"; });
@@ -86,9 +86,9 @@ test("only a real chat log can be chosen: the game's .exe is refused", async ({ 
   await page.evaluate(() => { (window as any).__pick = "C:\\Games\\Notes.txt"; });
   await page.click("#log-btn");
   await expect(page.locator("#log-error")).toContainText("doesn't look like a Puzzle Pirates chat log");
-  await page.evaluate(() => { (window as any).__pick = "C:\\logs\\Tange_emerald_x"; });
+  await page.evaluate(() => { (window as any).__pick = "C:\\logs\\Tangbarrel_emerald_x"; });
   await page.click("#log-btn");
-  await expect(page.locator("#log")).toContainText("Tange_emerald_x");
+  await expect(page.locator("#log")).toContainText("Tangbarrel_emerald_x");
 });
 
 test("Getting started goes away once the required steps are done, without docking or waiting for new chat", async ({ page }) => {

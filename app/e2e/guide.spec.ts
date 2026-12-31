@@ -1,6 +1,6 @@
 // The first-run setup guide, as a brand-new officer sees it.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, TANGE, calls, fakeNative } from "./fake-native";
+import { PENGYBR, TANGBARREL, calls, fakeNative } from "./fake-native";
 
 const CHAT = "C:\\Users\\me\\Documents\\Pengybr_emerald_chat.txt";
 const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1796852243486.log";
@@ -88,7 +88,7 @@ test("officers who are already set up never see it", async ({ page }) => {
 
 test("before the game is open: asks who you are, and shows that pirate's last pillage", async ({ page }) => {
   await fakeNative(page, { windows: [], showGuide: true, files: {
-    [CHAT]: PLAYED, "C:\\Users\\me\\Tange_emerald_t": "[20:00:00] Hello\n", "C:\\Users\\me\\Seaspray_emerald_notes": "not a log\n" } });
+    [CHAT]: PLAYED, "C:\\Users\\me\\Tangbarrel_emerald_t": "[20:00:00] Hello\n", "C:\\Users\\me\\Seaspray_emerald_notes": "not a log\n" } });
   await page.goto("/");
   await page.click("#guide-next");
   await page.click("#guide-next");
@@ -101,8 +101,8 @@ test("before the game is open: asks who you are, and shows that pirate's last pi
   await expect(page.locator(".look-numbers")).toContainText("2 battles");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ivt_log_paths")!))).toEqual({ "pengybr@emerald": "C:\\Users\\me\\Documents\\Pengybr_emerald_chat.txt" });
   // Opening the game as another pirate still follows that one, with their own log
-  await page.evaluate((t) => { (window as any).__windows = [t]; }, TANGE);
-  await expect(page.locator("#guide-body")).toContainText("Tange_emerald_t", { timeout: 20_000 });
+  await page.evaluate((t) => { (window as any).__windows = [t]; }, TANGBARREL);
+  await expect(page.locator("#guide-body")).toContainText("Tangbarrel_emerald_t", { timeout: 20_000 });
 });
 
 test("one pirate found, but it's someone else's: carries on by waiting for the game", async ({ page }) => {
