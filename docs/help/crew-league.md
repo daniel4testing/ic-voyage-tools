@@ -24,9 +24,11 @@ Every Monday, for the week that ended on Sunday. The days are the game's days, w
 
 ## Your crew's card
 
-Type your crew's name under **Find yer crew**. Its page has a card with its place that week. Pick what the card brags about: win rate, battles or days at sea. Then copy the link and paste it in Discord, where it shows as a card.
+Type your crew's name in **Find yer crew**. Its page has a card with its place that week. Pick what the card brags about: win rate, battles or days at sea. Then copy the link and paste it in Discord, where it shows as a card.
 
 Bookmark your crew's page: it always opens on the newest week. Lower down are the weeks before and the crew's year so far.
+
+For flags and islands there's [the Blockade League](blockade-league.md).
 
 ## Where the numbers come from
 

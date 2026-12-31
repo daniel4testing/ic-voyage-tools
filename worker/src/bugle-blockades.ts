@@ -3,6 +3,7 @@
 // The results are kept for ten weeks, for the runs: the same island attacked again and again, a flag that keeps losing.
 // Only public results: nothing about a captain or a crew goes with the question or is kept with them. If the list doesn't
 // answer, the issue has no blockades in it.
+import { keepFights } from "./blockade-league";
 import type { Db } from "./db";
 
 /** One finished blockade. `king`: which side was the Brigand King's fleet. */
@@ -87,8 +88,9 @@ async function look(db: Db, ocean: string, now: number, kept: Kept): Promise<Kep
   const keep = (k: Kept) => db.prepare("INSERT INTO blockade_news (ocean, at, results) VALUES (?, ?, ?) ON CONFLICT (ocean) DO UPDATE SET at = excluded.at, results = excluded.results").bind(ocean, now, JSON.stringify(k)).run();
   await keep(kept); // noted before asking, so a slow answer isn't asked for twice
   const res = await fetch(`https://${ocean.toLowerCase()}.puzzlepirates.com/yoweb/blockade/json.wm`, { headers: { "User-Agent": "Barnacle/1 (helper app for Puzzle Pirates; blockade results, at most one look an hour)" }, signal: AbortSignal.timeout(PATIENCE) }).catch(() => null);
-  const got = res?.ok ? finished(await res.text()) : null;
+  const text = res?.ok ? await res.text() : "", got = finished(text);
   if (!got) return null;
+  await keepFights(db, ocean, text); // for the Blockade League, which keeps them for good
   const week = weekOf(now), first = week - WEEKS_KEPT;
   const all: Kept = {
     whole: [...new Set([...kept.whole, ...(now >= mondayOf(week) ? [week] : [])])].filter((w) => w > first),
