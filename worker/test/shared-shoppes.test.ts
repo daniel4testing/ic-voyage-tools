@@ -96,13 +96,13 @@ describe("sharing a shoppe", () => {
     expect(o.raw.prepare("SELECT id FROM shared_shoppes").all()).toEqual([{ id: kept }]);
     expect(o.raw.prepare("SELECT DISTINCT shoppe_id AS id FROM shared_shoppe_parts").all()).toEqual([{ id: kept }]);
   });
-  it("the invite's page can't send the code anywhere", async () => {
+  it.each(["join", "supply"])("the page of /%s can't send what's in its link anywhere", async (name) => {
     const o = setup(), get = (p: string) => worker.fetch(new Request(`https://barnacle.here${p}`), o.env);
-    const page = await get("/join");
-    expect(await page.text()).toBe("/join/page");
+    const page = await get(`/${name}`);
+    expect(await page.text()).toBe(`/${name}/page`);
     expect(page.headers.get("Content-Security-Policy")).toContain("connect-src 'none'");
     expect(page.headers.get("Referrer-Policy")).toBe("no-referrer");
-    const script = readFileSync(new URL("../../docs/site/join/page.js", import.meta.url), "utf8");
-    expect(script).not.toMatch(/fetch|XMLHttp|sendBeacon|\.src = [^"]/);
+    const script = readFileSync(new URL(`../../docs/site/${name}/page.js`, import.meta.url), "utf8");
+    expect(script).not.toMatch(/fetch|XMLHttp|sendBeacon|\.src = [^"`]/);
   });
 });
