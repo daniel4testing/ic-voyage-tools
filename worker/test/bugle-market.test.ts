@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pressEdition } from "../src/bugle-edition";
-import { marketDay, marketDays, marketLook, marketNote, type MarketDay } from "../src/bugle-market";
+import { isRandom, marketDay, marketDays, marketLook, marketNote, whereOf, type MarketDay } from "../src/bugle-market";
 import { issuePage } from "../src/bugle-view";
 import type { Db, DbStatement } from "../src/db";
 
@@ -56,7 +56,7 @@ describe("the day's prices", () => {
 });
 
 describe("the market column", () => {
-  const today = marketDay(csv({ Iron: 45, Wood: 20 }, ["Mangos"]), "2026-12-29")!, before = marketDay(csv(), "2026-12-22")!;
+  const today = marketDay(csv({ Iron: 45, Wood: 20 }, ["Mangos", "Stone"]), "2026-12-29")!, before = marketDay(csv(), "2026-12-22")!;
   const paper = (days: MarketDay[], seed: number) => pressEdition({ ocean: "Emerald", day: "2026-12-29", now: Date.now(), head: "", note: "", news: { results: [], seen: true }, pages: [], market: days }, seed).issue;
   it("says what went up and down since about a week ago", () => {
     for (let seed = 1; seed < 300; seed++) {
@@ -67,6 +67,20 @@ describe("the market column", () => {
       expect(new Set(list.map((m) => m.item)).size).toBe(list.length); expect(list.every((m) => m.text && m.fact)).toBe(true);
       expect(html).not.toMatch(/\{\w+\}|\[\[|undefined|NaN|Infinity/);
     }
+  });
+  it("never has gems or fruit in it, also not in a paper from before that rule, and says if a price is the ocean's or an island's", () => {
+    for (const g of ["Amber gems", "Lapis lazuli gems", "Rubies", "Pearls", "Emeralds", "Limes", "Mangos", "Passion fruit", "Rambutan"]) expect(isRandom(g), g).toBe(true);
+    for (const g of ["Emerald paint", "Lime cloth", "Lime dye", "Banana paint", "Gold nuggets", "Elderberries", "Iron"]) expect(isRandom(g), g).toBe(false);
+    const wild = marketDay(csv({ Limes: 90, Rubies: 9, Bananas: 900 }, ["Mangos"]), "2026-12-29")!, seen = new Set<string>();
+    wild.places.Hemp = ["Bogus Island", 20, "Pretend Island", 50]; wild.places.Limes = ["Bogus Island", 20, "Pretend Island", 50];
+    for (let seed = 1; seed < 300; seed++) {
+      const issue = paper([wild, before], seed), list = issue.edition!.market!.list; list.forEach((m) => seen.add(whereOf(m.fact)));
+      expect(list.filter((m) => isRandom(m.item))).toEqual([]); expect(issue.head).not.toMatch(/Limes|Rubies|Bananas/);
+    }
+    expect([...seen].sort()).toEqual(["Two islands", "Whole ocean"]);
+    const issue = paper([today, before], 1); issue.edition!.market!.list = [["Quartz gems", "Nobody is selling any"], ["Iron", "30 to 45 PoE"], ["Wood", "From 20 PoE at Bogus Island, from 50 at Pretend Island"]].map(([item, fact]) => ({ way: "", item, fact, text: "Joke." }));
+    const html = issuePage(issue, "abc234", new Set(), null);
+    expect(html).not.toContain("Quartz"); expect(html).toContain("Whole ocean: 30 to 45 PoE"); expect(html).toContain("Two islands: from 20 PoE at Bogus Island, from 50 at Pretend Island");
   });
   it("has something to say on the first day, without rises or falls, and no column without prices", () => {
     const list = paper([today], 3).edition!.market!.list;
