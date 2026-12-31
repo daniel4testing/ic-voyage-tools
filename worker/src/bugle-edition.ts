@@ -4,15 +4,19 @@
 import type { BlockadeNews } from "./bugle-blockades";
 import { EDITION as E } from "./bugle-edition-jokes";
 import { JOKES as P } from "./bugle-jokes";
+import { awards, climber, DIVISIONS, type Week } from "./crew-league";
+import { LEAGUE } from "./crew-league-jokes";
 import { marketReport, type MarketBlock, type MarketDay } from "./bugle-market";
 import { MARKET } from "./bugle-market-jokes";
 import { blockadeReport, desk, longDate, mark, n0, scraps, seeded, shuffled, type Issue } from "./bugle-press";
 import type { Content, Look } from "./page-view";
 
+/** The top of last week's Crew League. */
+export interface LeagueBlock extends Week { intro: string; awards: [string, string][]; address: string }
 /** A pirate page that's on. */
 export interface OpenPage { pirate: string; address: string; look: Look; content: Content }
 /** What the admin can leave out, as the admin page names it. The headline, the picture and the way to Barnacle always stay. */
-export const SECTIONS = { story: "The front page story", blockades: "Blockades", captains: "Captains in the news", market: "At the market", world: "News from everywhere", jobs: "Help wanted", ads: "Barnacle's own ads", notices: "Notices from the galley" } as const;
+export const SECTIONS = { story: "The front page story", league: "The Crew League", blockades: "Blockades", captains: "Captains in the news", market: "At the market", world: "News from everywhere", jobs: "Help wanted", ads: "Barnacle's own ads", notices: "Notices from the galley" } as const;
 export type SectionId = keyof typeof SECTIONS;
 export interface Edition {
   /** Sections the admin left out. They're printed and kept, only not shown, so they can come back as they were. */
@@ -31,6 +35,7 @@ export interface Edition {
   world: [string, string][]; ads: [string, string][]; how: string;
   captainIntro: string; captains: { name: string; text: string; address: string }[];
   market?: MarketBlock;
+  league?: LeagueBlock;
   jobIntro: string; jobs: { shoppe: string; where: string; name: string; text: string; address: string }[];
 }
 /** Turn this on when 1.8 is what /download gives: the paper then also advertises the Bugle, Kraken Hunt and pirate pages. */
@@ -49,7 +54,7 @@ function about(p: OpenPage, now: number): [string[], Record<string, string | num
   return out;
 }
 
-export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[]; skip?: SectionId[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
+export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[]; league?: Week | null; skip?: SectionId[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
   const keys: string[] = [], used = new Set(recent), d = desk(seeded(seed), { ocean: x.ocean }, used, keys);
   const some = (a: [string, string][], n: number) => Array.from({ length: n }, () => d.pair(a));
   const captains = shuffled(d, x.pages).flatMap((p) => { const can = about(p, x.now); if (!can.length) return []; const [list, f] = can[Math.floor(d.R() * can.length)]; return [{ name: mark(p.pirate), text: d.pick(list, f), address: p.address }]; }).slice(0, MOST_CAPTAINS);
@@ -59,10 +64,13 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
     .map(({ p, s }) => ({ shoppe: s.name, where: [s.trade, s.island].filter(Boolean).join(", "), name: mark(p.pirate), text: d.pick(E.job), address: p.address }));
   const report = blockadeReport(d, x.news, 6), skip = x.skip ?? [], lead = skip.includes("blockades") ? undefined : report?.lead, f = lead ? { island: lead.island, winner: lead.winner, loser: lead.loser } : {};
   const market = marketReport(d, x.market ?? []), move = skip.includes("market") ? null : market?.lead, star = skip.includes("captains") ? undefined : captains[0];
-  const z = d.R(), scene = lead && z < 0.75 ? (lead.king ? "king" : "battle") : ["merchant", "wreck", "yeti", "kraken", "buried", "forage"][Math.floor(d.R() * 6)];
-  const head = x.head || (lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : move && z < 0.6 ? d.pick(move.up ? MARKET.headUp : MARKET.headDown, { thing: move.item, item: move.item.toLowerCase(), pct: move.pct }) : star && z < 0.9 ? d.pick(E.headCaptain, { pirate: star.name }) : d.pick(E.head));
-  const topic: SectionId | undefined = x.head ? undefined : lead && z < 0.75 ? "blockades" : move && z < 0.6 ? "market" : star && z < 0.9 ? "captains" : undefined;
-  const nums: Issue["nums"] = [];
+  // The crew that climbed the most, or one that's been first for weeks
+  const table = skip.includes("league") ? null : x.league, climb = table && climber(table), reign = table?.crews.filter((c) => (c.top ?? 0) > 2).sort((a, b) => b.top! - a.top!)[0], crew = !x.head && (climb || reign);
+  const z = d.R(), scene = crew ? "battle" : lead && z < 0.75 ? (lead.king ? "king" : "battle") : ["merchant", "wreck", "yeti", "kraken", "buried", "forage"][Math.floor(d.R() * 6)];
+  const head = x.head || (crew ? (climb ? d.pick(LEAGUE.climb, { crew: climb.name, places: climb.move! }) : d.pick(LEAGUE.reign, { crew: reign!.name, weeks: reign!.top! })) : lead && z < 0.75 ? d.pick(lead.king === "lost" ? E.headKing : lead.held ? E.headHeld : E.headBlockade, f) : move && z < 0.6 ? d.pick(move.up ? MARKET.headUp : MARKET.headDown, { thing: move.item, item: move.item.toLowerCase(), pct: move.pct }) : star && z < 0.9 ? d.pick(E.headCaptain, { pirate: star.name }) : d.pick(E.head));
+  const topic: SectionId | undefined = x.head ? undefined : crew ? "league" : lead && z < 0.75 ? "blockades" : move && z < 0.6 ? "market" : star && z < 0.9 ? "captains" : undefined;
+  const nums: Issue["nums"] = [], league: LeagueBlock | undefined = x.league ? { week: x.league.week, crews: DIVISIONS.flatMap((v) => x.league!.crews.filter((c) => c.division === v.name).slice(0, 3)), intro: d.pick(LEAGUE.intro), awards: awards(x.league).map((a): [string, string] => [a.crew.name, a.text]), address: x.ocean === "Emerald" ? "/league" : `/league/${x.ocean.toLowerCase()}` } : undefined;
+  if (x.league && !skip.includes("league")) nums.push([n0(x.league.crews.reduce((n, c) => n + c.battles, 0)), "battles in the league"]);
   if (report) {
     const all = x.news.results, taken = all.filter((r) => !r.held).length;
     nums.push([String(all.length), all.length === 1 ? "blockade fought" : "blockades fought"], [String(taken), taken === 1 ? "island changed hands" : "islands changed hands"]);
@@ -73,7 +81,7 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
     head, sub: d.pick(E.sub), caption: d.pick(E.caption), storyhead: d.pick(E.storyhead), quote: d.pick(P.quote), closing: "",
     nums, story: [d.pick(E.open), d.pick(E.middle), d.pick(E.middle), d.pick(E.end)], ex: [], stops: [], haul: [], wanted: [], notices: scraps(d, 4), stop: null, legend: null,
     ...(report ? { blockades: report.block } : {}),
-    edition: { skip, ...(topic ? { about: topic } : {}), cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), jobIntro: d.pick(E.jobIntro), jobs },
+    edition: { skip, ...(topic ? { about: topic } : {}), cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), ...(league ? { league } : {}), jobIntro: d.pick(E.jobIntro), jobs },
   };
   return { issue, keys };
 }

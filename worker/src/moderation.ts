@@ -11,6 +11,7 @@ import { isSignedOut, tooFast, type LimitEnv } from "./gate";
 import { phoneAction, phonesSection } from "./phone";
 import { remindAction, remindSection } from "./remind";
 import { sharedShoppesSection, shoppesAction } from "./shared-shoppes";
+import { leagueAction, leagueSection } from "./crew-league";
 import { bugleAction, buglesSection } from "./bugle";
 import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
@@ -316,6 +317,8 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
     } else if (action.startsWith("bugle-")) {
       done = await bugleAction(env.DB, action, form, s.uid, now);
+    } else if (action.startsWith("league-")) {
+      done = await leagueAction(env.DB, action, form);
     } else if (action.startsWith("remind-")) {
       done = await remindAction(env.DB, action, now);
     } else if (action.startsWith("phone-")) {
@@ -398,6 +401,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
 ${await buglesSection(env.DB, btn, when, token)}
+${await leagueSection(env.DB, btn, esc, token)}
 ${await remindSection(env.DB, btn, when)}
 ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}

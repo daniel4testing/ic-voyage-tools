@@ -9,6 +9,7 @@ import { marketDays, marketNote } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { cleanSpecial, pressSpecial, SPECIAL_SECTIONS } from "./bugle-special";
 import { discordCard, issuePage, namesForm, notePage } from "./bugle-view";
+import { lastWeek } from "./crew-league";
 import type { Db, DbStatement } from "./db";
 import { esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
 import { OCEANS, normalizePirateName } from "./names";
@@ -132,7 +133,7 @@ export async function buglesSection(db: Db, btn: (label: string, fields: Record<
     const back = "/admin#bugle", form = `<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="back" value="${back}">`;
     return `<h2 id="bugle">The Barnacle Bugle (${n})</h2>
 <h3>Print an ocean edition</h3>
-<p>A paper about a whole ocean, to share anywhere. It has the weekend's blockades, prices that went up or down, made-up news, and captains and hiring shoppes from pirate pages that are switched on. You see a draft first.</p>
+<p>A paper about a whole ocean, to share anywhere. It has last week's Crew League, the weekend's blockades, prices that went up or down, made-up news, and captains and hiring shoppes from pirate pages that are switched on. You see a draft first.</p>
 <p class="quiet small">${esc(await marketNote(db))}</p>
 ${form}<input type="hidden" name="action" value="bugle-edition"><p><label>Ocean <select name="ocean">${OCEANS.map((o) => `<option>${o}</option>`).join("")}</select></label></p>
 <p><label>Your own headline (or leave it to Barney)<br><input name="head" maxlength="${HEAD_MAX}" size="60"></label></p>
@@ -171,7 +172,7 @@ const gameDay = (now: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "A
 const newDraft = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 async function printEdition(db: Db, ocean: string, head: string, note: string, skip: SectionId[], now: number): Promise<{ issue: Issue; keys: string[] }> {
   const recent = (await db.prepare("SELECT keys FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 12").all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
-  const made = pressEdition({ ocean, day: gameDay(now), now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now), skip }, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  const made = pressEdition({ ocean, day: gameDay(now), now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now), league: await lastWeek(db, ocean, now), skip }, crypto.getRandomValues(new Int32Array(1))[0], recent);
   made.issue.edition!.draft = newDraft();
   return made;
 }

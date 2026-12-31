@@ -2,6 +2,7 @@
 // the look is docs/site/bugle/bugle.css, and the pictures are made by scripts/build-help.mjs.
 import { isNamed, named, type Issue, type Stop } from "./bugle-press";
 import type { SectionId } from "./bugle-edition";
+import { awardBoxes, tables } from "./crew-league-table";
 import { esc } from "./moderation";
 
 const ic = (k: string) => `<span class="i i-${esc(k)}"></span>`;
@@ -27,11 +28,11 @@ export function map(stops: Stop[], w: number, most: number, cls: string, label: 
   return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><path d="M0 0h${n1(w * 0.3)}q-20 34-60 26-24 40-70 22-20 20-${n1(Math.max(0, w * 0.3 - 130))} 12z" fill="#c4c7ac"/><path d="${d}" fill="none" stroke="#9a2f1f" stroke-width="3" stroke-dasharray="9 8"/>${marks}</svg>`;
 }
 
-/** The issue's numbers, without the blockades' when that section is left out. */
-const numbers = (o: Issue) => !o.edition?.skip?.includes("blockades") || o.edition.special ? o.nums : o.nums.filter(([, l]) => !/^(blockade|island)/.test(l));
+/** The issue's numbers, without those of a section that's left out. */
+const numbers = (o: Issue) => o.edition?.special ? o.nums : o.nums.filter(([, l]) => !(o.edition?.skip?.includes("blockades") && /^(blockade|island)/.test(l)) && !(o.edition?.skip?.includes("league") && l === "battles in the league"));
 
 /** Words as Discord shows them: no formatting, mentions or links of their own. */
-const discord = (s: string) => s.replace(/[\\`*_~|<>[\]()#@:-]/g, "\\$&");
+export const discord = (s: string) => s.replace(/[\\`*_~|<>[\]()#@:-]/g, "\\$&");
 /** Discord's limit for the card, counted as the bytes on the page. */
 export const CARD_BYTES = 3000;
 /** The card Discord shows under a link to the issue: https://docs.discord.com/developers/link-previews/component-embeds. One
@@ -63,6 +64,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     `<div class="lead">${o.legend ? '<b class="seal">Legendary issue</b>' : ""}<h2>${t(o.head)}</h2>${o.sub ? `<p>${t(o.sub)}</p>` : ""}</div>`,
     `<figure><img class="pic" src="/bugle/${esc(o.scene)}.svg" alt="" width="1000" height="480"><figcaption>${t(o.caption)}</figcaption></figure>`,
     `<dl class="nums n${nums.length}">${nums.map(([v, l]) => `<div><dd>${o.legend === "blank" ? "?" : esc(v)}</dd><dt>${esc(l)}</dt></div>`).join("")}</dl>`,
+    ed?.league && on("league") && section("star", "The Crew League", `<p>${t(ed.league.intro)}</p>${tables(ed.league, 3)}${awardBoxes(ed.league.awards)}<p class="small"><a href="${esc(ed.league.address)}">See the whole league</a>, and find yer own crew. From the game's public battle records, Monday to Sunday.</p>`),
     o.stop && `<aside class="stop${o.stop.rare ? " file" : ""}"><b>${esc(o.stop.label)}</b><h3>${t(o.stop.head)}</h3><p>${t(o.stop.text)}</p></aside>`,
     !on("story") ? !!ed?.note && section("scroll", "From the editor", `<p class="note">${esc(ed.note)}</p>`) : section("swords", o.legend ? "The whole story" : named(o.storyhead, hidden), `${ed?.note ? `<p class="note"><b>From the editor:</b> ${esc(ed.note)}</p>` : ""}<div class="story${o.legend ? " one" : ""}">${o.story.map((p, i) => `<p>${t(p)}</p>${i === Math.min(1, o.story.length - 1) && !o.legend ? quote : ""}`).join("")}</div>`),
     o.ex.length && !o.legend && section("compass", "Off the chart", `<ul class="exp">${o.ex.map((e) => `<li>${ic(e.icon)}<div><b>${esc(e.label)}</b><p>${t(e.story)}</p></div></li>`).join("")}</ul>`),

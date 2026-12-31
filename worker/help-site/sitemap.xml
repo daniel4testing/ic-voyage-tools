@@ -4,6 +4,7 @@
   <url><loc>https://barnacle.here/help</loc></url>
   <url><loc>https://barnacle.here/chat-log</loc></url>
   <url><loc>https://barnacle.here/contact</loc></url>
+  <url><loc>https://barnacle.here/crew-league</loc></url>
   <url><loc>https://barnacle.here/crew</loc></url>
   <url><loc>https://barnacle.here/damage</loc></url>
   <url><loc>https://barnacle.here/discord-dms</loc></url>
@@ -21,4 +22,5 @@
   <url><loc>https://barnacle.here/warnings</loc></url>
   <url><loc>https://barnacle.here/privacy</loc></url>
   <url><loc>https://barnacle.here/security</loc></url>
+  <url><loc>https://barnacle.here/league</loc></url>
 </urlset>
