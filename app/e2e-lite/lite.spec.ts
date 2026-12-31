@@ -13,12 +13,12 @@ const PLAYED = `====== 2026/12/11 ======
 `;
 const PILLAGE = `[22:00:00] Going aboard the Soggy Biscuit...
 [22:00:10] This vessel is now Pillaging.
-[22:00:20] Starryskye has come aboard.
+[22:00:20] Starrybilge has come aboard.
 [22:05:00] You intercepted the Sloop 'Mean Mackerel'!
 [22:06:00] Soggy Biscuit has grappled Mean Mackerel. A melee breaks out between the crews!
-[22:06:30] Starryskye swings a devious blow against Lazy Jack, jarring some treasure loose!
-[22:06:31] Starryskye swings a devious blow against Lazy Jack, jarring some treasure loose!
-[22:06:32] Mollellie executes a masterful strike against Salty Sue, who drops some treasure in surprise!
+[22:06:30] Starrybilge swings a devious blow against Lazy Jack, jarring some treasure loose!
+[22:06:31] Starrybilge swings a devious blow against Lazy Jack, jarring some treasure loose!
+[22:06:32] Mollybilge executes a masterful strike against Salty Sue, who drops some treasure in surprise!
 [22:07:00] The victors plundered 6,480 pieces of eight from the defeated vessel.
 [22:07:01] Ye received 1,215 pieces of eight as your initial cut of the booty!
 `;
@@ -86,8 +86,8 @@ test("opens with the pretend pillage, then asks for your own chat log, and count
   await expect(a.locator("#greedy-rows")).toBeEmpty(); // the old pillage isn't counted again
   await page.waitForTimeout(1500);
   await write(page, LOG, PILLAGE);
-  await expect(a.locator("#greedy-rows")).toContainText("Starryskye", { timeout: 15_000 });
-  await expect(a.locator("#greedy-cmds")).toContainText("/pay Starryskye 10000");
+  await expect(a.locator("#greedy-rows")).toContainText("Starrybilge", { timeout: 15_000 });
+  await expect(a.locator("#greedy-cmds")).toContainText("/pay Starrybilge 10000");
 });
 
 test("Copy hands over the whole /pay line, and it's ticked off once the game says it went through", async ({ page }) => {
@@ -98,12 +98,12 @@ test("Copy hands over the whole /pay line, and it's ticked off once the game say
   await a.locator('.tabs [data-tab="pillage"]').click();
   const lines = a.locator("#greedy-cmds li");
   await expect(lines).toHaveCount(2, { timeout: 15_000 });
-  await lines.filter({ hasText: "Starryskye" }).getByRole("button").click();
-  await expect(a.locator("#pay-status")).toContainText("Copied /pay Starryskye 10000"); // copying takes a moment
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/pay Starryskye 10000");
-  await write(page, LOG, "[22:09:00] Success: 10,000 pieces of eight sent to Starryskye.\n");
+  await lines.filter({ hasText: "Starrybilge" }).getByRole("button").click();
+  await expect(a.locator("#pay-status")).toContainText("Copied /pay Starrybilge 10000"); // copying takes a moment
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/pay Starrybilge 10000");
+  await write(page, LOG, "[22:09:00] Success: 10,000 pieces of eight sent to Starrybilge.\n");
   await expect(lines).toHaveCount(1, { timeout: 15_000 });
-  await expect(lines).toContainText("Mollellie");
+  await expect(lines).toContainText("Mollybilge");
   await expect(a.locator("#pay-btn")).toBeHidden();
 });
 
@@ -117,7 +117,7 @@ test("the next visit carries on with the same log, and with what was written mea
   await page.goto("/try");
   await expect(app(page).locator("#lite-own")).toBeHidden();
   await app(page).locator('.tabs [data-tab="pillage"]').click();
-  await expect(app(page).locator("#greedy-rows")).toContainText("Starryskye", { timeout: 15_000 });
+  await expect(app(page).locator("#greedy-rows")).toContainText("Starrybilge", { timeout: 15_000 });
 });
 
 test("every part only the Windows app has carries its badge, with Barney's note and the download", async ({ page }) => {
@@ -145,11 +145,11 @@ test("a file that isn't a chat log is refused, and one with another name asks wh
   await pick(page, "mylog.txt");
   await a.getByRole("button", { name: "Choose my chat log" }).click();
   await expect(a.locator("#lite-own h1")).toHaveText("Whose chat log is this?");
-  await a.getByRole("textbox", { name: "Your pirate" }).fill("tange");
+  await a.getByRole("textbox", { name: "Your pirate" }).fill("tangbarrel");
   await a.locator("#lite-own select").selectOption("Cerulean");
   await a.getByRole("button", { name: "That's me" }).click();
-  await expect(a.locator("#lite-own h1")).toContainText("Ahoy, Tange!");
-  await expect(a.locator("#who")).toHaveText("Tange");
+  await expect(a.locator("#lite-own h1")).toContainText("Ahoy, Tangbarrel!");
+  await expect(a.locator("#who")).toHaveText("Tangbarrel");
 });
 
 test("a browser that can't keep reading a file says so, and still shows the last pillage", async ({ page }) => {
@@ -216,11 +216,11 @@ test("asks nobody but barnacle.here for anything, counts with a word only, and n
   await page.waitForTimeout(1500);
   await write(page, LOG, PILLAGE);
   await a.locator('.tabs [data-tab="pillage"]').click();
-  await expect(a.locator("#greedy-rows")).toContainText("Starryskye", { timeout: 15_000 });
+  await expect(a.locator("#greedy-rows")).toContainText("Starrybilge", { timeout: 15_000 });
   await page.waitForTimeout(6000); // the app looks for updates after five seconds
   await a.getByRole("button", { name: /Pay everyone/ }).click();
   await a.locator("#lite-note a.lite-get").evaluate((link) => { link.addEventListener("click", (e) => e.preventDefault()); (link as HTMLElement).click(); });
   const sent = asked.filter((l) => l.startsWith("POST"));
   expect(sent).toEqual(["visit", "visit", "log", "get"].map((w) => `POST http://localhost:4174/try/count?what=${w} `)); // opened twice, and the demo was skipped
-  for (const line of asked) { if (sent.includes(line)) continue; expect(line).toMatch(/^GET http:\/\/localhost:4174\//); expect(line).not.toMatch(/Pengybr|Starryskye|Biscuit/i); }
+  for (const line of asked) { if (sent.includes(line)) continue; expect(line).toMatch(/^GET http:\/\/localhost:4174\//); expect(line).not.toMatch(/Pengybr|Starrybilge|Biscuit/i); }
 });

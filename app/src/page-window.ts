@@ -23,7 +23,11 @@ const channel = new BroadcastChannel(PAGE_CHANNEL);
 
 let who: string | null = null;
 let page: MyPage | null = null, waiting = false;
-let mine: Kept = { on: false, look: DEFAULT_LOOK, shoppes: {} };
+// Badges come with 1.9 (the server knows them already): 1.8 doesn't list them, and leaves a page that has them as it is
+const LATER: Section[] = ["badges"];
+const now18 = (l: Section[]) => l.filter((s) => !LATER.includes(s));
+const NEW_LOOK: Look = { ...DEFAULT_LOOK, order: now18(DEFAULT_LOOK.order), on: now18(DEFAULT_LOOK.on) };
+let mine: Kept = { on: false, look: NEW_LOOK, shoppes: {} };
 let shoppes: Shoppe[] = [];
 let content: Content | null = null, tab: Tab | null = null;
 let phrase: { words: string; until: number } | null = null;
@@ -128,9 +132,9 @@ const withShoppes = (l: Look): Look => (l.on.includes("shoppes") ? l : { ...l, o
 async function edit() {
   const now = ++turn, here = kept(who!);
   // The server's own layout wins: it may have been changed on another PC. Shoppes picked elsewhere stay picked
-  const look = page!.look ?? here?.look ?? DEFAULT_LOOK;
+  const look = page!.look ?? here?.look ?? NEW_LOOK;
   // One the server doesn't know of yet, or doesn't list for an older Barnacle, goes after the others
-  const order = [...look.order, ...(Object.keys(SECTIONS) as Section[]).filter((s) => !look.order.includes(s))];
+  const order = [...look.order, ...now18(Object.keys(SECTIONS) as Section[]).filter((s) => !look.order.includes(s))];
   mine = { on: page!.on, look: { ...(here?.turnOn ? withShoppes(look) : look), order }, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
   keep(who!, mine);
   if (SHOPPES) shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
@@ -218,8 +222,8 @@ function choice(inside: Node | string, name: string, on: boolean, pick: () => vo
 function order(): HTMLElement {
   const ul = el("ul", { className: "order" });
   const without = SHOPPES ? [] : (["shoppes"] as Section[]); // kept as they are on the server, for a 2.0 on another PC
-  const done = () => { mine.look = { ...mine.look, order: [...[...ul.children].map((li) => (li as HTMLElement).dataset.s as Section), ...without] }; changed(); };
-  for (const s of mine.look.order.filter((x) => !without.includes(x))) {
+  const done = () => { mine.look = { ...mine.look, order: [...mine.look.order.filter((x) => LATER.includes(x)), ...[...ul.children].map((li) => (li as HTMLElement).dataset.s as Section), ...without] }; changed(); };
+  for (const s of now18(mine.look.order).filter((x) => !without.includes(x))) {
     const c = check(SECTIONS[s], mine.look.on.includes(s)), grip = el("button", { type: "button", className: "grip", textContent: "⋮⋮", ariaLabel: `Move ${SECTIONS[s]}` });
     const li = el("li", { className: c.input.checked ? "" : "off" }, grip, c.box);
     li.dataset.s = s;

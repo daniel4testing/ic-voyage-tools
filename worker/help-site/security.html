@@ -29,7 +29,7 @@
 <p><em>Parts marked 1.9 or 2.0 are about versions still being tested. 1.8 is built from the same code without Barnacle for Business (<code>src/edition.ts</code>, <code>edition.mjs</code>): the native part refuses to open its window, and the commands that picture or copy from the game answer only that window.</em></p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
-<li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
+<li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tarrybilge has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
 <li>The app <strong>types into Puzzle Pirates only five kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>), <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, one fixed thank-you line, or from 1.9 your own words from a phone you linked), and <code>/crew</code> or <code>/vessel</code> with the Barnacle Bugle&#39;s line (from 1.8, once you switch it on), which always ends with an address on barnacle.here/bugle. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
 <li>It only types <strong>when you click a button</strong>, or when you tap one on a phone or tablet you linked and allowed to (from 1.9), or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you or the Barnacle Bugle when you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>A linked phone or tablet</strong> (from 1.9, off unless you link one) sees the pillage, and can only ask. Everything between it and your PC is encrypted with a key only those two have (AES-256-GCM); our server passes it on and stores nothing. Paying, and typing anything at all, are two switches on the PC that start off. The PC checks every tap again: it pays only pirates who are owed, and only that amount; it does a tap once, and never one older than 12 seconds; and the same rules hold as for automatic features (game or app in front, somebody at the PC in the last 5 minutes). Words to say can&#39;t start with a slash, so they can&#39;t become another command. A code links one device, once, within 10 minutes. At most two can be linked, and Barnacle asks on the PC whether a new one is yours. Unlinking works at once. Code: <code>src/live.ts</code>, <code>src/live-lock.ts</code>, <code>src-tauri/src/live.rs</code>, <code>worker/src/live.ts</code>, <code>docs/site/live/</code>.</li>
@@ -613,6 +613,10 @@
 <td>What a pirate page looks like, and the check on everything it shows. The app&#39;s preview uses the same file</td>
 </tr>
 <tr>
+<td><code>src/badges.ts</code></td>
+<td>The badges on a pirate page (1.9): names, levels and medals. The app uses the same file. The Worker works out each level itself from the number it&#39;s sent</td>
+</tr>
+<tr>
 <td><code>src/db.ts</code></td>
 <td>The parts of the database the Worker uses, so the tests run the same code on SQLite</td>
 </tr>
@@ -861,6 +865,14 @@
 <tr>
 <td><code>src/duty-stats.ts</code></td>
 <td>Adds up the game&#39;s duty reports for a pirate page (1.8)</td>
+</tr>
+<tr>
+<td><code>src/badge-count.ts</code>, <code>src/badge-card.ts</code></td>
+<td>Counts badges from the run history, and Barney&#39;s card for a new one (1.9)</td>
+</tr>
+<tr>
+<td><code>src/waiting.ts</code>, <code>src/waiting-game.ts</code>, <code>src/game-badges.ts</code></td>
+<td>Barney&#39;s small waiting game (1.9): the boat that leads to it, the game itself (<code>docs/site/wait/game.js</code>, stored in the app, sends nothing), and the badges it gives</td>
 </tr>
 <tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>

@@ -1,8 +1,8 @@
 // The damage counter's wins and losses: per pillage and per pirate, each battle counted once.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, TANGE, append, fakeNative } from "./fake-native";
+import { PENGYBR, TANGBARREL, append, fakeNative } from "./fake-native";
 
-const MAIN = "C:\\logs\\Pengybr_emerald_x", ALT = "C:\\logs\\Tange_emerald_x";
+const MAIN = "C:\\logs\\Pengybr_emerald_x", ALT = "C:\\logs\\Tangbarrel_emerald_x";
 const pillaging = (t: string) => `[${t}] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n`;
 const battle = (t: string, enemy: string, won = true) => `[${t}] You intercepted the Xebec '${enemy}'!\n` + (won
   ? `[${t}] The victors plundered 50,000 pieces of eight and 3 units of goods from the defeated vessel.\n[${t}] Ye received 100 pieces of eight as your initial cut of the booty!\n`
@@ -29,8 +29,8 @@ test("a new pillage starts at 0–0; corrections stay with their pillage", async
 
 test("switching between two games and back never counts a battle twice; each pirate has their own score", async ({ page }) => {
   await page.clock.install();
-  await fakeNative(page, { windows: [PENGYBR, TANGE], files: { [MAIN]: pillaging("19:00:00"), [ALT]: pillaging("19:00:00") },
-    settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": MAIN, "tange@emerald": ALT }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off", ivt_follow: "pengybr@emerald" } });
+  await fakeNative(page, { windows: [PENGYBR, TANGBARREL], files: { [MAIN]: pillaging("19:00:00"), [ALT]: pillaging("19:00:00") },
+    settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": MAIN, "tangbarrel@emerald": ALT }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off", ivt_follow: "pengybr@emerald" } });
   await page.goto("/");
   await page.clock.runFor(4000);
   await page.click('.tabs [data-tab="damage"]');
@@ -39,9 +39,9 @@ test("switching between two games and back never counts a battle twice; each pir
   expect(await shown(page)).toEqual({ wins: 1, losses: 1 });
   for (let i = 0; i < 3; i++) {
     // Play the alt for a while, then back to the main
-    await page.evaluate((t) => { (window as any).__frontTitle = t; }, TANGE);
+    await page.evaluate((t) => { (window as any).__frontTitle = t; }, TANGBARREL);
     await page.clock.runFor(16_000);
-    expect(await shown(page)).toEqual({ wins: 0, losses: 0 }); // Tange's own pillage
+    expect(await shown(page)).toEqual({ wins: 0, losses: 0 }); // Tangbarrel's own pillage
     await page.evaluate((t) => { (window as any).__frontTitle = t; }, PENGYBR);
     await page.clock.runFor(16_000);
     expect(await shown(page)).toEqual({ wins: 1, losses: 1 }); // unchanged, however often it's re-read

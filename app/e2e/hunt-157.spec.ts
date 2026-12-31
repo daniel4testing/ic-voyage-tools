@@ -19,14 +19,14 @@ async function huntWithAutoPay(page: Page, left = "0:20") {
     settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await chat(page, "Freaper has come aboard.");
-  await chat(page, "Ohfroggyone has come aboard.");
+  await chat(page, "Frothkeel has come aboard.");
+  await chat(page, "Ohfrogkeel has come aboard.");
   await page.clock.runFor(1500);
   await page.click('.tabs [data-tab="hunt"]');
   await page.fill("#sync-time", left);
   await page.click("#sync-go");
-  await tickGunner(page, "Freaper");
-  await tickGunner(page, "Ohfroggyone");
+  await tickGunner(page, "Frothkeel");
+  await tickGunner(page, "Ohfrogkeel");
   await page.check("#gunner-auto");
 }
 
@@ -41,7 +41,7 @@ test("auto-pay only pays a segment the game confirmed, never one the clock ended
   await chat(page, "Ye received 4,000 pieces of eight from treasure recently hauled aboard!");
   await page.clock.runFor(2000);
   await expect.poll(async () => (await pays(page)).length).toBe(1);
-  expect((await pays(page))[0].command).toEqual({ kind: "pay", pirate: "Freaper", amount: 5000 });
+  expect((await pays(page))[0].command).toEqual({ kind: "pay", pirate: "Frothkeel", amount: 5000 });
 });
 
 test("the run ends with \"This vessel is now Evading.\": the hunt is over, saved to History, nothing more is paid", async ({ page }) => {
@@ -83,7 +83,7 @@ test("leaving the ship pauses the hunt instead of wiping it; 30 minutes away end
   await page.clock.runFor(2000);
   await expect(page.locator("#hunt-seg")).toHaveText("Paused: you left the ship");
   await expect(page.locator("#hunt-over")).toBeHidden();
-  await expect(page.locator("#gunner-list")).toContainText("Freaper"); // nothing wiped
+  await expect(page.locator("#gunner-list")).toContainText("Frothkeel"); // nothing wiped
   // Long past where segment 1 would have ended: nothing ends, nothing is paid
   await page.clock.runFor(10 * 60_000);
   expect(await pays(page)).toHaveLength(0);
@@ -102,5 +102,5 @@ test("back aboard after leaving: the hunt carries on and asks for the counter ag
   await chat(page, "Going aboard the Misty Roach...");
   await page.clock.runFor(2000);
   await expect(page.locator("#hunt-seg")).toHaveText("Not synced yet");
-  await expect(page.locator("#gunner-list")).toContainText("Freaper");
+  await expect(page.locator("#gunner-list")).toContainText("Frothkeel");
 });

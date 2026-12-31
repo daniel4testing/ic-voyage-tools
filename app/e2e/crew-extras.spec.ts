@@ -53,13 +53,13 @@ test("'While you were away' lists what happened while you were idle", async ({ p
   await page.clock.runFor(1500);
   await page.evaluate(() => { (window as any).__idle = 400; });
   await page.clock.runFor(21_000);
-  await append(page, CHAT, '[21:10:00] Tange tells ye, "are you running the 8pm pilly?"\n[21:11:00] Quillfin has applied for the posted job.\n');
+  await append(page, CHAT, '[21:10:00] Tangbarrel tells ye, "are you running the 8pm pilly?"\n[21:11:00] Quillfin has applied for the posted job.\n');
   await page.clock.runFor(1500);
   await expect(page.locator("#away")).toBeHidden(); // still away
   await page.evaluate(() => { (window as any).__idle = 2; });
   await page.clock.runFor(21_000);
   await expect(page.locator("#away")).toBeVisible();
-  await expect(page.locator("#away-list")).toContainText("Tange: are you running the 8pm pilly?");
+  await expect(page.locator("#away-list")).toContainText("Tangbarrel: are you running the 8pm pilly?");
   await expect(page.locator("#away-list")).toContainText("Quillfin applied for the job");
   await page.click("#away-ok");
   await expect(page.locator("#away")).toBeHidden();

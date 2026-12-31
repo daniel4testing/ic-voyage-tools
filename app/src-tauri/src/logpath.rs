@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn log_names() {
-        for ok in ["C:\\a\\yohoho.log", "C:\\a\\YoHoHo_1796852243486.log", "C:\\a\\Pengybr_emerald_x", "C:\\a\\Tange_Meridian_my log.txt", "C:\\a\\Some-East_cerulean_"] {
+        for ok in ["C:\\a\\yohoho.log", "C:\\a\\YoHoHo_1796852243486.log", "C:\\a\\Pengybr_emerald_x", "C:\\a\\Tangbarrel_Meridian_my log.txt", "C:\\a\\Some-East_cerulean_"] {
             assert!(has_log_name(ok), "{ok}");
         }
         for bad in ["C:\\a\\passwords.txt", "C:\\a\\Pengybr_emerald", "C:\\yohoho.log\\key.pem", "C:\\a\\Pengybr_atlantis_x", "C:\\a\\_emerald_x", "C:\\Pengybr_emerald_x\\id_rsa"] {
@@ -118,7 +118,7 @@ mod tests {
             std::fs::write(&p, text).unwrap();
             open_checked(p.to_str().unwrap()).is_ok()
         };
-        assert!(opens("chat.txt", b"[21:04:12] Tbarry has come aboard.\r\n"));
+        assert!(opens("chat.txt", b"[21:04:12] Tarrybilge has come aboard.\r\n"));
         assert!(opens("chat2.txt", b"======= 2026/12/22 =======\r\n"));
         assert!(opens("new.txt", b""));
         assert!(opens("Pengybr_emerald_x", b"no lines yet"));

@@ -18,11 +18,11 @@ test("a divided pillage is saved with your cuts and who ran it; lines that come 
   await fakeNative(page, world);
   await page.goto("/");
   await page.waitForTimeout(1200);
-  await append(page, CHAT, `${PILLAGE}[21:20:00] Tange is dividing the booty.\n[21:20:10] The booty has been divided!\n`);
+  await append(page, CHAT, `${PILLAGE}[21:20:00] Tangbarrel is dividing the booty.\n[21:20:10] The booty has been divided!\n`);
   await expect.poll(async () => (await runs(page)).length).toBe(1);
   await append(page, CHAT, "[21:20:10] You received 700 pieces of eight as your cut of the booty!\n");
   await expect.poll(async () => (await runs(page))[0]?.share).toBe(700);
-  expect((await runs(page))[0]).toMatchObject({ kind: "pillage", who: "pengybr@emerald", vessel: "Hot Carp", runBy: "Tange", battles: [{ ship: "Sloop", cut: 659 }] });
+  expect((await runs(page))[0]).toMatchObject({ kind: "pillage", who: "pengybr@emerald", vessel: "Hot Carp", runBy: "Tangbarrel", battles: [{ ship: "Sloop", cut: 659 }] });
 
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#view-history");
@@ -35,7 +35,7 @@ test("the main history still works when the database doesn't", async ({ page }) 
   await fakeNative(page, world);
   await page.goto("/");
   await page.waitForTimeout(1200);
-  await append(page, CHAT, `${PILLAGE}[21:20:00] Tange is dividing the booty.\n[21:20:10] The booty has been divided!\n`);
+  await append(page, CHAT, `${PILLAGE}[21:20:00] Tangbarrel is dividing the booty.\n[21:20:10] The booty has been divided!\n`);
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#view-history");
   await expect(page.locator("#history-list li")).toHaveCount(1);

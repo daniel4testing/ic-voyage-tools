@@ -23,7 +23,7 @@ test("a double click posts once, and Posted waits for the chat log", async ({ pa
   await expect(page.locator("#post-btn")).toBeDisabled();
   await expect(status(page)).toHaveText("Posting…"); // typed, but not seen in the chat yet
   const text = (await typed(page))[0].command.text;
-  await append(page, CHAT, `[21:00:00] Tange says, "${text}"\n`); // someone else's
+  await append(page, CHAT, `[21:00:00] Tangbarrel says, "${text}"\n`); // someone else's
   await page.waitForTimeout(1500);
   await expect(status(page)).toHaveText("Posting…");
   await append(page, CHAT, `[21:00:01] Pengybr says, "${text}"\n`);
