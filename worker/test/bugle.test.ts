@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOKES } from "../src/bugle-jokes";
 import { named, press, seeded, type AtlantisFacts, type ExpeditionKind, type Facts, type KrakenFacts, type PillageFacts } from "../src/bugle-press";
-import { issuePage } from "../src/bugle-view";
+import { CARD_BYTES, discordCard, issuePage } from "../src/bugle-view";
 import { BUGLE_DAYS } from "../src/bugle";
 import { cleanFacts, words } from "../src/bugle-facts";
 import type { Db, DbStatement } from "../src/db";
@@ -61,7 +61,7 @@ describe("printing an issue", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain("Barnacle Bugle"); expect(page.text).toContain("Get Barnacle free");
     expect(page.text).not.toContain("Annondiscord"); expect(page.text).not.toContain(ann.id);
-    expect(page.text).not.toMatch(/<script| style="|\{\w+\}|\[\[|undefined|NaN/);
+    expect(page.text).not.toMatch(/<script(?! type="application\/json" id="discord:component-embed">)| style="|\{\w+\}|\[\[|undefined|NaN/);
     expect(page.headers.get("X-Robots-Tag")).toBe("noindex");
     expect((await o.open("/bugle/zzzzzz")).status).toBe(404);
   });
@@ -161,6 +161,36 @@ describe("thousands of issues", () => {
       for (let i = 0; i < 10; i++) { const { keys } = press(made(c * 1000 + i, "pillage"), c * 77 + i, recent); all += keys.length; seen += keys.filter((k) => recent.includes(k)).length; recent = [...recent, ...keys]; }
     }
     expect(seen / all).toBeLessThan(0.15);
+  });
+  it("has a card for Discord that keeps to Discord's rules, whatever the run", () => {
+    const allowed: Record<number, string[]> = { 1: ["type", "components"], 2: ["type", "style", "label", "url"], 9: ["type", "components", "accessory"], 10: ["type", "content"], 11: ["type", "media"], 12: ["type", "items"], 14: ["type"], 17: ["type", "accent_color", "components"] };
+    const check = (c: any) => { expect(Object.keys(c).filter((k) => !allowed[c.type]?.includes(k)), JSON.stringify(c)).toEqual([]); if (c.type === 10) expect(c.content.trim()).not.toBe(""); (c.components ?? []).forEach(check); if (c.accessory) check(c.accessory); };
+    for (let i = 0; i < 900; i++) {
+      const { issue } = press(made(i * 7919, (["pillage", "kraken", "atlantis"] as const)[i % 3]), i * 104_729, [], i % 9 ? "real" : "legend"), text = discordCard(issue, "https://barnacle.here/bugle/abc234", new Set())!, { component, ...rest } = JSON.parse(text);
+      expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(CARD_BYTES);
+      expect(rest).toEqual({}); expect(component.type).toBe(17); check(component);
+      expect(component.components.at(-1).components.map((b: any) => b.url)).toEqual(["https://barnacle.here/bugle/abc234", "https://barnacle.here/download"]);
+      expect(text).not.toContain("[[");
+    }
+  });
+  it("lets nothing in a headline format, mention or break out of Discord's card, and leaves out one that's too long", () => {
+    const { issue } = press(made(1, "pillage"), 1, [], "plain"), card = (head: string) => discordCard({ ...issue, head }, "https://barnacle.here/bugle/abc234", new Set(["pretendpolly"]));
+    const text = card("[[Pretendpolly]] </script> @everyone [free](https://x.y) **bold** <@1>")!, head = JSON.parse(text).component.components[0].components[1].content;
+    expect(text).not.toContain("<");
+    expect(head).toBe("## A shy pirate \\</script\\> \\@everyone \\[free\\]\\(https\\://x.y\\) \\*\\*bold\\*\\* \\<\\@1\\>");
+    expect(card("é".repeat(1500))).toBeNull();
+  });
+  it("puts the card on the page of an issue, without a name that was taken off, and on no other page", async () => {
+    const o = setup(), { data } = await o.api(ann, { run: "run-card", facts: send() }), at = `/bugle/${data.code}`;
+    const cardOf = (html: string) => /<head>.*<script type="application\/json" id="discord:component-embed">(.*?)<\/script><\/head>/s.exec(html)?.[1];
+    const first = JSON.parse(cardOf((await o.open(at)).text)!);
+    expect(JSON.stringify(first)).toContain(`https://barnacle.here${at}`);
+    expect(JSON.stringify(first)).toContain("**1 of 2** battles won");
+    o.raw.prepare("UPDATE bugles SET issue = json_set(issue, '$.head', '[[Pretendpolly]] did it') WHERE code = ?").run(data.code);
+    expect(cardOf((await o.open(at)).text)).toContain("Pretendpolly did it");
+    await o.open(`${at}/names`, { name: "Pretendpolly" });
+    expect(cardOf((await o.open(at)).text)).toContain("A shy pirate did it");
+    for (const p of [`${at}/names`, "/bugle/zzzzzz"]) expect((await o.open(p)).text).not.toContain("discord:component-embed");
   });
   it("has a picture and a preview for every front page", () => {
     const need = ["battle", "bad", "sunk", "kraken", "atlantis", ...Object.keys(JOKES.exp), ...JOKES.legend.map(([k]) => `l-${k}`)];
