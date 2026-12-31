@@ -54,7 +54,7 @@ async function start(app: Page, settings: Record<string, string> = {}) {
   app.on("pageerror", (e) => errors.push(String(e)));
   await app.exposeFunction("__live", (cmd: string, a: unknown) => rooms.native(cmd, a));
   const at = clock(25);
-  await fakeNative(app, { windows: [PENGYBR], blocklist: [{ pirate: "Grimtooth", ocean: "Emerald", reason: "Left mid-fight" }],
+  await fakeNative(app, { windows: [PENGYBR], blocklist: [{ pirate: "Grimbarrel", ocean: "Emerald", reason: "Left mid-fight" }],
     files: { [CHAT]: [`[${at}] Going aboard the Cunning Whiting...`, `[${at}] Hannahmae has come aboard.`, `[${at}] Reddan has come aboard.`, `[${at}] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.`, ""].join("\n") },
     settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1", ivt_auto_plank: "0", ...settings } });
   await app.goto("/");
@@ -144,7 +144,7 @@ test("nothing is typed from a phone while nobody's at the PC, or with another pr
   await link(app, phone);
   await app.check("#live-say");
   const tabs = phone.locator("#tabs");
-  await append(app, CHAT, `[${clock()}] Grimtooth has come aboard.\n`);
+  await append(app, CHAT, `[${clock()}] Grimbarrel has come aboard.\n`);
   await expect(tabs.locator(".badge")).toHaveText("1");
   await tabs.getByRole("button", { name: /Warnings/ }).click();
   await expect(phone.locator("#page")).toContainText("Left mid-fight");
@@ -156,7 +156,7 @@ test("nothing is typed from a phone while nobody's at the PC, or with another pr
   await expect(phone.locator("#state")).toHaveText("Live");
   await phone.getByRole("button", { name: "Plank…" }).click();
   await phone.getByRole("button", { name: "Plank them" }).click();
-  await expect.poll(() => typed(app)).toEqual([{ kind: "plank", pirate: "Grimtooth" }]);
+  await expect.poll(() => typed(app)).toEqual([{ kind: "plank", pirate: "Grimbarrel" }]);
   expect(await app.evaluate(() => (window as any).__calls.filter(([c, a]: any) => c === "game_command" && a.bringToFront).length)).toBe(0);
   await phone.waitForTimeout(500);
   // The PC goes: what was last seen stays, and nothing can be tapped
@@ -185,7 +185,7 @@ test("an old or wrong code says so, and an iPad shows everything at once", async
   await app.check("#live-pay");
   await app.check("#live-say");
   await battle(app);
-  await append(app, CHAT, `[${clock()}] Grimtooth has come aboard.\n`);
+  await append(app, CHAT, `[${clock()}] Grimbarrel has come aboard.\n`);
   for (const text of ["Gluttonous Halibut", "Hannahmae", "Left mid-fight", "Say to the ship", "Swords up!"]) await expect(pad.getByText(text).first()).toBeVisible();
   await expect(pad.locator("#tabs")).toBeHidden();
   await shot(pad, "ipad-landscape");

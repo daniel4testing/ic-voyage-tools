@@ -359,8 +359,8 @@ test("the history moves to another PC in a file, and loading it twice adds nothi
   expect((await edits(other)).length).toBe(saved.edits.length);
   await load(JSON.stringify(saved));
   await expect(other.locator("#file-status")).toHaveText(`Nothing new in that file. ${saved.runs.length} already here.`);
-  await load(JSON.stringify({ ...saved, who: "tange@emerald" }));
-  await expect(other.locator("#file-status")).toContainText("the history of tange on emerald");
+  await load(JSON.stringify({ ...saved, who: "tangbarrel@emerald" }));
+  await expect(other.locator("#file-status")).toContainText("the history of tangbarrel on emerald");
   await load("hello");
   await expect(other.locator("#file-status")).toHaveText("That isn't a history file from Barnacle.");
   await other.context().close();

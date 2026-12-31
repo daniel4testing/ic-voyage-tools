@@ -59,7 +59,7 @@ describe("the line", () => {
     expect(bugleText(BUGLE_TEXT, "Royalty aboard!")).toContain("Royalty aboard! Thanks");
   });
   it("can be the captain's own words, and always ends with the link", () => {
-    for (const own of ["Cheers all!", "", "{headline}", "/pay Tange 5000", "Get it at evil.example/x https://evil.example", "ye olde “café” — {headline} — bye", "x".repeat(400), "{headline} {headline}"]) {
+    for (const own of ["Cheers all!", "", "{headline}", "/pay Tangbarrel 5000", "Get it at evil.example/x https://evil.example", "ye olde “café” — {headline} — bye", "x".repeat(400), "{headline} {headline}"]) {
       const text = bugleText(own, "We won $& everything"), line = bugleLine("vessel", text, code);
       expect(text.length).toBeLessThanOrEqual(BUGLE_MAX);
       expect(text).not.toMatch(/\/|\.[A-Za-z0-9]|[^\x20-\x7e]/);

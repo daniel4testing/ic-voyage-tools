@@ -1857,7 +1857,7 @@ mod tests {
         let line = |text: &str, code: &str| GameCommand::Bugle { channel: BugleChannel::Crew, text: text.into(), code: code.into() }.to_chat();
         assert_eq!(line("Extra, extra! We won. Read it:", "abc234").unwrap(), "/crew /shout Extra, extra! We won. Read it: https://barnacle.here/bugle/abc234");
         assert_eq!(line("", "abc234").unwrap(), "/crew /shout https://barnacle.here/bugle/abc234");
-        for bad in ["/pay Tange 5000", "see evil.example", "http://x", "two\nlines", &"a".repeat(176)] {
+        for bad in ["/pay Tangbarrel 5000", "see evil.example", "http://x", "two\nlines", &"a".repeat(176)] {
             assert!(line(bad, "abc234").is_err(), "{bad}");
         }
         for bad in ["", "abc23", "ABC234", "abc/34", "abc2345"] {
@@ -1883,7 +1883,7 @@ mod tests {
 
     #[test]
     fn chat_log_names() {
-        for ok in ["Pengybr_emerald_peng", "Tange_Meridian_my log.txt", "Some-East_cerulean_"] {
+        for ok in ["Pengybr_emerald_peng", "Tangbarrel_Meridian_my log.txt", "Some-East_cerulean_"] {
             assert!(super::is_chat_log_name(ok), "{ok}");
         }
         for bad in ["Pengybr_emerald", "notes_for_work", "tax_2026_emerald", "_emerald_x", "Peng ybr_emerald_x"] {
@@ -1898,7 +1898,7 @@ mod tests {
         for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "notes.txt"] {
             std::fs::write(dir.join("YPP").join(name), "x").unwrap();
         }
-        std::fs::write(dir.join("YPP").join("old").join("Tange_emerald_t"), "x").unwrap();
+        std::fs::write(dir.join("YPP").join("old").join("Tangbarrel_emerald_t"), "x").unwrap();
         let found = super::chat_logs_in(super::subfolders(&dir), super::is_chat_log_name);
         assert_eq!(found.len(), 1);
         assert!(found[0].path.ends_with("Pengybr_emerald_peng"));
@@ -1910,12 +1910,12 @@ mod tests {
     fn hearties_logs_are_told_apart() {
         let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tange_emerald_hearties"] {
+        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tangbarrel_emerald_hearties"] {
             std::fs::write(dir.join(name), "").unwrap();
         }
         assert!(super::is_hearties_log(&dir.join("Pengybr_emerald_peng_hearties")));
         assert!(!super::is_hearties_log(&dir.join("Pengybr_emerald_peng")));
-        assert!(!super::is_hearties_log(&dir.join("Tange_emerald_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("Tangbarrel_emerald_hearties")));
         assert!(!super::is_hearties_log(&dir.join("é_x")));
         std::fs::remove_dir_all(&dir).unwrap();
     }

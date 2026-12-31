@@ -4,7 +4,7 @@ import { PENGYBR, fakeNative, type FakeList } from "./fake-native";
 
 const C = "C:\\logs\\Pengybr_emerald_x";
 const list: FakeList = { id: "L1", name: "IC blocklist", owner: "Primer", role: "owner", showReasons: true, invite: "https://blocklist.ostras.net/l/ICxxxxxxxxxxxxxxxxxxxx", joined: true, version: 1,
-  entries: [{ pirate: "Bloodx", ocean: "Emerald", reason: "Never defends" }], members: [] } as any;
+  entries: [{ pirate: "Bilgesnout", ocean: "Emerald", reason: "Left the pillage early" }], members: [] } as any;
 const world = (layout: string) => ({ windows: [PENGYBR], signedIn: true, sharedLists: [list], files: { [C]: "" },
   settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": C }), ivt_checklist_hidden: "1", ivt_layout: layout } });
 const inside = (outer: DOMRect, inner: DOMRect, slackRight = 0) => inner.left >= outer.left - 0.5 && inner.right <= outer.right - slackRight + 0.5;

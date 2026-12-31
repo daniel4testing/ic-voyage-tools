@@ -1,5 +1,5 @@
 // Turns chat log lines into the events the app cares about.
-// Lines look like: "[15:17:04] Sicksf has come aboard."
+// Lines look like: "[15:17:04] Sickbilge has come aboard."
 import type { Boxes } from "./run-details";
 
 export type ChestKind = "atlantean" | "kraken" | "cursed" | "haunted" | "lavish";
@@ -116,7 +116,7 @@ const rules: Rule[] = [
   // no "Ye received" line).
   [/^The mercenaries have taken (.+) as their share last round\.$/, (m, time) => { const took = atlantisBoxes(m[1]); return { kind: "segmentEnd", time, ...(took ? { took } : {}) }; }],
   [/^Yer mercenaries contributed [\d,]+ PoE towards restocking\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
-  // "Gravee abandoned a Gunning station." Logged for everyone aboard, including pirates who were
+  // "Gravykeel abandoned a Gunning station." Logged for everyone aboard, including pirates who were
   // aboard before you (who never get a "has come aboard" line).
   [new RegExp(`^${NAME} abandoned a ([A-Za-z ]+) station\\.$`), (m, time) => ({ kind: "stationLeft", pirate: m[1], station: m[2], time })],
   [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],

@@ -1,8 +1,8 @@
 // 1.5.6: fixes from the beta.6 security audit (Phil). M1 removed members, M2 pay limits and hand-off codes.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, TANGE, fakeNative, type FakeList } from "./fake-native";
+import { PENGYBR, TANGBARREL, fakeNative, type FakeList } from "./fake-native";
 
-const CHAT_B = "C:\\logs\\Tange_emerald_x";
+const CHAT_B = "C:\\logs\\Tangbarrel_emerald_x";
 const start = "[19:00:00] Going aboard the Hot Carp...\n[19:00:05] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n";
 
 /** A hand-off code made in the page, like a crafted one would be. */
@@ -14,7 +14,7 @@ const craft = (page: import("@playwright/test").Page, rules: object) => page.eva
 }, rules);
 
 const takeOverPage = async (page: import("@playwright/test").Page, extra: Record<string, string> = {}) => {
-  await fakeNative(page, { windows: [TANGE], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tange@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off", ...extra } });
+  await fakeNative(page, { windows: [TANGBARREL], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tangbarrel@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off", ...extra } });
   await page.goto("/");
   await page.waitForTimeout(1200);
   await page.click('.tabs [data-tab="pillage"]');
@@ -79,17 +79,17 @@ test("M2: pay rules limits and the 'Allow higher pay' switch; pot mode is gone",
 
 test("M1: removed members show as removed, with Let back in", async ({ page }) => {
   const mine: FakeList = { id: "S2", name: "Officers", owner: "Pengybr", role: "owner", showReasons: true, invite: "https://lists.example/l/OFFINVITE123456", joined: true, version: 1,
-    entries: [], members: [{ id: "100000000000000002", name: "Leakybr", role: "member" }, { id: "100000000000000003", name: "Mollellie", role: "member" }] };
+    entries: [], members: [{ id: "100000000000000002", name: "Leakykeel", role: "member" }, { id: "100000000000000003", name: "Mollybilge", role: "member" }] };
   await fakeNative(page, { windows: [PENGYBR], files: {}, signedIn: true, sharedLists: [mine],
     settings: { ivt_checklist_hidden: "1", ivt_mylist: JSON.stringify({ name: "Officers", sharedId: "S2", entries: [] }) } });
   await page.goto("/");
   await page.click("#lists-manage-btn");
   await page.selectOption("#lm-list", "my");
-  await page.locator("#lm-share li", { hasText: "Leakybr" }).getByRole("button", { name: "Remove" }).click();
+  await page.locator("#lm-share li", { hasText: "Leakykeel" }).getByRole("button", { name: "Remove" }).click();
   await expect(page.locator("#lm-share b", { hasText: "Removed (can't rejoin with the link)" })).toBeVisible();
-  const row = page.locator("#lm-share li", { hasText: "Leakybr" });
+  const row = page.locator("#lm-share li", { hasText: "Leakykeel" });
   await expect(row.getByRole("button", { name: "Let back in" })).toBeVisible();
   await row.getByRole("button", { name: "Let back in" }).click();
-  await expect(page.locator("#lm-share")).not.toContainText("Leakybr");
+  await expect(page.locator("#lm-share")).not.toContainText("Leakykeel");
   await expect(page.locator("#lm-share b", { hasText: "Removed (can't" })).toBeHidden();
 });
