@@ -39,8 +39,8 @@ test("on by default: posted once, after you divide the booty", async ({ page }) 
 
 test("not posted when someone else divides", async ({ page }) => {
   await open(page);
-  await append(page, CHAT, battle + divided("Tange"));
-  await expect(page.locator("#thanks-status")).toHaveText("Thank-you not posted: Tange divided the booty.");
+  await append(page, CHAT, battle + divided("Tangbarrel"));
+  await expect(page.locator("#thanks-status")).toHaveText("Thank-you not posted: Tangbarrel divided the booty.");
   await page.waitForTimeout(4500);
   expect(await thanks(page)).toHaveLength(0);
 });

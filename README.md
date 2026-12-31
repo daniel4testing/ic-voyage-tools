@@ -42,7 +42,7 @@ The **Pillage | SMH** switch at the top changes what the app is for. When the ve
 In **SMH mode** the Pillage and Damage tabs make way for **Atlantis** (the segment clock and gunner pay) and **Kraken** (the entry clock, who brought what, and the bombing timer), and greedy features are off (there are no greedies in a hunt). Warnings, Crew and everything else stay.
 
 - **Segment clock.** When you're on the board, type what the game's counter shows (segment or break, e.g. "5:12") once. The app then counts every segment (10:30) and break (the duty report plus the 1:00 break, about 1:14 in all) by itself, shows "Segment 3 · 4:58", pauses while Purser Pete checks, and lines itself up with the game whenever the segment-end lines appear. **Resync** if it ever looks off.
-- **Gunner pay.** Tick who's gunning (anyone aboard, or add a name). At each segment end, a card offers "Pay Blindbob, Jackley 7,000 each"; or turn on **Pay automatically at every break**. Payments are typed one at a time and checked against the game's "Success" lines, and wait if you're mid-puzzle. Gunner pay never counts as greedy pay.
+- **Gunner pay.** Tick who's gunning (anyone aboard, or add a name). At each segment end, a card offers "Pay Blinkbarrel, Jackabilge 7,000 each"; or turn on **Pay automatically at every break**. Payments are typed one at a time and checked against the game's "Success" lines, and wait if you're mid-puzzle. Gunner pay never counts as greedy pay.
 - **End this hunt** (or switching back to Pillage, or leaving the ship) adds the hunt to History.
 
 ### Shoppes and stalls (2.0)
@@ -93,7 +93,7 @@ The client log doesn't record damage, so hits are still entered by hand. Everyth
 
 ### Warnings
 
-Each warning has a **✕** to close it, and **Clear all** appears when there are two or more. Warnings also close by themselves: 1 minute after the game confirms the plank, when the pirate is removed from the list, and after the time set in **Settings › Old warnings** (15 or 30 minutes, 1 hour, or never; 30 minutes by default). "Listed by" always shows the **pirate** who added them (the one being played), never a Discord name; entries added before 1.5.1 show no "listed by". The same goes for list owners ("by Starryskye") and the members of your shared list: the app shows pirate names only, never Discord names. Lists made before 1.5.1 show no owner name until the owner opens 1.5.1 with the game running.
+Each warning has a **✕** to close it, and **Clear all** appears when there are two or more. Warnings also close by themselves: 1 minute after the game confirms the plank, when the pirate is removed from the list, and after the time set in **Settings › Old warnings** (15 or 30 minutes, 1 hour, or never; 30 minutes by default). "Listed by" always shows the **pirate** who added them (the one being played), never a Discord name; entries added before 1.5.1 show no "listed by". The same goes for list owners ("by Starrybilge") and the members of your shared list: the app shows pirate names only, never Discord names. Lists made before 1.5.1 show no owner name until the owner opens 1.5.1 with the game running.
 
 ### Temporary entries
 

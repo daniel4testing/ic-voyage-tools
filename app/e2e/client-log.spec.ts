@@ -46,14 +46,14 @@ test("battle turns: the counter shows the turn, nudges after it resolves, and po
 });
 
 test("auto-plank waits while you're in a puzzle, then planks when you finish", async ({ page }) => {
-  await fakeNative(page, { ...base, blocklist: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Stole" }],
+  await fakeNative(page, { ...base, blocklist: [{ pirate: "Grimbilge", ocean: "Emerald", reason: "Stole" }],
     settings: { ...base.settings, ivt_autoplank: "on" } });
   await page.goto("/");
   await expect(page.locator("#status-line")).toContainText("Game log: linked");
   await append(page, GAME, line("19:05:00", "Entering game navi.NaviObject:2(Pengybr):0."));
   await page.click("[data-tab=settings]");
   await expect(page.locator("#status-line")).toContainText("in a puzzle");
-  await append(page, CHAT, "[19:06:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[19:06:00] Grimbilge has come aboard.\n");
   await page.click("[data-tab=warnings]");
   await expect(page.locator("#alerts li").first()).toContainText("Waiting until you finish your puzzle");
   await page.waitForTimeout(1500);
@@ -63,7 +63,7 @@ test("auto-plank waits while you're in a puzzle, then planks when you finish", a
 });
 
 test("Plank now works straight away even while you're in a puzzle", async ({ page }) => {
-  await fakeNative(page, { ...base, blocklist: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Stole" }],
+  await fakeNative(page, { ...base, blocklist: [{ pirate: "Grimbilge", ocean: "Emerald", reason: "Stole" }],
     settings: { ...base.settings, ivt_autoplank: "on" } });
   await page.goto("/");
   await expect(page.locator("#status-line")).toContainText("Game log: linked");
@@ -71,7 +71,7 @@ test("Plank now works straight away even while you're in a puzzle", async ({ pag
   await page.click("[data-tab=settings]");
   await expect(page.locator("#status-line")).toContainText("in a puzzle");
   await page.click("[data-tab=warnings]");
-  await append(page, CHAT, "[19:06:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[19:06:00] Grimbilge has come aboard.\n");
   await expect(page.locator("#alerts li").first()).toContainText("Waiting until you finish your puzzle");
   await page.locator("#alerts li").first().getByRole("button", { name: "Plank now" }).click();
   await expect.poll(async () => (await calls(page, "game_command")).filter((c: any) => c.command.kind === "plank").length).toBe(1);

@@ -258,7 +258,8 @@ Write like a pirate talking on the vessel: short, plain, in the game's own words
 | Game words, the way players say them | greedies, pillage, SMH, jobber, plank, PoE | hits, raid, hunt event |
 | Players, crew or "you", never "officers" (nobody says it that way in game); only the game's own chat names say officer | whoever is taking over | the officer taking over |
 | Buttons say what happens | Pay 2 gunners | Submit, OK, Confirm |
-| Pirate names only, never Discord names | Bloodx | Primer#1234 |
+| Pirate names only, never Discord names | Bilgesnout | Primer#1234 |
+| Made-up pirates in pictures, examples and tests, never real players, above all on a blocklist | Marrowind, Quillfin | A name from a real chat log |
 | Money with commas, "PoE" after totals | 5,000 each (10,000 PoE) | 5000 |
 | Times as hours and minutes, the full time on hover | 20:05 | 20:05:00 |
 | Status in the moment | Counting greedies… | Ending… |
