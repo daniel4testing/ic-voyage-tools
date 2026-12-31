@@ -1,14 +1,14 @@
 // Finding the game's own log (yohoho_<session start>.log) reliably: Windows' file dates can be
 // stale and the game can go quiet for an hour, so the session number in the name decides.
 import { expect, test } from "@playwright/test";
-import { PENGYBR, TANGE, append, fakeNative } from "./fake-native";
+import { PENGYBR, TANGBARREL, append, fakeNative } from "./fake-native";
 
 const CHAT = "C:\\logs\\Pengybr_emerald_x";
-const DIR = "C:\\Users\\danie\\AppData\\Local\\Puzzle Pirates\\app\\";
+const DIR = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\";
 const OLD = `${DIR}yohoho_1796800000000.log`, NOW = `${DIR}yohoho_1796852243486.log`, OTHER = `${DIR}yohoho_1796860000000.log`;
 const quiet = "2026/12/09 18:37:23:501 INFO hn.doLog: Opened debug log.\n";
 const line = (t: string, text: string) => `2026/12/09 ${t}:000 INFO hn.doLog: ${text}\n`;
-const base = { files: { [CHAT]: "", [OLD]: quiet, [NOW]: quiet, [OTHER]: quiet }, settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT, "tange@emerald": CHAT }), ivt_checklist_hidden: "1" } };
+const base = { files: { [CHAT]: "", [OLD]: quiet, [NOW]: quiet, [OTHER]: quiet }, settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT, "tangbarrel@emerald": CHAT }), ivt_checklist_hidden: "1" } };
 
 test("one game open: links the newest session's log even with stale dates and a quiet game", async ({ page }) => {
   await fakeNative(page, { ...base, windows: [PENGYBR], clientLogs: [OLD, NOW] });
@@ -24,7 +24,7 @@ test("one game open: links the newest session's log even with stale dates and a 
 
 test("two games open: waits for a duty puzzle naming the pirate, then links that log", async ({ page }) => {
   await page.clock.install();
-  await fakeNative(page, { ...base, windows: [PENGYBR, TANGE], clientLogs: [NOW, OTHER] });
+  await fakeNative(page, { ...base, windows: [PENGYBR, TANGBARREL], clientLogs: [NOW, OTHER] });
   await page.goto("/");
   await page.clock.runFor(17_000);
   await page.click('.tabs [data-tab="settings"]');

@@ -19,7 +19,7 @@ export interface World {
 }
 
 export const PENGYBR = "Puzzle Pirates - Pengybr on the Emerald ocean";
-export const TANGE = "Puzzle Pirates - Tange on the Emerald ocean";
+export const TANGBARREL = "Puzzle Pirates - Tangbarrel on the Emerald ocean";
 
 /** Sets up the fake native side before the page loads. Calls are recorded in window.__calls. */
 export async function fakeNative(page: Page, world: World) {

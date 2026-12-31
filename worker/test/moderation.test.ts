@@ -70,7 +70,7 @@ function setup(adminId: string | null = ADMIN) {
 afterEach(() => vi.unstubAllGlobals());
 
 async function aSharedList(api: ReturnType<typeof setup>["api"]) {
-  const made = await api(people.owner, "POST", "/api/lists", { name: "Pengy's list", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Left mid-pillage" }] });
+  const made = await api(people.owner, "POST", "/api/lists", { name: "Pengy's list", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Left mid-pillage" }] });
   await api(people.ann, "POST", "/api/lists/join", { invite: made.data.invite });
   return made.data.id as string;
 }
@@ -209,7 +209,7 @@ describe("admin page", () => {
   it("everything typed by players is escaped on the admin page", async () => {
     fakeDiscord();
     const { api, page } = setup();
-    const made = await api(people.owner, "POST", "/api/lists", { name: "<script>x</script>", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "<img src=x onerror=alert(1)>" }] });
+    const made = await api(people.owner, "POST", "/api/lists", { name: "<script>x</script>", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "<img src=x onerror=alert(1)>" }] });
     const r = await page("lists.example", people.admin, "admin", "GET", `/admin/list/${made.data.id}`);
     expect(r.html).not.toContain("<script>x");
     expect(r.html).not.toContain("<img src=x");

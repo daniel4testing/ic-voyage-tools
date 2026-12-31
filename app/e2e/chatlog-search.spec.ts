@@ -49,7 +49,7 @@ test("a file named like a chat log that isn't one is skipped; the newest real on
     [`${HOME}Pengybr_emerald_backup.zip`]: "PK\u0003\u0004 binary",
     [`${HOME}Pengybr_emerald_notes`]: "just some notes I wrote\nnot a log\n",
     [`${HOME}Documents\\Pengybr_emerald_chat`]: "[21:00:00] Hello\n",
-    [`${HOME}Tange_emerald_chat`]: "[21:00:00] Another pirate\n" } });
+    [`${HOME}Tangbarrel_emerald_chat`]: "[21:00:00] Another pirate\n" } });
   await page.goto("/");
   await page.click("#guide-next");
   await expect(page.locator("#guide-body")).toContainText("✓ Found: Pengybr_emerald_chat (in Documents)");

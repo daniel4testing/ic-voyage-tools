@@ -1,8 +1,8 @@
 // Officer hand-off: A gives the pillage as a code; B takes it over and carries on from their own log.
 import { expect, test, type Page } from "@playwright/test";
-import { PENGYBR, TANGE, append, calls, fakeNative } from "./fake-native";
+import { PENGYBR, TANGBARREL, append, calls, fakeNative } from "./fake-native";
 
-const CHAT_A = "C:\\logs\\Pengybr_emerald_x", CHAT_B = "C:\\logs\\Tange_emerald_x";
+const CHAT_A = "C:\\logs\\Pengybr_emerald_x", CHAT_B = "C:\\logs\\Tangbarrel_emerald_x";
 const greedy = (t: string, who: string) => `[${t}] ${who} swings a devious blow against Wild Dagger, jarring some treasure loose!\n`;
 const won = (t: string) => `[${t}] The victors plundered 50,000 pieces of eight and 3 units of goods from the defeated vessel.\n[${t}] Ye received 100 pieces of eight as your initial cut of the booty!\n`;
 const start = "[19:00:00] Going aboard the Hot Carp...\n[19:00:05] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n";
@@ -38,7 +38,7 @@ test("hand off a pillage to another officer, who carries on and never pays twice
 
   // Officer B: takes over
   const b = await (await browser.newContext()).newPage();
-  await fakeNative(b, { windows: [TANGE], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tange@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
+  await fakeNative(b, { windows: [TANGBARREL], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tangbarrel@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
   await b.goto("/");
   await b.waitForTimeout(1200);
   await b.click('.tabs [data-tab="pillage"]');
@@ -79,7 +79,7 @@ test("a short BRN- code, and the other officer can type it", async ({ browser })
   const stored = await a.evaluate(() => (window as any).__handoffs);
 
   const b = await (await browser.newContext()).newPage();
-  await fakeNative(b, { windows: [TANGE], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tange@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
+  await fakeNative(b, { windows: [TANGBARREL], files: { [CHAT_B]: start }, settings: { ivt_log_paths: JSON.stringify({ "tangbarrel@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
   await b.goto("/");
   await b.evaluate((h) => { (window as any).__handoffs = h; }, stored);
   await b.click('.tabs [data-tab="pillage"]');
@@ -107,8 +107,8 @@ test("the code brings the Crew tab's list: pirates who boarded before the new pi
 
   // B boarded later: their own log only saw Quillfin come aboard
   const b = await (await browser.newContext()).newPage();
-  await fakeNative(b, { windows: [TANGE], files: { [CHAT_B]: "[19:30:00] Going aboard the Hot Carp...\n[19:31:00] Quillfin has come aboard.\n" },
-    settings: { ivt_log_paths: JSON.stringify({ "tange@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
+  await fakeNative(b, { windows: [TANGBARREL], files: { [CHAT_B]: "[19:30:00] Going aboard the Hot Carp...\n[19:31:00] Quillfin has come aboard.\n" },
+    settings: { ivt_log_paths: JSON.stringify({ "tangbarrel@emerald": CHAT_B }), ivt_checklist_hidden: "1", ivt_auto_tabs: "off" } });
   await b.goto("/");
   await b.waitForTimeout(1500);
   await b.click('.tabs [data-tab="crew"]');

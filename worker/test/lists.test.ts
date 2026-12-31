@@ -68,7 +68,7 @@ describe("shared blocklists", () => {
 
   it("1.6.1: one check for all your lists says same, changed or gone", async () => {
     const { call } = setup();
-    const a = (await call(people.owner, "POST", "/api/lists", { name: "A", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    const a = (await call(people.owner, "POST", "/api/lists", { name: "A", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "x" }] })).data;
     const b = (await call(people.owner, "POST", "/api/lists", { name: "B", entries: [] })).data;
     await call(people.ann, "POST", "/api/lists/join", { invite: a.invite });
     await call(people.ann, "POST", "/api/lists/join", { invite: b.invite });
@@ -77,7 +77,7 @@ describe("shared blocklists", () => {
     let r = await call(people.ann, "POST", "/api/lists/check", { lists: { [a.id]: ea, [b.id]: eb, nope: null } });
     expect(r.status).toBe(200);
     expect(r.data.lists).toEqual({ [a.id]: "same", [b.id]: "same", nope: "gone" });
-    await call(people.owner, "POST", `/api/lists/${b.id}/change`, { action: "add", pirate: "Grimwake", ocean: "Emerald", reason: "y" });
+    await call(people.owner, "POST", `/api/lists/${b.id}/change`, { action: "add", pirate: "Grimbilge", ocean: "Emerald", reason: "y" });
     r = await call(people.ann, "POST", "/api/lists/check", { lists: { [a.id]: ea, [b.id]: eb } });
     expect(r.data.lists).toEqual({ [a.id]: "same", [b.id]: "changed" });
     expect((await call(people.bob, "POST", "/api/lists/check", { lists: { [a.id]: ea } })).data.lists).toEqual({ [a.id]: "gone" });
@@ -88,8 +88,8 @@ describe("shared blocklists", () => {
   it("share, join by invitation, and use: reasons hidden if the owner wants, members can't edit", async () => {
     const { call } = setup();
     let r = await call(people.owner, "POST", "/api/lists", { name: "Pengy's list", entries: [
-      { pirate: "saltbeard", ocean: "Emerald", reason: "Left mid-pillage" },
-      { pirate: "SALTBEARD", ocean: "Emerald", reason: "duplicate" }, // same pirate: one entry
+      { pirate: "saltbilge", ocean: "Emerald", reason: "Left mid-pillage" },
+      { pirate: "SALTBILGE", ocean: "Emerald", reason: "duplicate" }, // same pirate: one entry
       { pirate: "Tidewalker", ocean: "Cerulean", reason: "Spams vessel chat" },
     ] });
     expect(r.status).toBe(200);
@@ -100,22 +100,22 @@ describe("shared blocklists", () => {
     r = await call(people.ann, "POST", "/api/lists/join", { invite });
     expect(r.data.name).toBe("Pengy's list");
     r = await call(people.ann, "GET", `/api/lists/${id}`);
-    expect(r.data.entries.map((e: any) => [e.pirate, e.ocean, e.reason])).toEqual([["Saltbeard", "Emerald", "duplicate"], ["Tidewalker", "Cerulean", "Spams vessel chat"]]);
+    expect(r.data.entries.map((e: any) => [e.pirate, e.ocean, e.reason])).toEqual([["Saltbilge", "Emerald", "duplicate"], ["Tidewalker", "Cerulean", "Spams vessel chat"]]);
     // Nothing changed: a quick "not modified"
     expect((await call(people.ann, "GET", `/api/lists/${id}`, undefined, { "If-None-Match": r.etag! })).status).toBe(304);
     // Names only, if the owner wants
     await call(people.owner, "POST", `/api/lists/${id}/settings`, { showReasons: false });
     r = await call(people.ann, "GET", `/api/lists/${id}`);
-    expect(r.data.entries[0]).toEqual({ pirate: "Saltbeard", ocean: "Emerald", addedAt: expect.any(Number), expiresAt: null });
+    expect(r.data.entries[0]).toEqual({ pirate: "Saltbilge", ocean: "Emerald", addedAt: expect.any(Number), expiresAt: null });
     expect((await call(people.owner, "GET", `/api/lists/${id}`)).data.entries[0].reason).toBe("duplicate"); // the owner still sees them
     // Members can't edit; editors can
-    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Grimwake", ocean: "Emerald", reason: "x" })).status).toBe(403);
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Grimbilge", ocean: "Emerald", reason: "x" })).status).toBe(403);
     await call(people.owner, "POST", `/api/lists/${id}/members`, { userId: people.ann.id, role: "editor" });
-    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "grimwake", ocean: "Emerald", reason: "Steals from the hold", by: "Annabelle" })).status).toBe(200);
+    expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "grimbilge", ocean: "Emerald", reason: "Steals from the hold", by: "Annabelle" })).status).toBe(200);
     expect((await call(people.ann, "POST", `/api/lists/${id}/change`, { action: "remove", pirate: "Tidewalker", ocean: "Cerulean" })).status).toBe(200);
     r = await call(people.owner, "GET", `/api/lists/${id}`);
     // "by" is the pirate name the app sent; Discord names are never sent with entries
-    expect(r.data.entries.map((e: any) => [e.pirate, e.by, e.addedBy])).toEqual([["Grimwake", "Annabelle", undefined], ["Saltbeard", undefined, undefined]]);
+    expect(r.data.entries.map((e: any) => [e.pirate, e.by, e.addedBy])).toEqual([["Grimbilge", "Annabelle", undefined], ["Saltbilge", undefined, undefined]]);
     // Bad input is explained
     expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "not a name!", ocean: "Emerald", reason: "x" })).data.error).toContain("isn't a pirate name");
     expect((await call(people.owner, "POST", `/api/lists/${id}/change`, { action: "add", pirate: "Foo", ocean: "Emerald", reason: "" })).data.error).toContain("reason is required");
@@ -123,7 +123,7 @@ describe("shared blocklists", () => {
 
   it("my lists, a new link, leaving and deleting", async () => {
     const { call, raw } = setup();
-    const { id, invite } = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", ownerPirate: "pengybr", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    const { id, invite } = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", ownerPirate: "pengybr", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "x" }] })).data;
     await call(people.ann, "POST", "/api/lists/join", { invite: invite.split("/l/")[1] }); // just the code works too
     let mine = (await call(people.ann, "GET", "/api/lists")).data.lists;
     expect(mine).toEqual([expect.objectContaining({ id, name: "Flag list", role: "member", owner: "Pengybr", entries: 1 })]);
@@ -148,11 +148,11 @@ describe("shared blocklists", () => {
 
   it("the invitation page shows the list's name, never its entries", async () => {
     const { call, env } = setup();
-    const { invite } = (await call(people.owner, "POST", "/api/lists", { name: "Pengy's <list>", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Secret reason" }] })).data;
+    const { invite } = (await call(people.owner, "POST", "/api/lists", { name: "Pengy's <list>", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Secret reason" }] })).data;
     const page = await (await worker.fetch(new Request(invite), env as never)).text();
     expect(page).toContain("Pengy&#39;s &lt;list&gt;");
     expect(page).toContain("1 pirate");
-    expect(page).not.toContain("Saltbeard");
+    expect(page).not.toContain("Saltbilge");
     expect(page).not.toContain("Secret reason");
     const bad = await worker.fetch(new Request("https://lists.example/l/nope-nope-nope"), env as never);
     expect(bad.status).toBe(404);
@@ -228,7 +228,7 @@ describe("shared blocklists", () => {
     const { call, raw, env } = setup();
     // A list made before 1.5.1 (no pirate names yet), owned by Discord user "Primer", with Ann as a member
     const D = { id: "100000000000000009", name: "Primer" };
-    const made = (await call(D, "POST", "/api/lists", { name: "IC blocklist", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "x" }] })).data;
+    const made = (await call(D, "POST", "/api/lists", { name: "IC blocklist", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "x" }] })).data;
     await call(people.ann, "POST", "/api/lists/join", { invite: made.invite });
     let ann = (await call(people.ann, "GET", "/api/lists")).data.lists[0];
     expect(ann.owner).toBeNull(); // not known yet: nothing rather than a Discord name
@@ -248,10 +248,10 @@ describe("shared blocklists", () => {
     // Members: unknown until their app says, then by pirate name; joining from 1.5.1 sends it straight away
     let members = (await call(D, "GET", `/api/lists/${made.id}/members`)).data.members;
     expect(members).toEqual([expect.objectContaining({ id: people.ann.id, name: null })]);
-    await call(people.ann, "POST", "/api/lists/me", { pirate: "Mollellie" });
-    await call(people.bob, "POST", "/api/lists/join", { invite: made.invite, pirate: "starryskye" });
+    await call(people.ann, "POST", "/api/lists/me", { pirate: "Mollybilge" });
+    await call(people.bob, "POST", "/api/lists/join", { invite: made.invite, pirate: "starrybilge" });
     members = (await call(D, "GET", `/api/lists/${made.id}/members`)).data.members;
-    expect(members.map((m: any) => m.name)).toEqual(["Mollellie", "Starryskye"]);
+    expect(members.map((m: any) => m.name)).toEqual(["Mollybilge", "Starrybilge"]);
     expect(JSON.stringify(members)).not.toMatch(/"Ann"|"Bob"/);
     expect((await call(D, "POST", "/api/lists/me", { pirate: "not a pirate!" })).status).toBe(400);
     expect(raw.prepare("SELECT owner_name FROM shared_lists").get()).toEqual({ owner_name: "Primer" }); // kept on the server only
@@ -272,18 +272,18 @@ describe("shared blocklists", () => {
 describe("security audit fixes (1.5.6)", () => {
   it("M1: someone the owner removed can't rejoin with the same link until the owner lets them back in", async () => {
     const { call } = setup();
-    const made = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", entries: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Leaks" }] })).data;
-    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakybr" });
+    const made = (await call(people.owner, "POST", "/api/lists", { name: "Flag list", entries: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Leaks" }] })).data;
+    await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakykeel" });
     expect((await call(people.owner, "POST", `/api/lists/${made.id}/members`, { userId: people.ann.id, role: "remove" })).status).toBe(200);
     expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).status).toBe(403);
     // Phil's test: the same invite link straight away
-    const again = await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakybr" });
+    const again = await call(people.ann, "POST", "/api/lists/join", { invite: made.invite, pirate: "Leakykeel" });
     expect(again.status).toBe(403);
     expect(again.data.error ?? again.data.reason ?? JSON.stringify(again.data)).toMatch(/removed you/);
     expect((await call(people.ann, "GET", `/api/lists/${made.id}`)).status).toBe(403);
     // The owner sees them as removed, by pirate name
     const members = (await call(people.owner, "GET", `/api/lists/${made.id}/members`)).data.members;
-    expect(members).toEqual([expect.objectContaining({ id: people.ann.id, name: "Leakybr", role: "removed" })]);
+    expect(members).toEqual([expect.objectContaining({ id: people.ann.id, name: "Leakykeel", role: "removed" })]);
     // Others still join fine
     expect((await call(people.bob, "POST", "/api/lists/join", { invite: made.invite })).status).toBe(200);
     // Removing someone who isn't in the list is refused (nothing to remember)

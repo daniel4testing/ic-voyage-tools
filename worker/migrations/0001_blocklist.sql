@@ -2,7 +2,7 @@
 -- and expires_at is NULL or in the future. Times are Unix seconds.
 CREATE TABLE blocklist_entries (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
-  pirate          TEXT    NOT NULL,              -- display form, e.g. "Yassenn-West"
+  pirate          TEXT    NOT NULL,              -- display form, e.g. "Yawnkeel-West"
   pirate_key      TEXT    NOT NULL,              -- lowercase form used for matching
   ocean           TEXT    NOT NULL,
   reason          TEXT    NOT NULL,

@@ -461,7 +461,7 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .gunner-pay #gunner-min { width: 4rem; }
 .gunner-pay .hint.warn { color: #f4a492; }
 
-/* beta.9.4: the two compact cards are mirror images (Mollellie's feedback). The ship name always has its own
+/* beta.9.4: the two compact cards are mirror images (a player's feedback). The ship name always has its own
    row under the picture: it used to sit beside it when short and drop below when long, so the cards differed.
    And a card's rows keep their own height: the shorter card was being stretched, spacing its rows out. */
 .cmp-col { align-content: start; grid-template-columns: minmax(0, 1fr); }
