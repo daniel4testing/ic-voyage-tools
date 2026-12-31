@@ -1,5 +1,6 @@
 // 1.8: the pages of The Barnacle Bugle. No scripts (Discord's card is only data in the page's head) and no inline styles:
 // the look is docs/site/bugle/bugle.css, and the pictures are made by scripts/build-help.mjs.
+import { isRandom, whereOf } from "./bugle-market";
 import { isNamed, named, type Issue, type Stop } from "./bugle-press";
 import type { SectionId } from "./bugle-edition";
 import { awardBoxes, tables } from "./crew-league-table";
@@ -57,6 +58,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
   const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = numbers(o);
   const captains = ed?.captains.filter((c) => !isNamed(c.name, hidden)) ?? [], jobs = ed?.jobs.filter((j) => !isNamed(j.name, hidden)) ?? [];
   const maps = (label: string) => `<div class="map">${map(o.stops, 900, 5, "wide", label)}${map(o.stops, 340, 3, "tall", label)}</div>`;
+  const goods = (ed?.market?.list ?? []).filter((m) => !isRandom(m.item)); // papers from before that rule still hold some
   const quote = `<blockquote>"${t(o.quote)}"<small>Barney, speaking from the hull</small></blockquote>`;
   const section = (icon: string, title: string, inside: string) => `${rope}<section><h3>${ic(icon)}${esc(title)}</h3>${inside}</section>`;
   const page = [
@@ -76,7 +78,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     o.blockades && on("blockades") && section("anchor", "The weekend's blockades", `<p>${t(o.blockades.intro)}</p><ul class="exp isles">${o.blockades.list.map(([i, x]) => `<li><div><b>${t(i)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
     ...(ed ? [
       captains.length && on("captains") && section("pirate", "Captains in the news", `<p>${t(ed.captainIntro)}</p><ul class="exp isles">${captains.map((c) => `<li><div><b><a href="/${esc(c.address)}">${t(c.name)}</a></b><p>${t(c.text)}</p></div></li>`).join("")}</ul>`),
-      ed.market && on("market") && section("chest", "At the market", `<p>${t(ed.market.intro)}</p><ul class="exp isles">${ed.market.list.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${esc(m.fact)}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market.small)}</p>`),
+      !!goods.length && on("market") && section("chest", "At the market", `<p>${t(ed.market!.intro)}</p><ul class="exp isles">${goods.map((m) => `<li><div><b>${m.way ? `<span class="${m.way}">${m.way === "up" ? "▲" : "▼"}</span> ` : ""}${esc(m.item)}</b><p class="fact">${whereOf(m.fact)}: ${esc(m.fact[0].toLowerCase() + m.fact.slice(1))}</p><p>${t(m.text)}</p></div></li>`).join("")}</ul><p class="small">${esc(ed.market!.small)}</p>`),
       !!ed.world.length && on("world") && section("compass", "News from everywhere", `<ul class="exp">${ed.world.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
       jobs.length && on("jobs") && section("coin", "Help wanted", `<p>${t(ed.jobIntro)}</p><ul class="exp isles">${jobs.map((j) => `<li><div><b>${esc(j.shoppe)}</b><p>${esc(j.where)}${j.where ? ". " : ""}${t(j.text)}</p><p>Send a /tell to <a href="/${esc(j.address)}">${t(j.name)}</a>.</p></div></li>`).join("")}</ul>`),
       on("ads") && section("star", "Paid for with coffee", `<ul class="exp ads">${ed.ads.map(([h, x]) => `<li><div><b>${t(h)}</b><p>${t(x)}</p></div></li>`).join("")}</ul>`),
