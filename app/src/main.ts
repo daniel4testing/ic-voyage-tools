@@ -47,7 +47,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntPart, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
-import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
+import { historyTable, topText, trimmed, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun, runsOf } from "./run-db";
@@ -1485,8 +1485,7 @@ function syncHunt() {
 let historyEntries: HistoryEntry[] = [];
 const loadHistory = () => { historyEntries = load<HistoryEntry[]>(keyed("ivt_history"), []); };
 function addHistory(e: HistoryEntry) {
-  historyEntries.unshift(e);
-  historyEntries.splice(200);
+  historyEntries = trimmed([e, ...historyEntries]);
   save(keyed("ivt_history"), historyEntries);
   renderHistory();
 }
@@ -5121,7 +5120,7 @@ const sink = setupSink({
   history: () => historyEntries,
   setHistory: (entry, startedAt) => {
     const others = historyEntries.filter((h) => !(h.kind === "sink" && h.startedAt === startedAt));
-    historyEntries = entry ? [entry, ...others].sort((a, b) => b.endedAt - a.endedAt).slice(0, 200) : others;
+    historyEntries = entry ? trimmed([entry, ...others].sort((a, b) => b.endedAt - a.endedAt)) : others;
     save(keyed("ivt_history"), historyEntries);
     renderHistory();
   },

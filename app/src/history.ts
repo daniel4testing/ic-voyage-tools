@@ -14,6 +14,14 @@ export type HistoryEntry =
 
 const DAY = 86_400_000;
 
+const LISTED = 200;
+/** The list as it's kept, newest first. The oldest pillages and kraken runs go: the full history has every one of them. Sink runs
+ *  and hunts stay, because this list is the only place that has a sink run, or a hunt that wasn't Atlantis. */
+export function trimmed(entries: HistoryEntry[]): HistoryEntry[] {
+  let n = 0;
+  return entries.filter((e) => e.kind === "sink" || e.kind === "hunt" || ++n <= LISTED);
+}
+
 export function weekStats(entries: HistoryEntry[], now: number) {
   const week = entries.filter((e) => now - e.endedAt < 7 * DAY);
   const pillages = week.filter((e) => e.kind === "pillage") as Extract<HistoryEntry, { kind: "pillage" }>[];
