@@ -40,6 +40,10 @@ For Atlantis, the chat log doesn't say how many chests you brought. Save **Booty
 
 Anyone with the link. Search engines are asked not to list it. An issue is deleted by itself after **30 days**, and **Delete it** on the card deletes it right away.
 
+## On Discord
+
+Paste the link in Discord and it shows the headline, the picture and the trip's first numbers, with a button to read the paper and one to get Barnacle.
+
 ## Taking a name off
 
-Anyone can take a pirate's name off an issue: use **Take it off** at the bottom of the page. No account needed. That pirate becomes "a shy pirate". To stay out of every issue, write to us with the [contact form](contact.md).
+Anyone can take a pirate's name off an issue: use **Take it off** at the bottom of the page. No account needed. That pirate becomes "a shy pirate". A message already posted on Discord can keep the old headline. To stay out of every issue, write to us with the [contact form](contact.md).

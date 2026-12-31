@@ -8,7 +8,7 @@ import { cleanFacts, obj } from "./bugle-facts";
 import { marketDays, marketNote } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { cleanSpecial, pressSpecial, SPECIAL_SECTIONS } from "./bugle-special";
-import { issuePage, namesForm, notePage } from "./bugle-view";
+import { discordCard, issuePage, namesForm, notePage } from "./bugle-view";
 import type { Db, DbStatement } from "./db";
 import { esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
 import { OCEANS, normalizePirateName } from "./names";
@@ -80,9 +80,9 @@ const headers = (form: boolean) => ({
   "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
   "Content-Security-Policy": `default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action ${form ? "'self'" : "'none'"}; frame-ancestors 'none'`,
 });
-const html = (title: string, about: string, picture: string, body: string, status = 200, form = false) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+const html = (title: string, about: string, picture: string, body: string, status = 200, form = false, card: string | null = null) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
 <meta name="description" content="${esc(about)}"><meta property="og:type" content="article"><meta property="og:site_name" content="The Barnacle Bugle"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}"><meta property="og:image" content="https://barnacle.here${picture}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d1b82a">
-<link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/bugle/bugle.css"></head><body>${body}</body></html>`, { status, headers: headers(form) });
+<link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/bugle/bugle.css">${card ? `<script type="application/json" id="discord:component-embed">${card}</script>` : ""}</head><body>${body}</body></html>`, { status, headers: headers(form) });
 const nothing = () => html("No paper here · The Barnacle Bugle", "The funny newspaper of the seas, from Barnacle.", "/img/social-card.png",
   notePage("This paper has sunk", `<p>Every issue of The Barnacle Bugle goes to the bottom of the sea after 30 days, and captains can sink one sooner. Barney reads the old ones down there.</p><p><a class="btn" href="/download">Get yer own ship in the news</a></p>`), 404);
 
@@ -113,7 +113,8 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
   }
   const hidden = hiddenIn(row, issue, await unnamedOf(db));
   const page = await db.prepare("SELECT address FROM pirate_pages WHERE key = ? AND owner = ? AND is_on = 1 AND paused = 0 AND taken_down = 0").bind(`${issue.ocean}/${issue.captain.slice(2, -2)}`.toLowerCase(), row.owner).first<{ address: string }>().catch(() => null);
-  return html(named(issue.head, hidden), issue.sub ? named(issue.sub, hidden) : `${issue.title}, ${issue.date}`, `/bugle/${issue.scene}.png`, issuePage(issue, code, hidden, page && !isNamed(issue.captain, hidden) ? `/${page.address}` : null));
+  return html(named(issue.head, hidden), issue.sub ? named(issue.sub, hidden) : `${issue.title}, ${issue.date}`, `/bugle/${issue.scene}.png`, issuePage(issue, code, hidden, page && !isNamed(issue.captain, hidden) ? `/${page.address}` : null), 200, false,
+    discordCard(issue, `https://barnacle.here/bugle/${code}${draft ? `?draft=${draft}` : ""}`, hidden));
 }
 
 // ---------- Cleaning up, and the admin page ----------
