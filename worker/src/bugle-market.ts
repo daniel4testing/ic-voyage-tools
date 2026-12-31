@@ -15,6 +15,10 @@ const HEAD = "island,commodity,store,buy_price,buy_quantity,sell_price,sell_quan
 const DAY = 86_400, KEPT_DAYS = 400, PATIENCE = 25_000, MOST_TRIES = 3, FROM_HOUR = 10;
 const CHEAPEST = 9; // the usual low price is the middle one of these, so one shoppe's joke price moves nothing
 const ENOUGH = 15; // shoppes selling it, before a price counts as news
+/** Gems and fruit turn up at random, so their prices are never news (Daniel's rule, for every edition). Their dyes, cloths and paints are. */
+export const isRandom = (item: string) => /( gems|^(diamonds|emeralds|moonstones|opals|pearls|rubies|sapphires|bananas|carambolas|coconuts|durians|limes|mangoe?s|passion fruit|pineapples|pomegranates|rambutans?))$/i.test(item);
+/** What a line in the column is about: only the gap between two islands is about islands, all the others count every shoppe of the ocean. */
+export const whereOf = (fact: string) => (/^From [\d,]+ PoE at /.test(fact) ? "Two islands" : "Whole ocean");
 const dayOf = (at: number) => new Date(at * 1000).toISOString().slice(0, 10);
 const clean = (v: string) => v.replace(/[^A-Za-z' -]/g, "").trim().slice(0, 40);
 
@@ -83,7 +87,7 @@ const short = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("
 export function marketReport(d: Desk, days: MarketDay[]): { block: MarketBlock; lead: { item: string; pct: number; up: boolean } | null } | null {
   const today = days[0];
   if (!today) return null;
-  const list: MarketBlock["list"] = [], told = new Set<string>(), names = Object.keys(today.goods);
+  const list: MarketBlock["list"] = [], told = new Set<string>(), names = Object.keys(today.goods).filter((i) => !isRandom(i));
   const add = (way: "up" | "down" | "", item: string, fact: string, text: string) => { told.add(item); list.push({ way, item, fact, text }); };
   // About a week ago: the kept day nearest to seven days back
   const then = days.filter((x) => { const n = daysApart(today.day, x.day); return n > 3 && n < 11; }).sort((a, b) => Math.abs(daysApart(today.day, a.day) - 7) - Math.abs(daysApart(today.day, b.day) - 7))[0];
@@ -118,8 +122,9 @@ export function marketReport(d: Desk, days: MarketDay[]): { block: MarketBlock; 
   ];
   for (const f of shuffled(d, more)) if (list.length < 6) f();
   if (!list.length) return null;
-    return {
-    block: { intro: d.pick(M.intro), list, small: `The price is the middle one of the ${CHEAPEST} cheapest offers on the {ocean} Ocean, from the game's public market list of ${short(today.day)}.`.replace("{ocean}", String(d.f.ocean)) },
+  const isles = list.some((m) => whereOf(m.fact) === "Two islands");
+  return {
+    block: { intro: d.pick(M.intro), list, small: `"Whole ocean" counts every island of the ${d.f.ocean} Ocean together, and its price is the middle one of the ${CHEAPEST} cheapest offers.${isles ? ' "Two islands" is the cheapest offer on each.' : ""} From the game's public market list of ${short(today.day)}.` },
     lead: top && top.pct >= 10 && top.p >= 10 ? { item: top.item, pct: top.pct, up: top.up } : null,
   };
 }
