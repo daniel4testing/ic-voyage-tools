@@ -12,7 +12,7 @@ let book: RunBook;
 let tracker: PillageTracker;
 const newBook = (saved: RunNotes | null = null) => new RunBook({
   who: () => "pengybr@emerald", me: () => "Pengybr", vessel: () => "Hot Carp", ship: () => "war-brig",
-  crew: () => ({ aboard: ["Pengybr", "Blindbob", "Jackley"], jobbers: ["Jackley"] }),
+  crew: () => ({ aboard: ["Pengybr", "Blinkbarrel", "Jackabilge"], jobbers: ["Jackabilge"] }),
   put: (r) => void db.set(r.id, r), remove: (id) => void db.delete(id), keep: (n) => { kept = structuredClone(n); },
 }, saved);
 beforeEach(() => { db = new Map(); kept = null; tracker = new PillageTracker(); book = newBook(); });
@@ -33,11 +33,11 @@ const runs = () => [...db.values()];
 const WIN = `
   [20:01:00] You have been intercepted by the Xebec 'Grim Eel'!
   [20:05:00] Grim Eel has grappled Hot Carp. A melee breaks out between the crews!
-  [20:06:00] Blindbob swings a devious blow against Brute Jim, jarring some treasure loose!
+  [20:06:00] Blinkbarrel swings a devious blow against Brute Jim, jarring some treasure loose!
   [20:08:00] The victors plundered 12,000 pieces of eight and 40 units of goods from the defeated vessel.
   [20:08:00] Ye received 659 pieces of eight as your initial cut of the booty!`;
 const DIVIDE = `
-  [20:30:00] Tange is dividing the booty.
+  [20:30:00] Tangbarrel is dividing the booty.
   [20:30:20] The booty has been divided!`;
 
 describe("the lines", () => {
@@ -49,7 +49,7 @@ describe("the lines", () => {
     expect(parseLine("[20:30:21] Ye received 800 pieces of eight from Atlantean chests!")).toMatchObject({ kind: "chestPoe", from: "atlantean", amount: 800 });
     expect(parseLine("[20:10:00] Ye have taken aboard 12 ancient lockers!")).toMatchObject({ boxes: { ancient: 12 } });
     expect(parseLine("[20:10:00] Ye have taken aboard 12 fetish jars!")).toMatchObject({ boxes: null });
-    expect(parseLine('[20:10:00] Tange says, "Ye received 800 pieces of eight from Atlantean chests!"')).toMatchObject({ kind: "chat" });
+    expect(parseLine('[20:10:00] Tangbarrel says, "Ye received 800 pieces of eight from Atlantean chests!"')).toMatchObject({ kind: "chat" });
   });
   it("dates a line read late to the last time the clock showed it", () => {
     expect(new Date(pastTime("22:59:00", NOW)).getDate()).toBe(23);
@@ -64,7 +64,7 @@ describe("a pillage with a hunt's lines in it", () => {
   const only = () => { expect(runs()).toHaveLength(1); return runs()[0]; };
   it("is saved, wolf boxes, lavish lockers and all, with whose it was", () => {
     read(`${WIN}${WOLVES}${DIVIDE}\n[20:30:21] Ye received 728 pieces of eight from lavish lockers!`);
-    expect(only()).toMatchObject({ kind: "pillage", runBy: "Tange", chestPoe: 728 });
+    expect(only()).toMatchObject({ kind: "pillage", runBy: "Tangbarrel", chestPoe: 728 });
   });
   it("is saved when treasure came aboard before its first battle", () => {
     read(`[20:00:00] Ye received 344 pieces of eight from treasure recently hauled aboard!${WIN}${DIVIDE}`);
@@ -78,9 +78,9 @@ describe("a pillage with a hunt's lines in it", () => {
       [21:29:00] The victors plundered 4,675 pieces of eight and 15 units of goods from the defeated vessel.
       [21:29:00] Ye received 468 pieces of eight as your initial cut of the booty!
       [21:50:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.
-      [22:29:00] Monlizzy is dividing the booty.
+      [22:29:00] Moonbilge is dividing the booty.
       [22:29:10] The booty has been divided!`);
-    expect(only()).toMatchObject({ kind: "pillage", runBy: "Monlizzy", battles: [{ plunder: 4675 }] });
+    expect(only()).toMatchObject({ kind: "pillage", runBy: "Moonbilge", battles: [{ plunder: 4675 }] });
   });
   it("keeps its day and its runner when a later hunt's booty is divided", () => {
     read(`${WIN}${DIVIDE}`);
@@ -96,9 +96,9 @@ describe("a pillage with a hunt's lines in it", () => {
       [20:41:00] Going aboard the Symbiosis...
       [21:00:00] Ye received 900 pieces of eight from treasure recently hauled aboard!
       [21:00:00] The mercenaries have taken 3 Sunken box as their share last round.
-      [21:20:00] Asterius is dividing the booty.
+      [21:20:00] Astrobilge is dividing the booty.
       [21:20:10] The booty has been divided!`);
-    expect(runs().find((r) => r.kind === "atlantis")).toMatchObject({ treasure: 900, segments: 1, runBy: "Asterius" });
+    expect(runs().find((r) => r.kind === "atlantis")).toMatchObject({ treasure: 900, segments: 1, runBy: "Astrobilge" });
   });
 });
 
@@ -107,9 +107,9 @@ describe("a pillage", () => {
     read(`[20:00:00] This vessel is now Pillaging.${WIN}${DIVIDE}
       [20:30:20] You received 700 pieces of eight as your cut of the booty!`);
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ kind: "pillage", who: "pengybr@emerald", vessel: "Hot Carp", ship: "war-brig", runBy: "Tange", divided: true, share: 700, minutes: 30,
-      jobbers: ["Jackley"], battles: [{ enemy: "Grim Eel", ship: "Xebec", result: "won", plunder: 12000, cut: 659, greedies: { Blindbob: 1 } }] });
-    expect(runs()[0].aboard.sort()).toEqual(["Blindbob", "Jackley"]);
+    expect(runs()[0]).toMatchObject({ kind: "pillage", who: "pengybr@emerald", vessel: "Hot Carp", ship: "war-brig", runBy: "Tangbarrel", divided: true, share: 700, minutes: 30,
+      jobbers: ["Jackabilge"], battles: [{ enemy: "Grim Eel", ship: "Xebec", result: "won", plunder: 12000, cut: 659, greedies: { Blinkbarrel: 1 } }] });
+    expect(runs()[0].aboard.sort()).toEqual(["Blinkbarrel", "Jackabilge"]);
   });
   it("carries on after a restart, and the next pillage is a new record", () => {
     read(`[20:00:00] This vessel is now Pillaging.${WIN}`);
@@ -125,7 +125,7 @@ describe("a pillage", () => {
     expect(runs()[0]).toMatchObject({ divided: false, runBy: null });
     read(DIVIDE);
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ divided: true, runBy: "Tange" });
+    expect(runs()[0]).toMatchObject({ divided: true, runBy: "Tangbarrel" });
   });
   it("left before the division: kept without a runner once the next pillage starts, without the new ship's crew", () => {
     read(`[20:00:00] This vessel is now Pillaging.${WIN}
@@ -133,7 +133,7 @@ describe("a pillage", () => {
       [20:15:00] Going aboard the Dizzy Cod...
       [20:16:00] This vessel is now Pillaging.`);
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ divided: false, runBy: null, ship: null, aboard: ["Blindbob"], battles: [{ cut: 659 }] });
+    expect(runs()[0]).toMatchObject({ divided: false, runBy: null, ship: null, aboard: ["Blinkbarrel"], battles: [{ cut: 659 }] });
   });
   it("notes greedy pay sent afterwards, but nothing once History is cleared", () => {
     read(`[20:00:00] This vessel is now Pillaging.${WIN}${DIVIDE}`);
@@ -229,14 +229,14 @@ describe("an Atlantis run", () => {
 
 describe("a kraken run", () => {
   const entry = (t: number): KrakenRun["entries"][number] => ({ startedAt: t, endedAt: t + 600_000, lair: "the Fiend", ship: "Hot Carp", fix: {}, bombs: 1,
-    events: [{ kind: "load", t: t + 1000, pirate: "Blindbob", ship: "Hot Carp", loot: "eggs", n: 1 }] as KrakenRun["entries"][number]["events"] });
+    events: [{ kind: "load", t: t + 1000, pirate: "Blinkbarrel", ship: "Hot Carp", loot: "eggs", n: 1 }] as KrakenRun["entries"][number]["events"] });
   it("keeps who brought what, the entries, and the chests that come after", () => {
     const at = NOW - 3_600_000;
     read("[21:50:00] This vessel is now Exploring the Fiend.\n[22:20:00] Pengybr is dividing the booty.\n[22:20:10] The booty has been divided!");
     book.kraken({ entries: [entry(at), entry(at + 700_000)], lair: "the Fiend", since: 0, over: null }, ["Pengybr"], at + 1_400_000);
     read("[22:20:10] Ye received 800 pieces of eight from kraken chests!");
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ kind: "kraken", lair: "the Fiend", lairMinutes: 20, bombs: 2, runBy: "Pengybr", chestPoe: 800, loot: { Blindbob: { eggs: 2 } } });
+    expect(runs()[0]).toMatchObject({ kind: "kraken", lair: "the Fiend", lairMinutes: 20, bombs: 2, runBy: "Pengybr", chestPoe: 800, loot: { Blinkbarrel: { eggs: 2 } } });
     book.drop("kraken");
     expect(runs()).toHaveLength(0);
   });
@@ -244,10 +244,10 @@ describe("a kraken run", () => {
     const at = NOW - 3_600_000;
     const run: KrakenRun = { entries: [entry(at)], lair: "the Fiend", since: 0, over: { at: at + 700_000, why: "You ended it" } };
     book.kraken(run, ["Pengybr"], at + 700_000);
-    fixLoot(run.entries[0], "Elerrina", "eggs", 1, ["Pengybr"], NOW);
+    fixLoot(run.entries[0], "Elderbilge", "eggs", 1, ["Pengybr"], NOW);
     fixSunk(run.entries[0], 3);
     book.krakenFixed(run, ["Pengybr"]);
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ bombs: 3, loot: { Blindbob: { eggs: 1 }, Elerrina: { eggs: 1 } } });
+    expect(runs()[0]).toMatchObject({ bombs: 3, loot: { Blinkbarrel: { eggs: 1 }, Elderbilge: { eggs: 1 } } });
   });
 });

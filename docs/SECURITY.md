@@ -4,7 +4,7 @@ This document explains, in plain terms, what Barnacle can and can't do, what dat
 
 ## The short version
 
-- The desktop app **reads the Puzzle Pirates chat log** you choose, to spot events such as "Tbarry has come aboard", and, from 1.1, **the game's own client log** (`yohoho_*.log`, which Grey Havens' rules also allow), to know battle turns, which puzzle you're in, and when you leave a ship. It never uploads either.
+- The desktop app **reads the Puzzle Pirates chat log** you choose, to spot events such as "Tarrybilge has come aboard", and, from 1.1, **the game's own client log** (`yohoho_*.log`, which Grey Havens' rules also allow), to know battle turns, which puzzle you're in, and when you leave a ship. It never uploads either.
 - The app **types into Puzzle Pirates only four kinds of command**: `/plank Name`, `/pay Name amount`, `/mute Name` (from 1.8, for the pirates on a list, when you click **Mute**) and `/vessel` with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app's own native code before a key is pressed.
 - It only types **when you click a button**, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) **only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes**.
 - **Blocklists are kept and changed in the app only:** your own list, and shared lists you can edit.

@@ -136,8 +136,8 @@ test("chat-log-refused", async ({ page }) => {
 
 // ---- warnings and crew ----
 test("warning", async ({ page }) => {
-  await open(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Left mid-pillage twice and spammed vessel chat." }] });
-  await append(page, CHAT, "[21:31:09] Saltbeard has come aboard.\n");
+  await open(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Left mid-pillage twice and spammed vessel chat." }] });
+  await append(page, CHAT, "[21:31:09] Saltbilge has come aboard.\n");
   await page.waitForTimeout(1500);
   await tab(page, "warnings");
   await page.waitForTimeout(400);
@@ -235,7 +235,7 @@ async function hunt(page: Page) {
   await fakeNative(page, { ...base, settings: { ...linked, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n[21:02:05] Gingervitus has come aboard.\n[21:02:09] Jackley has come aboard.\n");
+  await append(page, CHAT, "[21:02:00] Blinkbarrel has come aboard.\n[21:02:05] Gingerbilge has come aboard.\n[21:02:09] Jackabilge has come aboard.\n");
   await page.clock.runFor(1500);
   await tab(page, "hunt");
 }
@@ -250,7 +250,7 @@ test("hunt-pay", async ({ page }) => {
   await hunt(page);
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  for (const p of ["Blindbob", "Jackley"]) await tickGunner(page, p);
+  for (const p of ["Blinkbarrel", "Jackabilge"]) await tickGunner(page, p);
   await page.clock.runFor(21_000);
   await expect(page.locator("#paycard-title")).toHaveText("Segment 1 ended");
   await page.clock.runFor(30_000);

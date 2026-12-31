@@ -15,7 +15,7 @@ describe("a history file", () => {
     expect(got).toMatchObject({ already: 1, bad: 0 });
   });
   it("leaves out runs that would break the history", () => {
-    const f = { ...historyFile(WHO, [], [], 1), runs: [run("ok"), run("x", { battles: "none" }), run("y", { who: "tange@emerald" }), run("z", { kind: "other" }), run("n", { aboard: null }), null, 4], edits: [{ id: "ok", who: WHO, notes: { 0: { a: 1 } } }, { id: "gone", who: WHO }, null] };
+    const f = { ...historyFile(WHO, [], [], 1), runs: [run("ok"), run("x", { battles: "none" }), run("y", { who: "tangbarrel@emerald" }), run("z", { kind: "other" }), run("n", { aboard: null }), null, 4], edits: [{ id: "ok", who: WHO, notes: { 0: { a: 1 } } }, { id: "gone", who: WHO }, null] };
     const got = read(f);
     expect(got.runs).toHaveLength(1);
     expect(got.edits).toEqual([]);
@@ -23,7 +23,7 @@ describe("a history file", () => {
   });
   it("refuses other files, other pirates and newer versions", () => {
     expect(read([]).error).toContain("isn't a history file");
-    expect(read({ ...historyFile("tange@emerald", [], [], 1) }).error).toContain("tange on emerald");
+    expect(read({ ...historyFile("tangbarrel@emerald", [], [], 1) }).error).toContain("tangbarrel on emerald");
     expect(read({ ...historyFile(WHO, [], [], 1), v: 2 }).error).toContain("newer Barnacle");
   });
 });

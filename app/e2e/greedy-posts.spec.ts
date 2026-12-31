@@ -7,8 +7,8 @@ const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const start = "[00:00:00] Going aboard the Hot Carp...\n[00:00:05] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n";
 const g = (t: string, who: string, n: number) => Array.from({ length: n }, () => `[${t}] ${who} swings a devious blow against Wild Dagger, jarring some treasure loose!\n`).join("");
 const won = (t: string) => `[${t}] The victors plundered 50,000 pieces of eight and 10 units of goods from the defeated vessel.\n[${t}] Ye received 1000 pieces of eight as your initial cut of the booty!\n`;
-const twoBattles = "[00:05:00] You intercepted the War Frigate 'One'!\n" + g("00:06:00", "Starryskye", 5) + won("00:08:00") +
-  "[00:15:00] You intercepted the War Frigate 'Three'!\n" + g("00:16:00", "Starryskye", 2) + g("00:16:30", "Mollellie", 3) + won("00:18:00");
+const twoBattles = "[00:05:00] You intercepted the War Frigate 'One'!\n" + g("00:06:00", "Starrybilge", 5) + won("00:08:00") +
+  "[00:15:00] You intercepted the War Frigate 'Three'!\n" + g("00:16:00", "Starrybilge", 2) + g("00:16:30", "Mollybilge", 3) + won("00:18:00");
 const typed = async (page: import("@playwright/test").Page) =>
   (await calls(page, "game_command")).filter((c: any) => c.command.kind === "vessel").map((c: any) => c.command.text);
 
@@ -18,7 +18,7 @@ test("automatic: only this battle's greedies, never the total", async ({ page })
   await page.goto("/");
   await page.waitForTimeout(1200);
   await append(page, CHAT, twoBattles);
-  await expect.poll(() => typed(page), { timeout: 15000 }).toContain("Greedies this battle: Mollellie 3, Starryskye 2");
+  await expect.poll(() => typed(page), { timeout: 15000 }).toContain("Greedies this battle: Mollybilge 3, Starrybilge 2");
   await page.waitForTimeout(1000);
   expect((await typed(page)).some((t: string) => t.includes("Greedy total"))).toBe(false);
 });
@@ -33,13 +33,13 @@ test("auto-post off: Post and Copy buttons for this battle and for the total", a
   expect(await typed(page)).toEqual([]); // nothing goes out on its own
   await page.click('.tabs [data-tab="pillage"]');
   await page.click("#greedy-battle-btn");
-  await expect.poll(() => typed(page)).toEqual(["Greedies this battle: Mollellie 3, Starryskye 2"]);
+  await expect.poll(() => typed(page)).toEqual(["Greedies this battle: Mollybilge 3, Starrybilge 2"]);
   await page.click("#greedy-post-btn");
-  await expect.poll(() => typed(page)).toContain("Greedy total: Starryskye 7, Mollellie 3");
+  await expect.poll(() => typed(page)).toContain("Greedy total: Starrybilge 7, Mollybilge 3");
   await page.click("#greedy-battle-copy");
-  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Greedies this battle: Mollellie 3, Starryskye 2");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Greedies this battle: Mollybilge 3, Starrybilge 2");
   await page.click("#greedy-total-copy");
-  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Greedy total: Starryskye 7, Mollellie 3");
+  expect(await page.evaluate(() => (window as any).__clipboard)).toBe("Greedy total: Starrybilge 7, Mollybilge 3");
   await expect(page.locator("#greedy-post-status")).toHaveText("Greedy total copied.");
 });
 

@@ -31,12 +31,12 @@ test("a segment end read late still times the break from the line; seen gunners 
   await expect(page.locator("#hunt-phase")).toContainText("break");
   await expect(page.locator("#hunt-left")).toHaveText(/^0:(3[0-6])$/);
 
-  // Gravee was aboard before us (no "has come aboard"), but leaves a gun: listed as a gunner.
-  await append(page, CHAT, "[20:20:40] Gravee abandoned a Gunning station.\n[20:20:41] Gunnerhoe abandoned a Gunning station.\n" +
+  // Gravykeel was aboard before us (no "has come aboard"), but leaves a gun: listed as a gunner.
+  await append(page, CHAT, "[20:20:40] Gravykeel abandoned a Gunning station.\n[20:20:41] Gunnerkeel abandoned a Gunning station.\n" +
     "[20:20:42] Pengybr abandoned a Gunning station.\n[20:20:43] Marrowind says, \"hello\"\n[20:20:44] Saltmarsh abandoned a Carpentry station.\n");
   await page.clock.runFor(1500);
-  await expect(page.locator("#gunner-list")).toContainText("Gravee");
-  await expect(page.locator("#gunner-list")).toContainText("Gunnerhoe");
+  await expect(page.locator("#gunner-list")).toContainText("Gravykeel");
+  await expect(page.locator("#gunner-list")).toContainText("Gunnerkeel");
   // You're offered once, at the top, and not ticked: leaving a gun yourself doesn't list you a second time
   await expect(page.locator("#gunner-list > li", { hasText: "Pengybr" })).toHaveText(["Pengybr (you, not paid)"]);
   await expect(page.locator("#gunner-list > li").first().locator("input")).not.toBeChecked();
@@ -51,15 +51,15 @@ test("a segment end read late still times the break from the line; seen gunners 
   await page.focus("#gunner-add");
   const options = await page.locator("#gunner-names option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   expect(options).toEqual(expect.arrayContaining(["Marrowind", "Saltmarsh"]));
-  expect(options).not.toContain("Gravee"); // already listed above
+  expect(options).not.toContain("Gravykeel"); // already listed above
   await page.fill("#gunner-add", "Marrowind");
   await page.click("#gunner-add-btn");
   await expect(page.locator("#gunner-list")).toContainText("Marrowind");
 
   // A gunner who leaves the ship drops off the list.
-  await append(page, CHAT, "[20:20:50] Gunnerhoe has left the vessel.\n");
+  await append(page, CHAT, "[20:20:50] Gunnerkeel has left the vessel.\n");
   await page.clock.runFor(1500);
-  await expect(page.locator("#gunner-list")).not.toContainText("Gunnerhoe");
+  await expect(page.locator("#gunner-list")).not.toContainText("Gunnerkeel");
 
   // The officer sees the next segment start: one click lines the clock up.
   await page.click("#hunt-started");

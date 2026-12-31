@@ -31,7 +31,7 @@ struct ListFile {
     pirates: Vec<Entry>,
 }
 
-/// "lonelyone" → "Lonelyone", "Some-East" → "Some-East"; None if it isn't a pirate's name.
+/// "lonelykeel" → "Lonelykeel", "Some-East" → "Some-East"; None if it isn't a pirate's name.
 fn clean_pirate(name: &str) -> Option<String> {
     let name = name.trim();
     if !crate::is_pirate_name(name) {
