@@ -59,6 +59,7 @@ import { setupBadges } from "./badge-card";
 import { setupPhone } from "./phonetab";
 import { setupSharing } from "./biz-share-sync";
 import { setupNew } from "./newtab";
+import { setupYearNote } from "./yearnote";
 import { setupExtras } from "./run-extras";
 import { clientStateFromLines, emptyClientState, isPreviousLog, nextClientState, ownerFromLines, parseClientLine, type ClientEvent, type ClientState } from "./clientlog";
 import { getVersion } from "@tauri-apps/api/app";
@@ -1524,6 +1525,7 @@ const pages = setupPages({ who: clientKey, error: noteError, signIn: async () =>
 if (SHOPPES) { setupPhone({ error: noteError }); setupSharing({ error: noteError }); }
 const badges = setupBadges({ who: clientKey, busy: () => battleInProgress(), sendPage: pages.send, openPage: () => document.querySelector<HTMLElement>("#you-page")!.click(), error: noteError });
 const newIn20 = setupNew({ shoppes: () => showShoppes(), kraken: () => { setMode("smh"); showTab("kraken"); }, bugle: () => { showTab(settings.mode === "smh" ? "hunt" : "pillage"); bugle.show(); }, closed: () => renderCoffee() });
+const yearNote = setupYearNote({ closed: () => renderCoffee() });
 const greediesPaid = () => summarize(tracker.pillage, paid, rules.battles).paid;
 
 /** When the booty is divided, the pillage goes into History (once). */
@@ -1821,9 +1823,11 @@ function renderCoffee() {
   const card = document.getElementById("coffee-card");
   if (!card || !coffeeReady) return;
   const busy = alerts.length > 0 || clientState.inBattle || tracker.pillage.battles.at(-1)?.result === "ongoing";
-  newIn20.busy(busy);
+  // One card at a time, and the year's first: it's only of use early
+  const year = yearNote.draw(busy || !$("checklist").hidden || !localStorage.getItem("ivt_log_paths"));
+  newIn20.busy(busy || year);
   badges.tab();
-  const show = coffeeDue(coffee, Date.now()) && !busy && $("new20").hidden;
+  const show = coffeeDue(coffee, Date.now()) && !busy && !year && $("new20").hidden;
   if (show) {
     const note = coffeeNote(coffee);
     const key = `${coffee.shown}:${note.key}`;
