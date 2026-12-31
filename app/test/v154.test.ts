@@ -58,7 +58,7 @@ describe("new log lines", () => {
     expect(parseLine("[20:17:46] Yer mercenaries contributed 196 PoE towards restocking.")).toEqual({ kind: "segmentEnd", time: "20:17:46" });
   });
   it("leaving a station names the pirate and the station", () => {
-    expect(parseLine("[20:17:02] Gravee abandoned a Gunning station.")).toEqual({ kind: "stationLeft", pirate: "Gravee", station: "Gunning", time: "20:17:02" });
-    expect(parseLine("[20:17:02] Gravee abandoned a Carpentry station.")).toMatchObject({ station: "Carpentry" });
+    expect(parseLine("[20:17:02] Gravykeel abandoned a Gunning station.")).toEqual({ kind: "stationLeft", pirate: "Gravykeel", station: "Gunning", time: "20:17:02" });
+    expect(parseLine("[20:17:02] Gravykeel abandoned a Carpentry station.")).toMatchObject({ station: "Carpentry" });
   });
 });

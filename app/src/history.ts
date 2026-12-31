@@ -24,7 +24,7 @@ export function weekStats(entries: HistoryEntry[], now: number) {
   };
 }
 
-/** "top greedy Mollellie (12)", saying "all battles" when lost battles were counted too. */
+/** "top greedy Mollybilge (12)", saying "all battles" when lost battles were counted too. */
 export function topText(e: Extract<HistoryEntry, { kind: "pillage" }>): string {
   if (!e.top) return "";
   const all = (e.counted ?? "all") === "all" && e.lost > 0;

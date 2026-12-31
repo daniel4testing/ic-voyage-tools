@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { PENGYBR, calls, fakeNative, type FakeList } from "./fake-native";
 
 const icList: FakeList = { id: "L1", name: "IC blocklist", owner: "Primer", role: "member", showReasons: true, invite: "https://lists.example/l/ICxxxxxxxx", joined: true, version: 1,
-  entries: [{ pirate: "Bloodx", ocean: "Emerald", reason: "Never defends" }], members: [] } as any;
+  entries: [{ pirate: "Bilgesnout", ocean: "Emerald", reason: "Left the pillage early" }], members: [] } as any;
 const base = { windows: [PENGYBR], signedIn: true, sharedLists: [icList], settings: { ivt_checklist_hidden: "1" } };
 const openList = async (page: import("@playwright/test").Page, id: string) => {
   await page.click("#lists-manage-btn");

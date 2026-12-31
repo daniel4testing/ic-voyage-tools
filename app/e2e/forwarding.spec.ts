@@ -6,7 +6,7 @@ const CHAT = "C:\\logs\\Pengybr_emerald_x";
 const GAME = "C:\\Users\\me\\AppData\\Local\\Puzzle Pirates\\app\\yohoho_1.log";
 const world = {
   windows: [PENGYBR], signedIn: true, clientLogs: [GAME],
-  blocklist: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Stole from the hold." }],
+  blocklist: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Stole from the hold." }],
   files: { [CHAT]: "[19:00:00] Going aboard the Hot Carp...\n", [GAME]: "2026/12/11 19:00:00:000 INFO hn.doLog: Entering game gunnery.GunneryObject:1(Pengybr):0.\n2026/12/11 19:00:30:000 INFO hn.doLog: Popped top of stack into view [fromStack=class a, replaced=class com.threerings.piracy.puzzle.duty.gunnery.GunneryPanel]\n" },
   settings: { ivt_log_paths: JSON.stringify({ "pengybr@emerald": CHAT }), ivt_checklist_hidden: "1" },
 };
@@ -36,22 +36,22 @@ test("tells and alerts go to Discord while idle, not while you're at the keyboar
   await page.click("#consent-yes");
   await expect(page.locator("#fw-status")).toContainText("sent while you're idle");
   // At the keyboard: nothing goes
-  await append(page, CHAT, '[19:01:00] Tange tells ye, "you there?"\n');
+  await append(page, CHAT, '[19:01:00] Tangbarrel tells ye, "you there?"\n');
   await page.clock.runFor(20_000);
   expect(await dms(page)).toHaveLength(0);
   // Idle 3+ minutes: tells, job applications, attacks and blocklist warnings go, batched
   await page.evaluate(() => { (window as any).__idle = 400; });
   await page.clock.runFor(11_000);
-  await append(page, CHAT, '[19:05:00] Tange tells ye, "are you running the 8pm pilly?"\n[19:05:10] Quillfin has applied for the posted job.\n' +
-    "[19:06:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!\n[19:06:30] Saltbeard has come aboard.\n" +
-    '[19:06:40] Omnii trade chats, "selling trinkets"\n');
+  await append(page, CHAT, '[19:05:00] Tangbarrel tells ye, "are you running the 8pm pilly?"\n[19:05:10] Quillfin has applied for the posted job.\n' +
+    "[19:06:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!\n[19:06:30] Saltbilge has come aboard.\n" +
+    '[19:06:40] Omnibilge trade chats, "selling trinkets"\n');
   await page.clock.runFor(10_000);
   const sent = (await dms(page)).flat();
   expect(sent).toEqual([
-    '`19:05` 💬 **Tange** tells ye: are you running the 8pm pilly?',
+    '`19:05` 💬 **Tangbarrel** tells ye: are you running the 8pm pilly?',
     "`19:05` 📝 **Quillfin** applied for the posted job",
     "`19:06` ⚔️ Your ship was attacked by the Grand Frigate *Tall Mullet*",
-    "`19:06` 🚫 Blocklisted **Saltbeard** came aboard (listed: Stole from the hold.)",
+    "`19:06` 🚫 Blocklisted **Saltbilge** came aboard (listed: Stole from the hold.)",
   ]); // trade chat wasn't ticked
   await expect(page.locator("#fw-status")).toContainText("Last sent at");
 });
@@ -63,18 +63,18 @@ test("while puzzling; watched words from any channel; your own lines never", asy
   await page.clock.runFor(18_000); // the game log gets linked
   await append(page, GAME, gameLine("19:10:00", "Entering game navi.NaviObject:2(Pengybr):0."));
   await page.clock.runFor(2000);
-  await append(page, CHAT, '[19:10:10] Naploen global chats, "anyone up for SMH tonight?"\n[19:10:12] Elerrina officer chats, "Pengybr can you nav?"\n' +
-    '[19:10:14] Redwi global chats, "selling smhs"\n[19:10:16] Pengybr global chats, "smh at 9"\n[19:10:18] Tange tells ye, "nice nav"\n');
+  await append(page, CHAT, '[19:10:10] Napkeel global chats, "anyone up for SMH tonight?"\n[19:10:12] Elderbilge officer chats, "Pengybr can you nav?"\n' +
+    '[19:10:14] Reedkeel global chats, "selling smhs"\n[19:10:16] Pengybr global chats, "smh at 9"\n[19:10:18] Tangbarrel tells ye, "nice nav"\n');
   await page.clock.runFor(10_000);
   expect((await dms(page)).flat()).toEqual([
-    "`19:10` 🌐 [global] **Naploen**: anyone up for SMH tonight?",
-    "`19:10` ⚓ [officer] **Elerrina**: Pengybr can you nav?",
-    '`19:10` 💬 **Tange** tells ye: nice nav',
+    "`19:10` 🌐 [global] **Napkeel**: anyone up for SMH tonight?",
+    "`19:10` ⚓ [officer] **Elderbilge**: Pengybr can you nav?",
+    '`19:10` 💬 **Tangbarrel** tells ye: nice nav',
   ]);
   // Out of the puzzle: nothing more goes
   await append(page, GAME, gameLine("19:12:00", "Popped top of stack into view [fromStack=class a, replaced=class com.threerings.piracy.puzzle.duty.navi.NaviPanel]"));
   await page.clock.runFor(2000);
-  await append(page, CHAT, '[19:12:10] Tange tells ye, "you back?"\n');
+  await append(page, CHAT, '[19:12:10] Tangbarrel tells ye, "you back?"\n');
   await page.clock.runFor(10_000);
   expect((await dms(page)).flat()).toHaveLength(3);
 });
@@ -106,9 +106,9 @@ test("chat channel chips: only the picked channels are sent", async ({ page }) =
   await expect(page.locator("#fw-channels button", { hasText: "Flag officer" })).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => { (window as any).__idle = 400; });
   await page.clock.runFor(11_000);
-  await append(page, CHAT, '[19:20:00] Elerrina flag officer chats, "blockade meeting at 9"\n[19:20:05] Omnii trade chats, "selling"\n[19:20:07] Tange officer chats, "x"\n');
+  await append(page, CHAT, '[19:20:00] Elderbilge flag officer chats, "blockade meeting at 9"\n[19:20:05] Omnibilge trade chats, "selling"\n[19:20:07] Tangbarrel officer chats, "x"\n');
   await page.clock.runFor(10_000);
-  expect((await dms(page)).flat()).toEqual(["`19:20` 🏴 [flag officer] **Elerrina**: blockade meeting at 9"]);
+  expect((await dms(page)).flat()).toEqual(["`19:20` 🏴 [flag officer] **Elderbilge**: blockade meeting at 9"]);
 });
 
 test("logoff warning: one DM after 12 minutes without using the game, even if busy elsewhere", async ({ page }) => {

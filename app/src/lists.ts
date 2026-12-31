@@ -64,7 +64,7 @@ export const MY_LIST = "My list";
 export const DEFAULT_MY_LIST: MyList = { name: MY_LIST, entries: [], sharedId: null };
 export const OCEANS = ["Cerulean", "Emerald", "Meridian", "Obsidian"] as const;
 
-/** A pirate's name in the game's capitalisation ("yassenn-west" → "Yassenn-West"), or null. */
+/** A pirate's name in the game's capitalisation ("yawnkeel-west" → "Yawnkeel-West"), or null. */
 export function cleanPirate(input: string): string | null {
   const m = input.trim().match(/^([a-z]{1,30})(?:-(east|west))?$/i);
   if (!m) return null;
