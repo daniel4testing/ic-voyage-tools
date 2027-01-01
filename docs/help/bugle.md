@@ -38,7 +38,13 @@ For Atlantis, the chat log doesn't say how many chests you brought. Save **Booty
 
 ## Who can read it
 
-Anyone with the link. Search engines are asked not to list it. An issue is deleted by itself after **30 days**, and **Delete it** on the card deletes it right away.
+Anyone with the link. Search engines are asked not to list it. An issue about your trip is deleted by itself after **30 days**, and **Delete it** on the card deletes it right away.
+
+## The whole ocean's paper
+
+Barney also prints papers about a whole ocean, and now and then a special edition. They're all at [barnacle.here/bugle/papers](https://barnacle.here/bugle/papers), for a year.
+
+Want each new one by itself? [barnacle.here/bugle/get](https://barnacle.here/bugle/get) has every way: in your crew's or flag's Discord server, as a Discord DM, as a notification on your phone or computer, or in a feed reader. You can pick one ocean, and stop whenever you like. Your own crew's papers are never in there.
 
 ## On Discord
 

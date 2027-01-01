@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOKES } from "../src/bugle-jokes";
 import { named, press, seeded, type AtlantisFacts, type ExpeditionKind, type Facts, type KrakenFacts, type PillageFacts } from "../src/bugle-press";
 import { CARD_BYTES, discordCard, issuePage } from "../src/bugle-view";
-import { BUGLE_DAYS } from "../src/bugle";
+import { BUGLE_DAYS } from "../src/bugle-shared";
 import { cleanFacts, words } from "../src/bugle-facts";
 import type { Db, DbStatement } from "../src/db";
 import worker from "../src/index";

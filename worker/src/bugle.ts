@@ -1,39 +1,31 @@
 // 1.8: The Barnacle Bugle: a funny newspaper page about one pillage, kraken hunt or Atlantis run, barnacle.here/bugle/<code>.
 // The captain's app sends the run's facts when the booty is being divided, and posts the link in the crew's chat (or the
 // captain copies it). Only pirates' names, ships and numbers are taken: never chat, never what a greedy was paid, never who
-// was planked. The facts themselves aren't kept, only the finished issue, and that's deleted after 30 days.
+// was planked. The facts themselves aren't kept, only the finished issue, and that's deleted after 30 days (an ocean or
+// special edition that's out: after a year).
 import { blockadeNews } from "./bugle-blockades";
 import { pressEdition, SECTIONS, withSections, type OpenPage, type SectionId } from "./bugle-edition";
 import { cleanFacts, obj } from "./bugle-facts";
 import { dayOf, marketDays, marketNote, type Told } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { cleanSpecial, pressSpecial, SPECIAL_SECTIONS } from "./bugle-special";
-import { discordCard, issuePage, namesForm, notePage } from "./bugle-view";
+import { deletePost, postPaper, postsOf, readersSection, removeChannel, setChannel, postButton, postButtonMessage, type Channel } from "./bugle-news";
+import { BUGLE_DAYS, EDITION_DAYS, FRESH, freshSince, hiddenIn, hiddenOf, html, nothing, read, unnamedOf, type Row } from "./bugle-shared";
+import { discordCard, issuePage, namesForm } from "./bugle-view";
 import { lastWeek } from "./crew-league";
 import type { Db, DbStatement } from "./db";
 import { esc, isBanned, json, requestSession, type ModEnv } from "./moderation";
 import { OCEANS, normalizePirateName } from "./names";
 import type { Content, Look } from "./page-view";
 
-export const BUGLE_DAYS = 30;
 const MOST_A_DAY = 40; // for each account
 const MOST_BYTES = 60_000;
 const MEMORY = 20; // issues of the same captain whose jokes wait their turn
 const nowSeconds = () => Math.floor(Date.now() / 1000);
-const read = <T>(text: string | null | undefined): T | null => { try { return text ? (JSON.parse(text) as T) : null; } catch { return null; } };
-interface Row { code: string; owner: string; run: string; issue: string; keys: string; hidden: string; created_at: number }
-
 // ---------- The app's side ----------
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // without the ones that look alike
 function newCode(): string { return [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LETTERS[b % LETTERS.length]).join(""); }
-const hiddenOf = (r: Row) => new Set(read<string[]>(r.hidden) ?? []);
-
-async function unnamedOf(db: Db): Promise<Set<string>> {
-  return new Set((await db.prepare("SELECT key FROM pirate_page_unnamed").all<{ key: string }>()).results.map((r) => r.key));
-}
-/** Names off this issue, and names that never go on a page. A special edition doesn't know its pirates' ocean, so there it's any ocean's. */
-const hiddenIn = (r: Row, o: Issue, unnamed: Set<string>) => o.edition?.special ? new Set([...hiddenOf(r), ...[...unnamed].map((k) => k.slice(k.indexOf("/") + 1))]) : new Set([...hiddenOf(r), ...[...unnamed].filter((k) => k.startsWith(`${o.ocean.toLowerCase()}/`)).map((k) => k.slice(o.ocean.length + 1))]);
 /** The headline as the app types it in the game's chat: plain letters, short, and nothing that looks like a web address or a command. */
 export const chatHeadline = (o: Issue, hidden: ReadonlySet<string>) => named(o.head, hidden).normalize("NFKD").replace(/[‘’]/g, "'").replace(/[“”]/g, "'").replace(/[^A-Za-z0-9 ,:!?'%&.-]/g, "").replace(/\.(?=\S)/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
 
@@ -77,16 +69,6 @@ export async function handleBugleApi(request: Request, env: ModEnv, pathname: st
 
 // ---------- The pages people see ----------
 
-const headers = (form: boolean) => ({
-  "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
-  "Content-Security-Policy": `default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action ${form ? "'self'" : "'none'"}; frame-ancestors 'none'`,
-});
-const html = (title: string, about: string, picture: string, body: string, status = 200, form = false, card: string | null = null) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
-<meta name="description" content="${esc(about)}"><meta property="og:type" content="article"><meta property="og:site_name" content="The Barnacle Bugle"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}"><meta property="og:image" content="https://barnacle.here${picture}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d1b82a">
-<link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/bugle/bugle.css">${card ? `<script type="application/json" id="discord:component-embed">${card}</script>` : ""}</head><body>${body}</body></html>`, { status, headers: headers(form) });
-const nothing = () => html("No paper here · The Barnacle Bugle", "The funny newspaper of the seas, from Barnacle.", "/img/social-card.png",
-  notePage("This paper has sunk", `<p>Every issue of The Barnacle Bugle goes to the bottom of the sea after 30 days, and captains can sink one sooner. Barney reads the old ones down there.</p><p><a class="btn" href="/download">Get yer own ship in the news</a></p>`), 404);
-
 /** barnacle.here/bugle/<code>, and /names under it. Null: not the Bugle's address. */
 export async function handleBugle(request: Request, db: Db): Promise<Response | null> {
   const url = new URL(request.url), m = /^\/bugle\/([a-z0-9]{6})(\/names)?\/?$/i.exec(url.pathname);
@@ -94,7 +76,7 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
   const code = m[1].toLowerCase(), names = !!m[2], post = request.method === "POST";
   if (request.method !== "GET" && request.method !== "HEAD" && !(post && names)) return new Response("Not allowed", { status: 405, headers: { Allow: names ? "GET, HEAD, POST" : "GET, HEAD" } });
   let row: Row | null = null;
-  try { row = await db.prepare("SELECT * FROM bugles WHERE code = ? AND created_at > ?").bind(code, nowSeconds() - BUGLE_DAYS * 86_400).first<Row>(); } catch { /* migration 0018 not run yet: there are no issues */ }
+  try { row = await db.prepare(`SELECT * FROM bugles WHERE code = ? AND ${FRESH}`).bind(code, ...freshSince(nowSeconds())).first<Row>(); } catch { /* migration 0018 not run yet: there are no issues */ }
   const issue = read<Issue>(row?.issue);
   const draft = issue?.edition?.draft; // an ocean edition the admin hasn't published yet
   if (!row || !issue || (await isBanned(db, row.owner)) || (draft && (names || url.searchParams.get("draft") !== draft))) return nothing();
@@ -120,16 +102,17 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
 
 // ---------- Cleaning up, and the admin page ----------
 
-export const cleanBugles = (db: Db, now: number): DbStatement => db.prepare("DELETE FROM bugles WHERE created_at < ?").bind(now - BUGLE_DAYS * 86_400);
+export const cleanBugles = (db: Db, now: number): DbStatement => db.prepare(`DELETE FROM bugles WHERE NOT ${FRESH}`).bind(...freshSince(now));
 
 /** The line to paste in the game's /global chat. */
 const globalLine = (code: string, o: Issue, hidden: ReadonlySet<string>) => `/global Extra, extra! ${chatHeadline(o, hidden).replace(/[.!?]+$/, "")}. The Barnacle Bugle is out: https://barnacle.here/bugle/${code}`;
 
-export async function buglesSection(db: Db, btn: (label: string, fields: Record<string, string>, cls?: string) => string, when: (s: number) => string, token: string): Promise<string> {
+export async function buglesSection(db: Db, btn: (label: string, fields: Record<string, string>, cls?: string) => string, when: (s: number) => string, token: string, channels: (() => Promise<Channel[] | string>) | null = null): Promise<string> {
   try {
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM bugles").first<{ n: number }>())?.n ?? 0;
     const rows = (await db.prepare("SELECT * FROM bugles ORDER BY created_at DESC LIMIT 20").all<Row>()).results;
     const editions = (await db.prepare("SELECT * FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 10").all<Row>()).results.flatMap((row) => { const o = read<Issue>(row.issue); return o?.edition ? [{ row, o, draft: o.edition.draft }] : []; });
+    const { channel, posted } = await postsOf(db);
     const back = "/admin#bugle", form = `<form method="post" action="/admin/do"><input type="hidden" name="t" value="${token}"><input type="hidden" name="back" value="${back}">`;
     return `<h2 id="bugle">The Barnacle Bugle (${n})</h2>
 <h3>Print an ocean edition</h3>
@@ -142,12 +125,13 @@ ${form}<input type="hidden" name="action" value="bugle-edition"><p><label>Ocean 
 <h3>Bring in a special edition</h3>
 <p>A paper about a chat, written on your private page. Press Copy there, and paste it here. You see a draft first.</p>
 ${form}<input type="hidden" name="action" value="bugle-special"><p><label>The paper<br><textarea name="paper" rows="3" cols="60" required></textarea></label></p><p><button>Make it a draft</button></p></form>
+${await readersSection(db, token, btn, channels)}
 <h3>Your editions</h3>
 ${editions.map(({ row, o, draft }) => `<h4>${esc(o.ocean)}, ${esc(o.date)}: ${esc(named(o.head, hiddenOf(row)))}</h4>
 <p>${draft ? `<b>Draft.</b> Only this link opens it: <a href="https://barnacle.here/bugle/${esc(row.code)}?draft=${esc(draft)}">look at the draft</a>` : `<b>Published</b> ${when(row.created_at)}: <a href="https://barnacle.here/bugle/${esc(row.code)}">barnacle.here/bugle/${esc(row.code)}</a>`}</p>
-${draft ? `<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back })} ${o.edition!.special ? "" : btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>` : `<p><label>For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="90" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>`}
+${draft ? `<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back })} ${o.edition!.special ? "" : btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>` : `${posted.has(row.code) ? `<p>Posted in Discord.</p>` : postButton(channel, row.code, btn)}<p><label>For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="90" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>`}
 <details><summary>Choose what's in it</summary>${form}<input type="hidden" name="action" value="bugle-sections"><input type="hidden" name="id" value="${esc(row.code)}">${ticks(o.edition!.skip ?? [], o.edition!.special ? SPECIAL_SECTIONS : undefined)}<p><button>Save</button> <span class="quiet small">The link stays the same. If the headline is about something you leave out, you get a new one.</span></p></form></details>`).join("\n")}
-<h3>The newest issues</h3><p class="quiet small">Every issue is deleted after ${BUGLE_DAYS} days. A name that's left off everybody's pages (above) is left off here too.</p>
+<h3>The newest issues</h3><p class="quiet small">Crews' papers and drafts are deleted after ${BUGLE_DAYS} days, and editions that are out after ${EDITION_DAYS}. A name that's left off everybody's pages (above) is left off here too.</p>
 ${rows.length ? `<table><tr><th>Issue</th><th>Headline</th><th>Captain</th><th>Printed</th><th></th></tr>${rows.map((r) => { const o = read<Issue>(r.issue); return `<tr><td>${o?.edition?.draft ? esc(r.code) : `<a href="https://barnacle.here/bugle/${esc(r.code)}">${esc(r.code)}</a>`}</td><td>${esc(o ? named(o.head, new Set()) : "")}</td><td>${o?.edition ? `${o.edition.special ? "Special" : "Ocean"} edition${o.edition.draft ? ", draft" : ""}` : `${esc(o ? named(o.captain, new Set()) : "")} <span class="quiet small">${esc(r.owner)}</span>`}</td><td>${when(r.created_at)}</td><td>${btn("Delete", { action: "bugle-delete", id: r.code, back }, "danger")}</td></tr>`; }).join("")}</table>` : ""}
 ${form}<input type="hidden" name="action" value="bugle-delete"><p>barnacle.here/bugle/<input name="id" maxlength="6" pattern="[a-z0-9]{6}" aria-label="Issue" required> <button>Delete this issue</button></p></form>`;
   } catch { return ""; } // migration 0018 not run yet
@@ -186,9 +170,15 @@ async function printEdition(db: Db, ocean: string, head: string, note: string, s
 }
 
 /** What the admin page's buttons do. `admin`: the admin's own Discord ID, who an ocean edition belongs to. */
-export async function bugleAction(db: Db, action: string, form: FormData, admin: string, now: number): Promise<string> {
-  const id = String(form.get("id") ?? "");
-  if (action === "bugle-delete") return (await db.prepare("DELETE FROM bugles WHERE code = ?").bind(id).run()).meta.changes ? "The issue is deleted. Its link says the paper has sunk." : "Nothing changed: there's no such issue.";
+export async function bugleAction(env: ModEnv, action: string, form: FormData, admin: string, now: number): Promise<string> {
+  const db = env.DB, id = String(form.get("id") ?? "");
+  if (action === "bugle-delete") {
+    if (!(await db.prepare("DELETE FROM bugles WHERE code = ?").bind(id).run()).meta.changes) return "Nothing changed: there's no such issue.";
+    return `The issue is deleted. Its link says the paper has sunk.${await deletePost(env, id)}`;
+  }
+  if (action === "bugle-channel") return setChannel(env, String(form.get("channel")));
+  if (action === "bugle-channel-off") return removeChannel(db);
+  if (action === "bugle-button") return postButtonMessage(env);
   if (action === "bugle-edition") {
     const ocean = String(form.get("ocean"));
     if (!(OCEANS as readonly string[]).includes(ocean)) return "Nothing printed: that isn't an ocean.";
@@ -210,6 +200,7 @@ export async function bugleAction(db: Db, action: string, form: FormData, admin:
     await db.prepare("UPDATE bugles SET issue = ? WHERE code = ?").bind(JSON.stringify(withSections(was, unticked(form), crypto.getRandomValues(new Int32Array(1))[0])), id).run();
     return "Saved. The paper has only what you ticked, with the same link.";
   }
+  if (row && was?.edition && !was.edition.draft && action === "bugle-post") return (await postPaper(env, row)).trim() || "Nothing posted: pick a channel first.";
   if (!row || !was?.edition?.draft) return "Nothing changed: there's no such draft.";
   if (action === "bugle-again" && !was.edition.special) {
     const { issue, keys } = await printEdition(db, was.ocean, was.edition.ownHead ? was.head : "", was.edition.note, was.edition.skip ?? [], now);
@@ -220,7 +211,7 @@ export async function bugleAction(db: Db, action: string, form: FormData, admin:
   if (action === "bugle-publish") {
     delete was.edition.draft;
     await db.prepare("UPDATE bugles SET issue = ?, created_at = ? WHERE code = ?").bind(JSON.stringify(was), now, id).run();
-    return "It's out! The line for the game's chat is below.";
+    return `It's out! The line for the game's chat is below.${await postPaper(env, { ...row, issue: JSON.stringify(was) })}`;
   }
   return "Nothing changed.";
 }

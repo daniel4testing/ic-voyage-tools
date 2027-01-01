@@ -1,0 +1,15 @@
+{
+  "name": "The Barnacle Bugle",
+  "short_name": "Bugle",
+  "description": "Knocks when there's a new Barnacle Bugle.",
+  "id": "/bugle/get",
+  "start_url": "/bugle/get",
+  "scope": "/bugle/",
+  "display": "standalone",
+  "background_color": "#142f3d",
+  "theme_color": "#d1b82a",
+  "icons": [
+    { "src": "/phone/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/phone/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
