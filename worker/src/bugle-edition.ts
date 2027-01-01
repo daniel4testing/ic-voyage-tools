@@ -6,7 +6,7 @@ import { EDITION as E } from "./bugle-edition-jokes";
 import { JOKES as P } from "./bugle-jokes";
 import { awards, climber, DIVISIONS, type Week } from "./crew-league";
 import { LEAGUE } from "./crew-league-jokes";
-import { marketReport, type MarketBlock, type MarketDay } from "./bugle-market";
+import { marketReport, type MarketBlock, type MarketDay, type Told } from "./bugle-market";
 import { MARKET } from "./bugle-market-jokes";
 import { blockadeReport, desk, longDate, mark, n0, scraps, seeded, shuffled, type Issue } from "./bugle-press";
 import type { Content, Look } from "./page-view";
@@ -54,7 +54,7 @@ function about(p: OpenPage, now: number): [string[], Record<string, string | num
   return out;
 }
 
-export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[]; league?: Week | null; skip?: SectionId[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
+export function pressEdition(x: { ocean: string; day: string; now: number; note: string; head: string; news: BlockadeNews; pages: OpenPage[]; market?: MarketDay[]; told?: Told[]; league?: Week | null; skip?: SectionId[] }, seed: number, recent: Iterable<string> = []): { issue: Issue; keys: string[] } {
   const keys: string[] = [], used = new Set(recent), d = desk(seeded(seed), { ocean: x.ocean }, used, keys);
   const some = (a: [string, string][], n: number) => Array.from({ length: n }, () => d.pair(a));
   const captains = shuffled(d, x.pages).flatMap((p) => { const can = about(p, x.now); if (!can.length) return []; const [list, f] = can[Math.floor(d.R() * can.length)]; return [{ name: mark(p.pirate), text: d.pick(list, f), address: p.address }]; }).slice(0, MOST_CAPTAINS);
@@ -63,7 +63,7 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
   const jobs = Array.from({ length: MOST_JOBS }, (_, i) => hiring.flatMap((h) => (h[i] ? [h[i]] : []))).flat().slice(0, MOST_JOBS)
     .map(({ p, s }) => ({ shoppe: s.name, where: [s.trade, s.island].filter(Boolean).join(", "), name: mark(p.pirate), text: d.pick(E.job), address: p.address }));
   const report = blockadeReport(d, x.news, 6), skip = x.skip ?? [], lead = skip.includes("blockades") ? undefined : report?.lead, f = lead ? { island: lead.island, winner: lead.winner, loser: lead.loser } : {};
-  const market = marketReport(d, x.market ?? []), move = skip.includes("market") ? null : market?.lead, star = skip.includes("captains") ? undefined : captains[0];
+  const market = marketReport(d, x.market ?? [], x.told), move = skip.includes("market") ? null : market?.lead, star = skip.includes("captains") ? undefined : captains[0];
   // The crew that climbed the most, or one that's been first for weeks
   const table = skip.includes("league") ? null : x.league, climb = table && climber(table), reign = table?.crews.filter((c) => (c.top ?? 0) > 2).sort((a, b) => b.top! - a.top!)[0], crew = !x.head && (climb || reign);
   const z = d.R(), scene = crew ? "battle" : lead && z < 0.75 ? (lead.king ? "king" : "battle") : ["merchant", "wreck", "yeti", "kraken", "buried", "forage"][Math.floor(d.R() * 6)];
