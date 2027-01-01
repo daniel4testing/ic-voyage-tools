@@ -13,7 +13,8 @@ Each line says what to do:
 - **Buy:** at the dock, straight from your ship. **Pay up to** is the dearest one you need for that many.
 - **Buy ready made:** one of your shoppes can make it, but buying it is cheaper today.
 - **Make it:** the other way around. What it's made of is on the list too.
-- **Bid:** place a bid ticket where it spawns.
+- **Check the bid:** it spawns close enough to bid on, and a ticket may win. Look at the high bid on that island's dock and type it in the line, under **High bid**.
+- **Bid:** at the high bid you typed, a ticket beats the dock. The line says how much it saves.
 - **Wait for merchants:** nobody sells it close enough. Match the highest buy price at home, and merchants bring it to you. No need to pay more than the others.
 
 At the top you set how far you want to go:
@@ -44,10 +45,11 @@ If one of your shoppes can make it, you can switch between making it and buying 
 A ticket is often the cheapest, but it can take days to fill, and somebody may bid higher than you.
 
 1. Barnacle says **the most worth bidding**: with the fee and the way home in it, a ticket up to there still beats the dock.
-2. The game doesn't show others' bids on its website. Look at the dock on that island, and fill in **High bid you saw**. Matching it is enough. Barnacle says if it's worth it, and remembers it for seven days.
-3. In a hurry? Set **When do you need it?** to **I need it now**, and it's bought at the dock.
+2. The game doesn't show others' bids on its website. Look at the dock on that island, and type the highest one under **High bid** in the list, or here. Matching it is enough. Now Barnacle knows, and the line says **Bid** or **Buy** for sure. It remembers the bid for seven days.
+3. Does it spawn on more islands within your limit? Click the line to type a bid for each. Barnacle takes the cheapest, with the fee and the way home in it.
+4. In a hurry? Set **When do you need it?** to **I need it now**, and it's bought at the dock.
 
-You can only bid on islands where somebody has a shoppe. On the others, merchants pick it up.
+**Too far to bid** means the islands where it spawns are past your limit. You can only bid on islands where somebody has a shoppe. On the others, merchants pick it up.
 
 ## The trip
 
