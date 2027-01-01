@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Offer } from "../src/biz-market";
 import { hold, isle, isles, leagues, path, route } from "../src/biz-sea";
 import { aboard, buyAt, capFor, ferry, supply, ways, type Market, type Setup, type Want } from "../src/biz-supply";
-import { needsOf, spareIn } from "../src/biz-supply-need";
+import { familyOf, needsOf, spareIn, suppliesOf } from "../src/biz-supply-need";
 import { bidFor } from "../src/biz-tickets";
 import { ISLANDS } from "../src/islands";
 import { ITEMS } from "../src/biz-tree";
@@ -145,6 +145,18 @@ describe("what each shoppe needs", () => {
     expect(row(a, "Nettle")).toMatchObject({ have: 40, want: 240, get: 200, mine: false });
     expect(a.full).toEqual([{ item: "Elderberries", have: 310, top: 400 }]);
     expect(row(b, "Hemp")).toMatchObject({ have: 500, want: 1500, get: 1000 });
+  });
+  it("shows what's empty first, and what it can make by itself, without putting it on the list", () => {
+    const [a] = of({}, [shop("new", "Weavery", [stock("Iron", 0, 0, 50), stock("Hemp", 10, 0, 50), stock("Lorandite", 0, 0, 50), stock("Red cloth", 0, 0, 50)])]);
+    expect(a.rows).toEqual([]);
+    expect(a.full.map((x) => x.item)).toEqual(["Lorandite", "Hemp", "Iron"]); // no recipe there uses iron
+    expect(a.fill).toEqual([{ item: "Red cloth", have: 0, top: 50 }]);
+  });
+  it("puts every color of a thing together", () => {
+    expect(ITEMS.filter((i) => familyOf(i) === "Cloth")).toHaveLength(27);
+    expect(["Fine navy blue cloth", "Sail cloth", "Red dye", "Hemp", "Lime paint"].map(familyOf)).toEqual(["Fine cloth", null, "Dye", null, "Paint"]);
+    expect(suppliesOf("Iron monger")).toContain("Red enamel");
+    expect(suppliesOf("Iron monger").some((i) => i.includes("color"))).toBe(false);
   });
   it("takes your own number, also under what's there, and 0 leaves it out", () => {
     expect(row(of({ want: { dyes: { Nettle: 100 } } })[0], "Nettle")).toMatchObject({ want: 100, get: 60, usual: 240, mine: true });

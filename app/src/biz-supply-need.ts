@@ -1,8 +1,9 @@
 // The Supply run, step 1: how much each shoppe on the island needs. What it has, what you want, and so what to get. Nothing
 // here reads or saves anything: biz-supply-state.ts hands it in.
 import { shortOf } from "./biz-due";
-import { isOpen, ITEMS, recipeOf } from "./biz-tree";
-import type { Shoppe } from "./biz-types";
+import { colorsFor, optionsOf } from "./biz-colors";
+import { isOpen, ITEMS, recipeOf, RECIPES } from "./biz-tree";
+import type { Shoppe, Trade } from "./biz-types";
 
 /** By shoppe, then by item. `want`: how many you want there in all, whatever its minimum and maximum say. 0: leave it out. `make`: what you want to make there. */
 export interface Wishes { want: Record<string, Record<string, number>>; make: Record<string, Record<string, number>> }
@@ -11,11 +12,21 @@ export interface Need {
   /** What it would be without your own number: its maximum, or what's being made needs. */ usual: number; /** You typed the number. */ mine: boolean; /** What you're making with it, and how much that takes. */ uses: string[]; used: number; /** A reminder's reason. */ why: string;
 }
 export interface Making { item: string; qty: number; /** Orders are for a fixed number, so you may get a few more. */ gives: number; materials: [string, number][] }
-export interface ShoppeNeeds { shoppe: Shoppe; rows: Need[]; making: Making[]; /** Under its maximum, but not low yet. */ full: { item: string; have: number; top: number }[]; /** What you left out. */ out: string[] }
+export interface Full { item: string; have: number; top: number }
+export interface ShoppeNeeds { shoppe: Shoppe; rows: Need[]; making: Making[]; /** Supplies under their maximum, but not down to the minimum. What it has recipes for comes first, then what's empty. */ full: Full[]; /** The same, for what it can make itself. */ fill: Full[]; /** What you left out. */ out: string[] }
 
 /** What one shoppe can make, without colors to pick: for those the materials aren't known. */
 export const canMake = (item: string, s: Shoppe) => { const r = recipeOf(item); return !!r && !isOpen(r) && r.trade === s.trade; };
 const known = new Set(ITEMS);
+/** Everything a kind of shoppe has recipes for the use of, every color by itself. */
+export const suppliesOf = (trade: Trade): string[] => [...new Set([...RECIPES.values()].filter((r) => r.trade === trade).flatMap((r) => r.materials.flatMap(([m]) => optionsOf(m) ?? [m])))].sort();
+const COLORS = new Set(colorsFor("", "cloth"));
+/** The things that come in every color go together: "Fine red cloth" is a fine cloth. Null: by itself. */
+export function familyOf(item: string): string | null {
+  if (/^limited edition: | class\)$/i.test(item)) return "Limited editions";
+  const m = /^(fine )?(.+) (cloth|enamel|paint|dye)$/i.exec(item);
+  return m && COLORS.has(m[2].toLowerCase().replace("navy blue", "navy")) ? ({ cloth: m[1] ? "Fine cloth" : "Cloth", enamel: "Enamel", paint: "Paint", dye: "Dye" } as Record<string, string>)[m[3].toLowerCase()] : null;
+}
 
 export function needsOf(list: Shoppe[], w: Wishes): ShoppeNeeds[] {
   const making = list.map((s) => Object.entries(w.make[s.id] ?? {}).filter(([item, qty]) => qty > 0 && canMake(item, s)).map(([item, qty]): Making => {
@@ -38,7 +49,8 @@ export function needsOf(list: Shoppe[], w: Wishes): ShoppeNeeds[] {
     }
     const on = new Set([...rows.map((r) => r.item), ...out]);
     const full = shoppe.stock.map((l) => ({ item: l.item, have: l.have, top: Math.max(l.min, l.max) })).filter((l) => l.top > l.have && !on.has(l.item) && known.has(l.item) && !shoppe.ignored?.includes(l.item));
-    return { shoppe, rows, making: making[i], full, out };
+    const goesIn = new Set(suppliesOf(shoppe.trade)), rank = (x: Full) => (goesIn.has(x.item) ? 0 : 2) + (x.have ? 1 : 0);
+    return { shoppe, rows, making: making[i], full: full.filter((x) => !canMake(x.item, shoppe)).sort((a, b) => rank(a) - rank(b)), fill: full.filter((x) => canMake(x.item, shoppe) && !making[i].some((m) => m.item === x.item)), out };
   });
 }
 /** What's in the hold and may go into something else: not what you want to keep there. */
