@@ -10,7 +10,9 @@ import { OCEANS } from "./names";
 
 /** `goods`: the usual low price, and how many shoppes sell it. `places`: cheapest island, its price, dearest island, its price. */
 export interface MarketDay { day: string; goods: Record<string, [low: number, shops: number]>; places: Record<string, [string, number, string, number]> }
-export interface MarketBlock { intro: string; list: { way: "up" | "down" | ""; item: string; fact: string; text: string }[]; small: string; day?: string }
+export interface MarketBlock { intro: string; list: { way: "up" | "down" | ""; item: string; fact: string; text: string }[]; small: string; day?: string; board?: MarketBoard }
+/** What everyday goods cost, like the back page of a real paper. `was`: about a week ago. `at`: the cheapest island. */
+export interface MarketBoard { since: string; rows: { item: string; price: number; was: number; at: string; low: number }[] }
 /** What an earlier paper told about the market. `day`: the day of its prices. */
 export interface Told { day: string; list: { way: string; item: string }[] }
 
@@ -20,6 +22,8 @@ const CHEAPEST = 9; // the usual low price is the middle one of these, so one sh
 const ENOUGH = 15; // shoppes selling it, before a price counts as news
 /** Gems and fruit turn up at random, so their prices are never news (Daniel's rule, for every edition). Their dyes, cloths and paints are. */
 export const isRandom = (item: string) => /( gems|^(diamonds|emeralds|moonstones|opals|pearls|rubies|sapphires|bananas|carambolas|coconuts|durians|limes|mangoe?s|passion fruit|pineapples|pomegranates|rambutans?))$/i.test(item);
+/** What a ship uses up, in the order of the board. Never gems or fruit. */
+const STAPLES = ["Swill", "Grog", "Fine rum", "Small cannon balls", "Medium cannon balls", "Large cannon balls", "Wood", "Iron", "Hemp", "Sugar cane", "Kraken's blood"];
 /** What a line in the column is about: only the gap between two islands is about islands, all the others count every shoppe of the ocean. */
 export const whereOf = (fact: string) => (/^From [\d,]+ PoE at /.test(fact) ? "Two islands" : "Whole ocean");
 export const dayOf = (at: number) => new Date(at * 1000).toISOString().slice(0, 10);
@@ -131,10 +135,11 @@ export function marketReport(d: Desk, days: MarketDay[], past: Told[] = []): { b
     () => { const none = shuffled(d, names.filter((i) => fresh(i) && !today.goods[i][1]))[0]; if (none) add("", none, "Nobody is selling any", d.pick(M.none, { item: none.toLowerCase() })); },
   ];
   for (const f of shuffled(d, more)) if (list.length < 6) f();
-  if (!list.length) return null;
+  const rows = STAPLES.flatMap((item) => { const g = today.goods[item], p = today.places[item]; return g?.[0] > 0 && g[1] >= ENOUGH ? [{ item, price: g[0], was: then?.goods[item]?.[0] ?? 0, at: p?.[0] ?? "", low: p?.[1] ?? 0 }] : []; });
+  if (!list.length && !rows.length) return null;
   const isles = list.some((m) => whereOf(m.fact) === "Two islands");
   return {
-    block: { day: today.day, intro: d.pick(M.intro), list, small: `"Whole ocean" counts every island of the ${d.f.ocean} Ocean together, and its price is the middle one of the ${CHEAPEST} cheapest offers.${isles ? ' "Two islands" is the cheapest offer on each.' : ""} From the game's public market list of ${short(today.day)}.` },
+    block: { day: today.day, intro: d.pick(M.intro), list, ...(rows.length ? { board: { since: then ? short(then.day) : "", rows } } : {}), small: `"Whole ocean" counts every island of the ${d.f.ocean} Ocean together, and its price is the middle one of the ${CHEAPEST} cheapest offers.${isles ? ' "Two islands" is the cheapest offer on each.' : ""} From the game's public market list of ${short(today.day)}.` },
     lead: top && top.pct >= 10 && top.p >= 10 ? { item: top.item, pct: top.pct, up: top.up } : null,
   };
 }

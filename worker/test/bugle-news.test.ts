@@ -40,8 +40,8 @@ describe("all the papers", () => {
     const all = await s.open("/bugle/papers");
     expect(all.status).toBe(200);
     expect([...all.text.matchAll(/href="\/bugle\/(aaaaa\d)"/g)].map((m) => m[1])).toEqual(["aaaaa4", "aaaaa3", "aaaaa2"]);
-    expect(all.text).toContain("Hemp Saltbeard is down");
-    expect(all.text).toContain("noindex");
+    expect(all.text).toContain("Hemp a pirate is down"); // search engines may list this page
+    expect(all.text).not.toContain("noindex"); expect((await s.open("/bugle/feed.xml")).text).toContain("Hemp Saltbeard is down");
   });
   it("has each ocean's own, with the special editions", async () => {
     const s = start(); fill(s);
