@@ -11,6 +11,7 @@
 //   docs/help/img/*       → /img/*
 //   docs/site/live/*      → /live         (1.9: the pillage, live on a phone or tablet)
 //   docs/site/phone/*     → /phone        (2.0: links a phone for shoppe notifications)
+//   scripts/try-page.mjs → /try         (1.8: Barnacle Lite; the app in it is built by `npm run lite` in app/)
 //   docs/site/play/*      → /play         (the kids' game)
 //   docs/site/wait/*      → /wait         (Barney's game for long waits)
 //   docs/site/league/*    → /league       (the look of the Crew League and the Blockade League; the Worker makes their pages)
@@ -22,6 +23,7 @@ import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { EVERY, SECRET, medal, medalFile } from "../src/badges.ts";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { TRY_DESCRIPTION, TRY_TITLE, tryPage } from "./try-page.mjs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +49,7 @@ export const DESCRIPTIONS = {
   "second-screen": "Use your phone or iPad as a second screen for Barnacle: your Puzzle Pirates pillage live, and taps to pay, post, plank and talk.",
   damage: "Count sea battle damage in Puzzle Pirates: shots, rocks and rams on both ships, how close each is to max, and the score for vessel chat.",
   smh: "A segment timer and gunner pay for Puzzle Pirates sea monster hunts (SMH), kept in step with the game.",
+  lite: "Barnacle Lite: try Barnacle for Puzzle Pirates in your browser with your own chat log. How it works, which browsers, and what only the Windows app does.",
   crew: "See who's aboard your Puzzle Pirates ship, who applied for the job, and jobbers' Yoweb standings in the puzzles you pick.",
   "discord-dms": "Get Puzzle Pirates tells and alerts in your own Discord DMs while you're puzzling or away.",
   "discord-profile": "Show Barnacle on your Discord profile while you play Puzzle Pirates: what it shows, how to show more or less, and how to hide it.",
@@ -300,13 +303,16 @@ export function buildSite() {
   for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;
   for (const id of ["swords", "skull", "pirate", "star", "bottle", "compass", "scroll", "anchor", "book", "ball", "coin", "chest", "kraken", "hourglass"])
     files[`bugle/i-${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${id}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
+  // 1.8: barnacle.here/try, Barnacle Lite (src/try.ts serves it)
+  files["try.html"] = tryPage(BARNEY_SMALL, FACES.BARNEY_CHEER, searchTags("try", TRY_TITLE, TRY_DESCRIPTION));
+  for (const f of readdirSync(join(DOCS, "site", "try"))) files[`try/${f}`] = readFileSync(join(DOCS, "site", "try", f));
   // 2.0: barnacle.here/supply, a Supply run on the phone (served the same way)
   for (const f of readdirSync(join(DOCS, "site", "supply"))) files[`supply/${f}`] = readFileSync(join(DOCS, "site", "supply", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
-  const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
+  const pages = ["index", "try", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
   files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
@@ -323,7 +329,10 @@ export function anchors(files = buildSite()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = buildSite();
-  if (existsSync(OUT)) rmSync(OUT, { recursive: true });
+  // try/app stays: `npm run lite` in app/ builds that part
+  const clear = (dir, keep) => { for (const f of existsSync(dir) ? readdirSync(dir) : []) if (f !== keep) rmSync(join(dir, f), { recursive: true }); };
+  clear(OUT, "try");
+  clear(join(OUT, "try"), "app");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(OUT, name)), { recursive: true });
     writeFileSync(join(OUT, name), content);

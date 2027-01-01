@@ -4,6 +4,7 @@
 // - the contact form on the help site (barnacle.here/contact), delivered to the admin as a bot DM;
 // - the admin page (/admin on the lists address), for the admin's Discord account only.
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
+import { trySection } from "./try-count";
 import { LIMITED_CSS, limitedAction, limitedSection } from "./limited";
 import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
@@ -412,6 +413,7 @@ ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}
 ${await barneySection(env.DB, token, btn, esc, nowSeconds())}
 ${await limitedSection(env.DB, token, btn, esc, (new URL(request.url).searchParams.get("fix") ?? "").slice(0, 80))}
+${await trySection(env.DB, nowSeconds())}
 ${rulesSection(env, token)}
 <h2>Discord: old /block command</h2>
 <p class="quiet small">Retired in 1.6. If it still shows in the Imperial Coalition server, this removes it. Pressing it again does no harm.</p>

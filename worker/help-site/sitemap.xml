@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://barnacle.here/</loc></url>
+  <url><loc>https://barnacle.here/try</loc></url>
   <url><loc>https://barnacle.here/help</loc></url>
   <url><loc>https://barnacle.here/blockade-league</loc></url>
   <url><loc>https://barnacle.here/bugle</loc></url>
@@ -14,6 +15,7 @@
   <url><loc>https://barnacle.here/download</loc></url>
   <url><loc>https://barnacle.here/history</loc></url>
   <url><loc>https://barnacle.here/install</loc></url>
+  <url><loc>https://barnacle.here/lite</loc></url>
   <url><loc>https://barnacle.here/pillage</loc></url>
   <url><loc>https://barnacle.here/pirate-page</loc></url>
   <url><loc>https://barnacle.here/quartermaster</loc></url>

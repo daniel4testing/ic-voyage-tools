@@ -5,6 +5,7 @@ import { BARNEY_CHEER, BARNEY_COIN, BARNEY_SAD } from "./barney-faces";
 import { parseLine } from "./logparse";
 import { AlertMaker, Blocklist, type Alert } from "./matcher";
 import { DEFAULT_RULES, PillageTracker, computePayouts, type Pillage } from "./pillage";
+import { COPIES } from "./platform";
 import { el } from "./util";
 
 const OCEAN = "Emerald";
@@ -20,7 +21,7 @@ export const SCENES: Scene[] = [
     lines: ["Going aboard the Soggy Biscuit...", "This vessel is now Pillaging.", `${JOBBERS[0]} has come aboard.`, `${JOBBERS[1]} has come aboard.`] },
   { say: "Hold on! That one's on your blocklist. I warn you with a sound the moment they apply or come aboard.", face: "sad", show: "warning",
     lines: [`${TROUBLE} has come aboard.`] },
-  { say: "Off they go. In a real pillage, Plank does it with one click.", face: "calm", show: "warning",
+  { say: COPIES ? "Off they go. In a real pillage, copy /plank here and paste it in the game." : "Off they go. In a real pillage, Plank does it with one click.", face: "calm", show: "warning",
     lines: [`${CAPTAIN} forced ${TROUBLE} to walk the plank.`] },
   { say: "Battle! When the brawl starts, I count every greedy hit, so you don't have to.", face: "calm", show: "pillage",
     lines: ["You intercepted the Sloop 'Grumpy Herring'!", "Soggy Biscuit has grappled Grumpy Herring. A melee breaks out between the crews!",
@@ -29,7 +30,8 @@ export const SCENES: Scene[] = [
       `${JOBBERS[0]} performs a powerful attack against Salty Sue, and steals some loot in the process!`] },
   { say: "We won! Each battle goes on the list, with its result and the PoE.", face: "cheer", show: "pillage",
     lines: ["The victors plundered 6,480 pieces of eight from the defeated vessel.", "Ye received 1,215 pieces of eight as your initial cut of the booty!"] },
-  { say: "Time to pay the greedies. You choose the rate, and Barnacle types each /pay for you when you click.", face: "coin", show: "pay",
+  { say: COPIES ? "Time to pay the greedies. You choose the rate, and I write each /pay for you to copy. The Windows app even types them."
+      : "Time to pay the greedies. You choose the rate, and Barnacle types each /pay for you when you click.", face: "coin", show: "pay",
     lines: ["The booty has been divided!"] },
 ];
 const LINE_MS = 1300;
@@ -71,7 +73,7 @@ export function setupPractice() {
     b.addEventListener("click", run);
     return b;
   };
-  const stop = button("Stop", "link", () => close());
+  const stop = button(COPIES ? "Skip" : "Stop", "link", () => close());
   const pause = button("Pause", "secondary", () => { paused = !paused; pause.textContent = paused ? "Go on" : "Pause"; if (!paused) next(); else clearTimeout(timer); });
   const ahead = button("Next", "primary", () => { if (over()) close(); else skip(); });
   const again = button("Watch again", "secondary", () => start());
@@ -81,7 +83,7 @@ export function setupPractice() {
       el("div", { className: "pr-barney" }, face, say),
       el("h2", { className: "sec", textContent: "What the game writes" }), log,
       el("h2", { className: "sec", textContent: "What Barnacle shows" }), show,
-      el("p", { className: "hint keep", textContent: "Only an example: nothing is typed into the game, sent or saved." }),
+      el("p", { className: "hint keep", textContent: COPIES ? "Only an example, with made-up pirates." : "Only an example: nothing is typed into the game, sent or saved." }),
       el("div", { className: "row guide-nav" }, stop, el("span", { className: "grow" }), pause, again, ahead)));
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
@@ -95,7 +97,7 @@ export function setupPractice() {
   let paused = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let back: HTMLElement | null = null; // what had the focus before
-  let closed: () => void = () => {};
+  let closed: (seen: boolean) => void = () => {};
   const over = () => scene === SCENES.length - 1 && line >= SCENES[scene].lines.length;
 
   function draw() {
@@ -113,7 +115,7 @@ export function setupPractice() {
     pause.hidden = over();
     again.hidden = !over();
     stop.hidden = over();
-    ahead.textContent = over() ? "Done" : "Next";
+    ahead.textContent = !over() ? "Next" : COPIES ? "Now try it with your own chat log" : "Done";
   }
 
   function shown(what: Scene["show"]): HTMLElement[] {
@@ -157,29 +159,30 @@ export function setupPractice() {
     draw();
     next();
   }
-  function start() {
+  function start(focus = true) {
     run = new PracticeRun();
     scene = 0; line = 0; paused = false;
     pause.textContent = "Pause";
     say.textContent = "";
     draw();
-    ahead.focus();
+    if (focus) ahead.focus();
     next();
   }
   function close() {
     clearTimeout(timer);
     box.hidden = true;
     back?.focus();
-    closed();
+    closed(over());
   }
   box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
 
   return {
-    open(whenClosed: () => void = () => {}) {
+    /** `whenClosed` hears whether it was seen to the end. `focus`: false when it opens by itself on a web page, which mustn't jump to it. */
+    open(whenClosed: (seen: boolean) => void = () => {}, { focus = true } = {}) {
       back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       closed = whenClosed;
       box.hidden = false;
-      start();
+      start(focus);
     },
   };
 }

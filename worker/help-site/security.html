@@ -46,7 +46,8 @@
 <li><strong>Only one copy</strong> of the app runs at a time; starting it again brings the open one to the front.</li>
 <li><strong>Updates</strong> come only from this repository&#39;s GitHub releases, and the app installs one only if it&#39;s signed with the maintainer&#39;s private key (checked against a public key built into the app). By default it asks before installing.</li>
 <li><strong>Sending chat to Discord is off unless you turn it on</strong>, and asks you to agree first. When on, only the lines you chose (tells, alerts, trade or global chat, chat with your watched words) are sent, only while you&#39;re idle or in a puzzle (as you set), and only to <strong>your own</strong> Discord DMs. Our server passes them straight to Discord and <strong>stores nothing, not even in its logs</strong>.</li>
-<li>There&#39;s <strong>no telemetry, analytics or ads</strong>. The installer needs <strong>no administrator rights</strong>.</li>
+<li><strong>Barnacle Lite</strong> (<a href="https://barnacle.here/try" rel="noopener">barnacle.here/try</a>) is the same app as a web page. It reads only the chat log you pick, through the browser&#39;s own permission, and types nothing. Its page policy lets it connect to barnacle.here and nowhere else, and it sends two things there: which ocean&#39;s public blockade list it wants (<code>/try/blockades</code>), and one word for the daily totals (<code>/try/count</code>). No part of a chat log is in any request.</li>
+<li>There&#39;s <strong>no telemetry, analytics or ads</strong> in the app. The web page to try it, barnacle.here/try, keeps <a href="/privacy#barnacle-lite">anonymous daily totals</a>. The installer needs <strong>no administrator rights</strong>.</li>
 <li>Your <strong>Puzzle Pirates password is never involved</strong>. The app doesn&#39;t log into the game, connect to the game&#39;s servers, or modify any game files.</li>
 </ul>
 <h2 id="how-the-pieces-fit-together">How the pieces fit together</h2>
@@ -536,6 +537,18 @@
 <td>TypeScript compiler settings</td>
 </tr>
 <tr>
+<td><code>src/try.ts</code>, <code>scripts/try-page.mjs</code>, <code>docs/site/try/</code></td>
+<td>Barnacle Lite&#39;s page at barnacle.here/try: its page policies, the page around the app, and the public blockade list, one copy for everybody for five minutes. It stores nothing</td>
+</tr>
+<tr>
+<td><code>src/try-count.ts</code></td>
+<td>The anonymous daily totals of barnacle.here/try, and their table on the admin page: adds one to a day&#39;s number, from that page only. No cookie, ID or address is read or kept</td>
+</tr>
+<tr>
+<td><code>help-site/try/app/</code></td>
+<td>Barnacle Lite itself, built from <code>app/</code> with <code>npm run lite</code>. Don&#39;t edit by hand.</td>
+</tr>
+<tr>
 <td><code>migrations/0001_blocklist.sql</code></td>
 <td>Creates the database tables: blocklist entries and their change history</td>
 </tr>
@@ -602,6 +615,10 @@
 <tr>
 <td><code>migrations/0016_limited.sql</code></td>
 <td>Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players</td>
+</tr>
+<tr>
+<td><code>migrations/0020_try_days.sql</code></td>
+<td>Anonymous daily totals of barnacle.here/try: a day, a word and a number, kept 400 days (1.8)</td>
 </tr>
 <tr>
 <td><code>migrations/0023_bugle_readers.sql</code></td>
@@ -968,6 +985,10 @@
 <tr>
 <td><code>src/crew.ts</code></td>
 <td>The Crew tab: who&#39;s aboard (crew or jobber, since when), who left or was planked, from the chat log</td>
+</tr>
+<tr>
+<td><code>src/lite/</code>, <code>src/platform.ts</code>, <code>lite.mjs</code></td>
+<td>Barnacle Lite, the web page (barnacle.here/try): reading the chat log you pick instead of the native part (<code>native.ts</code>), the first visit, the <strong>Windows app</strong> badges, and Copy buttons where the app types. None of it runs in the Windows app</td>
 </tr>
 <tr>
 <td><code>src/matcher.ts</code></td>

@@ -1,6 +1,7 @@
 import "@fontsource/bree-serif/latin-400.css"; // the 2.0 look's heading font, bundled with the app
 // The full history window (2.0). It reads the saved runs itself (through its worker), so the main window does nothing for it.
 import { copiedPicture, pastedPicture, readBooty } from "./booty-read";
+import { LITE } from "./edition";
 import { historyWorker } from "./history-ask";
 import { KEEP_DELETED_MS, lootOf, type HistoryFilter, type HistoryView, type PillageGroup } from "./history-calc";
 import { editForm, readNumber } from "./history-edit";
@@ -252,7 +253,8 @@ function atlantisDetails(r: ShownAtlantis): HTMLElement[] {
       try { const picture = await copiedPicture(); if (picture) await readPicture?.(picture); else said.textContent = "There's no picture copied yet."; }
       catch { said.textContent = "Press Ctrl+V to paste it."; }
     });
-    booty.append(paste, said);
+    if (LITE) readPicture = null; // the picture reader is a big download: only in the app
+    booty.append(...(LITE ? [] : [paste]), said);
   } else booty = el("div", {}, table(headRow("", "#Before porting", "#From citadels", "#To mercenaries"), [
       ...BOXES.map((k) => el("tr", {}, td(BOX_NAMES[k]), td(el("b", { textContent: dash(b?.[k]) }), "num"), td(num(r.citadel[k]), "num"), td(num(r.mercenaries[k]), "num"))),
       el("tr", {}, td("PoE in the booty"), td(el("b", { textContent: dash(b?.poe) }), "num"), td(""), td("")), el("tr", {}, td("PoE in the chests"), td(el("b", { textContent: dash(r.chests?.poe) }), "num"), td(""), td(""))]),

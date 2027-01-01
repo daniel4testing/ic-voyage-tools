@@ -56,6 +56,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
+          npm run e2e:lite
       - name: Keep the test report if something failed
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -20,6 +20,8 @@ import { handleRemind, sendReminders } from "./remind";
 import type { Db } from "./db";
 import { InteractionType, ResponseType, reply, verifyDiscordRequest, type Interaction } from "./discord";
 import { handleHelp, isHelpHost } from "./help";
+import { handleTry } from "./try";
+import { countTry } from "./try-count";
 import { handleBarney } from "./barneys";
 import { AGREE_BUTTON_ID, handleAgreeButton } from "./rules";
 
@@ -294,6 +296,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (papers) return papers;
       const bugle = await handleBugle(request, env.DB); // 1.8: barnacle.here/bugle/<code>
       if (bugle) return bugle;
+      const lite = request.method === "POST" && pathname === "/try/count" ? await countTry(request, env, nowSeconds()) : await handleTry(request, env.ASSETS); // 1.8: barnacle.here/try, Barnacle Lite
+      if (lite) return lite;
       const league = await handleLeague(request, env.DB); // barnacle.here/league: the Crew League
       if (league) return league;
       const page = await handlePiratePage(request, env.DB);

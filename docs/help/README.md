@@ -11,6 +11,8 @@ Short guides for pillages and sea monster hunts with Barnacle. No technical know
 3. [Sign in with Discord](sign-in.md) (optional) to share blocklists and get Discord DMs
 4. [Set up the window](setup.md): docking beside the game, tabs, layouts
 
+Just want a look first, or not on Windows? [Try Barnacle in your browser](lite.md).
+
 **Using it**
 
 - [Warnings and the blocklist](warnings.md): who's warned about, planking, adding pirates

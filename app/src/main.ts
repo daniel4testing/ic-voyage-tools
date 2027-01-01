@@ -40,6 +40,7 @@ import { describeHandoff, makeHandoffCode, mergePaid, readHandoffCode, type Hand
 import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, forwardLine, forwardingOn, migrateForward, parseWords, picksSomethingNew, takeBatch, type ForwardSettings } from "./forward";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
+import { COPIES, setUpPage } from "./platform";
 import { lastUpdateError, setupUpdates } from "./updates";
 import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntPart, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
@@ -47,7 +48,7 @@ import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
 import { RunBook, pastTime, type RunNotes } from "./run-details";
 import { clearRuns, historyChanged, putRun, removeRun, runsOf } from "./run-db";
-import { SHOPPES, onlyThisEdition } from "./edition";
+import { LITE, SHOPPES, onlyThisEdition } from "./edition";
 import { setupBusinessTab } from "./biztab";
 import { BUSINESS_SIDE, PUZZLE_NOW } from "./biz-db";
 import { setupPages } from "./pagetab";
@@ -68,6 +69,7 @@ const hm = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}:\d{2}$/.test(
 
 // ---------- Saved settings and state ----------
 
+setUpPage(document.documentElement); // Barnacle Lite: Copy where the app types
 
 
 const settings = {
@@ -98,17 +100,18 @@ const settings = {
   /** 1.7: how much Barnacle shows on your Discord profile. */
   get presence(): PresenceLevel { return presenceLevel(localStorage.getItem("ivt_presence")); },
   set presence(v: PresenceLevel) { localStorage.setItem("ivt_presence", v); },
-  get autoPlank() { return localStorage.getItem("ivt_autoplank") === "on"; },
+  // What Barnacle does by typing is off in Barnacle Lite: a web page can't type into the game.
+  get autoPlank() { return !COPIES && localStorage.getItem("ivt_autoplank") === "on"; },
   set autoPlank(v: boolean) { localStorage.setItem("ivt_autoplank", v ? "on" : "off"); },
   /** Not docked: stay in front of every other program. */
   get onTop() { return localStorage.getItem("ivt_on_top") === "on"; },
   set onTop(v: boolean) { localStorage.setItem("ivt_on_top", v ? "on" : "off"); },
   get dock() { return (localStorage.getItem("ivt_dock") ?? "off") as "off" | "left" | "right"; },
   set dock(v: "off" | "left" | "right") { localStorage.setItem("ivt_dock", v); },
-  get greedyPost() { return localStorage.getItem("ivt_greedy_post") === "auto"; },
+  get greedyPost() { return !COPIES && localStorage.getItem("ivt_greedy_post") === "auto"; },
   set greedyPost(v: boolean) { localStorage.setItem("ivt_greedy_post", v ? "auto" : "off"); },
   /** 1.7: thank the crew in vessel chat after you divide the booty (thanks.ts). On unless switched off. */
-  get thanks() { return localStorage.getItem("ivt_thanks") !== "off"; },
+  get thanks() { return !COPIES && localStorage.getItem("ivt_thanks") !== "off"; },
   set thanks(v: boolean) { localStorage.setItem("ivt_thanks", v ? "on" : "off"); },
   get layout() { return (localStorage.getItem("ivt_layout") ?? "auto") as Layout; },
   set layout(v: Layout) { localStorage.setItem("ivt_layout", v); },
@@ -134,7 +137,7 @@ const settings = {
   set greedyView(v: "battle" | "pillage") { localStorage.setItem("ivt_greedy_view", v); },
   get holdInPuzzle() { return localStorage.getItem("ivt_hold_puzzle") !== "off"; },
   set holdInPuzzle(v: boolean) { localStorage.setItem("ivt_hold_puzzle", v ? "on" : "off"); },
-  get postMode() { return (localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
+  get postMode() { return (COPIES ? "off" : localStorage.getItem("ivt_post") ?? "button") as "off" | "button" | "auto"; },
   /** Warnings close by themselves after this many minutes (0: only by hand). */
   get alertClearMinutes() { const v = Number(localStorage.getItem("ivt_alert_clear") ?? "30"); return [0, 15, 30, 60].includes(v) ? v : 30; },
   set alertClearMinutes(v: number) { localStorage.setItem("ivt_alert_clear", String(v)); },
@@ -250,6 +253,7 @@ const termsAccepted = () => localStorage.getItem("ivt_terms_version") === TERMS_
 const gameCommand = (command: GameCommand, bringToFront: boolean) => {
   // Nothing is typed into the game before the terms are accepted.
   if (!termsAccepted()) return Promise.reject(new Error("terms not accepted"));
+  if (COPIES) return Promise.reject(new Error("The browser version can't type into the game. Use the Copy buttons."));
   const pirate = client?.pirate ?? null; // the pirate followed when it was asked for
   const run = () => invoke("game_command", { command, bringToFront, pirate });
   const done = typingQueue.then(run, run);
@@ -305,8 +309,9 @@ function renderStatusLine() {
     : `Not linked yet${clientLogWaiting ? ` (${clientLogWaiting})` : ""}`;
   $("game-log").classList.toggle("warn", !clientLogPath);
   $("game-log-auto-wrap").hidden = !chosenLogFolder();
+  if (LITE) items[0] = [client ? `Following ${client.pirate}` : "No pirate yet", !!client]; // a page can't see the game's window
   $("status-line").replaceChildren(...items.map(([t, ok]) => el("li", { className: ok ? "" : "bad", textContent: t })),
-    el("li", { className: clientLogPath ? "" : "off", textContent: clientItem }));
+    ...(LITE ? [] : [el("li", { className: clientLogPath ? "" : "off", textContent: clientItem })]));
   // The same at a glance in the header, on every tab: green = reading the game, amber = waiting
   // (game closed, or no lines yet), red = no chat log or an error. Click it for Settings.
   const dot = $("status-dot");
@@ -332,7 +337,7 @@ function renderStatus() {
   const clientEl = $("client");
   clientEl.textContent = client
     ? `${client.pirate} on ${client.ocean}${clientOpen ? "" : " (game closed)"}`
-    : "Not found. Open Puzzle Pirates.";
+    : LITE ? "Choose your chat log below" : "Not found. Open Puzzle Pirates.";
   clientEl.classList.toggle("warn", !client || !clientOpen);
   $("ocean-row").hidden = !!client;
   $<HTMLSelectElement>("ocean-select").value = settings.manualOcean;
@@ -350,7 +355,7 @@ function renderStatus() {
 
   const hint = $("setup-hint");
   const missing = [!settings.logPath && "choose your chat log", !ocean && "open Puzzle Pirates or pick your ocean"].filter(Boolean);
-  hint.hidden = missing.length === 0 || !$("checklist").hidden;
+  hint.hidden = LITE || missing.length === 0 || !$("checklist").hidden;
   hint.textContent = missing.length ? `To get warnings, ${missing.join(" and ")} in Settings.` : "";
 }
 
@@ -427,6 +432,12 @@ function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement 
   const key = `crew:${pirate}`;
   const busy = state === "sending" || state === "sent";
   const asking = !busy && plankAsked?.key === key;
+  if (COPIES) { // only copies the line, so one click is enough
+    const copy = el("button", { className: "secondary small-btn", textContent: "Copy /plank", title: `Copy /plank ${pirate}, to paste in the game's chat` });
+    copy.dataset.crewBtn = `plank:${pirate}`;
+    copy.addEventListener("click", () => void plankByHand(pirate));
+    return copy;
+  }
   const b = el("button", { className: `secondary small-btn${asking ? " danger" : ""}`, disabled: busy,
     textContent: busy ? "Planking…" : asking ? "Sure?" : "Plank", title: asking ? `Click again to plank ${pirate}` : `Plank ${pirate}` });
   b.dataset.crewBtn = `plank:${pirate}`;
@@ -460,7 +471,7 @@ function stopAsking() {
 }
 function renderPlankAsk() {
   const asking = plankAsked?.key === "form";
-  $("bf-plank").textContent = asking ? "Sure? Click again" : "Add and plank";
+  $("bf-plank").textContent = asking ? "Sure? Click again" : COPIES ? "Add and copy /plank" : "Add and plank";
   $("bf-plank").classList.toggle("danger", asking);
   renderCrew();
 }
@@ -896,7 +907,7 @@ async function saveBlockForm(andPlank = false) {
       : ocean !== here ? `You're on the ${here} ocean, so you can't plank someone on ${ocean}. Use Add to only list them.`
       : pirate.toLowerCase() === client.pirate.toLowerCase() ? "That's you! Barney won't let you plank yourself." : "";
     $("bf-error").textContent = cant;
-    if (cant || !secondClick("form")) return;
+    if (cant || (!COPIES && !secondClick("form"))) return; // Lite only copies the line
   }
   const btn = $<HTMLButtonElement>("bf-save"), plankBtn = $<HTMLButtonElement>("bf-plank");
   btn.disabled = plankBtn.disabled = true;
@@ -1011,7 +1022,6 @@ interface HuntState {
 interface HuntBonus { amount: number; pirates: { pirate: string; segments: number }[]; short: { pirate: string; segments: number }[]; min: number;
   results: { pirate: string; ok: boolean; note?: string }[]; endedAt: number; done?: boolean }
 let huntBonus: HuntBonus | null = null;
-let payCmdsKey = ""; // renderPayCommands: what the "copy each /pay" list last showed
 const saveHuntBonus = () => save(keyed("ivt_hunt_bonus"), huntBonus);
 const newHunt = (keep?: Partial<HuntState>): HuntState =>
   ({ clock: null, startedAt: null, gunners: [], amount: keep?.amount ?? GUNNER_DEFAULTS.segment, auto: keep?.auto ?? false, log: [], pending: null, treasure: 0, seenGunners: [], leftAt: null,
@@ -1125,7 +1135,7 @@ function segmentEnded(segment: number, confirmed: boolean) {
 /** Automatic gunner pay: only for a segment the game itself said had ended. */
 function maybeAutoPay(segment: number) {
   const entry = hunt.log.find((l) => l.segment === segment);
-  if (fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
+  if (COPIES || fixedPay() || !hunt.auto || !entry?.confirmed || entry.results.length || entry.skipped || !payableGunners().length) return;
   whenFree("gunner pay", () => void payGunners(segment, false));
 }
 
@@ -1257,7 +1267,7 @@ function finishHunt(reason = "Hunt ended", byGame = false) {
     if (r.paid.length) {
       huntBonus = { amount, pirates: r.paid, short: r.short, min: r.min, results: [], endedAt };
       saveHuntBonus();
-      if (hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
+      if (!COPIES && hunt.auto && byGame) whenFree("gunner pay", () => void payBonus(false));
     }
   }
   const segs = hunt.log.length;
@@ -1388,7 +1398,7 @@ function renderHunt() {
       : "No gunners ticked yet. Tick them below, then pay.";
     $<HTMLButtonElement>("paycard-pay").disabled = !who.length || payingGunners || paying;
     $("paycard-pay").textContent = payingGunners ? "Paying…" : `Pay ${who.length || ""} ${who.length === 1 ? "gunner" : "gunners"}`.replace("  ", " ");
-    $("paycard-note").textContent = hunt.auto && !pending.confirmed && !pending.results.length
+    $("paycard-note").textContent = !COPIES && hunt.auto && !pending.confirmed && !pending.results.length
       ? "Not paid automatically: the game hasn't confirmed this segment ended yet. Pay by hand if it did." : "";
   }
 
@@ -1413,15 +1423,20 @@ function renderPayCommands() {
   const who = b ? b.pirates.map((p) => p.pirate).filter((p) => !b.results.some((r) => r.ok && r.pirate === p)) : pending ? unpaidGunners(pending) : [];
   const amount = b ? b.amount : pending?.amount ?? 0;
   $("paycard-cmds-box").hidden = !who.length;
-  const key = `${amount}|${who.join(",")}`;
-  if (key === payCmdsKey) return; // keep "Copied" showing while nothing changed
-  payCmdsKey = key;
-  $("paycard-cmds").replaceChildren(...who.map((pirate) => {
+  payCommandList("paycard-cmds", who.map((p) => [p, amount]), $("paycard-status"));
+}
+
+/** One /pay per pirate, each with its Copy button. */
+function payCommandList(list: "paycard-cmds" | "greedy-cmds", owed: [pirate: string, amount: number][], status: HTMLElement) {
+  const key = owed.map(([p, n]) => `${p} ${n}`).join(",");
+  if ($(list).dataset.key === key) return; // keep "Copied" showing while nothing changed
+  $(list).dataset.key = key;
+  $(list).replaceChildren(...owed.map(([pirate, amount]) => {
     const cmd = payCommand(pirate, amount);
     const copy = el("button", { className: "secondary small-btn", type: "button", textContent: "Copy" });
     copy.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; $("paycard-status").textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
-      catch { $("paycard-status").textContent = "Couldn't copy."; }
+      try { await navigator.clipboard.writeText(cmd); copy.textContent = "Copied"; status.textContent = `Copied ${cmd}. Paste it in the game's chat.`; }
+      catch { status.textContent = "Couldn't copy."; }
     });
     return el("li", {}, el("code", { textContent: cmd }), copy);
   }));
@@ -1762,7 +1777,7 @@ function plankLine(a: Alert): HTMLElement {
   const text = state ? a.plank!.note || PLANK_TEXT[state] : "";
   if (text) row.append(el("span", { textContent: text }));
   if (state !== "sending" && state !== "sent" && state !== "done") {
-    const btn = el("button", { className: "plank-btn", textContent: "Plank now" });
+    const btn = el("button", { className: "plank-btn", textContent: COPIES ? "Copy /plank" : "Plank now" });
     btn.addEventListener("click", () => void plank(a, true));
     row.append(btn);
   }
@@ -1858,7 +1873,7 @@ function raise(alert: Alert) {
   noteAway("warn", `${alert.pirate} ${alert.kind === "boarded" ? "came aboard" : "applied for the job"} (on the blocklist)`);
   if (catchingUp) {
     // An old line: list it, but no sound, flashing or auto-plank.
-    alert.plank = { state: "skipped", note: "Seen while catching up on the log, so not planked automatically.", at: Date.now() };
+    alert.plank = { state: "skipped", note: `Seen while catching up on the log${COPIES ? "" : ", so not planked automatically"}.`, at: Date.now() };
     alerts.unshift(alert);
     alerts.splice(30);
     if (activeTab !== "warnings") { unseenAlerts++; renderBadge(); }
@@ -1920,13 +1935,14 @@ function setPlank(a: PlankTarget, state: PlankState, note = "") {
   a.plank = { state, note, at: Date.now() };
   if (a.tell && (state === "done" || state === "failed" || state === "skipped")) {
     a.tell = false;
-    toast(`${a.pirate}: ${note}`, state !== "done");
+    toast(`${a.pirate}: ${note}`, state !== "done" && !(COPIES && state === "skipped"));
   }
   renderAlerts();
   renderCrew();
 }
 
 async function plank(a: PlankTarget, manual: boolean) {
+  if (COPIES) return copyPlank(a);
   if (manual) { // planking by hand replaces any automatic plank still waiting
     for (let i = held.length - 1; i >= 0; i--) if (held[i].key === `plank:${a.id}`) held.splice(i, 1);
   }
@@ -1940,6 +1956,13 @@ async function plank(a: PlankTarget, manual: boolean) {
     if (message === "not_in_front") setPlank(a, "skipped", "Not planked: another program was in front of the game.");
     else { setPlank(a, "failed", `Couldn't plank: ${message}`); noteError("plank", message); }
   }
+}
+
+/** In Barnacle Lite the captain pastes it. The game's own words about the plank still tick it off (confirmPlank). */
+async function copyPlank(a: PlankTarget) {
+  const line = `/plank ${a.pirate}`;
+  try { await navigator.clipboard.writeText(line); setPlank(a, "skipped", `Copied ${line}. Paste it in the game's chat.`); }
+  catch (e) { setPlank(a, "failed", `Couldn't copy. Type ${line} in the game's chat.`); noteError("plank", String(e)); }
 }
 
 function confirmPlank(pirate: string, by: string) {
@@ -2136,6 +2159,11 @@ function renderPillage() {
   payBtn.textContent = toPay.length ? `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE)` : "Nobody left to pay";
   payBtn.disabled = paying || toPay.length === 0;
   payBtn.hidden = paying;
+  if (COPIES) {
+    $("greedy-cmds-box").hidden = !toPay.length;
+    $("greedy-cmds-title").textContent = `Pay ${toPay.length} ${toPay.length === 1 ? "pirate" : "pirates"} (${poe(total)} PoE): copy each /pay`;
+    payCommandList("greedy-cmds", toPay.map((r) => [r.pirate, owedOf(r, paid)]), $("pay-status"));
+  }
   $("stop-btn").hidden = !paying;
   $("r-bonus-rows").hidden = !rules.bonusOn;
 }
@@ -4086,6 +4114,7 @@ $("follow-mode").addEventListener("change", (e) => {
   renderFollowing();
 });
 
+if (COPIES) $<HTMLDetailsElement>("paycard-cmds-box").open = true; // the only way to pay there
 // Pillage
 bindRules();
 $("gv-battle").addEventListener("click", () => { settings.greedyView = "battle"; renderPillage(); });
@@ -4625,6 +4654,28 @@ let usedFor: "pillage" | "shoppes" | "both" = "pillage";
 let GUIDE_STEPS: readonly (typeof ALL_GUIDE_STEPS)[number][] = ALL_GUIDE_STEPS;
 const practice = setupPractice();
 $("practice-btn").addEventListener("click", () => practice.open());
+// Barnacle Lite, barnacle.here/try: its own first visit instead of the guide and the terms box, and the Windows app's badges
+if (LITE) {
+  void import("./lite/lite").then(({ setupLite }) => setupLite({
+    practice, notAChatLog, error: noteError,
+    acceptTerms: () => localStorage.setItem("ivt_terms_version", TERMS_VERSION),
+    firstLook: (path) => {
+      look = null; // read again: there may be a newer pillage
+      const box = el("div", {}, firstLookCard(path));
+      const wait = setInterval(() => { if (look?.path !== path || look.seen) { clearInterval(wait); box.replaceChildren(firstLookCard(path)); } }, 100);
+      return box;
+    },
+    follow: async (who, path, again) => {
+      if (!again) delete logOffsets[path]; // another file with the same name: only what's new counts
+      logPaths[keyOf(who)] = path;
+      save("ivt_log_paths", logPaths);
+      localStorage.setItem("ivt_log_path", path);
+      if (sameClient(who, client)) useChatLog(path); else await followClient(who);
+      await detectClient();
+    },
+  }));
+  window.addEventListener("pagehide", () => rememberOffset(true)); // moved to the floating window, or closed
+}
 
 function guideState(ok: boolean, text: string) {
   return el("p", { className: `state ${ok ? "ok" : "bad"}`, textContent: `${ok ? "✓" : "–"} ${text}` });
@@ -4874,7 +4925,7 @@ $("settings-jump").replaceChildren(...Array.from(document.querySelectorAll<HTMLE
 }
 setInterval(() => { if (!$("guide").hidden) renderGuide(); }, 2000); // shows things working as they happen
 // New users only: never set up, and the guide not seen before
-if (!localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();
+if (!LITE && !localStorage.getItem("ivt_guide_done") && !settings.logPath && !Object.keys(load<Record<string, string>>("ivt_log_paths", {})).length) openGuide();
 
 // Help pages (hidden in a local build, where the repository isn't known)
 $("help-btn").addEventListener("click", () => void openUrl(help()));
@@ -5125,7 +5176,7 @@ void setupUpdates();
 
 /** First run, and again whenever TERMS_VERSION goes up. Saying no closes Barnacle. */
 function showTerms() {
-  if (termsAccepted()) return;
+  if (LITE || termsAccepted()) return; // Lite asks beside the button that picks the log
   const box = $("terms");
   box.hidden = false;
   $("terms-yes").focus();

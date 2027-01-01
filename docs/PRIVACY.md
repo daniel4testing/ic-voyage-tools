@@ -8,7 +8,7 @@ Barnacle is a free helper app for the game Puzzle Pirates. This page explains wh
 
 ## In short
 
-- **No telemetry, analytics, ads or tracking.** We don't sell or share data.
+- **No telemetry, analytics, ads or tracking in the app.** We don't sell or share data. The only thing we count is how many people try [Barnacle in their browser](#barnacle-lite), as anonymous daily totals.
 - Almost everything stays **on your computer**.
 - Only a few features use the internet, as described below. Almost all of them are optional.
 
@@ -23,6 +23,14 @@ The app reads the game's **chat log** and the game's **own log** (files the game
 **When Barnacle types in the game** (a call to the ship, a payment, a plank or a mute), from 1.8 it cuts what you were writing in the chat box and pastes it back right after. For about a second that text is on the Windows clipboard, and what the clipboard had before is held in memory, then put back. Barnacle doesn't look at, save or send either one. If you've turned on Windows' clipboard history, it may keep a copy of the text you were writing.
 
 **Your shoppes** (from 2.0). What you put into Barnacle for Business stays on your computer (except the shoppes you choose to show on a pirate page, what phone notifications need if you switch them on, and the shoppes you share with your managers, all below): your shoppes and stalls, their orders, stock (and what you ignore in it), prices, wages, rent and coffers, what a doubloon costs you, the Building Records you paste from the game, your goals, and the names of the owner, the managers, the staff (with your notes about them) and who ordered, sold or bought something there. If you click **Watch the game** there, Barnacle takes a picture of the game's own window about twice a second, only while the game is in front and you're using the computer, and never while you're in a puzzle. While it's on, it also takes in what you copy **in the game**, such as a shoppe's prices, so you don't have to paste it. Windows says which program copied something: Barnacle only opens what the game itself copied, while the game or Barnacle is in front, never anything you copied elsewhere, and forgets it unless it's one of the game's tables or records. In the pictures, it looks for a shoppe's orders, staff or wages page, the panel that says which shoppe you're in, whether the Building Records are open, and the names on a page's tabs and on the buttons under that panel (so Barney can point at what to copy, in a small window of Barnacle's own over the game), reads those on your computer, and forgets every picture right away: none is saved or sent. It's off until you click it, and every time you open the window. This is the only time Barnacle takes a picture of anything. You can delete each shoppe and each pirate on your staff in the window, and uninstalling the app deletes everything.
+
+## Barnacle Lite
+
+Barnacle Lite is Barnacle as a web page, at [barnacle.here/try](https://barnacle.here/try). It opens one file: the chat log you pick. It reads it **on your computer**, and none of it is sent to us or anyone else. The browser remembers which file it was, so you don't have to pick it again; we never learn its name or what's in it. Your pirate's name, settings, blocklist, counts and history are kept in that browser, and clearing its data for barnacle.here deletes them.
+
+The page asks our service for one thing while you use it: the public blockade list of the ocean you play on, if blockade warnings are on. It's the game's own list, which a browser isn't allowed to read from another site. Which ocean was asked for isn't kept. There's no sign-in and there are no cookies.
+
+To see whether the page is useful, we keep **anonymous daily totals**: how many times it was opened, how many of those were still open after 1, 5, 15 and 60 minutes, how many watched the pretend pillage to the end, how many opened a chat log, and how many clicked to download the app. The page sends us one word, like "visit", and we add one to that day's number. We don't keep your internet address, your browser, your pirate or anything else about you, so we can't tell who you are or whether you came back. The totals are kept for 400 days and aren't shared. If your browser says "Do Not Track" or sends Global Privacy Control, the page doesn't count you at all.
 
 ## What uses the internet, and why
 
@@ -80,6 +88,7 @@ Barnacle is run by one player, **Pengybr**, who decides what happens to the data
 | Shared lists | While they're used. A list nobody has used for over 2 years is deleted automatically. Deleting a list deletes everything in it at once. |
 | Reports of a shared list | Until the maintainer deals with them, then 90 days |
 | Bans | While the ban stands |
+| The daily totals of the page to try Barnacle | 400 days |
 | What a pirate page shows | While it's on. Switching it off deletes it at once. |
 | A pirate page's address, layout and owner | Until you delete the page or ask us to, or over 2 years without a change |
 | An issue of the Barnacle Bugle about a trip | 30 days, or until you delete it |
