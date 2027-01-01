@@ -12,9 +12,12 @@ The game's chat log only names pirates who come aboard **after** you. The ones w
 
 Click **Fill crew list** and Barnacle brings the game forward, types `/vwho` with your ship's name, reads the names in the game's **Ahoy!** panel and scrolls the list until it has everyone. The missing pirates join the list, marked **already aboard**: the game doesn't say who is a jobber.
 
+The same button is in SMH mode too: on the **Atlantis** tab it fills **Others aboard** under Gunners, in a **sink run** it fills **Who's paid**, and on the **Kraken** tab it fills the crew list here.
+
 - **Leave the mouse alone** while it reads. On a big ship that can take half a minute. The pointer moves to the list for a moment to scroll it, and goes back. Click **Stop** in Barnacle to end it.
 - **If the list doesn't move,** scroll it yourself: Barnacle reads along and shows how far it is.
 - **Not in a puzzle.** The game's rules don't allow reading it then, so Barnacle waits for you to ask again.
+- **Not out in a kraken boat.** Use it between entries, when everyone is back on the ship.
 - **Blocklisted pirates** are marked in the list. Nobody is ever planked because of this list: names read off a picture can have a letter wrong.
 
 The pictures are read on your PC and forgotten. None is saved or sent.
