@@ -20,7 +20,7 @@ function start() {
     return init.method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ id: POST });
   });
   const add = (code: string, ocean: string, head: string, ago: number, more: { draft?: string; special?: boolean } = {}, run = `edition:${code}`) =>
-    s.raw.prepare("INSERT INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, '[]', ?)").run(code, ADMIN, run, JSON.stringify({ ocean, head, sub: "A & B <again>", date: "Friday, January 1", scene: "battle", captain: "[[Saltbeard]]", title: "The Barnacle Bugle", ...(run.startsWith("edition:") ? { edition: more } : {}) }), now() - ago);
+    s.raw.prepare("INSERT INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, '[]', ?)").run(code, ADMIN, run, JSON.stringify({ ocean, head, sub: "A & B <again>", date: "Friday, January 1", scene: "battle", captain: "[[Marrowind]]", title: "The Barnacle Bugle", ...(run.startsWith("edition:") ? { edition: more } : {}) }), now() - ago);
   const press = (what: string, values?: string[], uid = MATE) => handleBugleButton({ type: 3, member: { user: { id: uid, username: "x" } }, data: { custom_id: what, values } }, s.env as never);
   const readers = () => s.raw.prepare("SELECT id, kind, ocean FROM bugle_readers ORDER BY id").all() as { id: string; kind: string; ocean: string }[];
   const ask = (id: string, ocean = "", ago = 3600) => s.raw.prepare("INSERT INTO bugle_readers (id, kind, channel, ocean, told_at, asked_at) VALUES (?, 'dm', ?, ?, ?, 1)").run(id, `9${id.slice(1)}`, ocean, now() - ago);
@@ -28,7 +28,7 @@ function start() {
 }
 const fill = (s: ReturnType<typeof start>) => {
   s.add("aaaaa2", "Emerald", "Lime is up", 3 * DAY);
-  s.add("aaaaa3", "Cerulean", "Hemp [[Saltbeard]] is down", 2 * DAY);
+  s.add("aaaaa3", "Cerulean", "Hemp [[Marrowind]] is down", 2 * DAY);
   s.add("aaaaa4", "Docktarting", "A chat", DAY, { special: true });
   s.add("aaaaa5", "Emerald", "Secret draft", 60, { draft: "0123456789abcdef" });
   s.add("aaaaa6", "Emerald", "A crew's own trip", 60, {}, "pillage-1");
@@ -40,7 +40,7 @@ describe("all the papers", () => {
     const all = await s.open("/bugle/papers");
     expect(all.status).toBe(200);
     expect([...all.text.matchAll(/href="\/bugle\/(aaaaa\d)"/g)].map((m) => m[1])).toEqual(["aaaaa4", "aaaaa3", "aaaaa2"]);
-    expect(all.text).toContain("Hemp Saltbeard is down");
+    expect(all.text).toContain("Hemp Marrowind is down");
     expect(all.text).toContain("noindex");
   });
   it("has each ocean's own, with the special editions", async () => {
@@ -61,8 +61,8 @@ describe("all the papers", () => {
   });
   it("leaves off a name that was taken off", async () => {
     const s = start(); fill(s);
-    await s.open("/bugle/aaaaa3/names", { name: "Saltbeard" });
-    for (const at of ["/bugle/papers", "/bugle/feed.xml"]) expect((await s.open(at)).text).not.toContain("Saltbeard");
+    await s.open("/bugle/aaaaa3/names", { name: "Marrowind" });
+    for (const at of ["/bugle/papers", "/bugle/feed.xml"]) expect((await s.open(at)).text).not.toContain("Marrowind");
   });
 });
 
