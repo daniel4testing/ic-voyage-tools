@@ -23,9 +23,9 @@ export function setup() {
   const page = (pirate: string, l: Look, c: Content, more: { on?: number; ocean?: string; down?: number } = {}) => raw.prepare("INSERT INTO pirate_pages (key, address, ocean, pirate, owner, owner_name, is_on, taken_down, look, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'Secretdiscord', ?, ?, ?, ?, 1, ?)")
     .run(`${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), `${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), more.ocean ?? "Emerald", pirate, `1000000000000000${pirate.length + 10}`, more.on ?? 1, more.down ?? 0, JSON.stringify(l), JSON.stringify(c), now());
   const cookie = async (uid: string) => `ivt_session=${await signSession({ uid, name: "Admin", exp: now() + 3600, checked: now(), kind: "admin" }, SECRET)}`;
-  const admin = async (form?: Record<string, string> | [string, string][], uid = ADMIN) => {
+  const admin = async (form?: Record<string, string> | [string, string][], uid = ADMIN, query = "") => {
     const headers = { Cookie: await cookie(uid) };
-    const text = await (await worker.fetch(new Request("https://lists.barnacle.here/admin", { headers }), env as never)).text();
+    const text = await (await worker.fetch(new Request(`https://lists.barnacle.here/admin${query}`, { headers }), env as never)).text();
     if (!form) return text;
     const t = /name="t" value="([^"]+)"/.exec(text)?.[1] ?? "";
     const res = await worker.fetch(new Request("https://lists.barnacle.here/admin/do", { method: "POST", headers, body: new URLSearchParams([["t", t], ...(Array.isArray(form) ? form : Object.entries(form))]) }), env as never);
@@ -38,5 +38,5 @@ export function setup() {
     return { where, text: await (await worker.fetch(new Request(`https://lists.barnacle.here${where}`, { headers }), env as never)).text() };
   };
   const open = async (path: string, form?: Record<string, string>) => { const res = await worker.fetch(new Request(`https://barnacle.here${path}`, form ? { method: "POST", body: new URLSearchParams(form) } : {}), env as never); return { status: res.status, text: await res.text() }; };
-  return { raw, admin, say, open, page };
+  return { raw, admin, say, open, page, env, worker };
 }
