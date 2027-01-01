@@ -1,12 +1,12 @@
 // Barnacle for Business: the Supply run page. What to get for your shoppes on an island, each thing by itself, and the trip.
 import { goods, talk, thing } from "./biz-art";
 import { findItem, spelled } from "./biz-hand";
-import { card, cardWith, field, form, head, hint, line, link, main, number, numberOf, pick, poe, price, row, small, text } from "./biz-look";
+import { card, cardWith, field, form, head, hint, line, link, main, number, numberOf, pick, poe, price, row, small, text, two } from "./biz-look";
 import { freshMarket, marketAt, marketFailed } from "./biz-market";
 import { hasMap, HULLS, hold, isles, leagues, path, seaLines } from "./biz-sea";
 import { SAYINGS } from "./biz-sayings";
 import { open, render, say, shoppes, state } from "./biz-state";
-import { aboard, bidIslands, bidKey, buyAt, capFor, ferry, fills, isFresh, loads, sailCost, topPay, ways, type Buy, type Line, type Result, type Setup } from "./biz-supply";
+import { aboard, bidIslands, bidKey, bidSpots, ferry, fills, loads, sailCost, topPay, ways, type Buy, type Line, type Result, type Setup, type Spot } from "./biz-supply";
 import { homeNow, homes, keep, keepSaid, kept, market, MOST_LEAGUES, needs, plan, restocks, said, setup, shoppesAt } from "./biz-supply-state";
 import { sendCard } from "./biz-supply-phone";
 import { bidFor } from "./biz-tickets";
@@ -57,7 +57,7 @@ export function supplyPage(): Node[] {
 // ---------- What to get ----------
 
 const WAY = { dock: ["Buy", ""], bid: ["Bid", "bid"], merchants: ["Wait for merchants", "wait"], make: ["Make it", "make"], none: ["Not found", "none"] } as const;
-const tag = (l: Line, home: string) => { const p = l.plan, [t, c] = p.way !== "dock" ? WAY[p.way] : recipeOf(l.item) && l.other !== null ? ["Buy ready made", "ready"] : p.buys.every((b) => b.island === home) ? ["Buy at home", "home"] : WAY.dock; return el("span", { className: `way ${c}`, textContent: t }); };
+const tag = (l: Line, home: string) => { const p = l.plan, [t, c] = p.way === "bid" && p.seen === null && p.cap !== null && !l.chosen ? ["Check the bid", "bid"] : p.way !== "dock" ? WAY[p.way] : recipeOf(l.item) && l.other !== null ? ["Buy ready made", "ready"] : p.buys.every((b) => b.island === home) ? ["Buy at home", "home"] : WAY.dock; return el("span", { className: `way ${c}`, textContent: t }); };
 const sails = (r: Result, s: Setup) => ({ trip: loadsOf(r, s) * r.trip.leagues, fetch: r.fetch.reduce((n, f) => n + f.leagues * fetchLoads(r, s, f.island), 0) });
 const loadsOf = (r: Result, s: Setup) => (r.trip.stops.length ? Math.max(1, Math.ceil(fills(r, s) - 1e-9)) : 0);
 const fetchLoads = (r: Result, s: Setup, island: string) => Math.max(1, Math.ceil(hold(s.ship, r.lines.filter((l) => l.plan.way === "bid" && l.plan.island === island)) - 1e-9));
@@ -68,9 +68,14 @@ function where(l: Line, s: Setup): HTMLElement {
   if (p.way === "make") return cell(`At ${p.shoppe}`, `${l.other !== null ? `Ready made costs ${price(l.other)}. ` : ""}Labor and tax: what it's made of is on this list`);
   if (p.way === "none") return cell("Nobody sells it within your limit", "Click it for places farther away");
   if (p.way === "merchants") return cell(short(s.home), p.top === null ? "Set a buy price: nobody else buys it there" : `Match the top buy price, ${price(p.top)}`);
-  if (p.way === "bid") return cell(d(p.island), p.seen !== null ? `You saw a bid of ${price(p.seen)}. ${p.cap === null ? "" : `Up to ${price(p.cap)} is worth it`}` : p.cap ? `Bid up to ${price(p.cap)}. The dock asks ${price(l.dock! / l.qty)}` : "Nobody sells it within your limit to compare with");
-  const made = l.other !== null ? ` Making it costs ${price(l.other)}` : "", lack = p.short ? ` ${num(p.short)} more aren't for sale` : "";
+  if (p.way === "bid") return cell(d(p.island), p.seen !== null ? (p.cap === null ? "Nobody sells it within your limit to compare with" : p.seen <= p.cap ? `Saves ${poe(saves(l, l.bid!) ?? 0)} over the dock, sailing included` : `The dock is cheaper: only up to ${price(p.cap)} is worth it`) : p.cap ? `Worth it up to ${price(p.cap)}. The dock asks ${price(l.dock! / l.qty)}` : "Nobody sells it within your limit to compare with");
+  const made = l.other !== null ? ` Making it costs ${price(l.other)}.` : "", x = l.bid, high = x && x.seen !== null && x.cap !== null && x.seen > x.cap ? ` Cheaper than bidding ${price(x.seen)} on ${short(x.island)}.` : "", lack = `${p.short ? ` ${num(p.short)} more aren't for sale.` : ""}${high}`;
   return p.buys.length === 1 ? cell(d(p.buys[0].island), `Pay up to ${price(p.buys[0].top)}.${made}${lack}`) : cell(list(p.buys.map((b) => `${num(b.qty)} on ${short(b.island)}`)), `Pay up to ${list(p.buys.map((b) => price(b.top)))}.${made}${lack}`);
+}
+function bidCell(l: Line, s: Setup): HTMLElement {
+  if (!l.bid) return td(l.plan.way !== "make" && bidIslands(s.ocean, s.home, l.item, market).length ? quiet("Too far to bid") : "", "num");
+  const more = bidSpots(l.item, l.qty, l.dock, s, market, Date.now()).length - 1;
+  return el("td", { className: "num bid-at" }, bidBox(l.item, l.bid, "list"), el("small", { className: "isl quiet", textContent: `${short(l.bid.island)}${more ? `, or ${more} more` : ""}` }));
 }
 const costOf = (l: Line) => (l.plan.way === "none" ? null : l.plan.cost);
 const got = (l: Line) => (l.plan.way === "dock" ? l.plan.buys.reduce((n, b) => n + b.qty, 0) : l.qty);
@@ -98,13 +103,13 @@ function getPage(r: Result, s: Setup, from: Node): Node[] {
   const { trip, fetch } = sails(r, s), all = trip + fetch, none = r.lines.filter((l) => l.plan.way === "none").length;
   const words = none === r.lines.length ? SAYINGS.supplyFar : !all ? SAYINGS.supplyHome : r.trip.stops.length === 1 ? { mood: "cheer" as const, words: `One stop, on ${short(r.trip.stops[0])}. I'll bring a bag.` } : SAYINGS.supplyTrip;
   const rows = r.lines.map((l) => {
-    const c = costOf(l), n = got(l), open = link(l.item, () => go(l.item), `supply:${l.item}`), t = el("tr", { className: "click" }, el("td", { className: "wrap" }, el("span", { className: "thing" }, goods(l.item), open)), td(num(l.qty), "num"), td(tag(l, s.home)), where(l, s), td(c === null || !n ? quiet("–") : price(c / n), "num"), td(c === null ? quiet("–") : poe(c), "num"));
-    t.addEventListener("click", (e) => { if (!(e.target as HTMLElement).closest("button")) go(l.item); });
+    const c = costOf(l), n = got(l), open = link(l.item, () => go(l.item), `supply:${l.item}`), t = el("tr", { className: "click" }, el("td", { className: "wrap" }, el("span", { className: "thing" }, goods(l.item), open)), td(num(l.qty), "num"), td(tag(l, s.home)), where(l, s), bidCell(l, s), td(c === null || !n ? quiet("–") : price(c / n), "num"), td(c === null ? quiet("–") : poe(c), "num"));
+    t.addEventListener("click", (e) => { if (!(e.target as HTMLElement).closest("button, input")) go(l.item); });
     return t;
   });
   const top: [string, string][] = [[`${r.unknown ? "Over " : ""}${poe(r.total)}`, "PoE for all of it, before sailing"], [String(r.lines.length), r.lines.length === 1 ? "thing to get" : "things to get"], [String(all), s.both ? "leagues to sail home, and as many there" : "leagues to sail, only the way home"]];
   return [talk(words.mood, words.words, from), card("", el("div", { className: "sr-top" }, ...top.map(([a, b]) => el("div", { className: "sr-n" }, B(a), el("span", { textContent: b }))))), settings(s),
-    card("What to get", table(headRow("What", "#Get", "Do this", "Where", "#Each", "#Total"), rows, "plan"), hint(`Nothing here is farther than ${plural(s.limit, "league", "leagues")} home in one trip. Bid tickets can take days to fill: click a line if you need it sooner, or to choose another way.`))];
+    card("What to get", ...(r.lines.some((l) => l.bid) ? [hint("Seen the high bid on an island's dock? Type it under High bid, and that line says for sure: bid, or buy.")] : []), table(headRow("What", "#Get", "Do this", "Where", "#High bid", "#Each", "#Total"), rows, "plan"), hint(`Nothing here is farther than ${plural(s.limit, "league", "leagues")} home in one trip. Bid tickets can take days to fill: click a line if you need it sooner, or to choose another way.`))];
 }
 
 function addForm(home: string): HTMLElement {
@@ -141,7 +146,7 @@ function choose(s: Setup, item: string, key: string | null) {
 }
 
 function itemPage(l: Line, r: Result, s: Setup): Node[] {
-  const p = l.plan, picked = p.way === "bid" ? "bid" : p.way === "merchants" ? "merchants" : p.way === "dock" && p.buys.length === 1 ? `dock:${p.buys[0].island}` : "";
+  const p = l.plan, picked = p.way === "bid" ? `bid:${p.island}` : p.way === "merchants" ? "merchants" : p.way === "dock" && p.buys.length === 1 ? `dock:${p.buys[0].island}` : "";
   const words = p.way === "bid" ? { mood: "calm" as const, words: `Bid on ${short(p.island)}! ${ferry(s.ocean, s.home, p.island) ? "The ferry is free, and so am I." : "I'd hold the ticket, but I'd get attached."}` } : p.way === "merchants" ? SAYINGS.supplyMerchants : p.way === "none" ? SAYINGS.supplyFar : p.way === "make" ? SAYINGS.supplyMake : SAYINGS.supplyBuy;
   const rows = ways(l, r, s, market), title = el("div", { className: "bz-title" }, el("h1", {}, el("span", { className: "thing" }, goods(l.item), B(`${l.item}, ${num(l.qty)}`))), row(tag(l, s.home), ...(l.chosen ? [link("Let Barnacle choose", () => choose(s, l.item, null), "supply:auto")] : [])));
   const out: Node[] = [title, talk(words.mood, words.words)];
@@ -158,30 +163,43 @@ function itemPage(l: Line, r: Result, s: Setup): Node[] {
       ...(p.way === "dock" && p.buys.length > 1 ? [hint(`Chosen: ${list(p.buys.map((b) => `${num(b.qty)} on ${short(b.island)}`))}, the cheapest together on this trip.`)] : []),
       hint(`Sailing is ${s.perLeague} PoE a league${s.both ? ", both ways" : ` on the way home, and swabbies take the empty ${s.ship.toLowerCase()} there`}. Your limit is ${plural(s.limit, "league", "leagues")} home.`)));
   }
-  const bid = p.way === "make" ? null : bidCard(l, r, s);
+  const bid = p.way === "make" ? null : bidCard(l, s);
   out.push(el("div", { className: "sr-two" }, ...(bid ? [bid] : []), amountCard(l, s)));
   return out;
 }
 
-function bidCard(l: Line, r: Result, s: Setup): HTMLElement | null {
-  const spot = bidIslands(s.ocean, s.home, l.item, market)[0];
-  if (!spot || spot.leagues > s.limit) return null;
-  const key = bidKey(l.item, spot.island), note = isFresh(s.bids[key], Date.now()) ? s.bids[key] : null, seen = number(note?.price ?? null, `High bid you saw on ${short(spot.island)}`, "Not seen"), now = pick("When do you need it?", [["wait", "It can wait"], ["now", "I need it now"]], s.now.includes(l.item) ? "now" : "wait");
-  seen.dataset.k = "supply:seen"; now.dataset.k = "supply:when";
-  seen.addEventListener("change", () => { const n = numberOf(seen); if (n === undefined) { seen.value = note ? String(note.price) : ""; say("Use a whole number for the bid."); return; } const { [key]: _, ...rest } = kept().bids; keep({ bids: n ? { ...rest, [key]: { price: n, at: Date.now() } } : rest }); render(); });
-  now.addEventListener("change", () => { const { choice, now: was } = said(s.home), { [l.item]: had, ...rest } = choice; keepSaid(s.home, { now: now.value === "now" ? [...was, l.item] : was.filter((x) => x !== l.item), choice: now.value === "now" && had === "bid" ? rest : choice }); render(); });
-  const n = loads(s.ship, l.item, l.qty), sail = spot.leagues * s.perLeague * n, there = sailCost(s, [spot.island], spot.leagues) * n - sail, dock = l.dock ?? (() => { const b = buyAt(market, [s.home, ...r.trip.stops], l.item, l.qty); return b.short ? null : b.cost; })();
-  const cap = dock === null ? null : capFor(l.qty, dock, sail + there), b = note?.price ?? cap, name = low(l.item), lose = (v: number) => B(v ? `−${poe(v)}` : "0", v ? "lost" : "");
-  const body: Node[] = [line(`High bid you saw on ${short(spot.island)}`, seen), line("When do you need it?", now), line("Cost per league (PoE)", leagueCost(s, "supply:per2"))];
-  if (dock !== null && b) {
-    const t = bidFor(l.qty, b), less = dock - t.cost, left = dock - t.total - sail - there;
-    body.push(line(less >= 0 ? `At ${price(b)} each, ${num(l.qty)} ${name} cost less than on the dock by` : `At ${price(b)} each, ${num(l.qty)} ${name} cost more than on the dock by`, B(poe(Math.abs(less)), less >= 0 ? "won" : "lost")), line("Bid ticket fee", lose(t.fee)),
-      line(spot.leagues ? `Moving it home, ${plural(spot.leagues, "league", "leagues")}${n > 1 ? `, ${n} times` : ""}` : "It's at home: nothing to move", lose(sail)), ...(there ? [line(s.both ? "Sailing there" : `Swabbies take the ${s.ship.toLowerCase()} there`, lose(there))] : []),
-      ...(note ? [line(B(left >= 0 ? "Worth it" : "Not worth it"), B(`${left >= 0 ? "+" : "−"}${poe(Math.abs(left))}`, `${left >= 0 ? "won" : "lost"} big`))] : []),
-      line("The most worth bidding", B(cap ? price(cap) : "Nothing", "big")));
-    if (note && left > 0) body.push(hint(`If you need it now, buying it at the dock costs ${poe(left)} more.`));
-  } else body.push(hint(dock === null ? "Nobody sells enough of it within your limit, so there's no dock price to compare a bid with." : "For this few, the fee and the sailing cost more than a ticket could save."));
-  body.push(hint(`${note ? "" : "Barnacle can't see the bids of others: look at the dock there, and fill in the highest one. "}Matching the high bid is enough. A ticket can take days to fill, and somebody may bid higher than you.`));
+/** Where you type the high bid you saw on an island. Empty: you didn't look, or not in the last week. */
+function bidBox(item: string, x: Spot, place: string): HTMLInputElement {
+  const key = bidKey(item, x.island), i = number(x.seen, `High bid you saw for ${low(item)} on ${short(x.island)}`, "Not seen");
+  i.dataset.k = `supply:seen:${place}:${key}`;
+  i.addEventListener("change", () => {
+    const n = numberOf(i);
+    if (n === undefined) { i.value = x.seen === null ? "" : String(x.seen); say("Use a whole number for the bid."); return; }
+    const { [key]: _, ...rest } = kept().bids;
+    keep({ bids: n ? { ...rest, [key]: { price: n, at: Date.now() } } : rest });
+    setTimeout(() => { if (!state.form) render(); }, 150); // first let the next box, or what was clicked, have its turn
+  });
+  return i;
+}
+/** What a ticket at the high bid you saw saves over the dock, with the fee and the way home counted. */
+const saves = (l: Line, x: Spot) => (l.dock === null || x.total === null ? null : l.dock - x.total - x.sail);
+
+function bidCard(l: Line, s: Setup): HTMLElement | null {
+  const spots = bidSpots(l.item, l.qty, l.dock, s, market, Date.now()), x = l.bid;
+  if (!x) return null;
+  const now = pick("When do you need it?", [["wait", "It can wait"], ["now", "I need it now"]], s.now.includes(l.item) ? "now" : "wait");
+  now.dataset.k = "supply:when";
+  now.addEventListener("change", () => { const { choice, now: was } = said(s.home), { [l.item]: had, ...rest } = choice; keepSaid(s.home, { now: now.value === "now" ? [...was, l.item] : was.filter((i) => i !== l.item), choice: now.value === "now" && had?.startsWith("bid") ? rest : choice }); render(); });
+  const n = loads(s.ship, l.item, l.qty), sail = x.leagues * s.perLeague * n, there = x.sail - sail, b = x.seen ?? x.cap, name = low(l.item), lose = (v: number) => B(v ? `−${poe(v)}` : "0", v ? "lost" : "");
+  const body: Node[] = [...spots.map((i) => line(two(`High bid on ${short(i.island)}`, `${i.leagues ? `${plural(i.leagues, "league", "leagues")} home` : "At home"}${i.cap === null ? "" : i.cap ? `. Worth it up to ${price(i.cap)}` : ". Not worth a ticket"}`), bidBox(l.item, i, "one"))), line("When do you need it?", now), line("Cost per league (PoE)", leagueCost(s, "supply:per2"))];
+  if (l.dock !== null && b) {
+    const t = bidFor(l.qty, b), less = l.dock - t.cost, left = saves(l, x), at = `${short(x.island)}: at ${price(b)} each, ${num(l.qty)} ${name} cost`;
+    body.push(line(`${at} ${less >= 0 ? "less" : "more"} than on the dock by`, B(poe(Math.abs(less)), less >= 0 ? "won" : "lost")), line("Bid ticket fee", lose(t.fee)),
+      line(x.leagues ? `Moving it home, ${plural(x.leagues, "league", "leagues")}${n > 1 ? `, ${n} times` : ""}` : "It's at home: nothing to move", lose(sail)), ...(there ? [line(s.both ? "Sailing there" : `Swabbies take the ${s.ship.toLowerCase()} there`, lose(there))] : []),
+      ...(left !== null ? [line(B(left >= 0 ? "Worth it" : "Not worth it"), B(`${left >= 0 ? "+" : "−"}${poe(Math.abs(left))}`, `${left >= 0 ? "won" : "lost"} big`))] : []));
+    if (left !== null && left > 0) body.push(hint(`If you need it now, buying it at the dock costs ${poe(left)} more.`));
+  } else body.push(hint(l.dock === null ? "Nobody sells enough of it within your limit, so there's no dock price to compare a bid with." : "For this few, the fee and the sailing cost more than a ticket could save."));
+  body.push(hint(`${x.seen !== null ? "" : "Barnacle can't see the bids of others: look at the dock there, and type the highest one. "}Matching the high bid is enough. A ticket can take days to fill, and somebody may bid higher than you.`));
   return card("Is a bid ticket worth it?", ...body);
 }
 

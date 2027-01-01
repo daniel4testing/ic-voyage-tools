@@ -75,6 +75,17 @@ describe("what to do", () => {
     expect(plan(supply(w, setup({ bids: { [key]: { price: 120, at: NOW - 8 * 86_400_000 } } }), m, NOW), "Nettle")).toMatchObject({ way: "bid", seen: null });
     expect(plan(supply(w, setup({ now: ["Nettle"], choice: { Nettle: `dock:${BOWDITCH}` } }), m, NOW), "Nettle")).toMatchObject({ way: "dock", cost: 27_000 });
   });
+  it("takes the best bid you saw, on any island within the limit", () => {
+    const spawn = isles("emerald").filter((i) => i.name !== BOWDITCH && i.spawns.includes("Nettle")).map((i) => ({ name: i.name, d: leagues("emerald", HOME, i.name)! })).sort((a, b) => a.d - b.d)[0], two: Market = (i) => (i === spawn.name ? [sell("Hemp", 5, 1)] : m(i)), w = [want("Nettle", 200)], limit = spawn.d;
+    const go = (bids: Record<string, number>) => supply(w, setup({ limit, bids: Object.fromEntries(Object.entries(bids).map(([i, price]) => [`Nettle|${i}`, { price, at: NOW }])) }), two, NOW).lines[0];
+    expect(go({}).plan).toMatchObject({ way: "bid", island: BOWDITCH, seen: null }); // the nearest, until you looked
+    expect(go({ [BOWDITCH]: 110, [spawn.name]: 60 }).plan).toMatchObject({ way: "bid", island: spawn.name, seen: 60 });
+    expect(go({ [BOWDITCH]: 100, [spawn.name]: 100 }).plan).toMatchObject({ island: BOWDITCH, seen: 100 }); // the same bid, but closer
+    const high = go({ [BOWDITCH]: 130 });
+    expect(high.plan.way).toBe("dock"); // what you saw decides
+    expect(high.bid).toMatchObject({ island: BOWDITCH, seen: 130 });
+    expect(supply(w, setup({ limit, choice: { Nettle: `bid:${spawn.name}` } }), two, NOW).lines[0].plan).toMatchObject({ way: "bid", island: spawn.name });
+  });
   it("never goes past the limit, however cheap it is there", () => {
     const r = supply([want("Madder", 400)], setup({ limit: 5 }), m, NOW);
     expect(plan(r, "Madder").way).not.toBe("dock");

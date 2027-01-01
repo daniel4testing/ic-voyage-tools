@@ -11,7 +11,7 @@ export interface Want { item: string; qty: number; for: string[]; make?: { shopp
 export type Bids = Record<string, { price: number; at: number }>;
 export interface Setup {
   ocean: string; home: string; /** The most leagues to sail with the goods, in one trip. */ limit: number; perLeague: number; ship: string; /** You sail there yourself too, instead of the swabbies. */ both: boolean;
-  /** What you decided yourself, by item: "dock", "dock:Island", "bid", "merchants", "make" or "buy" (ready made). */ choice: Record<string, string>;
+  /** What you decided yourself, by item: "dock", "dock:Island", "bid", "bid:Island", "merchants", "make" or "buy" (ready made). */ choice: Record<string, string>;
   /** What can't wait for a ticket or a merchant. */ now: string[]; bids: Bids;
 }
 /** What other shoppes sell and buy on an island. Empty where nobody trades, which is also where nobody can bid. */
@@ -26,7 +26,7 @@ export type Plan =
   | { way: "merchants"; from: string | null; /** The highest price anybody else pays at home. */ top: number | null; cost: number | null }
   | { way: "make"; shoppe: string; cost: number | null }
   | { way: "none" };
-export interface Line { item: string; qty: number; for: string[]; plan: Plan; /** Bought ready made, or made: what the other way costs for one. */ other: number | null; /** What it costs on the docks of this trip, to compare a ticket with. */ dock: number | null; chosen: boolean }
+export interface Line { item: string; qty: number; for: string[]; plan: Plan; /** Bought ready made, or made: what the other way costs for one. */ other: number | null; /** What it costs on the docks of this trip, to compare a ticket with. */ dock: number | null; /** Where to look at the bids for it: the best one you saw, or the nearest island. Null: nowhere within your limit. */ bid: Spot | null; chosen: boolean }
 export interface Result { lines: Line[]; /** The trip you do now: where to call, in order, and the leagues with the goods aboard. */ trip: { stops: string[]; leagues: number }; /** Where to place tickets, and to fetch them once they're full. */ fetch: { island: string; leagues: number; items: string[] }[]; total: number; /** Some of it has no price. */ unknown: boolean }
 
 const sellers = (offers: Offer[], item: string) => offers.filter((o) => o.sell > 0 && o.sellQty > 0 && o.item === item);
@@ -58,6 +58,13 @@ export function capFor(qty: number, dock: number, sail: number): number {
 /** Where you can bid for something: islands where it spawns and somebody trades, the nearest first. */
 export const bidIslands = (ocean: string, home: string, item: string, market: Market) => isles(ocean).filter((i) => i.spawns.includes(item) && market(i.name).length > 0)
   .map((i) => ({ island: i.name, leagues: leagues(ocean, home, i.name) ?? Infinity })).sort((a, b) => a.leagues - b.leagues);
+/** One island to bid on. `cap`: the most worth bidding, null without a dock price to compare with. `total`: the ticket at the high bid you saw, with its fee. `sail`: bringing it home. */
+export interface Spot { island: string; leagues: number; sail: number; cap: number | null; seen: number | null; total: number | null }
+/** Every island within your limit where you can bid for it, the nearest first, with what you saw there. */
+export const bidSpots = (item: string, qty: number, dock: number | null, s: Setup, market: Market, now: number): Spot[] => bidIslands(s.ocean, s.home, item, market).filter((i) => i.leagues <= s.limit).map((i) => {
+  const sail = sailCost(s, [i.island], i.leagues) * loads(s.ship, item, qty), note = s.bids[bidKey(item, i.island)], seen = isFresh(note, now) ? note.price : null;
+  return { ...i, sail, cap: dock === null ? null : capFor(qty, dock, sail), seen, total: seen === null ? null : bidFor(qty, seen).total };
+});
 /** Merchant brigands bring what spawns on islands where nobody trades. */
 export const broughtFrom = (ocean: string, home: string, item: string, market: Market) => isles(ocean).filter((i) => i.spawns.includes(item) && !market(i.name).length)
   .map((i) => ({ island: i.name, leagues: leagues(ocean, home, i.name) ?? Infinity })).sort((a, b) => a.leagues - b.leagues)[0] ?? null;
@@ -108,26 +115,25 @@ export function supply(wants: Want[], s: Setup, market: Market, now: number): Re
   const first = [home, ...bestTrip(wants, least).stops], flat = new Map<string, Want>(), products: Line[] = [], others = new Map<string, number>(), spare = new Map<string, number>();
   const add = (item: string, qty: number, why: string[], make?: Want["make"]) => { const x = flat.get(item) ?? { item, qty: 0, for: [], make }; x.qty += qty; x.for = [...new Set([...x.for, ...why])]; flat.set(item, x); };
   for (const w of wants) {
-    const own = made(w, first), bought = heavy(w.item, w.qty, first), c = s.choice[w.item], short = buy(w.item, w.qty, first).short, make = !!w.make && (c === "make" || (c !== "buy" && !c?.startsWith("dock") && c !== "bid" && (own === null ? short > 0 : own < bought)));
+    const own = made(w, first), bought = heavy(w.item, w.qty, first), c = s.choice[w.item], short = buy(w.item, w.qty, first).short, make = !!w.make && (c === "make" || (c !== "buy" && !c?.startsWith("dock") && !c?.startsWith("bid") && (own === null ? short > 0 : own < bought)));
     if (!make) { if (own !== null && w.make && w.make.materials.every(([m, n]) => !buy(m, n * orders(w), first).short)) others.set(w.item, own / (orders(w) * w.make.makes)); add(w.item, w.qty, w.for, w.make); continue; }
-    products.push({ item: w.item, qty: w.qty, for: w.for, plan: { way: "make", shoppe: w.make!.shoppe, cost: w.make!.work === null ? null : orders(w) * w.make!.work }, other: short ? null : bought / w.qty, dock: null, chosen: c === "make" });
+    products.push({ item: w.item, qty: w.qty, for: w.for, plan: { way: "make", shoppe: w.make!.shoppe, cost: w.make!.work === null ? null : orders(w) * w.make!.work }, other: short ? null : bought / w.qty, dock: null, bid: null, chosen: c === "make" });
     for (const [m, n] of w.make!.materials) { const have = spare.get(m) ?? w.make!.spare?.[m] ?? 0, need = n * orders(w), use = Math.min(have, need); spare.set(m, have - use); if (need > use) add(m, need - use, [w.item]); }
   }
 
   // Then the tickets, against what the same thing costs on a trip that's done anyway
   const all = [...flat.values()], plans = new Map<string, Plan>(), docks = new Map<string, number>(), at = [home, ...bestTrip(all, (w, x) => heavy(w.item, w.qty, x)).stops];
-  const bidAt = new Map<string, { island: string; leagues: number }>();
+  const spots = new Map<string, Spot>();
   for (const w of all) {
-    const c = s.choice[w.item], place = bidIslands(ocean, home, w.item, market)[0];
-    if (place && place.leagues <= s.limit && (c === "bid" || (!c && !s.now.includes(w.item)))) bidAt.set(w.item, place);
-  }
-  for (const w of all) {
-    const place = bidAt.get(w.item), r = buy(w.item, w.qty, at), dock = r.short ? null : r.cost, c = s.choice[w.item];
+    const r = buy(w.item, w.qty, at), dock = r.short ? null : r.cost, c = s.choice[w.item];
     if (dock !== null) docks.set(w.item, dock);
-    if (!place) continue;
-    const together = [...bidAt.values()].filter((x) => x.island === place.island).length, sail = (sailCost(s, [place.island], place.leagues) * loads(s.ship, w.item, w.qty)) / together, cap = dock === null ? null : capFor(w.qty, dock, sail);
-    const note = s.bids[bidKey(w.item, place.island)], seen = isFresh(note, now) ? note.price : null, wins = cap === null || (seen !== null ? seen <= cap : cap * w.qty >= WORTH * dock!);
-    if (wins || c === "bid") plans.set(w.item, { way: "bid", island: place.island, leagues: place.leagues, cap, seen, cost: seen !== null ? bidFor(w.qty, seen).total : cap ? bidFor(w.qty, cap).total : null });
+    const list = bidSpots(w.item, w.qty, dock, s, market, now), mine = c?.startsWith("bid:") ? list.find((x) => `bid:${x.island}` === c) : undefined;
+    // A bid you saw is known, so it goes before one nobody looked at: the cheapest of them, or without any, the nearest island
+    const spot = mine ?? list.filter((x) => x.seen !== null).sort((x, y) => x.total! + x.sail - (y.total! + y.sail))[0] ?? list[0];
+    if (!spot) continue;
+    spots.set(w.item, spot);
+    const { island, leagues, cap, seen } = spot, wins = cap === null || (seen !== null ? seen <= cap : cap * w.qty >= WORTH * dock!);
+    if (c ? c.startsWith("bid") : wins && !s.now.includes(w.item)) plans.set(w.item, { way: "bid", island, leagues, cap, seen, cost: spot.total ?? (cap ? bidFor(w.qty, cap).total : null) });
   }
   for (const w of all) if (s.choice[w.item] === "merchants") plans.set(w.item, merchants(w));
   function merchants(w: Want): Plan { const top = topPay(market, home, w.item); return { way: "merchants", from: broughtFrom(ocean, home, w.item, market)?.island ?? null, top, cost: top === null ? null : top * w.qty }; }
@@ -141,7 +147,7 @@ export function supply(wants: Want[], s: Setup, market: Market, now: number): Re
   // Stops where nothing is bought in the end are left out
   const used = trip.stops.filter((i) => [...plans.values()].some((p) => p.way === "dock" && p.buys.some((b) => b.island === i))), done = used.length === trip.stops.length ? trip : route(ocean, used, home) ?? trip;
 
-  const lines = [...products, ...all.map((w): Line => ({ item: w.item, qty: w.qty, for: w.for, plan: plans.get(w.item)!, other: others.get(w.item) ?? null, dock: docks.get(w.item) ?? null, chosen: !!s.choice[w.item] }))];
+  const lines = [...products, ...all.map((w): Line => ({ item: w.item, qty: w.qty, for: w.for, plan: plans.get(w.item)!, other: others.get(w.item) ?? null, dock: docks.get(w.item) ?? null, bid: spots.get(w.item) ?? null, chosen: !!s.choice[w.item] }))];
   const fetch = new Map<string, Result["fetch"][number]>();
   for (const l of lines) if (l.plan.way === "bid") { const f = fetch.get(l.plan.island) ?? { island: l.plan.island, leagues: l.plan.leagues, items: [] }; f.items.push(l.item); fetch.set(l.plan.island, f); }
   const cost = (p: Plan) => (p.way === "none" ? null : p.cost);
@@ -164,11 +170,9 @@ export function ways(l: Line, r: Result, s: Setup, market: Market): Option[] {
   const inside = docks.filter((i) => i.d <= s.limit), low = (list: typeof docks, by: (i: (typeof docks)[number]) => number) => [...list].sort((a, b) => by(a) - by(b))[0];
   const picks = [...new Set([low(inside, (i) => i.total), docks.find((i) => i.name === home), low(inside.filter((i) => i.name !== home), (i) => i.d), low(docks, (i) => i.cost)].filter((i) => !!i))];
   for (const i of picks) out.push({ key: i.d <= s.limit ? `dock:${i.name}` : null, what: `Buy on ${short(i.name)}`, about: i.name === home ? "At home" : trip.has(i.name) ? "On your way already" : `${i === low(docks, (x) => x.cost) && i.d > s.limit ? "The cheapest anywhere. " : ""}Sail ${i.d} ${i.d === 1 ? "league" : "leagues"} home`, each: i.cost / q, sailing: i.sailing, total: i.total });
-  const spot = bidIslands(ocean, home, l.item, market)[0];
-  if (spot) {
-    const p = l.plan.way === "bid" ? l.plan : null, sail = sailCost(s, [spot.island], spot.leagues) * loads(s.ship, l.item, q), dock = l.dock, note = s.bids[bidKey(l.item, spot.island)], cap = dock === null ? null : capFor(q, dock, sail), b = p?.seen ?? (isFresh(note, Date.now()) ? note.price : cap), t = b ? bidFor(q, b) : null;
-    out.push({ key: spot.leagues <= s.limit ? "bid" : null, what: `Bid on ${short(spot.island)}`, about: spot.leagues === 0 ? "At home" : `${ferry(ocean, home, spot.island) ? "Free ferry there, sail" : "Sail"} ${spot.leagues} ${spot.leagues === 1 ? "league" : "leagues"} home`, each: t?.each ?? null, sailing: sail, total: t ? t.total + sail : null });
-  }
+  const close = bidSpots(l.item, q, l.dock, s, market, Date.now()), past = bidIslands(ocean, home, l.item, market)[0], to = (i: string, d: number) => (d === 0 ? "At home" : `${ferry(ocean, home, i) ? "Free ferry there, sail" : "Sail"} ${d} ${d === 1 ? "league" : "leagues"} home`);
+  for (const x of close) { const b = x.seen ?? x.cap, t = b ? bidFor(q, b) : null; out.push({ key: `bid:${x.island}`, what: `Bid on ${short(x.island)}`, about: `${to(x.island, x.leagues)}. ${x.seen !== null ? `You saw ${x.seen.toLocaleString("en-US")}` : b ? "The most worth bidding" : "Not worth a ticket"}`, each: t?.each ?? null, sailing: x.sail, total: t ? t.total + x.sail : null }); }
+  if (!close.length && past) out.push({ key: null, what: `Bid on ${short(past.island)}`, about: to(past.island, past.leagues), each: null, sailing: sailCost(s, [past.island], past.leagues) * loads(s.ship, l.item, q), total: null });
   const top = topPay(market, home, l.item), from = broughtFrom(ocean, home, l.item, market);
   if (from) out.push({ key: "merchants", what: "Let merchants bring it", about: top === null ? "Nobody else buys it at home" : "Match the top buy price at home", each: top, sailing: 0, total: top === null ? null : top * q });
   return out.sort((a, b) => Number(a.key === null) - Number(b.key === null) || (a.total ?? Infinity) - (b.total ?? Infinity));
