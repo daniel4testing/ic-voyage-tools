@@ -166,6 +166,12 @@ describe("what each shoppe needs", () => {
     expect(row(a, "Elderberries")).toMatchObject({ want: 60, get: 0 });
     expect(row(b, "Blue dye")).toMatchObject({ want: 20, covered: 15, get: 5 });
   });
+  it("makes a thing with its colors picked, and not without", () => {
+    const anvil = shop("anvil", "Iron monger", []), [a] = of({ make: { anvil: { Cutlass: 3, "Cutlass (red, black)": 10, "Cutlass (red)": 10 } } }, [anvil]);
+    expect(a.making).toHaveLength(1);
+    expect(a.rows.map((r) => r.item)).toContain("Red enamel");
+    expect(a.rows.some((r) => r.item.includes("color"))).toBe(false);
+  });
   it("leaves alone what you want to keep when something else is made from the hold", () => {
     expect(spareIn(of({ want: { dyes: { Elderberries: 100 } } })[0])).toMatchObject({ Elderberries: 210, Nettle: 0 });
     expect(spareIn(of({})[0]).Elderberries).toBe(0);

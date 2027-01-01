@@ -27,7 +27,7 @@ Know what you want to make, but not what goes in? Click **I want to make…**, p
 
 If one of your other shoppes needs something you're making, it's taken off: blue dye you make in your apothecary isn't bought for your weavery.
 
-Things with colors to pick aren't here. Work those out under [Recipes](shoppe-recipes.md), and add what they need with **Add a supply**.
+Every color of cloth, dye, paint and enamel is its own thing in the list. Clothes, swords, mugs and some furniture come in colors too: pick the color there, because what goes in depends on it. Want it in two colors? Add it twice.
 
 ## Where to get it
 

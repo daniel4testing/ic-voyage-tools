@@ -1,7 +1,8 @@
 // The Supply run's first step: what each shoppe has, what you want there, and so what to get. And what you want to make.
 import { goods } from "./biz-art";
+import { colored } from "./biz-colors";
 import { findItem, spelled } from "./biz-hand";
-import { card, field, form, hint, link, main, number, numberOf, poe, price, row, small, text } from "./biz-look";
+import { card, field, form, hint, link, main, number, numberOf, pick, poe, price, row, small, text } from "./biz-look";
 import { go } from "./biz-shoppe-page";
 import { open, render, say, state } from "./biz-state";
 import type { Line, Result } from "./biz-supply";
@@ -73,24 +74,36 @@ function makeRow(m: Making, n: ShoppeNeeds, home: string): HTMLElement {
 }
 /** The form under a shoppe: something to make there, or a supply. */
 function addForm(n: ShoppeNeeds, home: string, make: boolean): HTMLElement {
-  const s = n.shoppe, item = text("", make ? "What to make" : "What to get"), qty = number(null, make ? "How many to make" : "How many you want there"), have = el("p", { className: "hint", hidden: true });
-  const find = (t: string) => (make ? findItem(t, (x) => canMake(x, s)) : findItem(t));
-  const look = () => { const x = spelled(item.value), q = s.stock.find((l) => l.item === x)?.have; have.hidden = make || !q; have.textContent = q ? `You have ${num(q)} there already. Say how many you want in all.` : ""; };
+  const s = n.shoppe, item = text("", make ? "What to make" : "What to get"), qty = number(null, make ? "How many to make" : "How many you want there"), have = el("p", { className: "hint", hidden: true }), colors = el("div", { className: "bz-fields", hidden: true });
+  let picks: HTMLSelectElement[] = [], of = "";
+  const find = (t: string) => (make ? findItem(t, (x) => recipeOf(x)?.trade === s.trade) : findItem(t));
+  const look = () => { ask(); const x = spelled(item.value), q = s.stock.find((l) => l.item === x)?.have; have.hidden = make || !q; have.textContent = q ? `You have ${num(q)} there already. Say how many you want in all.` : ""; };
+  /** Some things come in colors, and each color needs something else. */
+  function ask() {
+    const name = spelled(item.value), r = make ? recipeOf(name) : undefined, kinds = r && r.trade === s.trade && isOpen(r) ? r.colors ?? [] : [];
+    if (of === (kinds.length ? name : "")) return;
+    of = kinds.length ? name : "";
+    picks = kinds.map((k, i) => pick(kinds.length > 1 ? `${["First", "Second", "Third"][i]} color` : k.kind === "herb" ? "Herb" : "Color", [["", "Pick one"], ...k.of.map((o): [string, string] => [o, `${o.charAt(0).toUpperCase()}${o.slice(1)}`])], ""));
+    colors.hidden = !kinds.length;
+    colors.replaceChildren(...picks.map((p, i) => field(`${p.ariaLabel}, ${num(kinds[i].qty)} ${kinds[i].kind}`, p)));
+  }
   item.placeholder = make ? "Start typing…" : "Nettle…";
   item.addEventListener("input", look);
   const save = () => {
-    const name = spelled(item.value), v = numberOf(qty), r = recipeOf(name);
+    const typed = spelled(item.value), v = numberOf(qty);
+    ask();
+    if (picks.some((p) => !p.value)) return picks.length > 1 ? "Pick the colors: what goes in depends on them." : "Pick the color: what goes in depends on it.";
+    const name = picks.length ? colored(typed, picks.map((p) => p.value)) : typed, r = recipeOf(name);
     if (!name) return make ? "Say what to make." : "Say what to get.";
-    if (make && r && isOpen(r)) return `${name} comes in colors, and each needs something else. Work it out under Recipes, and add what it needs here.`;
     if (make && r && !canMake(name, s)) return `${s.name} can't make ${low(name)}: that's for ${/^[AEIOU]/.test(r.trade) ? "an" : "a"} ${r.trade.toLowerCase()}.`;
-    if (!find(name).includes(name)) return `I don't know "${name}". Pick it from the list.`;
+    if (!find(typed).includes(typed)) return `I don't know "${typed}". Pick it from the list.`;
     if (!v) return "Say how many, in whole numbers.";
     const undo = setWish(make ? "make" : "want", home, s.id, name, v);
     state.form = null; render();
     say(make ? `${num(v)} ${low(name)} to make: what goes in is on the list.` : `${name} is on the list.`, () => { undo(); render(); });
     return null;
   };
-  return form([el("div", { className: "bz-fields" }, field(make ? "I want to make" : "I need", suggest(item, find, look)), field(make ? "How many" : "How many in all", qty)), have], save, () => open(null), "Add it");
+  return form([el("div", { className: "bz-fields" }, field(make ? "I want to make" : "I need", suggest(item, find, look)), field(make ? "How many" : "How many in all", qty)), colors, have], save, () => open(null), "Add it");
 }
 
 function shoppeCard(n: ShoppeNeeds, home: string, r: Result | null, when: (t: number) => string): HTMLElement {
