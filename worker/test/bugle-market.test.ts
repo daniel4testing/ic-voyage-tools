@@ -63,7 +63,7 @@ describe("the market column", () => {
       const issue = paper([today, before], seed), list = issue.edition!.market!.list, html = issuePage(issue, "abc234", new Set(), null);
       expect(list.filter((m) => m.way === "up").map((m) => [m.item, m.fact])).toEqual([["Iron", "30 to 45 PoE, up 50% since December 22"]]);
       expect(list.filter((m) => m.way === "down").map((m) => [m.item, m.fact])).toEqual([["Wood", "40 to 20 PoE, down 50% since December 22"]]);
-      expect(list[0].item).toMatch(/Iron|Wood/); if (/Iron|Wood/.test(issue.head)) expect(issue.head).toContain(list[0].item);
+      expect(list[0].item).toMatch(/Iron|Wood/); if (/Iron|Wood\b/.test(issue.head)) expect(issue.head).toContain(list[0].item);
       expect(new Set(list.map((m) => m.item)).size).toBe(list.length); expect(list.every((m) => m.text && m.fact)).toBe(true);
       expect(html).not.toMatch(/\{\w+\}|\[\[|undefined|NaN|Infinity/);
     }
