@@ -13,7 +13,7 @@ import { remindAction, remindSection } from "./remind";
 import { sharedShoppesSection, shoppesAction } from "./shared-shoppes";
 import { blockadeAction, blockadeSection } from "./blockade-league";
 import { leagueAction, leagueSection } from "./crew-league";
-import { bugleAction, buglesSection } from "./bugle";
+import { bugleAction, buglesSection } from "./bugle-desk";
 import { listChannels } from "./bugle-news";
 import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
@@ -77,7 +77,7 @@ export async function apiGate(request: Request, env: ModEnv, pathname: string): 
 
 // ---------- Bot DMs to the admin ----------
 
-export async function dmAdmin(env: ModEnv, content: string): Promise<boolean> {
+export async function dmAdmin(env: ModEnv, content: string, components?: unknown[]): Promise<boolean> {
   if (!env.ADMIN_DISCORD_ID) return false;
   const bot = (path: string, body: unknown) => fetch(`https://discord.com/api/v10${path}`, {
     method: "POST",
@@ -87,7 +87,7 @@ export async function dmAdmin(env: ModEnv, content: string): Promise<boolean> {
   const ch = await bot("/users/@me/channels", { recipient_id: env.ADMIN_DISCORD_ID });
   if (!ch.ok) return false;
   const { id } = (await ch.json()) as { id: string };
-  const sent = await bot(`/channels/${id}/messages`, { content: content.slice(0, 1990), allowed_mentions: { parse: [] } });
+  const sent = await bot(`/channels/${id}/messages`, { content: content.slice(0, 1990), allowed_mentions: { parse: [] }, ...(components ? { components } : {}) });
   return sent.ok;
 }
 
@@ -276,6 +276,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       "page-down": [`Take down barnacle.here/${esc(form.get("name") || id)}? What it shows is deleted, and its owner can't switch it on until you allow it.`, "Yes, take it down"],
       "page-delete": [`Delete barnacle.here/${esc(form.get("name") || id)} and everything kept about it? It can't be undone.`, "Yes, delete it"],
       "bugle-delete": [`Delete the Bugle issue ${esc(id)}? Its link stops working, and it can't be undone.`, "Yes, delete it"],
+      ...(form.get("release") ? { "bugle-publish": [`Can everybody download Barnacle ${esc(form.get("release"))} now? This paper says so, and it goes to every reader.`, "Yes, publish it"] as [string, string] } : {}),
       "phone-delete": [`Delete the shoppe dates and phones kept for ${esc(id)}? It can't be undone.`, "Yes, delete them"],
       "shoppes-delete": [`Delete the shoppes ${esc(id)} shares, for everyone in them? It can't be undone.`, "Yes, delete them"],
       "remind-go": ["Is 2.0 out for everybody, on GitHub and in the Microsoft Store? This sends a Discord DM to everyone who asked, and a DM can't be taken back.", "Yes, send the DMs"],
@@ -404,7 +405,7 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
-${await buglesSection(env.DB, btn, when, token, new URL(request.url).searchParams.has("channels") ? () => listChannels(env) : null)}
+${await buglesSection(env.DB, btn, when, token, { channels: new URL(request.url).searchParams.has("channels") ? () => listChannels(env) : null, page: Number(new URL(request.url).searchParams.get("papers")) })}
 ${await leagueSection(env.DB, btn, esc, token)}
 ${await blockadeSection(env.DB, btn, esc, token)}
 ${await remindSection(env.DB, btn, when)}

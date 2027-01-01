@@ -23,7 +23,7 @@ describe("a special edition", () => {
     expect(seen).toContain("Pretendpolly bakes, island evacuated"); expect(seen).toContain("/bugle/yeti.svg"); expect(seen).toContain("&lt;b&gt;Run&lt;/b&gt;"); expect(seen).toContain("Baking edition"); expect(seen).toContain("a chat in #galley");
     expect(seen).not.toMatch(/Bogusbea|\[\[|undefined/); // asked never to be named, on whichever ocean
     const page = await o.admin();
-    expect(page).toContain("Special edition, draft"); expect(page).not.toContain("Print it again"); expect(page.split("<h3>Your editions</h3>")[1]).not.toContain('value="market"');
+    const box = /<h3>Drafts[\s\S]*?<h3 id="bugle-new">/.exec(page)![0]; expect(box).toContain("Drafts (1)"); expect(box).not.toContain("Print it again"); expect(box.match(/name="show"/g)).toHaveLength(4);
     await o.admin({ action: "bugle-again", id: row().code }); expect(JSON.parse(row().issue).head).toContain("bakes");
     await o.admin({ action: "bugle-publish", id: row().code });
     await o.open(`${at}/names`, { name: "pretendpolly" });
