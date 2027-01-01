@@ -34,7 +34,8 @@ describe("ship type from the game log", () => {
     // Out in a harpoon boat: still the sloop you came from
     const boat = [...board, line("13:00:00", "Vessel change [ovid=6713577, nvid=9000001]"),
       line("13:00:01", "Got vessel object [vobj=Pengybr (9000001, Midnight Aurora, harpoonboat)]")];
-    expect(clientStateFromLines(boat)).toMatchObject({ vesselId: 9000001, vessel: { id: 6713577, ship: "sloop" } });
+    expect(clientStateFromLines(boat)).toMatchObject({ boat: true, vesselId: 9000001, vessel: { id: 6713577, ship: "sloop" } });
+    expect(clientStateFromLines([...boat, line("13:05:00", "Vessel change [ovid=9000001, nvid=6713577]")]).boat).toBeUndefined();
     // Off the ship: nothing
     expect(clientStateFromLines([...board, line("14:00:00", "Vessel change [ovid=6713577, nvid=-1]")]))
       .toMatchObject({ vesselId: null, vessel: null, aboardVessel: false });
