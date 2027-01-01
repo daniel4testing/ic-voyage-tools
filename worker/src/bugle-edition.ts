@@ -28,6 +28,8 @@ export interface Edition {
   special?: boolean;
   /** Its draft can only be opened with this. Gone once it's published. */
   draft?: string;
+  /** Out, but only for whoever has the link: not in the archive, the feeds, Discord, DMs, notifications or search engines. */
+  unlisted?: boolean;
   /** A draft that has been out before: when. */
   out?: number;
   /** The headline is the admin's own: it stays when the draft is printed again. */

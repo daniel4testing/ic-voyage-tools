@@ -101,6 +101,11 @@ describe("the market column", () => {
     expect(paper([today, marketDay(csv(), "2026-11-20")!], 3).edition!.market!.list.every((m) => m.way === "")).toBe(true);
     const none = paper([], 3); expect(none.edition!.market).toBeUndefined(); expect(issuePage(none, "abc234", new Set(), null)).not.toContain("At the market");
   });
+  it("leads to the market page, on the day of its prices, unless the paper kept no day", () => {
+    const o = paper([today], 3), at = o.edition!.market!.day!, page = issuePage(o, "abc234", new Set(), null), links = page.match(/\/market\/emerald\/[a-z-]+\?at=\d{4}-\d\d-\d\d/g)!;
+    expect(links.length).toBeGreaterThan(1); expect(links.every((l) => l.endsWith(at))).toBe(true); expect(page).toContain(`href="/market/emerald?at=${at}"`);
+    delete o.edition!.market!.day; expect(issuePage(o, "abc234", new Set(), null)).not.toContain("/market/");
+  });
   it("tells a record only after a month of days", () => {
     const old = Array.from({ length: 40 }, (_, i) => ({ ...before, day: new Date(Date.parse("2026-12-28") - i * 86_400_000).toISOString().slice(0, 10) }));
     const low = { ...before, day: "2026-12-29", goods: { ...before.goods, Hemp: [89, 20] as [number, number] } };

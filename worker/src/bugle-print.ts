@@ -27,14 +27,14 @@ async function openPages(db: Db, ocean: string): Promise<OpenPage[]> {
   return rows.flatMap((r) => { const look = read<Look>(r.look), content = read<Content>(r.content); return look && content ? [{ pirate: r.pirate, address: r.address, look, content }] : []; });
 }
 
-/** What this ocean's papers that are out have told already. Drafts don't count, and neither do sections left out: nobody has read them. */
+/** What this ocean's papers that are out have told already. Drafts and private papers don't count, and neither do sections left out: nobody has read them. */
 async function toldBefore(db: Db, ocean: string): Promise<{ market: Told[]; told: Set<string>; until: number }> {
   const rows = (await db.prepare("SELECT issue, created_at FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.ocean') = ? AND json_extract(issue, '$.edition.draft') IS NULL ORDER BY created_at DESC LIMIT 60").bind(ocean).all<{ issue: string; created_at: number }>()).results;
   const market: Told[] = [], told = new Set<string>();
   let until = 0;
   for (const r of rows) {
     const ed = read<Issue>(r.issue)?.edition, o = ed && read<Issue>(r.issue)!;
-    if (!o || ed.special) continue;
+    if (!o || ed.special || ed.unlisted) continue;
     const shown = (s: SectionId) => !ed.skip?.includes(s);
     if (ed.market && shown("market")) market.push({ day: ed.market.day ?? dayOf(r.created_at), list: ed.market.list });
     if (ed.told) { for (const k of ed.told) if (shown(k.slice(0, k.indexOf(":")) as SectionId)) told.add(k); continue; }
@@ -55,11 +55,12 @@ export async function printEdition(db: Db, ocean: string, head: string, note: st
 }
 
 /** A draft goes out. One that was out before keeps its first day, so nobody gets it twice. Null: it isn't a draft (any more). */
-export async function putOut(db: Db, row: Row, now: number): Promise<Row | null> {
+export async function putOut(db: Db, row: Row, now: number, unlisted = false): Promise<Row | null> {
   const o = read<Issue>(row.issue);
   if (!o?.edition?.draft) return null;
   const was = o.edition.draft, at = o.edition.out ?? now;
-  delete o.edition.draft; delete o.edition.out;
+  delete o.edition.draft; delete o.edition.out; delete o.edition.unlisted;
+  if (unlisted) o.edition.unlisted = true;
   const issue = JSON.stringify(o), done = await db.prepare("UPDATE bugles SET issue = ?, created_at = ? WHERE code = ? AND json_extract(issue, '$.edition.draft') = ?").bind(issue, at, row.code, was).run();
   return done.meta.changes ? { ...row, issue, created_at: at } : null;
 }

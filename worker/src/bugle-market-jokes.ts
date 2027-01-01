@@ -32,7 +32,7 @@ export const MARKET = {
     "It fell so quietly that only the parrot noticed.",
     "Now cheap enough to drop without screaming.",
     "Barney has seen {item} bounce back before. He has also seen {item} sink.",
-    "Buy one, look smug, tell nobody.",
+    "Somewhere, a shopkeeper is doing sums and sighing.",
     "Somebody check on the {item}. Bring soup.",
     "The {item} says it's on holiday.",
     "Barney offered it a hug. It left a stain.",

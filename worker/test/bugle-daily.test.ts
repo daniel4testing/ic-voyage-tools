@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { dailyDraft, handleDraftButton } from "../src/bugle-daily";
 import { blockadeNotes, crewNotes, type Blockades } from "../src/bugle-leagues";
 import { desk, seeded, type Issue } from "../src/bugle-press";
+import { sendPapers } from "../src/bugle-news";
 import { putOut } from "../src/bugle-print";
 import { pressRelease, RELEASES } from "../src/bugle-releases";
 import type { Row } from "../src/bugle-shared";
@@ -66,6 +67,12 @@ describe("the daily draft", () => {
     expect(s.papers().at(-1)!.o.ocean).toBe("Cerulean"); expect(s.papers()).toHaveLength(2);
     await s.say({ action: "bugle-daily" }); expect(await s.tick("2027-01-07T13:00:00Z")).toBe(false);
   });
+  it("is printed all the same after a private paper", async () => {
+    const s = start();
+    await s.say({ action: "bugle-edition", ocean: "Emerald" }); await s.say({ action: "bugle-publish", id: s.papers()[0].row.code, private: "1" });
+    s.raw.prepare("UPDATE bugles SET created_at = ?").run(at("2027-01-05T09:00:00Z"));
+    expect(await s.tick("2027-01-05T13:00:00Z")).toBe(true);
+  });
 });
 
 describe("the DM's buttons", () => {
@@ -116,6 +123,24 @@ describe("the admin page", () => {
     await s.say({ action: "bugle-publish", id: code });
     expect((await s.open(`/bugle/${code}`)).text).toContain("New words"); expect(s.papers()[0].row.created_at).toBe(was); expect(s.papers()[0].o.edition!.out).toBeUndefined();
     expect(await putOut(s.env.DB, s.papers()[0].row, 1)).toBeNull();
+  });
+});
+
+describe("a private paper", () => {
+  const everywhere = ["/emerald", "/bugle/papers", "/bugle/papers/emerald", "/bugle/feed.xml", "/bugle/emerald.xml"];
+  it("opens with its link, and is nowhere else", async () => {
+    const s = start(); s.raw.prepare("INSERT INTO bugle_channel (id, channel, name, news) VALUES (1, ?, 'bugle', 1)").run(NEWS);
+    await s.say({ action: "bugle-edition", ocean: "Emerald", head: "Hush" }); const { code } = s.papers()[0].row, seen = async () => (await Promise.all(everywhere.map((a) => s.open(a)))).filter((r) => r.text.includes(code)).length;
+    s.calls.length = 0;
+    await s.say({ action: "bugle-publish", id: code, private: "1" });
+    expect((await s.open(`/bugle/${code}`)).status).toBe(200); expect((await s.open(`/bugle/${code}`)).text).toContain("noindex"); expect(await seen()).toBe(0); expect(s.calls).toEqual([]);
+    s.raw.prepare("INSERT INTO bugle_readers (id, kind, channel, told_at, asked_at) VALUES ('100000000000000001', 'dm', '900000000000000001', 1, 1)").run();
+    const later = Math.floor(Date.now() / 1000) + 3600;
+    expect(await sendPapers(s.env as never, later)).toBe(0);
+    await s.say({ action: "bugle-post", id: code }); expect(s.calls).toEqual([]);
+    await s.say({ action: "bugle-public", id: code }); expect(await seen()).toBe(5); expect(s.calls.map((c) => c.method)).toEqual(["POST", "POST"]);
+    await s.say({ action: "bugle-private", id: code }); expect(await seen()).toBe(0); expect(s.calls.at(-1)!.method).toBe("DELETE"); expect(await s.admin()).toContain("<b>Private</b>");
+    await s.say({ action: "bugle-back", id: code }); await s.say({ action: "bugle-publish", id: code }); expect(await seen()).toBe(5);
   });
 });
 
