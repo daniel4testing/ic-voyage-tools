@@ -1070,3 +1070,4 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .soon-remind { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); } .soon-remind > p { margin: 0 0 .6rem; }
 .soon-remind .talk { gap: 14px; margin-bottom: .7rem; } .soon-remind .bz-face { width: 62px; height: 49px; } .soon-remind .bubble { padding: 7px 11px; } .soon-remind .bubble p { font-size: .92rem; }
 .soon-remind .btn-row { margin-top: .7rem; } .soon-remind .btn-row .primary { width: auto; } .soon-remind .bad { color: var(--alarm); }
+#year-note-barney .bz-face { width: 62px; height: 49px; } #year-note-barney .talk { gap: 12px; } #year-note-barney .bubble { padding: 7px 11px; } #year-note-barney .bubble p { font-size: .92rem; }
