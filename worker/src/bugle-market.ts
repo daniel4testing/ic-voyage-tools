@@ -9,7 +9,9 @@ import { OCEANS } from "./names";
 
 /** `goods`: the usual low price, and how many shoppes sell it. `places`: cheapest island, its price, dearest island, its price. */
 export interface MarketDay { day: string; goods: Record<string, [low: number, shops: number]>; places: Record<string, [string, number, string, number]> }
-export interface MarketBlock { intro: string; list: { way: "up" | "down" | ""; item: string; fact: string; text: string }[]; small: string }
+export interface MarketBlock { intro: string; list: { way: "up" | "down" | ""; item: string; fact: string; text: string }[]; small: string; day?: string }
+/** What an earlier paper told about the market. `day`: the day of its prices. */
+export interface Told { day: string; list: { way: string; item: string }[] }
 
 const HEAD = "island,commodity,store,buy_price,buy_quantity,sell_price,sell_quantity";
 const DAY = 86_400, KEPT_DAYS = 400, PATIENCE = 25_000, MOST_TRIES = 3, FROM_HOUR = 10;
@@ -19,7 +21,7 @@ const ENOUGH = 15; // shoppes selling it, before a price counts as news
 export const isRandom = (item: string) => /( gems|^(diamonds|emeralds|moonstones|opals|pearls|rubies|sapphires|bananas|carambolas|coconuts|durians|limes|mangoe?s|passion fruit|pineapples|pomegranates|rambutans?))$/i.test(item);
 /** What a line in the column is about: only the gap between two islands is about islands, all the others count every shoppe of the ocean. */
 export const whereOf = (fact: string) => (/^From [\d,]+ PoE at /.test(fact) ? "Two islands" : "Whole ocean");
-const dayOf = (at: number) => new Date(at * 1000).toISOString().slice(0, 10);
+export const dayOf = (at: number) => new Date(at * 1000).toISOString().slice(0, 10);
 const clean = (v: string) => v.replace(/[^A-Za-z' -]/g, "").trim().slice(0, 40);
 
 /** The day's prices from the list. Null: this isn't the list. A name with a comma stands in quotes, and only the shoppe's can. */
@@ -83,48 +85,54 @@ export async function marketDays(db: Db, ocean: string, now: number): Promise<Ma
 const daysApart = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / (DAY * 1000));
 const short = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
-/** The market column, and the biggest move for a headline. Null: no prices to go by. */
-export function marketReport(d: Desk, days: MarketDay[]): { block: MarketBlock; lead: { item: string; pct: number; up: boolean } | null } | null {
+/** The market column, and the biggest move for a headline. Null: no prices to go by. `past`: the papers of this ocean that are
+ *  out. A rise or fall they told isn't news again: that thing's price is then compared with the day of that paper instead. */
+export function marketReport(d: Desk, days: MarketDay[], past: Told[] = []): { block: MarketBlock; lead: { item: string; pct: number; up: boolean } | null } | null {
   const today = days[0];
   if (!today) return null;
   const list: MarketBlock["list"] = [], told = new Set<string>(), names = Object.keys(today.goods).filter((i) => !isRandom(i));
   const add = (way: "up" | "down" | "", item: string, fact: string, text: string) => { told.add(item); list.push({ way, item, fact, text }); };
   // About a week ago: the kept day nearest to seven days back
   const then = days.filter((x) => { const n = daysApart(today.day, x.day); return n > 3 && n < 11; }).sort((a, b) => Math.abs(daysApart(today.day, a.day) - 7) - Math.abs(daysApart(today.day, b.day) - 7))[0];
+  const lastTold = new Map<string, string>(), old = new Set(past.flatMap((x) => x.list.map((m) => m.item)));
+  for (const x of past) for (const m of x.list) if (m.way && x.day > (lastTold.get(m.item) ?? "")) lastTold.set(m.item, x.day);
   const moves = !then ? [] : names.flatMap((item) => {
-    const [p, shops] = today.goods[item], [was, before] = then.goods[item] ?? [0, 0];
-    return was > 0 && p > 0 && Math.min(shops, before) >= ENOUGH && Math.abs(p - was) > 1 && Math.abs(p / was - 1) >= 0.04 ? [{ item, p, was, pct: Math.round(Math.abs(p / was - 1) * 100), up: p > was }] : [];
+    const printed = lastTold.get(item) ?? "", base = printed > then.day ? days.find((x) => x.day <= printed)! : then;
+    const [p, shops] = today.goods[item], [was, before] = base.goods[item] ?? [0, 0];
+    return was > 0 && p > 0 && Math.min(shops, before) >= ENOUGH && Math.abs(p - was) > 1 && Math.abs(p / was - 1) >= 0.04 ? [{ item, p, was, pct: Math.round(Math.abs(p / was - 1) * 100), up: p > was, since: base.day }] : [];
   }).sort((a, b) => b.pct - a.pct);
   // The biggest move is always in, first: the headline may be about it. Then others, two up and two down in all
   const top = moves[0], some = (up: boolean) => { const all = moves.filter((x) => x.up === up); return all[0] === top ? [...all.slice(0, 1), ...shuffled(d, all.slice(1, 5)).slice(0, 1)] : shuffled(d, all.slice(0, 5)).slice(0, 2); };
   const ways = top?.up === false ? [false, true] : [true, false];
   for (const up of ways) for (const m of some(up))
-    add(up ? "up" : "down", m.item, `${n0(m.was)} to ${n0(m.p)} PoE, ${up ? "up" : "down"} ${m.pct}% since ${short(then!.day)}`, d.pick(up ? M.up : M.down, { item: m.item.toLowerCase() }));
+    add(up ? "up" : "down", m.item, `${n0(m.was)} to ${n0(m.p)} PoE, ${up ? "up" : "down"} ${m.pct}% since ${short(m.since)}`, d.pick(up ? M.up : M.down, { item: m.item.toLowerCase() }));
+  // Everything below is about things that no earlier paper had
+  const fresh = (item: string) => !told.has(item) && !old.has(item);
   // A month or more to look back on: the cheapest or the dearest of all that time
   const span = daysApart(today.day, days[days.length - 1].day);
   if (span >= 30 && days.length > 20) {
-    const best = shuffled(d, names.filter((i) => !told.has(i) && today.goods[i][0] > 9 && today.goods[i][1] >= ENOUGH)).flatMap((item) => {
-      const old = days.slice(1).flatMap((x) => (x.goods[item]?.[1] >= ENOUGH ? [x.goods[item][0]] : [])), p = today.goods[item][0];
-      return old.length < 20 ? [] : p < Math.min(...old) ? [{ item, low: true, p }] : p > Math.max(...old) ? [{ item, low: false, p }] : [];
+    const best = shuffled(d, names.filter((i) => fresh(i) && today.goods[i][0] > 9 && today.goods[i][1] >= ENOUGH)).flatMap((item) => {
+      const was = days.slice(1).flatMap((x) => (x.goods[item]?.[1] >= ENOUGH ? [x.goods[item][0]] : [])), p = today.goods[item][0];
+      return was.length < 20 ? [] : p < Math.min(...was) ? [{ item, low: true, p }] : p > Math.max(...was) ? [{ item, low: false, p }] : [];
     })[0];
     if (best) add(best.low ? "down" : "up", best.item, `${n0(best.p)} PoE, the ${best.low ? "lowest" : "highest"} in ${span} days`, d.pick(best.low ? M.lowest : M.highest, { item: best.item.toLowerCase() }));
   }
   // True on any day: the same thing on two islands, what it would buy in drink, what everybody sells, and what nobody does
-  const gap = shuffled(d, names.filter((i) => { const p = today.places[i]; return !told.has(i) && p && p[1] >= 5 && p[3] / p[1] >= 1.4 && p[3] / p[1] < 6; }))[0];
+  const gap = shuffled(d, names.filter((i) => { const p = today.places[i]; return fresh(i) && p && p[1] >= 5 && p[3] / p[1] >= 1.4 && p[3] / p[1] < 6; }))[0];
   const more: (() => void)[] = [
     () => { if (gap) { const [a, low, b, high] = today.places[gap]; add("", gap, `From ${n0(low)} PoE at ${a}, from ${n0(high)} at ${b}`, d.pick(M.gap, { item: gap.toLowerCase(), cheap: a, dear: b })); } },
     () => {
-      const dear = shuffled(d, names.filter((i) => !told.has(i) && today.goods[i][0] > 1000 && today.goods[i][1] >= ENOUGH))[0], drink = ["Swill", "Grog"].filter((i) => today.goods[i]?.[0] > 0)[Math.floor(d.R() * 2)];
+      const dear = shuffled(d, names.filter((i) => fresh(i) && today.goods[i][0] > 1000 && today.goods[i][1] >= ENOUGH))[0], drink = ["Swill", "Grog"].filter((i) => today.goods[i]?.[0] > 0)[Math.floor(d.R() * 2)];
       if (dear && drink) add("", dear, `One costs as much as ${n0(Math.floor(today.goods[dear][0] / today.goods[drink][0]))} mugs of ${drink.toLowerCase()}`, d.pick(M.swap, { item: dear.toLowerCase(), drink: drink.toLowerCase() }));
     },
-    () => { const crowd = shuffled(d, names.filter((i) => !told.has(i) && today.goods[i][1] > 200))[0]; if (crowd) add("", crowd, `${n0(today.goods[crowd][1])} shoppes sell some`, d.pick(M.crowd, { item: crowd.toLowerCase() })); },
-    () => { const none = shuffled(d, names.filter((i) => !today.goods[i][1]))[0]; if (none) add("", none, "Nobody is selling any", d.pick(M.none, { item: none.toLowerCase() })); },
+    () => { const crowd = shuffled(d, names.filter((i) => fresh(i) && today.goods[i][1] > 200))[0]; if (crowd) add("", crowd, `${n0(today.goods[crowd][1])} shoppes sell some`, d.pick(M.crowd, { item: crowd.toLowerCase() })); },
+    () => { const none = shuffled(d, names.filter((i) => fresh(i) && !today.goods[i][1]))[0]; if (none) add("", none, "Nobody is selling any", d.pick(M.none, { item: none.toLowerCase() })); },
   ];
   for (const f of shuffled(d, more)) if (list.length < 6) f();
   if (!list.length) return null;
   const isles = list.some((m) => whereOf(m.fact) === "Two islands");
   return {
-    block: { intro: d.pick(M.intro), list, small: `"Whole ocean" counts every island of the ${d.f.ocean} Ocean together, and its price is the middle one of the ${CHEAPEST} cheapest offers.${isles ? ' "Two islands" is the cheapest offer on each.' : ""} From the game's public market list of ${short(today.day)}.` },
+    block: { day: today.day, intro: d.pick(M.intro), list, small: `"Whole ocean" counts every island of the ${d.f.ocean} Ocean together, and its price is the middle one of the ${CHEAPEST} cheapest offers.${isles ? ' "Two islands" is the cheapest offer on each.' : ""} From the game's public market list of ${short(today.day)}.` },
     lead: top && top.pct >= 10 && top.p >= 10 ? { item: top.item, pct: top.pct, up: top.up } : null,
   };
 }

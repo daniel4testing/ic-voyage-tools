@@ -82,6 +82,19 @@ describe("the market column", () => {
     const html = issuePage(issue, "abc234", new Set(), null);
     expect(html).not.toContain("Quartz"); expect(html).toContain("Whole ocean: 30 to 45 PoE"); expect(html).toContain("Two islands: from 20 PoE at Bogus Island, from 50 at Pretend Island");
   });
+  it("doesn't tell a rise or fall again, until the price has moved since the paper that told it", () => {
+    const day = (d: string, at: Record<string, number>) => marketDay(csv(at), d)!, heads = new Set<string>();
+    const days = [day("2027-01-01", { Iron: 45, Wood: 30, Weld: 200 }), day("2026-12-31", { Iron: 45, Wood: 20, Weld: 200 }), day("2026-12-25", {})];
+    const told = [{ day: "2026-12-31", list: [{ way: "up", item: "Iron" }, { way: "down", item: "Wood" }, { way: "", item: "Weld" }, { way: "", item: "Kraken's blood" }] }];
+    for (let seed = 1; seed < 300; seed++) {
+      const issue = pressEdition({ ocean: "Emerald", day: "2027-01-01", now: Date.now(), head: "", note: "", news: { results: [], seen: true }, pages: [], market: days, told }, seed).issue, list = issue.edition!.market!.list;
+      heads.add(issue.head); expect(issue.edition!.market!.day).toBe("2027-01-01");
+      // Iron stands still since it was told. Wood rose since. Weld was only in the small talk, so its rise is new
+      expect(list.filter((m) => m.way).map((m) => `${m.item}: ${m.fact}`).sort()).toEqual(["Weld: 130 to 200 PoE, up 54% since December 25", "Wood: 20 to 30 PoE, up 50% since December 31"]);
+      expect(list.map((m) => m.item)).not.toContain("Kraken's blood");
+    }
+    expect([...heads].join()).not.toContain("Iron"); expect([...heads].join()).toContain("Weld");
+  });
   it("has something to say on the first day, without rises or falls, and no column without prices", () => {
     const list = paper([today], 3).edition!.market!.list;
     expect(list.length).toBeGreaterThan(1); expect(list.every((m) => m.way === "")).toBe(true);

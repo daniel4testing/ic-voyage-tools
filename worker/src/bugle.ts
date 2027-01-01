@@ -5,7 +5,7 @@
 import { blockadeNews } from "./bugle-blockades";
 import { pressEdition, SECTIONS, withSections, type OpenPage, type SectionId } from "./bugle-edition";
 import { cleanFacts, obj } from "./bugle-facts";
-import { marketDays, marketNote } from "./bugle-market";
+import { dayOf, marketDays, marketNote, type Told } from "./bugle-market";
 import { haulOf, isNamed, named, press, type AtlantisFacts, type Issue } from "./bugle-press";
 import { cleanSpecial, pressSpecial, SPECIAL_SECTIONS } from "./bugle-special";
 import { discordCard, issuePage, namesForm, notePage } from "./bugle-view";
@@ -170,9 +170,17 @@ async function openPages(db: Db, ocean: string): Promise<OpenPage[]> {
 /** The day in the game: its clock is California's. */
 const gameDay = (now: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date(now * 1000));
 const newDraft = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+/** The market news in this ocean's papers that are out. Drafts don't count: nobody has read them. */
+async function toldBefore(db: Db, ocean: string): Promise<Told[]> {
+  const rows = (await db.prepare("SELECT issue, created_at FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 60").all<{ issue: string; created_at: number }>()).results;
+  return rows.flatMap((r) => {
+    const o = read<Issue>(r.issue), ed = o?.edition;
+    return o?.ocean === ocean && ed?.market && !ed.draft && !ed.skip?.includes("market") ? [{ day: ed.market.day ?? dayOf(r.created_at), list: ed.market.list }] : [];
+  });
+}
 async function printEdition(db: Db, ocean: string, head: string, note: string, skip: SectionId[], now: number): Promise<{ issue: Issue; keys: string[] }> {
   const recent = (await db.prepare("SELECT keys FROM bugles WHERE run LIKE 'edition:%' ORDER BY created_at DESC LIMIT 12").all<{ keys: string }>()).results.flatMap((r) => read<string[]>(r.keys) ?? []);
-  const made = pressEdition({ ocean, day: gameDay(now), now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now), league: await lastWeek(db, ocean, now), skip }, crypto.getRandomValues(new Int32Array(1))[0], recent);
+  const made = pressEdition({ ocean, day: gameDay(now), now: now * 1000, head, note, news: await blockadeNews(db, ocean, now), pages: await openPages(db, ocean), market: await marketDays(db, ocean, now), told: await toldBefore(db, ocean), league: await lastWeek(db, ocean, now), skip }, crypto.getRandomValues(new Int32Array(1))[0], recent);
   made.issue.edition!.draft = newDraft();
   return made;
 }
