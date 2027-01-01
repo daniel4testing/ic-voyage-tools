@@ -41,7 +41,7 @@ describe("help site build", () => {
     const all = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([, c]) => String(c)).join("\n");
     expect(all).not.toMatch(/href="[^"]*\.md/); // no links to the raw files
     expect(all).not.toContain("github.com/YOUR-NAME");
-    for (const [, path] of all.matchAll(/href="\/([\w-]*)(?:#[\w-]+)?"/g)) expect(files[`${path || "index"}.html`] ?? files[path], path).toBeTruthy();
+    for (const [, path] of all.matchAll(/href="\/([\w-]*)(?:#[\w-]+)?"/g)) expect(path === "league" || (files[`${path || "index"}.html`] ?? files[path]), path).toBeTruthy();
     for (const [, path] of all.matchAll(/src="\/([^"]+)"/g)) expect(files[path], path).toBeTruthy();
   });
 
@@ -60,7 +60,7 @@ describe("help site build", () => {
 });
 
 describe("search engines", () => {
-  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("live/") && !n.startsWith("join/") && !n.startsWith("play/") && !n.startsWith("wait/")) // barnacle.here/phone, /live, /join, /play and /wait ask not to be listed
+  const pages = Object.entries(files).filter(([n]) => n.endsWith(".html") && !n.startsWith("phone/") && !n.startsWith("live/") && !n.startsWith("join/") && !n.startsWith("supply/") && !n.startsWith("play/") && !n.startsWith("wait/")) // barnacle.here/phone, /live, /join, /supply, /play and /wait ask not to be listed
     .map(([n, c]) => [n.replace(/\.html$/, ""), String(c)] as const);
   const address = (name: string) => `https://barnacle.here/${name === "index" ? "" : name}`;
 
@@ -81,7 +81,7 @@ describe("search engines", () => {
       expect(await robots.text()).toContain("Sitemap: https://barnacle.here/sitemap.xml");
     }
     const xml = await (await get("https://barnacle.here/sitemap.xml")).text();
-    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).sort());
+    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).concat("https://barnacle.here/league", "https://barnacle.here/league/blockades").sort());
   });
 
   it("pages about a version still being tested say so, and only a few pages that name that version lead to them", () => {

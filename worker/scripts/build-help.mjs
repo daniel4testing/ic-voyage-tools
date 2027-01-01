@@ -14,6 +14,7 @@
 //   scripts/try-page.mjs → /try         (1.8: Barnacle Lite; the app in it is built by `npm run lite` in app/)
 //   docs/site/play/*      → /play         (the kids' game)
 //   docs/site/wait/*      → /wait         (Barney's game for long waits)
+//   docs/site/league/*    → /league       (the look of the Crew League and the Blockade League; the Worker makes their pages)
 //   (made here)           → /robots.txt and /sitemap.xml, for search engines
 import * as FACES from "../../app/src/barney-faces.ts";
 import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
@@ -59,6 +60,7 @@ export const DESCRIPTIONS = {
   "shoppe-stock": "What to restock in your Puzzle Pirates shoppe or stall, how to paste its prices and inventory from the game, and when rent is due.",
   "shoppe-health": "Barnacle Health gives your Puzzle Pirates shoppe or stall a score from 0 to 100, and says what would help it the most.",
   "shoppe-prices": "See which shoppes on your Puzzle Pirates island sell cheaper than you or pay more for materials, from the game's public market list.",
+  "shoppe-supply": "Plan a supply run for your Puzzle Pirates shoppes: where each herb, mineral or dye is cheapest, when a bid ticket is worth it, and the sail home.",
   "shoppe-costs": "What each thing costs to make in your Puzzle Pirates shoppe, with materials, labor and sales tax, and how Barnacle works it out.",
   "shoppe-ledger": "What your Puzzle Pirates shoppe earns: paste its Building Records into Barnacle for money in, money out and profit, by week and by product.",
   "shoppe-goals": "Set goals for your Puzzle Pirates shoppes, like stocking up for a blockade or saving for an upgrade, and see how far you are.",
@@ -67,6 +69,8 @@ export const DESCRIPTIONS = {
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
+  "crew-league": "How the Crew League ranks Puzzle Pirates crews each week by battles won, and how to share your crew's card on Discord.",
+  "blockade-league": "How the Blockade League ranks Puzzle Pirates flags by islands taken and kept, each weekend, month and year, on Emerald, Meridian and Cerulean.",
   bugle: "The Barnacle Bugle: a funny newspaper page about each Puzzle Pirates pillage, kraken hunt or Atlantis run, for your crew to read.",
   "pirate-page": "Make a web page for your Puzzle Pirates pirate with Barnacle: your best pillages and sea monster hunts, showing only what you choose.",
   badges: "Badges for your Puzzle Pirates pirate page: what each one takes, bronze, silver and gold, and how to show one in Discord.",
@@ -80,7 +84,7 @@ export const DESCRIPTIONS = {
 
 /** Pages about a version that's still being tested. The app's ? links open them, but they say so at the top, and neither the
  *  site's list nor search engines show them. Empty this when that version is out. */
-export const TESTING = new Set(["second-screen", "badges", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "music-bar"]);
+export const TESTING = new Set(["second-screen", "badges", "shoppes", "shoppe-orders", "shoppe-stock", "shoppe-prices", "shoppe-supply", "shoppe-health", "shoppe-costs", "shoppe-goals", "shoppe-ledger", "shoppe-recipes", "shoppe-staff", "shoppe-phone", "shoppe-sharing", "music-bar"]);
 const testingNote = (name) => `<blockquote><p><strong>Still being tested.</strong> This is about Barnacle ${["second-screen", "badges"].includes(name) ? "1.9" : "2.0"}, which isn't out yet. The version you can <a href="/download">download</a> doesn't have it.</p></blockquote>\n`;
 
 /** A page's address on the site: "index" → "/", "pillage" → "/pillage" */
@@ -294,18 +298,22 @@ export function buildSite() {
   for (const game of ["play", "wait"]) for (const f of readdirSync(join(DOCS, "site", game)).filter((f) => !f.endsWith(".d.ts"))) files[`${game}/${f}`] = readFileSync(join(DOCS, "site", game, f));
   // 1.8: the Barnacle Bugle's look, its pictures and their link previews (src/bugle.ts serves the pages)
   for (const f of readdirSync(join(DOCS, "site", "bugle"))) files[`bugle/${f}`] = readFileSync(join(DOCS, "site", "bugle", f));
+  // The two leagues' look and their small script (src/crew-league-view.ts and src/blockade-league-view.ts serve the pages)
+  for (const f of readdirSync(join(DOCS, "site", "league"))) files[`league/${f}`] = readFileSync(join(DOCS, "site", "league", f));
   for (const [id, scene] of Object.entries(SCENES)) files[`bugle/${id}.svg`] = scene;
   for (const id of ["swords", "skull", "pirate", "star", "bottle", "compass", "scroll", "anchor", "book", "ball", "coin", "chest", "kraken", "hourglass"])
     files[`bugle/i-${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${id}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   // 1.8: barnacle.here/try, Barnacle Lite (src/try.ts serves it)
   files["try.html"] = tryPage(BARNEY_SMALL, FACES.BARNEY_CHEER, searchTags("try", TRY_TITLE, TRY_DESCRIPTION));
   for (const f of readdirSync(join(DOCS, "site", "try"))) files[`try/${f}`] = readFileSync(join(DOCS, "site", "try", f));
+  // 2.0: barnacle.here/supply, a Supply run on the phone (served the same way)
+  for (const f of readdirSync(join(DOCS, "site", "supply"))) files[`supply/${f}`] = readFileSync(join(DOCS, "site", "supply", f));
   files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
   const pages = ["index", "try", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
-  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${address(p)}</loc></url>`).join("\n")}\n</urlset>\n`;
+  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
 

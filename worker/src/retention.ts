@@ -2,7 +2,7 @@
 // cleanup runs inside ordinary requests, at most once a day, and never makes a request fail.
 //   shared lists nobody has used for over 2 years: deleted, with everything in them
 //   pirate pages not changed for over 2 years: deleted
-//   issues of the Barnacle Bugle: deleted 30 days after they were made
+//   issues of the Barnacle Bugle: deleted 30 days after they were made, or a year for an ocean or special edition
 //   phone notifications: deleted 180 days after the app last sent the dates
 //   reminders for 2.0: deleted when they're sent, or after a year
 //   daily totals of the page to try Barnacle: deleted after 400 days
