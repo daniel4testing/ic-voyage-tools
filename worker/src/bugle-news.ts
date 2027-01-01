@@ -6,9 +6,11 @@ import { EDITION_DAYS, hiddenIn, html, read, unnamedOf, type Row } from "./bugle
 import type { Db } from "./db";
 import { EPHEMERAL, ResponseType, type Interaction, type InteractionResponse } from "./discord";
 import { tooFast } from "./gate";
+import { leagueHtml } from "./league-shell";
 import { esc, isBanned, json, type ModEnv } from "./moderation";
 import { OCEANS, type Ocean } from "./names";
 import { isPushAddress, push, pushKeys } from "./push";
+import { siteFoot } from "./site-frame";
 
 const SITE = "https://barnacle.here", SERVER = "https://discord.gg/Ae5wU2MKzx";
 const A_PAGE = 30, IN_FEED = 25;
@@ -24,7 +26,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Search engines may list the page with all the papers, so pirates' names stay out of it. */
 const nobody = (s: string) => s.replace(/^\[\[[^\]]*\]\]/, "A pirate").replace(/\[\[[^\]]*\]\]/g, "a pirate");
-interface Paper { /** Headline and line under it without pirates' names. */ open: string; openSub: string; code: string; at: number; /** "": a special edition, for every ocean. */ ocean: Ocean | ""; label: string; date: string; head: string; sub: string; scene: string }
+export interface Paper { /** Headline and line under it without pirates' names. */ open: string; openSub: string; code: string; at: number; /** "": a special edition, for every ocean. */ ocean: Ocean | ""; label: string; date: string; head: string; sub: string; scene: string }
 const isOcean = (o: string): o is Ocean => (OCEANS as readonly string[]).includes(o);
 function paperOf(r: Row, unnamed: Set<string>): Paper | null {
   const o = read<Issue>(r.issue);
@@ -33,7 +35,7 @@ function paperOf(r: Row, unnamed: Set<string>): Paper | null {
   return { code: r.code, at: r.created_at, ocean, open: nobody(o.head), openSub: nobody(o.sub ?? ""), label: ocean ? `${ocean} edition` : "Special edition", date: o.date, head: t(o.head), sub: o.sub ? t(o.sub) : "", scene: o.scene };
 }
 /** Newest first. `ocean`: that ocean's and the special ones. */
-async function papers(db: Db, ocean: Ocean | "", before: number, since: number, most: number): Promise<Paper[]> {
+export async function papers(db: Db, ocean: Ocean | "", before: number, since: number, most: number): Promise<Paper[]> {
   const rows = (await db.prepare(`SELECT * FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.edition.draft') IS NULL AND created_at < ? AND created_at > ?
     AND (? = '' OR json_extract(issue, '$.ocean') = ? OR json_extract(issue, '$.edition.special') = 1 OR json_extract(issue, '$.ocean') NOT IN (${OCEANS.map((o) => `'${o}'`).join(",")})) ORDER BY created_at DESC, code LIMIT ?`)
     .bind(before, since, ocean, ocean, most).all<Row>()).results;
@@ -47,16 +49,15 @@ const link = (p: Paper) => `${SITE}/bugle/${p.code}`;
 
 const papersAt = (o: Ocean | "") => `/bugle/papers${o ? `/${o.toLowerCase()}` : ""}`, feedAt = (o: Ocean | "") => `/bugle/${o ? o.toLowerCase() : "feed"}.xml`;
 const oceanOf = (word: string | undefined) => OCEANS.find((o) => o.toLowerCase() === word?.toLowerCase());
-const foot = `<footer class="foot"><p>Jokes by Barney, a barnacle who works for <a href="https://buymeacoffee.com/barnacledev" rel="noopener">coffee</a>. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
-const sheet = (title: string, tag: string, inside: string) => `<main class="w sheet"><span class="nail"></span><div class="paper"><header><h1>${title}</h1><p class="tag">${tag}</p></header>${inside}</div></main>${foot}`;
+const sheet = (title: string, tag: string, inside: string) => `<main class="w sheet"><span class="nail"></span><div class="paper"><header><h1>${title}</h1><p class="tag">${tag}</p></header>${inside}</div></main>${siteFoot()}`;
 
+/** The inside of the page: the ocean and the tabs above it are league-shell.ts's. */
 function archive(list: Paper[], ocean: Ocean | "", older: number | null, first: boolean): string {
-  const pick = `<nav class="oceans" aria-label="Oceans">${(["", ...OCEANS] as const).map((o) => `<a href="${papersAt(o)}"${o === ocean ? ' aria-current="page"' : ""}>${o || "All oceans"}</a>`).join("")}</nav>`;
-  const item = (p: Paper, top: boolean) => `<li${top ? ' class="top"' : ""}><a href="/bugle/${esc(p.code)}"><img src="/bugle/${esc(p.scene)}.svg" alt="" width="1000" height="480"${top ? "" : ' loading="lazy"'}><div><small>${esc(p.label)} · ${esc(p.date)}</small><h2>${esc(p.open)}</h2>${p.openSub ? `<p>${esc(p.openSub)}</p>` : ""}</div></a></li>`;
-  const none = `<div class="none"><img src="/img/pirate/calm.svg" alt="" width="120" height="112"><div><h2>${first ? `No paper${ocean ? ` from ${ocean}` : ""} yet` : "That's the bottom of the pile"}</h2><p>${first ? "The press is warming up. Barney is looking for his glasses, which he doesn't wear." : "Older papers went to the bottom of the sea. Barney reads them down there."}</p></div></div>`;
-  return sheet("The Barnacle Bugle", "Every paper still afloat", `${pick}${list.length ? `<ul class="papers">${list.map((p, i) => item(p, first && i === 0)).join("")}</ul>` : none}
+  const item = (p: Paper, top: boolean) => `<li${top ? ' class="top"' : ""}><a href="/bugle/${esc(p.code)}"><img src="/bugle/${esc(p.scene)}.svg" alt="" width="1000" height="480"${top ? "" : ' loading="lazy"'}><div><small>${esc(p.label)} · ${esc(p.date)}</small><h3>${esc(p.open)}</h3>${p.openSub ? `<p>${esc(p.openSub)}</p>` : ""}</div></a></li>`;
+  const none = `<div class="none"><img src="/img/pirate/calm.svg" alt="" width="120" height="112"><div><h3>${first ? `No paper${ocean ? ` from ${ocean}` : ""} yet` : "That's the bottom of the pile"}</h3><p>${first ? "The press is warming up. Barney is looking for his glasses, which he doesn't wear." : "Older papers went to the bottom of the sea. Barney reads them down there."}</p></div></div>`;
+  return `<h2 class="mast">The Barnacle Bugle</h2><p class="tag">Every paper still afloat</p>${list.length ? `<ul class="papers">${list.map((p, i) => item(p, first && i === 0)).join("")}</ul>` : none}
 ${older ? `<p class="more"><a class="btn" href="${papersAt(ocean)}?before=${older}">Older papers</a></p>` : ""}
-<section class="get"><img src="/img/pirate/cheer.svg" alt="" width="120" height="112"><div><h3>Get each new paper</h3><p>In yer crew's or flag's Discord server, as a DM, on yer phone, or in any feed reader. It's free, like the gossip.</p><a class="btn" href="/bugle/get${ocean ? `?ocean=${ocean.toLowerCase()}` : ""}">Get the Bugle</a></div></section>`);
+<section class="get"><img src="/img/pirate/cheer.svg" alt="" width="120" height="112"><div><h3>Get each new paper</h3><p>In yer crew's or flag's Discord server, as a DM, on yer phone, or in any feed reader. It's free, like the gossip.</p><a class="btn" href="/bugle/get${ocean ? `?ocean=${ocean.toLowerCase()}` : ""}">Get the Bugle</a></div></section>`;
 }
 
 const xml = (s: string) => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
@@ -112,7 +113,8 @@ export async function handleBugleNews(request: Request, env: ModEnv): Promise<Re
   const some = await papers(db, ocean, p && before > 0 ? before : now + 60, since, p ? A_PAGE + 1 : IN_FEED).catch(() => []); // migration 0018 not run yet: no papers
   if (f) return new Response(feed(some, ocean), { headers: { "content-type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" } });
   const list = some.slice(0, A_PAGE);
-  return html(`${ocean ? `${ocean} papers` : "All the papers"} · The Barnacle Bugle`, "Every paper still afloat: blockades, leagues, prices and nonsense.", list[0] ? `/bugle/${list[0].scene}.png` : "/img/social-card.png", archive(list, ocean, some.length > A_PAGE ? list[A_PAGE - 1].at : null, !before), 200, false, null, "", before ? "" : papersAt(ocean));
+  return leagueHtml({ league: "bugle", ocean, title: `${ocean ? `${ocean} papers` : "All the papers"} · The Barnacle Bugle`, about: "Every paper still afloat: blockades, leagues, prices and nonsense.", picture: list[0] ? `/bugle/${list[0].scene}.png` : "/img/social-card.png", address: papersAt(ocean), index: !before,
+    head: '<link rel="alternate" type="application/rss+xml" title="The Barnacle Bugle" href="/bugle/feed.xml">', body: archive(list, ocean, some.length > A_PAGE ? list[A_PAGE - 1].at : null, !before) });
 }
 
 // ---------- The bot's post in the Barnacle server ----------

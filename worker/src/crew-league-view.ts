@@ -6,9 +6,9 @@ import { discord } from "./bugle-view";
 import { awardBoxes, moved, n0, nth, plural, short, span, tables } from "./crew-league-table";
 import { handleBlockades } from "./blockade-league-view";
 import type { Db } from "./db";
-import { SITE, copyLink, dates, finder, leagueAddress, leagueHtml, oceanTop } from "./league-shell";
+import { SITE, copyLink, dates, finder, leagueAddress, leagueHtml, row } from "./league-shell";
 import { esc } from "./moderation";
-import { OCEANS, isOcean, type Ocean } from "./names";
+import { isOcean, type Ocean } from "./names";
 
 const TOP = 5, WEEKS = 12;
 const html = (ocean: Ocean, title: string, about: string, address: string, body: string, more: { status?: number; card?: string | null; index?: boolean } = {}) => leagueHtml({ league: "crews", ocean, title, about, address, body, ...more });
@@ -19,7 +19,7 @@ function leaguePage(o: Ocean, w: Week | null, weeks: string[], looked = "", said
   const ranked = w?.crews.filter((c) => c.division).length ?? 0;
   const i = w ? weeks.indexOf(w.week) : -1, to = (n: number) => (i >= 0 && weeks[n] ? `${oceanAddress(o)}${n ? `?week=${weeks[n]}` : ""}` : null);
   return html(o, `The Crew League, ${o} Ocean`, w ? `${span(w.week)}: ${plural(ranked, "crew")}, ${plural(w.crews.reduce((n, c) => n + c.battles, 0), "battle")}. Which Puzzle Pirates crew won the most of theirs?` : "Which Puzzle Pirates crew wins the most of its battles? A new table every Monday.", address,
-    `${oceanTop("crews", o, OCEANS, finder(`/league/${o.toLowerCase()}`, "crew", looked))}${said}${w ? `${dates(span(w.week), to(i + 1), i > 0 ? to(i - 1) : null)}<p>Who won the most of their battles from Monday to Sunday. Crews only meet crews that fought about as much as they did.</p>${tables(w, TOP, link)}${awardBoxes(awards(w).map((a) => [a.crew.name, a.text]))}` : `<h2>The first table comes on a Monday</h2><p>We need a whole week of ${esc(o)}'s battles first, from Monday to Sunday. Barney is counting. He's asked for more fingers.</p>`}`, { index: !!w && weeks[0] === w.week });
+    `${row(w ? dates(span(w.week), to(i + 1), i > 0 ? to(i - 1) : null) : "<h2>The first table comes on a Monday</h2>", finder(`/league/${o.toLowerCase()}`, "crew", looked))}${said}${w ? `<p>Who won the most of their battles from Monday to Sunday. Crews only meet crews that fought about as much as they did.</p>${tables(w, TOP, link)}${awardBoxes(awards(w).map((a) => [a.crew.name, a.text]))}` : `<p>We need a whole week of ${esc(o)}'s battles first, from Monday to Sunday. Barney is counting. He's asked for more fingers.</p>`}`, { index: !!w && weeks[0] === w.week });
 }
 
 /** What a card can be about. The first is what it's about unless somebody picks another. */

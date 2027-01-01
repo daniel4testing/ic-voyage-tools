@@ -4,6 +4,7 @@ import { mondayLook } from "./bugle-blockades";
 import { dailyDraft, handleDraftButton, isDraftButton } from "./bugle-daily";
 import { marketLook } from "./bugle-market";
 import { handleMarket } from "./market-view";
+import { SPOT, handleOceanLog, newestLines } from "./ocean-log-view";
 import { leagueLook } from "./crew-league";
 import { handleLeague } from "./crew-league-view";
 import { handleLimited } from "./limited";
@@ -310,8 +311,21 @@ async function route(request: Request, env: Env, later: (work: Promise<unknown>)
       if (league) return league;
       const market = await handleMarket(request, env.DB); // barnacle.here/market: prices by island and day
       if (market) return market;
+      const log = await handleOceanLog(request, env.DB); // barnacle.here/emerald: the ship's log of an ocean
+      if (log) return log;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
+      if (request.method === "GET" && pathname === "/") { // the front page, with each ocean's newest line
+        const front = await handleHelp(request, env.ASSETS), lines = front.status === 200 ? await newestLines(env.DB, Math.floor(Date.now() / 1000)).catch(() => "") : "";
+        if (!lines) return front;
+        const headers = new Headers(front.headers);
+        for (const h of ["ETag", "Last-Modified", "Content-Length"]) headers.delete(h); // they're the file's, not this page's
+        headers.set("Cache-Control", "public, max-age=300");
+        return new Response((await front.text()).replace(SPOT, () => lines), { status: 200, headers });
+      }
+    } else if (/^\/(league|market|bugle|emerald|meridian|cerulean|obsidian)(\/|$)/i.test(pathname) && pathname !== "/bugle") {
+      // The help pages are also on the old helpme addresses, and their menu leads to the tools, which are only here
+      return Response.redirect(`https://barnacle.here${pathname}${url.search}`, 302);
     }
     return handleHelp(request, env.ASSETS);
   }

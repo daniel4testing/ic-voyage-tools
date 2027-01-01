@@ -21,6 +21,7 @@ import { BARNEY_HEADER, BARNEY_CSS, BARNEY_COFFEE } from "./barney-site.mjs";
 import { SCENES } from "../../docs/barney/bugle-scenes.mjs";
 import { DOWNLOAD_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 import { EVERY, SECRET, medal, medalFile } from "../src/badges.ts";
+import { SITE_CSS, siteBar, siteFoot } from "../src/site-frame.ts";
 import { Marked } from "marked";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { FRONT_CSS, FRONT_DESCRIPTION, FRONT_TITLE, frontPage } from "./front-page.mjs";
@@ -67,6 +68,7 @@ export const DESCRIPTIONS = {
   "shoppe-sharing": "Run a Puzzle Pirates shoppe together: share it with your managers in Barnacle, and everybody sees the same orders, staff and numbers.",
   "shoppe-phone": "Get a phone notification when your Puzzle Pirates shoppe's rent is due, a labor badge dusts or something sells out.",
   history: "Every Puzzle Pirates pillage, Atlantis run and kraken run in one place: your own PoE, routes, ships, best battles and Kraken's blood.",
+  "ocean-tools": "The ship's log of each Puzzle Pirates ocean: news, crew battles, blockades and market prices in one place, in any browser.",
   "crew-league": "How the Crew League ranks Puzzle Pirates crews each week by battles won, and how to share your crew's card on Discord.",
   "blockade-league": "How the Blockade League ranks Puzzle Pirates flags by islands taken and kept, each weekend, month and year, on Emerald, Meridian and Cerulean.",
   "market-prices": "What goods cost on every Puzzle Pirates island, day by day: where to buy and sell wood, cloth, paint and more, and what got dearer.",
@@ -180,14 +182,15 @@ function page(name, title, body) {
 <title>${escape(head)}</title>
 ${searchTags(name, head, DESCRIPTIONS[name] ?? "")}${TESTING.has(name) ? '\n<meta name="robots" content="noindex">' : ""}
 <link rel="stylesheet" href="/help.css">${isDownload ? '\n<link rel="stylesheet" href="/download.css">' : ""}
+${SITE_CSS}
 </head>
 <body${isDownload ? ' class="download"' : ""}>
-<header class="bar"><a class="brand" href="/">${BARNEY_SMALL}Barnacle</a><a class="sub" href="/help">Help</a></header>
+${siteBar(isDownload ? "app" : "help")}
 <main>
 ${isHome || isDownload ? "" : '<p class="crumb"><a href="/help">← All help</a></p>\n'}<article>
 ${TESTING.has(name) ? body.replace("</h1>\n", `</h1>\n${testingNote(name)}`) : body}</article>
 </main>
-<footer><a href="/help">Help</a> · <a href="/troubleshooting">Something wrong?</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a> · <a href="/security">Security</a> · <a href="${REPO_URL}" rel="noopener">Source code</a>${isDownload ? ` ${PAUSE}` : ""}</footer>
+${siteFoot("", "emerald", isDownload ? PAUSE : "")}
 </body>
 </html>
 `;
@@ -259,7 +262,7 @@ ${BARNEY_CSS}`;
 
 /** Everything the site is made of: { "index.html": "...", "img/x.png": Buffer, ... } */
 export function buildSite() {
-  const files = { "help.css": CSS, "front.css": FRONT_CSS, "download.css": DOWNLOAD_CSS };
+  const files = { "site.css": readFileSync(join(DOCS, "site", "tools", "site.css"), "utf8"), "help.css": CSS, "front.css": FRONT_CSS, "download.css": DOWNLOAD_CSS };
   const sources = [
     ...readdirSync(join(DOCS, "help")).filter((f) => f.endsWith(".md")).map((f) => ({ file: join(DOCS, "help", f), from: "help", name: f === "README.md" ? "help" : f.replace(/\.md$/, "") })),
     { file: join(DOCS, "PRIVACY.md"), from: "root", name: "privacy" },
@@ -307,12 +310,12 @@ export function buildSite() {
     files[`bugle/i-${id}.svg`] = decodeURIComponent(icons.match(new RegExp(`--icon-${id}: url\\("data:image/svg\\+xml,([^"]+)"\\)`))[1]);
   // 2.0: barnacle.here/supply, a Supply run on the phone (served the same way)
   for (const f of readdirSync(join(DOCS, "site", "supply"))) files[`supply/${f}`] = readFileSync(join(DOCS, "site", "supply", f));
-  files["index.html"] = frontPage(MASTER, BARNEY_SMALL, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
+  files["index.html"] = frontPage(MASTER, BARNEY_COFFEE, searchTags("index", FRONT_TITLE, FRONT_DESCRIPTION));
   files["fonts/bree-serif.woff2"] = readFileSync(join(DOCS, "site", "fonts", "bree-serif.woff2"));
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
   const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
-  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`, `${SITE}/market`, `${SITE}/bugle/papers`, `${SITE}/bugle/get`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
+  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), ...["emerald", "meridian", "cerulean", "obsidian"].map((o) => `${SITE}/${o}`), `${SITE}/league`, `${SITE}/league/blockades`, `${SITE}/market`, `${SITE}/bugle/papers`, `${SITE}/bugle/get`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
 
