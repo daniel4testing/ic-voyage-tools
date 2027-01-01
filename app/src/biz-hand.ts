@@ -13,7 +13,7 @@ import { suggest } from "./suggest";
 import { el } from "./util";
 
 const HOUR = 3_600_000;
-export const findItem = (t: string) => { const low = t.trim().toLowerCase(); return low ? ITEMS.filter((x) => x.toLowerCase().includes(low)).sort((a, b) => Number(b.toLowerCase().startsWith(low)) - Number(a.toLowerCase().startsWith(low))).slice(0, 8) : []; };
+export const findItem = (t: string, ok: (item: string) => boolean = () => true) => { const low = t.trim().toLowerCase(); return low ? ITEMS.filter((x) => x.toLowerCase().includes(low) && ok(x)).sort((a, b) => Number(b.toLowerCase().startsWith(low)) - Number(a.toLowerCase().startsWith(low))).slice(0, 8) : []; };
 /** The game's own spelling, when it's something Barnacle knows. */
 export const spelled = (t: string) => ITEMS.find((x) => x.toLowerCase() === t.trim().toLowerCase()) ?? t.trim();
 

@@ -1,17 +1,17 @@
 // The Supply run: what you set for it, kept on this PC, and what your shoppes on one island need.
 import { namesOf } from "./biz-names";
-import { shortOf } from "./biz-due";
 import { marketAt, type Offer } from "./biz-market";
 import { hasMap, HULLS } from "./biz-sea";
+import { needsOf, spareIn, type ShoppeNeeds, type Wishes } from "./biz-supply-need";
 import { costs, shoppes, state } from "./biz-state";
 import { supply, type Bids, type Result, type Setup, type Want } from "./biz-supply";
-import { ITEMS, isOpen, makersOf, recipeOf } from "./biz-tree";
+import { isOpen, makersOf, recipeOf, RECIPES } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
 import { load, save } from "./util";
 
-/** Said for the shoppes on one island. `qty`: how many you want of something, whatever Restock says. 0: leave it out. */
-export interface Said { qty: Record<string, number>; choice: Record<string, string>; now: string[] }
-export interface Kept { limit: number; perLeague: number; ship: string; both: boolean; bids: Bids; home: string | null; homes: Record<string, Said>; /** A plan was seen once. */ seen?: true }
+/** Said for the shoppes on one island. `qty`: from before you could say it for each shoppe (moveOld). */
+export interface Said extends Wishes { choice: Record<string, string>; now: string[]; qty?: Record<string, number> }
+export interface Kept { limit: number; perLeague: number; ship: string; both: boolean; bids: Bids; home: string | null; homes: Record<string, Partial<Said>>; /** A plan was seen once. */ seen?: true }
 const KEY = "ivt_supply";
 const all = () => load<Record<string, Partial<Kept>>>(KEY, {});
 export const MOST_LEAGUES = 40;
@@ -20,7 +20,7 @@ export function kept(ocean = state.ocean): Kept {
   return { limit: whole(k.limit, MOST_LEAGUES, 12), perLeague: whole(k.perLeague, 9999, 30), ship: k.ship && HULLS[k.ship] ? k.ship : "Sloop", both: k.both === true, bids: k.bids ?? {}, home: k.home ?? null, homes: k.homes ?? {}, ...(k.seen ? { seen: true as const } : {}) };
 }
 export const keep = (p: Partial<Kept>, ocean = state.ocean) => save(KEY, { ...all(), [ocean]: { ...kept(ocean), ...p } });
-export const said = (home: string): Said => { const h = kept().homes[home]; return { qty: h?.qty ?? {}, choice: h?.choice ?? {}, now: h?.now ?? [] }; };
+export const said = (home: string): Said => { const h = kept().homes[home]; return { want: h?.want ?? {}, make: h?.make ?? {}, choice: h?.choice ?? {}, now: h?.now ?? [] }; };
 export const keepSaid = (home: string, p: Partial<Said>) => keep({ homes: { ...kept().homes, [home]: { ...said(home), ...p } } });
 export const everSeen = () => Object.values(all()).some((k) => k.seen);
 
@@ -30,22 +30,37 @@ export const homeNow = (): string | null => { const list = homes(), h = kept().h
 export const shoppesAt = (home: string): Shoppe[] => shoppes().filter((s) => s.island === home);
 
 /** One of your shoppes there can make it. Things with colors to pick are left alone: their materials aren't known. */
-function making(item: string, here: Shoppe[]): Want["make"] {
-  const r = recipeOf(item), s = r && !isOpen(r) ? makersOf(item, here)[0] : undefined;
+function making(item: string, here: ShoppeNeeds[]): Want["make"] {
+  const r = recipeOf(item), s = r && !isOpen(r) ? makersOf(item, here.map((n) => n.shoppe))[0] : undefined;
   if (!r || !s) return undefined;
   const c = costs(s).find((x) => x.recipe.item === r.item);
-  return { shoppe: s.name, makes: r.makes, materials: r.materials, work: !c || c.missing.some((m) => m.endsWith(" wage")) ? null : (c.labor + c.tax) * r.makes,
-    spare: Object.fromEntries(s.stock.map((l) => [l.item, Math.max(0, l.have - Math.max(l.min, l.max))])) };
+  return { shoppe: s.name, makes: r.makes, materials: r.materials, work: !c || c.missing.some((m) => m.endsWith(" wage")) ? null : (c.labor + c.tax) * r.makes, spare: spareIn(here.find((n) => n.shoppe === s)!) };
 }
-/** What Restock says these shoppes are short of, and what you added or changed. */
+export const eachNeeds = (home: string): ShoppeNeeds[] => needsOf(shoppesAt(home), said(home));
+/** What to get for all of these shoppes together. */
 export function needs(home: string): Want[] {
-  const here = shoppesAt(home), out = new Map<string, Want>(), mine = said(home);
-  for (const s of here) for (const n of shortOf(s)) { const w = out.get(n.item) ?? { item: n.item, qty: 0, for: [] }; w.qty += n.get; w.for.push(s.name); out.set(n.item, w); }
-  for (const [item, qty] of Object.entries(mine.qty)) { if (qty) out.set(item, { item, qty, for: out.get(item)?.for ?? [] }); else out.delete(item); }
-  return [...out.values()].filter((w) => ITEMS.includes(w.item)).map((w) => ({ ...w, make: making(w.item, here) }));
+  const here = eachNeeds(home), out = new Map<string, Want>();
+  for (const n of here) for (const r of n.rows) if (r.get) { const w = out.get(r.item) ?? { item: r.item, qty: 0, for: [] }; w.qty += r.get; w.for.push(n.shoppe.name); out.set(r.item, w); }
+  return [...out.values()].map((w) => ({ ...w, make: making(w.item, here) }));
 }
-/** What Restock alone says. */
-export const restocks = (home: string, item: string) => shoppesAt(home).reduce((n, s) => n + (shortOf(s).find((x) => x.item === item)?.get ?? 0), 0);
+/** How many you want of something in a shoppe. Null: what its maximum says again. */
+export function setWish(kind: "want" | "make", home: string, shoppe: string, item: string, n: number | null) {
+  const was = said(home)[kind], { [item]: _, ...rest } = was[shoppe] ?? {};
+  keepSaid(home, { [kind]: { ...was, [shoppe]: n === null ? rest : { ...rest, [item]: n } } });
+  return () => keepSaid(home, { [kind]: was });
+}
+/** Until Jan 2027 an amount to get was for the whole island. It goes to the shoppe that's short of it, or the first that could use it. */
+export function moveOld(home: string) {
+  const { qty, ...rest } = kept().homes[home] ?? {}, here = shoppesAt(home);
+  if (!qty || !here.length) return;
+  const want: Wishes["want"] = { ...said(home).want };
+  for (const [item, n] of Object.entries(qty)) {
+    const short = here.filter((s) => needsOf([s], { want: {}, make: {} })[0].rows.some((r) => r.item === item)), at = short[0] ?? here.find((s) => s.stock.some((l) => l.item === item)) ?? here.find((s) => [...RECIPES.values()].some((r) => r.trade === s.trade && r.materials.some(([m]) => m === item))) ?? here[0];
+    for (const s of n ? [at] : short) want[s.id] = { ...want[s.id], [item]: n ? (s.stock.find((l) => l.item === item)?.have ?? 0) + n : 0 };
+    if (n) for (const s of short.slice(1)) want[s.id] = { ...want[s.id], [item]: 0 }; // the old number was for all of them
+  }
+  keep({ homes: { ...kept().homes, [home]: { ...rest, want } } });
+}
 
 let kind = "", offers = new Map<string, Offer[]>();
 /** Everybody else's prices on an island: your own shoppes don't count. */

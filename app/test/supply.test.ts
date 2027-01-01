@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { Offer } from "../src/biz-market";
 import { hold, isle, isles, leagues, path, route } from "../src/biz-sea";
 import { aboard, buyAt, capFor, ferry, supply, ways, type Market, type Setup, type Want } from "../src/biz-supply";
+import { needsOf, spareIn } from "../src/biz-supply-need";
 import { bidFor } from "../src/biz-tickets";
 import { ISLANDS } from "../src/islands";
 import { ITEMS } from "../src/biz-tree";
+import type { Shoppe } from "../src/biz-types";
 
 const HOME = "Scrimshaw Island", ADMIRAL = "Admiral Island", BOWDITCH = "Bowditch Island", FAR = "Armstrong Island";
 const sell = (item: string, price: number, qty: number, store = "Half a Horseshoe"): Offer => ({ item, store, buy: 0, buyQty: 0, sell: price, sellQty: qty });
@@ -127,5 +129,45 @@ describe("what to do", () => {
     // Without a wage nobody can tell what it costs to make
     expect(plan(supply([want("Red dye", 100, { make: { ...make, work: null } })], setup(), dock(1200), NOW), "Red dye").way).toBe("dock");
     expect(plan(supply([want("Red dye", 100, { make })], setup({ choice: { "Red dye": "make" } }), dock(900), NOW), "Red dye").way).toBe("make");
+  });
+});
+
+describe("what each shoppe needs", () => {
+  const stock = (item: string, have: number, min: number, max: number) => ({ item, have, min, max, buy: null, sell: null, use: null });
+  const shop = (id: string, trade: string, lines: object[], more: object = {}) => ({ id, name: id, trade, stock: lines, needs: [], ...more }) as unknown as Shoppe;
+  const dyes = shop("dyes", "Apothecary", [stock("Nettle", 40, 50, 240), stock("Elderberries", 310, 50, 400), stock("Madder", 0, 0, 0)]), cloth = shop("cloth", "Weavery", [stock("Hemp", 500, 500, 1500)]);
+  const of = (w: Partial<Parameters<typeof needsOf>[1]>, list = [dyes, cloth]) => needsOf(list, { want: {}, make: {}, ...w });
+  const row = (n: ReturnType<typeof needsOf>[number], item: string) => n.rows.find((r) => r.item === item);
+
+  it("starts with the maximum of what's low, and shows what isn't low yet", () => {
+    const [a, b] = of({});
+    expect(a.rows).toHaveLength(1);
+    expect(row(a, "Nettle")).toMatchObject({ have: 40, want: 240, get: 200, mine: false });
+    expect(a.full).toEqual([{ item: "Elderberries", have: 310, top: 400 }]);
+    expect(row(b, "Hemp")).toMatchObject({ have: 500, want: 1500, get: 1000 });
+  });
+  it("takes your own number, also under what's there, and 0 leaves it out", () => {
+    expect(row(of({ want: { dyes: { Nettle: 100 } } })[0], "Nettle")).toMatchObject({ want: 100, get: 60, usual: 240, mine: true });
+    expect(row(of({ want: { dyes: { Nettle: 30 } } })[0], "Nettle")).toMatchObject({ get: 0 });
+    const a = of({ want: { dyes: { Nettle: 0, Weld: 0, Iron: 25 } } })[0];
+    expect(a.out).toEqual(["Nettle"]);
+    expect(a.rows.map((r) => [r.item, r.get])).toEqual([["Iron", 25]]);
+  });
+  it("adds what goes into what you want to make, in whole orders, and not what's there already", () => {
+    const [a, b] = of({ make: { dyes: { "Red dye": 12 }, cloth: { "Blue cloth": 200 } } });
+    expect(a.making[0]).toMatchObject({ gives: 15, materials: [["Madder", 60]] });
+    expect(row(a, "Madder")).toMatchObject({ want: 60, get: 60, uses: ["Red dye"] });
+    expect(row(b, "Hemp")).toMatchObject({ want: 1500, get: 1000, used: 200 }); // inside what it's filled up to
+    expect(row(b, "Blue dye")).toMatchObject({ get: 20 });
+  });
+  it("doesn't get what another shoppe on the list makes, and only takes its own trade", () => {
+    const [a, b] = of({ make: { dyes: { "Blue dye": 15, "Blue cloth": 10 }, cloth: { "Blue cloth": 200 } } });
+    expect(a.making.map((m) => m.item)).toEqual(["Blue dye"]);
+    expect(row(a, "Elderberries")).toMatchObject({ want: 60, get: 0 });
+    expect(row(b, "Blue dye")).toMatchObject({ want: 20, covered: 15, get: 5 });
+  });
+  it("leaves alone what you want to keep when something else is made from the hold", () => {
+    expect(spareIn(of({ want: { dyes: { Elderberries: 100 } } })[0])).toMatchObject({ Elderberries: 210, Nettle: 0 });
+    expect(spareIn(of({})[0]).Elderberries).toBe(0);
   });
 });
