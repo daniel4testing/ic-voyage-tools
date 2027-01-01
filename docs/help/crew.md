@@ -8,6 +8,21 @@ From 1.8, a line under each name says how often that pirate has **sailed with yo
 
 From 2.0, in Shoppes mode there's no crew to follow, so [Highlights](shoppes.md#highlights) has this tab's place. It's back when you pick **Pillage** or **SMH** at the top.
 
+## Fill crew list
+
+*From 1.9, still being tested.*
+
+The game's chat log only names pirates who come aboard **after** you. The ones who were there before are missing, which you notice most when you job on somebody's ship.
+
+Click **Fill crew list** and Barnacle brings the game forward, types `/vwho` with your ship's name, reads the names in the game's **Ahoy!** panel and scrolls the list until it has everyone. The missing pirates join the list, marked **already aboard**: the game doesn't say who is a jobber.
+
+- **Leave the mouse alone** while it reads. On a big ship that can take half a minute. The pointer moves to the list for a moment to scroll it, and goes back. Click **Stop** in Barnacle to end it.
+- **If the list doesn't move,** scroll it yourself: Barnacle reads along and shows how far it is.
+- **Not in a puzzle.** The game's rules don't allow reading it then, so Barnacle waits for you to ask again.
+- **Blocklisted pirates** are marked in the list. Nobody is ever planked because of this list: names read off a picture can have a letter wrong.
+
+The pictures are read on your PC and forgotten. None is saved or sent.
+
 ## Block and Plank
 
 Each pirate has two buttons:
@@ -32,4 +47,4 @@ For each kind of trophy (eggs, bombing, ink and chests) you see the best one the
 
 The trophies come from the pirate's public Yoweb trophy page, including the ones under **Hidden**, which anyone can open there. Barnacle reads one page every 6 seconds and keeps the answer for a day, so a long list fills in bit by bit. **No trophies on Yoweb** usually means the name is spelled wrong.
 
-The game only logs pirates coming aboard after you did, so the list is everyone since you boarded, not necessarily the whole ship.
+The game only logs pirates coming aboard after you did, so the list is everyone since you boarded, unless you click [Fill crew list](#fill-crew-list).

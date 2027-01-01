@@ -308,6 +308,8 @@ export async function fakeNative(page: Page, world: World) {
           case "watch_full": return null;
           case "game_tip": g.__tip = a.place; return null; // 2.0: where Barney's pop-up is over the game
           case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
+          case "ship_list_picture": return g.__ahoy?.picture() ?? new ArrayBuffer(0); // 1.9: the Ahoy panel (ship-list.spec.ts)
+          case "ship_list_scroll": return g.__ahoy?.scroll(a) ?? false;
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }

@@ -15,6 +15,7 @@ import { POST_CHECK_MS, chatShows } from "./postcheck";
 import { SHORTCUTS, defaultShortcutMap, duplicates, fromKeyEvent, prettyKeys } from "./shortcuts";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { listen } from "@tauri-apps/api/event";
+import { ListReader, readShipList } from "./ship-list";
 import { shipFromLogType, shipById } from "./ships";
 import { NOT_ABOARD, aboardFromLines, enemyFromLines, nextAboard, parseClientTitle, parseLine, type Aboard, type LogEvent, type WarningEvent, type ChatChannel } from "./logparse";
 import { AlertMaker, Blocklist, alertExpired, splitLines, type Alert, type BlockEntry, type PlankState } from "./matcher";
@@ -45,7 +46,7 @@ import { CHANNEL_LABELS, DEFAULT_FORWARD, IDLE_SECONDS, LOGOFF_WARN_SECONDS, for
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { exit } from "@tauri-apps/plugin-process";
 import { lastUpdateError, setupUpdates } from "./updates";
-import { aboardNow, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
+import { aboardNow, addEarly, applicantsNow, crewFromLines, crewSnapshot, emptyCrew, gone, keepEarly, mergeCrew, nextCrew, type Crew, type CrewSnapshot } from "./crew";
 import { BREAK_MS, GUNNER_DEFAULTS, GUNNER_LIMITS, REPORT_MS, fixedPayout, huntPaid, huntReportLines, payCommand, gunnerAmount, gunnerLimits, type GunnerPayMode, huntPart, huntView, lineTime, mmss, parseCounter, peteAtSegmentEnd, peteEnd, peteStart, snapToEnd, startedNow, syncBreak, syncSegment, tick, type HuntClock } from "./hunt";
 import { historyTable, topText, weekStats, type HistoryEntry } from "./history";
 import { DUTY_SKILLS, parseSkills, type DutySkill, type SkillRating } from "./skills";
@@ -241,7 +242,7 @@ const currentOcean = () => client?.ocean ?? (settings.manualOcean || null);
 const savePillage = () => { save(keyed("ivt_pillage"), tracker.pillage); save(keyed("ivt_paid"), paid); };
 const isIdle = async () => (await invoke<number>("idle_seconds").catch(() => 0)) > AWAY_AFTER_SECONDS;
 
-type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "say"; text: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
+type GameCommand = { kind: "plank"; pirate: string } | { kind: "mute"; pirate: string } | { kind: "pay"; pirate: string; amount: number } | { kind: "vessel"; text: string } | { kind: "say"; text: string } | { kind: "vwho"; ship: string } | { kind: "thanks" } | { kind: "bugle"; channel: BugleChannel; text: string; code: string };
 /**
  * Typed only into the followed pirate's game window, never another pirate's. One at a time: each
  * waits for the one before to finish typing (two at once would interleave their letters).
@@ -369,17 +370,18 @@ function renderCrew() {
   const greedies = countGreedies(tracker.pillage, "all");
   const ocean = currentOcean();
   const jobbers = here.filter((m) => m.role === "jobber").length;
+  const early = here.filter((m) => m.early && m.role !== "jobber").length; // from Fill crew list: crew or jobber, the game doesn't say
   const where = currentVessel ? ` on the ${currentVessel}` : currentCrew ? ` (jobbing for ${currentCrew})` : "";
   $("crew-summary").textContent = crew.leftAt && (here.length || left.length)
     ? `You're off the ship. This list${crew.vessel ? ` for the ${crew.vessel}` : ""} is kept: it carries on if you go back aboard within 30 minutes (anyone who left meanwhile still shows), and starts over on another ship.`
     : here.length
-    ? `${here.length} aboard${where}: ${here.length - jobbers} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}.`
+    ? `${here.length} aboard${where}: ${here.length - jobbers - early} crew, ${jobbers} ${jobbers === 1 ? "jobber" : "jobbers"}${early ? `, ${early} already aboard` : ""}.`
     : `Nobody listed yet${where}.`;
   $("crew-empty").hidden = here.length > 0;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.crewBtn; // the rows are rebuilt: keep the keyboard's place
   $("crew-rows").replaceChildren(...here.map((m) => {
     const listed = ocean ? blocklist.find(ocean, m.pirate) : null;
-    const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.role }));
+    const name = el("td", {}, m.pirate, el("span", { className: `role ${m.role}`, textContent: m.early && m.role === "crew" ? "already aboard" : m.role }));
     if (listed) name.append(el("span", { className: "listed-tag", textContent: `On the blocklist: ${listed.reason}` }));
     const rates = ratesFor(m.pirate);
     if (rates) name.append(rates);
@@ -400,7 +402,7 @@ function renderCrew() {
     if (!isMe) buttons.append(crewPlankButton(m.pirate, planking?.plank?.state));
     const action = el("td", { className: "num" }, buttons);
     return el("tr", { className: listed ? "listed" : "" }, name,
-      el("td", { className: "since", textContent: hm(m.since), title: m.since }),
+      el("td", { className: "since", textContent: m.early ? "earlier" : hm(m.since), title: m.early ? `From the game's list, read at ${m.since}` : m.since }),
       ...(smhMode ? [] : [el("td", { className: "num", textContent: String(greedies[m.pirate] ?? 0) })]),
       action);
   }));
@@ -427,6 +429,58 @@ function renderCrew() {
     el("td", { className: "since", textContent: hm(m.changedAt), title: m.changedAt }))));
   trophies.render();
 }
+
+/**
+ * Fill crew list (1.9): types /vwho for the ship you're on, reads the names in the game's Ahoy panel and scrolls it. The
+ * log never says who was aboard before you. Nobody is planked or warned about for being on it: names read off a picture
+ * are only shown, with the blocklist's own tag beside them.
+ */
+let filling: { stop: boolean } | null = null;
+const fillButton = () => { $("fill-crew").textContent = filling ? "Stop" : "Fill crew list"; };
+const fillSays = (text: string, bad = false) => { $("fill-crew-msg").textContent = text; $("fill-crew-msg").classList.toggle("warn", bad); };
+async function fillCrew() {
+  if (filling) { filling.stop = true; return; }
+  const me = client?.pirate, ship = (clientState.aboardVessel !== false && clientState.vessel?.name) || currentVessel;
+  if (!me || !clientOpen) return fillSays("Open Puzzle Pirates first.", true);
+  if (!ship || crew.leftAt) return fillSays("Barnacle doesn't know which ship you're on. Go aboard and try again.", true);
+  if (clientState.puzzle) return fillSays("Leave the puzzle first: the game's rules don't allow reading it meanwhile.", true);
+  const run = filling = { stop: false }, reader = new ListReader(), at = crew.vessel, asked = client;
+  fillButton();
+  fillSays(`Asking the game who's on the ${ship}…`);
+  try {
+    await gameCommand({ kind: "vwho", ship }, true);
+    const pirate = me;
+    const got = await readShipList({
+      picture: async () => {
+        const raw = await invoke<ArrayBuffer>("ship_list_picture", { pirate });
+        if (!(raw instanceof ArrayBuffer) || raw.byteLength < 8) return null;
+        const size = new DataView(raw);
+        return { width: size.getUint32(0, true), height: size.getUint32(4, true), data: new Uint8ClampedArray(raw, 8) };
+      },
+      scroll: (x, y, up, bar) => invoke<boolean>("ship_list_scroll", { pirate, x, y, up, bar }),
+      lines: (p, box, more) => reader.lines(p, box, more),
+      stop: () => run.stop ? "Stopped." : clientState.puzzle ? "You went into a puzzle, so it stopped. Try again after it." : client?.pirate !== asked?.pirate || client?.ocean !== asked?.ocean || crew.vessel !== at ? "You changed ship or pirate, so it stopped." : null,
+      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+      now: () => Date.now(),
+      progress: (read, total, byHand) => fillSays(byHand ? `${read} of ${total} read. Scroll down the list in the game: Barnacle reads along.` : `Reading the list: ${read} of ${total}…`),
+    }, ship, me, [...new Set([...Object.keys(crew.members), ...namesSeen.keys()])]);
+    if (!got.ok) return fillSays(got.why, !run.stop);
+    const before = aboardNow(crew).length;
+    crew = addEarly(crew, got.names.filter((n) => n !== me), new Date().toTimeString().slice(0, 8));
+    for (const n of got.names) sawName(n);
+    save(keyed("ivt_crew"), crew);
+    renderCrew();
+    const added = aboardNow(crew).length - before, ocean = currentOcean(), listed = ocean ? got.names.filter((n) => blocklist.find(ocean, n)).length : 0, missing = got.total - got.names.length;
+    fillSays(`${added ? `${added} ${added === 1 ? "pirate" : "pirates"} added.` : "Nobody was missing."}${missing > 0 ? ` ${missing} of the ${got.total} couldn't be read: click again to retry.` : ` The game counts ${got.total} aboard, you included.`}${listed ? ` ${listed} ${listed === 1 ? "is" : "are"} on the blocklist.` : ""}`, missing > 0);
+  } catch (e) {
+    fillSays(`That didn't work: ${e instanceof Error ? e.message : String(e)}`, true);
+  } finally {
+    reader.end();
+    filling = null;
+    fillButton();
+  }
+}
+$("fill-crew").addEventListener("click", () => void fillCrew());
 
 /** Plank, under Block. The first click asks, the second one planks. */
 function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement {
@@ -2966,7 +3020,7 @@ async function readLog() {
       logHasLines = tail.some((l) => parseLine(l) !== null || /^\[\d\d:\d\d:\d\d\] /.test(l));
       if (logHasLines !== hadLines) renderStatus();
       setAboard(aboardFromLines(tail));
-      crew = crewFromLines(tail);
+      crew = keepEarly(crewFromLines(tail), crew, tail);
       // a crew list taken over with a pillage is added again, if we're still on that ship
       if (crewImport && crew.vessel && crewImport.vessel?.toLowerCase() === crew.vessel.toLowerCase()) crew = mergeCrew(crew, crewImport);
       save(keyed("ivt_crew"), crew);

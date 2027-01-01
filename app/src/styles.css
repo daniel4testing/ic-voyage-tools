@@ -39,6 +39,8 @@ code { color: var(--parchment); background: var(--harbor); padding: 0 0.25em; bo
 main { flex: 1; overflow-y: auto; padding: 0.8rem 0.9rem 1.2rem; }
 h2 { font: 1.1rem Georgia, serif; margin: 1rem 0 0.4rem; }
 .summary { margin: 0 0 0.7rem; color: var(--salt); font-size: 0.9rem; }
+.fill-crew { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.7rem; }
+.fill-crew p { flex: 1 1 11rem; margin: 0; }
 .summary.warn, .warn { color: var(--alarm); }
 .quiet { color: var(--salt); margin: 0.3rem 0; font-size: 0.9rem; }
 .small { font-size: 0.85rem; }
