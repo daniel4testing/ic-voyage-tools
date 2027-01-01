@@ -1,29 +1,30 @@
 // Barnacle for Business: the Supply run page. What to get for your shoppes on an island, each thing by itself, and the trip.
 import { goods, talk, thing } from "./biz-art";
-import { findItem, spelled } from "./biz-hand";
-import { card, cardWith, field, form, head, hint, line, link, main, number, numberOf, pick, poe, price, row, small, text, two } from "./biz-look";
+import { card, cardWith, form, head, hint, line, link, main, number, numberOf, pick, poe, price, row, small, text, two } from "./biz-look";
 import { freshMarket, marketAt, marketFailed } from "./biz-market";
 import { hasMap, HULLS, hold, isles, leagues, path, seaLines } from "./biz-sea";
 import { SAYINGS } from "./biz-sayings";
 import { open, render, say, shoppes, state } from "./biz-state";
-import { aboard, bidIslands, bidKey, bidSpots, ferry, fills, loads, sailCost, topPay, ways, type Buy, type Line, type Result, type Setup, type Spot } from "./biz-supply";
-import { homeNow, homes, keep, keepSaid, kept, market, MOST_LEAGUES, needs, plan, restocks, said, setup, shoppesAt } from "./biz-supply-state";
+import { aboard, bidIslands, bidKey, bidSpots, ferry, fills, sailCost, topPay, ways, type Buy, type Line, type Result, type Setup, type Spot } from "./biz-supply";
+import { homeNow, homes, keep, keepSaid, kept, market, MOST_LEAGUES, moveOld, needs, plan, said, setup, shoppesAt } from "./biz-supply-state";
+import { needPage } from "./biz-supply-need-page";
 import { sendCard } from "./biz-supply-phone";
 import { bidFor } from "./biz-tickets";
 import { recipeOf } from "./biz-tree";
 import { clock, day, headRow, num, plural, quiet, table, td } from "./history-look";
 import { shortIsland as short } from "./islands";
-import { suggest } from "./suggest";
 import { el } from "./util";
 
-const view = { tab: "get" as "get" | "trip", item: null as string | null, send: false };
+const view = { tab: "need" as "need" | "get" | "trip", item: null as string | null, send: false };
 const at = (i: string, d: number) => `${short(i)}${d ? `, ${plural(d, "league", "leagues")}` : ""}`;
+const small2 = (t: string) => el("small", { className: "isl quiet", textContent: t });
 const B = (t: string, cls = "") => el("b", { textContent: t, className: cls });
 const when = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? `today, ${clock(t)}` : `${day(t)}, ${clock(t)}`);
 const list = (w: string[]) => (w.length < 2 ? w.join("") : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`);
 const low = (item: string) => item.charAt(0).toLowerCase() + item.slice(1);
 const some = (item: string, qty: number) => `${num(qty)} ${low(item)}`;
-const go = (item: string | null) => { view.item = item; state.form = null; render(); scrollTo(0, 0); };
+const go = (item: string | null) => { view.item = item; state.form = null; render(); };
+const step = (t: typeof view.tab) => { view.tab = t; view.item = null; view.send = false; state.form = null; render(); scrollTo(0, 0); };
 
 export function supplyPage(): Node[] {
   const home = homeNow(), top = (...right: Node[]) => head("Supply run", home ? `${short(home)}: ${list(shoppesAt(home).map((s) => s.name))}` : "What your shoppes need, and where to get it", ...right);
@@ -33,28 +34,24 @@ export function supplyPage(): Node[] {
   const where = islands.length > 1 ? [pick("Shoppes on", islands.map((i) => [i, short(i)] as [string, string]), home)] : [];
   for (const w of where) w.addEventListener("change", () => { keep({ home: w.value }); view.send = false; go(null); });
   const again = small("Check prices again", () => { again.disabled = true; void freshMarket(state.ocean, true).then((news) => { if (!state.form) render(); say(news === "new" ? "The prices are up to date." : news === "failed" ? "Couldn't read the game's public market list. Try again in a while." : "I read the prices just now. Try again in five minutes."); }); }, "supply:again");
-  const add = small("Add something", () => { view.item = null; view.tab = "get"; open("supply:add"); }, "supply:add");
   if (!market) return [top(...where), el("section", { className: "hp empty" }, talk("sleepy", SAYINGS.supplyReading), el("p", { textContent: marketFailed(state.ocean) ? "Couldn't read the game's public market list. Barnacle tries again in an hour." : "Reading the game's public market list…" }), ...(marketFailed(state.ocean) ? [row(again)] : []))];
-  const wanted = needs(home), adding = state.form === "supply:add" ? [addForm(home)] : [];
-  const from = quiet(`Prices from the game's public market list. Read ${when(market.at)}.`);
-  if (!wanted.length) return [top(...where, ...(adding.length ? [] : [add]), again), ...adding, ...(adding.length ? [] : [el("section", { className: "hp empty" }, talk("cheer", SAYINGS.supplyNothing, from), el("p", { textContent: "Restock says nothing is short here. Set a minimum and a maximum for your goods there, or add what you want to get." }), row(main("Add something", () => open("supply:add"), "supply:first")))]), ...leftOut(home)];
-  const s = setup(home), r = plan(home);
-  if (!kept().seen) keep({ seen: true });
-  const l = view.item ? r.lines.find((x) => x.item === view.item) : null;
-  if (l) return [top(...where), row(link("‹ What to get", () => go(null), "supply:back")), ...itemPage(l, r, s)];
-  view.item = null;
-  const tabs = el("nav", { className: "bz-tabs", ariaLabel: "Supply run" }, ...([["get", "What to get", "scroll"], ["trip", "The trip", "compass"]] as const).map(([t, name, icon]) => {
-    const b = el("button", { type: "button", textContent: name, className: view.tab === t ? "on" : "" });
-    b.dataset.k = `supply:${t}`; b.dataset.icon = icon;
+  moveOld(home);
+  const from = quiet(`Prices from the game's public market list. Read ${when(market.at)}.`), s = setup(home), r = needs(home).length ? plan(home) : null;
+  if (r && !kept().seen) keep({ seen: true });
+  const tabs = el("nav", { className: "bz-tabs", ariaLabel: "Supply run" }, ...([["need", "What you need"], ["get", "Where to get it"], ["trip", "The trip"]] as const).map(([t, name], i) => {
+    const b = el("button", { type: "button", className: view.tab === t ? "on" : "" }, el("span", { className: "sr-step", textContent: String(i + 1) }), name);
+    b.dataset.k = `supply:${t}`;
     if (view.tab === t) b.setAttribute("aria-current", "page");
-    b.addEventListener("click", () => { view.tab = t; state.form = null; render(); });
+    b.addEventListener("click", () => step(t));
     return b;
   }));
+  if (view.tab === "need") return [top(...where), tabs, ...needPage(home, r, when, () => step("get"))];
+  if (!r) return [top(...where), tabs, el("section", { className: "hp empty" }, talk("cheer", SAYINGS.supplyNothing, from), el("p", { textContent: "There's nothing to get yet. Say what you need first." }), row(main("What you need", () => step("need"), "supply:first")))];
   if (view.tab === "trip") return [top(...where, ...(view.send ? [] : [main("Send to my phone", () => { view.send = true; render(); }, "supply:send")])), tabs, ...(view.send ? [sendCard(r, s, market.at, () => { view.send = false; render(); })] : []), ...tripPage(r, s)];
-  return [top(...where, ...(adding.length ? [] : [add]), again), tabs, ...adding, ...getPage(r, s, from), ...leftOut(home)];
+  return [top(...where, again), tabs, ...getPage(r, s, from)];
 }
 
-// ---------- What to get ----------
+// ---------- Where to get it ----------
 
 const WAY = { dock: ["Buy", ""], bid: ["Bid", "bid"], merchants: ["Wait for merchants", "wait"], make: ["Make it", "make"], none: ["Not found", "none"] } as const;
 const tag = (l: Line, home: string) => { const p = l.plan, [t, c] = p.way === "bid" && p.seen === null && p.cap !== null && !l.chosen ? ["Check the bid", "bid"] : p.way !== "dock" ? WAY[p.way] : recipeOf(l.item) && l.other !== null ? ["Buy ready made", "ready"] : p.buys.every((b) => b.island === home) ? ["Buy at home", "home"] : WAY.dock; return el("span", { className: `way ${c}`, textContent: t }); };
@@ -66,7 +63,7 @@ const fetchLoads = (r: Result, s: Setup, island: string) => Math.max(1, Math.cei
 function where(l: Line, s: Setup): HTMLElement {
   const p = l.plan, cell = (a: string, b: string) => el("td", { className: "wrap" }, el("span", { textContent: a }), el("small", { className: "isl quiet", textContent: b })), d = (i: string) => at(i, leagues(s.ocean, s.home, i) ?? 0);
   if (p.way === "make") return cell(`At ${p.shoppe}`, `${l.other !== null ? `Ready made costs ${price(l.other)}. ` : ""}Labor and tax: what it's made of is on this list`);
-  if (p.way === "none") return cell("Nobody sells it within your limit", "Click it for places farther away");
+  if (p.way === "none") return cell("Nobody sells it within your limit", "Click the line for places farther away");
   if (p.way === "merchants") return cell(short(s.home), p.top === null ? "Set a buy price: nobody else buys it there" : `Match the top buy price, ${price(p.top)}`);
   if (p.way === "bid") return cell(d(p.island), p.seen !== null ? (p.cap === null ? "Nobody sells it within your limit to compare with" : p.seen <= p.cap ? `Saves ${poe(saves(l, l.bid!) ?? 0)} over the dock, sailing included` : `The dock is cheaper: only up to ${price(p.cap)} is worth it`) : p.cap ? `Worth it up to ${price(p.cap)}. The dock asks ${price(l.dock! / l.qty)}` : "Nobody sells it within your limit to compare with");
   const made = l.other !== null ? ` Making it costs ${price(l.other)}.` : "", x = l.bid, high = x && x.seen !== null && x.cap !== null && x.seen > x.cap ? ` Cheaper than bidding ${price(x.seen)} on ${short(x.island)}.` : "", lack = `${p.short ? ` ${num(p.short)} more aren't for sale.` : ""}${high}`;
@@ -102,38 +99,18 @@ function leagueCost(s: Setup, key: string): HTMLInputElement {
 function getPage(r: Result, s: Setup, from: Node): Node[] {
   const { trip, fetch } = sails(r, s), all = trip + fetch, none = r.lines.filter((l) => l.plan.way === "none").length;
   const words = none === r.lines.length ? SAYINGS.supplyFar : !all ? SAYINGS.supplyHome : r.trip.stops.length === 1 ? { mood: "cheer" as const, words: `One stop, on ${short(r.trip.stops[0])}. I'll bring a bag.` } : SAYINGS.supplyTrip;
-  const rows = r.lines.map((l) => {
-    const c = costOf(l), n = got(l), open = link(l.item, () => go(l.item), `supply:${l.item}`), t = el("tr", { className: "click" }, el("td", { className: "wrap" }, el("span", { className: "thing" }, goods(l.item), open)), td(num(l.qty), "num"), td(tag(l, s.home)), where(l, s), bidCell(l, s), td(c === null || !n ? quiet("–") : price(c / n), "num"), td(c === null ? quiet("–") : poe(c), "num"));
-    t.addEventListener("click", (e) => { if (!(e.target as HTMLElement).closest("button, input")) go(l.item); });
-    return t;
+  const names = new Set(shoppesAt(s.home).map((x) => x.name));
+  const rows = r.lines.flatMap((l) => {
+    const c = costOf(l), n = got(l), on = view.item === l.item, name = link(l.item, () => go(on ? null : l.item), `supply:${l.item}`), why = l.for.filter((f) => !names.has(f));
+    name.setAttribute("aria-expanded", String(on));
+    const t = el("tr", { className: on ? "click on" : "click" }, el("td", { className: "wrap" }, el("span", { className: "thing" }, goods(l.item), el("span", {}, name, small2(`Get ${num(l.qty)}${why.length ? `, for ${low(list(why))}` : ""}`)))), td(tag(l, s.home)), where(l, s), bidCell(l, s), el("td", { className: "num" }, c === null ? quiet("–") : B(poe(c)), ...(c === null || !n ? [] : [small2(`${price(c / n)} each`)])));
+    t.addEventListener("click", (e) => { if (!(e.target as HTMLElement).closest("button, input")) go(on ? null : l.item); });
+    return on ? [t, el("tr", { className: "sr-open" }, el("td", { colSpan: 5 }, everyWay(l, r, s)))] : [t];
   });
   const top: [string, string][] = [[`${r.unknown ? "Over " : ""}${poe(r.total)}`, "PoE for all of it, before sailing"], [String(r.lines.length), r.lines.length === 1 ? "thing to get" : "things to get"], [String(all), s.both ? "leagues to sail home, and as many there" : "leagues to sail, only the way home"]];
   return [talk(words.mood, words.words, from), card("", el("div", { className: "sr-top" }, ...top.map(([a, b]) => el("div", { className: "sr-n" }, B(a), el("span", { textContent: b }))))), settings(s),
-    card("What to get", ...(r.lines.some((l) => l.bid) ? [hint("Seen the high bid on an island's dock? Type it under High bid, and that line says for sure: bid, or buy.")] : []), table(headRow("What", "#Get", "Do this", "Where", "#High bid", "#Each", "#Total"), rows, "plan"), hint(`Nothing here is farther than ${plural(s.limit, "league", "leagues")} home in one trip. Bid tickets can take days to fill: click a line if you need it sooner, or to choose another way.`))];
-}
-
-function addForm(home: string): HTMLElement {
-  const item = text("", "What to get"), qty = number(null, "How many");
-  item.placeholder = "Nettle…";
-  const save = () => {
-    const name = spelled(item.value), n = numberOf(qty);
-    if (!name) return "Say what to get.";
-    if (findItem(name)[0] === undefined || spelled(name) !== findItem(name).find((x) => x === name)) return `I don't know "${name}". Pick it from the list.`;
-    if (!n) return "Say how many, in whole numbers.";
-    const was = said(home).qty;
-    keepSaid(home, { qty: { ...was, [name]: n } });
-    state.form = null; render();
-    say(`${some(name, n)}: on the list.`, () => { keepSaid(home, { qty: was }); render(); });
-    return null;
-  };
-  return card("Add something to get", form([el("div", { className: "bz-fields" }, field("What", suggest(item, findItem)), field("How many", qty))], save, () => open(null), "Add it"), hint("What Restock says is short is here already."));
-}
-/** What you left out or added yourself, with a way back. */
-function leftOut(home: string): Node[] {
-  const q = said(home).qty, out = Object.keys(q).filter((i) => !q[i] && restocks(home, i)), mine = Object.keys(q).filter((i) => q[i]);
-  const back = (which: string[], done: string) => () => { const was = said(home).qty; keepSaid(home, { qty: Object.fromEntries(Object.entries(was).filter(([i]) => !which.includes(i))) }); render(); say(done, () => { keepSaid(home, { qty: was }); render(); }); };
-  return [...(out.length ? [row(quiet(`Left out: ${list(out.map(low))}.`), link("Put back", back(out, "Back on the list."), "supply:putback"))] : []),
-    ...(mine.length ? [row(quiet(`Added or changed by you: ${list(mine.map(low))}.`), link("Clear these", back(mine, "Cleared. The list follows Restock again."), "supply:clear"))] : [])];
+    card("Where to get it", hint(`Click a line for every way to get it, with the sailing counted.${r.lines.some((l) => l.bid) ? " Seen the high bid on an island's dock? Type it under High bid, and the line says for sure: bid, or buy." : ""}`), table(headRow("What", "Do this", "Where", "#High bid", "#PoE"), rows, "plan"), hint(`Nothing here is farther than ${plural(s.limit, "league", "leagues")} home in one trip.`)),
+    row(small("‹ What you need", () => step("need"), "supply:prev"), main("See the trip ›", () => step("trip"), "supply:next"))];
 }
 
 // ---------- One item ----------
@@ -145,27 +122,33 @@ function choose(s: Setup, item: string, key: string | null) {
   say(key === null ? `Barnacle chooses for ${low(item)} again.` : `Saved: that's how you get ${low(item)}.`, () => { keepSaid(s.home, { choice: was }); render(); });
 }
 
-function itemPage(l: Line, r: Result, s: Setup): Node[] {
-  const p = l.plan, picked = p.way === "bid" ? `bid:${p.island}` : p.way === "merchants" ? "merchants" : p.way === "dock" && p.buys.length === 1 ? `dock:${p.buys[0].island}` : "";
-  const words = p.way === "bid" ? { mood: "calm" as const, words: `Bid on ${short(p.island)}! ${ferry(s.ocean, s.home, p.island) ? "The ferry is free, and so am I." : "I'd hold the ticket, but I'd get attached."}` } : p.way === "merchants" ? SAYINGS.supplyMerchants : p.way === "none" ? SAYINGS.supplyFar : p.way === "make" ? SAYINGS.supplyMake : SAYINGS.supplyBuy;
-  const rows = ways(l, r, s, market), title = el("div", { className: "bz-title" }, el("h1", {}, el("span", { className: "thing" }, goods(l.item), B(`${l.item}, ${num(l.qty)}`))), row(tag(l, s.home), ...(l.chosen ? [link("Let Barnacle choose", () => choose(s, l.item, null), "supply:auto")] : [])));
-  const out: Node[] = [title, talk(words.mood, words.words)];
-  const makes = needs(s.home).find((w) => w.item === l.item)?.make;
-  if (makes) {
-    const cost = p.way === "make" ? "The better deal today, as far as Barnacle can tell" : l.other !== null ? `Making one costs about ${price(l.other)}` : makes.work === null ? `Barnacle needs the wages at ${makes.shoppe} to say what it costs` : "Not all of what it's made of is for sale within your limit";
-    out.push(card("Make it or buy it", line(el("span", {}, `${makes.shoppe} can make it`, el("small", { className: "isl quiet", textContent: cost })), p.way === "make" ? small("Buy it ready made", () => choose(s, l.item, "buy"), "supply:buy") : small("Make it instead", () => choose(s, l.item, "make"), "supply:make")),
-      ...(p.way === "make" && l.other !== null ? [line("Ready made, one costs", B(price(l.other)))] : [])));
-  }
-  if (p.way !== "make") {
-    const body = rows.map((o) => el("tr", {}, el("td", { className: "wrap" }, el("span", { textContent: o.what }), el("small", { className: "isl quiet", textContent: o.about })), td(o.each === null ? quiet("–") : price(o.each), "num"), td(o.sailing === null ? quiet("–") : o.sailing ? poe(o.sailing) : quiet("Nothing extra"), "num"), td(o.total === null ? quiet("–") : poe(o.total), o.key === picked ? "num won" : "num"),
-      td(o.key === null ? quiet("Past your limit") : o.key === picked ? B("Chosen", "won") : small("Choose", () => choose(s, l.item, o.key), `supply:way:${o.key}`), "num")));
-    out.push(card("Every way to get it", ...(rows.length ? [table(headRow("How", "#Each", "#Sailing", "#In all", ""), body, "plan")] : [hint("Nobody sells it anywhere on the ocean right now, and it doesn't spawn on an island you can bid on.")]),
-      ...(p.way === "dock" && p.buys.length > 1 ? [hint(`Chosen: ${list(p.buys.map((b) => `${num(b.qty)} on ${short(b.island)}`))}, the cheapest together on this trip.`)] : []),
-      hint(`Sailing is ${s.perLeague} PoE a league${s.both ? ", both ways" : ` on the way home, and swabbies take the empty ${s.ship.toLowerCase()} there`}. Your limit is ${plural(s.limit, "league", "leagues")} home.`)));
-  }
-  const bid = p.way === "make" ? null : bidCard(l, s);
-  out.push(el("div", { className: "sr-two" }, ...(bid ? [bid] : []), amountCard(l, s)));
-  return out;
+/** Every way to get one thing, under its line: pick one. */
+function everyWay(l: Line, r: Result, s: Setup): HTMLElement {
+  const p = l.plan, picked = p.way === "bid" ? `bid:${p.island}` : p.way === "merchants" || p.way === "make" ? p.way : p.way === "dock" && p.buys.length === 1 ? `dock:${p.buys[0].island}` : "", makes = needs(s.home).find((w) => w.item === l.item)?.make;
+  const spots = new Map(bidSpots(l.item, l.qty, l.dock, s, market, Date.now()).map((x) => [`bid:${x.island}`, x]));
+  const way = (key: string | null, what: string, about: (Node | string)[], total: number | null, most = false) => {
+    const i = el("input", { type: "radio", name: "supply-way", checked: key === picked, disabled: key === null, ariaLabel: what });
+    if (key) i.dataset.k = `supply:way:${key}`;
+    i.addEventListener("change", () => choose(s, l.item, key));
+    return el("div", { className: `sr-way${key === picked ? " on" : ""}${key === null ? " far" : ""}` }, i, B(what), el("span", { className: "quiet" }, ...about), el("span", { className: "num" }, total === null ? quiet("–") : `${most ? "up to " : ""}${poe(total)}`));
+  };
+  const list1 = ways(l, r, s, market).map((o) => {
+    const x = o.key ? spots.get(o.key) : undefined, sail = o.sailing ? ` + sailing ${poe(o.sailing)}` : "";
+    if (x) {
+      const t = x.seen ? bidFor(l.qty, x.seen) : null;
+      return way(o.key, o.what, ["High bid you saw ", bidBox(l.item, x, "one"), ` ${t ? `${num(l.qty)} at ${price(x.seen!)} + fee ${poe(t.fee)}${sail}` : x.cap ? `Worth it up to ${price(x.cap)}${sail && `, with ${poe(x.sail)} for sailing`}` : x.cap === null ? "No dock price to compare it with" : "The fee and the sailing cost more than it saves"}`], o.total, !t);
+    }
+    return way(o.key, o.what, [o.key === null ? `Past your limit. ${o.about}${o.each === null ? "" : `. ${num(l.qty)} at ${price(o.each)}${sail}`}` : o.each === null ? o.about : `${num(l.qty)} at ${price(o.each)}${sail}. ${o.about}`], o.total);
+  });
+  const made = makes && (p.way === "make" ? (() => { const parts = recipeOf(l.item)!.materials.map(([m, n]) => { const x = r.lines.find((y) => y.item === m), c = x && costOf(x); return x ? (c == null || !got(x) ? null : (c / got(x)) * n * Math.ceil(l.qty / makes.makes)) : 0; }); return p.cost === null || parts.includes(null) ? null : parts.reduce<number>((a, b) => a + b!, p.cost); })() : l.other === null ? null : l.other * l.qty);
+  const first = makes ? [way("make", `Make it at ${makes.shoppe}`, [made !== null && made !== undefined ? "Labor, tax and what goes in" : makes.work === null ? "Barnacle needs the wages there to say what it costs" : "Not all of what goes in is for sale within your limit"], made ?? null)] : [];
+  const now = pick("When do you need it?", [["wait", "It can wait"], ["now", "I need it now"]], s.now.includes(l.item) ? "now" : "wait");
+  now.dataset.k = "supply:when";
+  now.addEventListener("change", () => { const { choice, now: was } = said(s.home), { [l.item]: had, ...rest } = choice; keepSaid(s.home, { now: now.value === "now" ? [...was, l.item] : was.filter((i) => i !== l.item), choice: now.value === "now" && had?.startsWith("bid") ? rest : choice }); render(); });
+  const foot = [...(l.bid ? [el("label", { className: "sr-when" }, "When do you need it?", now)] : []), ...(l.chosen ? [link("Let Barnacle choose", () => choose(s, l.item, null), "supply:auto")] : [])];
+  return el("div", { className: "sr-ways", role: "radiogroup", ariaLabel: `Every way to get ${low(l.item)}` }, ...first, ...list1, ...(!first.length && !list1.length ? [hint("Nobody sells it anywhere on the ocean right now, and it doesn't spawn on an island you can bid on.")] : []),
+    ...(p.way === "dock" && p.buys.length > 1 ? [hint(`Chosen: ${list(p.buys.map((b) => `${num(b.qty)} on ${short(b.island)}`))}, the cheapest together on this trip.`)] : []),
+    ...(l.bid ? [hint("Matching the high bid is enough. A ticket can take days to fill, and somebody may bid higher than you.")] : []), ...(foot.length ? [row(...foot)] : []));
 }
 
 /** Where you type the high bid you saw on an island. Empty: you didn't look, or not in the last week. */
@@ -183,39 +166,6 @@ function bidBox(item: string, x: Spot, place: string): HTMLInputElement {
 }
 /** What a ticket at the high bid you saw saves over the dock, with the fee and the way home counted. */
 const saves = (l: Line, x: Spot) => (l.dock === null || x.total === null ? null : l.dock - x.total - x.sail);
-
-function bidCard(l: Line, s: Setup): HTMLElement | null {
-  const spots = bidSpots(l.item, l.qty, l.dock, s, market, Date.now()), x = l.bid;
-  if (!x) return null;
-  const now = pick("When do you need it?", [["wait", "It can wait"], ["now", "I need it now"]], s.now.includes(l.item) ? "now" : "wait");
-  now.dataset.k = "supply:when";
-  now.addEventListener("change", () => { const { choice, now: was } = said(s.home), { [l.item]: had, ...rest } = choice; keepSaid(s.home, { now: now.value === "now" ? [...was, l.item] : was.filter((i) => i !== l.item), choice: now.value === "now" && had?.startsWith("bid") ? rest : choice }); render(); });
-  const n = loads(s.ship, l.item, l.qty), sail = x.leagues * s.perLeague * n, there = x.sail - sail, b = x.seen ?? x.cap, name = low(l.item), lose = (v: number) => B(v ? `−${poe(v)}` : "0", v ? "lost" : "");
-  const body: Node[] = [...spots.map((i) => line(two(`High bid on ${short(i.island)}`, `${i.leagues ? `${plural(i.leagues, "league", "leagues")} home` : "At home"}${i.cap === null ? "" : i.cap ? `. Worth it up to ${price(i.cap)}` : ". Not worth a ticket"}`), bidBox(l.item, i, "one"))), line("When do you need it?", now), line("Cost per league (PoE)", leagueCost(s, "supply:per2"))];
-  if (l.dock !== null && b) {
-    const t = bidFor(l.qty, b), less = l.dock - t.cost, left = saves(l, x), at = `${short(x.island)}: at ${price(b)} each, ${num(l.qty)} ${name} cost`;
-    body.push(line(`${at} ${less >= 0 ? "less" : "more"} than on the dock by`, B(poe(Math.abs(less)), less >= 0 ? "won" : "lost")), line("Bid ticket fee", lose(t.fee)),
-      line(x.leagues ? `Moving it home, ${plural(x.leagues, "league", "leagues")}${n > 1 ? `, ${n} times` : ""}` : "It's at home: nothing to move", lose(sail)), ...(there ? [line(s.both ? "Sailing there" : `Swabbies take the ${s.ship.toLowerCase()} there`, lose(there))] : []),
-      ...(left !== null ? [line(B(left >= 0 ? "Worth it" : "Not worth it"), B(`${left >= 0 ? "+" : "−"}${poe(Math.abs(left))}`, `${left >= 0 ? "won" : "lost"} big`))] : []));
-    if (left !== null && left > 0) body.push(hint(`If you need it now, buying it at the dock costs ${poe(left)} more.`));
-  } else body.push(hint(l.dock === null ? "Nobody sells enough of it within your limit, so there's no dock price to compare a bid with." : "For this few, the fee and the sailing cost more than a ticket could save."));
-  body.push(hint(`${x.seen !== null ? "" : "Barnacle can't see the bids of others: look at the dock there, and type the highest one. "}Matching the high bid is enough. A ticket can take days to fill, and somebody may bid higher than you.`));
-  return card("Is a bid ticket worth it?", ...body);
-}
-
-function amountCard(l: Line, s: Setup): HTMLElement {
-  const own = needs(s.home).find((w) => w.item === l.item), rest = restocks(s.home, l.item), set = said(s.home).qty[l.item], extra = l.qty - (own?.qty ?? 0), body: Node[] = [];
-  for (const f of l.for) body.push(line(own?.for.includes(f) ? f : thing(f), own?.for.includes(f) ? "Short on Restock" : "To make it"));
-  const change = (qty: Record<string, number>, words: string) => { const was = said(s.home).qty; keepSaid(s.home, { qty }); render(); say(words, () => { keepSaid(s.home, { qty: was }); render(); }); };
-  if (own) {
-    const n = number(own.qty, "How many to get");
-    n.dataset.k = "supply:qty";
-    n.addEventListener("change", () => { const v = numberOf(n); if (!v) { n.value = String(own.qty); say("Use a whole number, or Leave it out."); return; } change({ ...said(s.home).qty, [l.item]: v }, `${some(l.item, v)}: changed.`); });
-    body.push(line(extra > 0 ? el("span", {}, "How many to get", el("small", { className: "isl quiet", textContent: `And ${num(extra)} to make other things` })) : "How many to get", n));
-    body.push(row(...(set && rest ? [link(`Back to Restock's ${num(rest)}`, () => { const { [l.item]: _, ...q } = said(s.home).qty; change(q, "It follows Restock again."); }, "supply:follow")] : []), link("Leave it out", () => { view.item = null; const { [l.item]: _, ...q } = said(s.home).qty; change(rest ? { ...q, [l.item]: 0 } : q, `${l.item} is off the list.`); }, "supply:out")));
-  } else body.push(hint("This follows from what's being made. Buy that ready made, or change how many, to change this."));
-  return card("What it's for", ...body);
-}
 
 // ---------- The trip ----------
 
@@ -237,13 +187,13 @@ function tripPage(r: Result, s: Setup): Node[] {
   if (r.trip.stops.length) stop(`Sail home to ${short(home)}, ${plural(leagues(ocean, r.trip.stops[r.trip.stops.length - 1], home) ?? 0, "league", "leagues")}`, [...unload(r, s)]);
   if (make.length) stop(`At home: make it`, make.map(({ l, p }) => `${p.shoppe}: order ${some(l.item, l.qty)}${p.cost === null ? "" : `. Labor and tax: ${poe(p.cost)}`}.`));
   for (const f of r.fetch) stop(f.island === home ? "Days later, when your bids at home are full" : `Days later, when it's full: ${short(f.island)}`, [`${f.island === home ? "Collect" : `${s.both ? `Sail the ${ship} there` : `Swabbies take the empty ${ship} there`}. Collect`} ${list(f.items.map(low))}${f.island === home ? "" : ` and sail ${plural(f.leagues, "league", "leagues")} home`}. If somebody bids higher, Barnacle can't see it, so look when you pass by.`]);
-  if (!stops.length) return [talk("sad", SAYINGS.supplyFar.words), card("Stops", hint("There's nothing to buy within your limit. Raise it under What to get."))];
+  if (!stops.length) return [talk("sad", SAYINGS.supplyFar.words), card("Stops", hint("There's nothing to buy within your limit. Raise it under Where to get it."))];
 
   const away = r.trip.stops.reduce((t, i) => t + spend(i), 0), bids = r.fetch.filter((f) => f.island !== home && !r.trip.stops.includes(f.island)).reduce((t, f) => t + spend(f.island), 0), full = fills(r, s), pc = Math.round(full * 100), { trip, fetch } = sails(r, s), all = trip + fetch;
   const fare = n * (r.trip.stops.length ? sailCost(s, r.trip.stops, r.trip.leagues) - r.trip.leagues * s.perLeague : 0) + r.fetch.reduce((t, f) => t + fetchLoads(r, s, f.island) * (sailCost(s, [f.island], f.leagues) - f.leagues * s.perLeague), 0);
   const words = !r.trip.stops.length ? SAYINGS.supplyHome : full > 1 ? SAYINGS.supplyHeavy : { mood: "cheer" as const, words: `Bring ${poe(away)} PoE. And maybe a snack.` };
   const bar = el("i"); bar.style.width = `${Math.min(100, pc)}%`; if (full > 1) bar.className = "over";
-  const boxes = [...(r.trip.stops.length ? [card("Does it fit?", B(`${s.ship}: ${pc < 1 ? "under 1" : num(pc)}% full`), el("div", { className: "meter", role: "img", ariaLabel: `${pc}% full` }, bar), hint(full > 1 ? `That's ${n} trips with this ship. A bigger one saves you sailing: pick it under What to get.` : "Counted with an empty hold. Rum and cannon balls take room too."))] : []),
+  const boxes = [...(r.trip.stops.length ? [card("Does it fit?", B(`${s.ship}: ${pc < 1 ? "under 1" : num(pc)}% full`), el("div", { className: "meter", role: "img", ariaLabel: `${pc}% full` }, bar), hint(full > 1 ? `That's ${n} trips with this ship. A bigger one saves you sailing: pick it under Where to get it.` : "Counted with an empty hold. Rum and cannon balls take room too."))] : []),
     card("Before you go", ...(away ? [line(`PoE to bring${r.trip.stops.length === 1 ? ` to ${short(first)}` : ""}`, B(poe(away)))] : []), ...(bids ? [line("PoE for the bids by ferry", B(poe(bids)))] : []), ...(spend(home) ? [line("PoE to spend at home", B(poe(spend(home))))] : []), ...(all ? [line(`Sailing home, ${plural(all, "league", "leagues")} at ${s.perLeague}`, B(poe(all * s.perLeague)))] : []), ...(fare ? [line(s.both ? "Sailing there" : `Swabbies take the empty ${ship} there`, B(poe(fare)))] : []))];
   return [talk(words.mood, words.words), el("div", { className: "sr-two" }, cardWith("The route", quiet(all ? `${plural(all, "league", "leagues")} home${r.trip.stops.length && fetch ? ", tickets included" : ""}` : "No sailing"), chart(r, s)), el("div", { className: "sr-side" }, ...boxes)), card("Stops", ...stops)];
 }

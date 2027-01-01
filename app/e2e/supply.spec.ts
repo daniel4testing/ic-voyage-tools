@@ -6,25 +6,28 @@ import { seedShoppes, seedSupply } from "./shoppe-world";
 import { SUPPLY_MARKET } from "./supply-seed";
 
 const card = (page: Page, title: string) => page.locator(".hp", { has: page.locator("h2", { hasText: title }) });
-const row = (page: Page, item: string) => card(page, "What to get").locator("tbody tr", { has: page.locator(".thing", { hasText: new RegExp(`^${item}$`) }) });
-async function start(page: Page, seed = true) {
+const row = (page: Page, item: string) => page.locator(".plan tr.click", { has: page.getByRole("button", { name: item, exact: true }) });
+const need = (page: Page, shoppe: string, item: string) => card(page, shoppe).locator(".need tbody tr", { has: page.locator("b", { hasText: new RegExp(`^${item}$`) }) });
+async function start(page: Page, seed = true, step = "get") {
   await fakeNative(page, { market: { emerald: SUPPLY_MARKET }, settings: { ivt_business_window: "pengybr@emerald", ivt_seen_business: "1" } });
   await page.setViewportSize({ width: 1180, height: 860 });
   await page.goto("/business.html");
   if (seed) { await page.evaluate(seedShoppes); await page.evaluate(seedSupply); await page.evaluate(() => localStorage.setItem("ivt_supply", JSON.stringify({ emerald: { ...JSON.parse(localStorage.getItem("ivt_supply") ?? "{}").emerald, home: "Scrimshaw Island" } }))); }
   await page.reload();
   await page.click('[data-page="supply"]');
+  if (seed && step !== "need") await page.click(`[data-k="supply:${step}"]`);
 }
+const again = async (page: Page, step: string) => { await page.reload(); await page.click('[data-page="supply"]'); await page.click(`[data-k="supply:${step}"]`); };
 
 test("says what to do for each thing, within the limit, and every heading has a ?", async ({ page }) => {
   await start(page);
-  await expect(row(page, "Nettle")).toContainText(/200Check the bid.*Bowditch, 5 leagues.*Worth it up to 114\. The dock asks 122/);
-  await expect(row(page, "Tellurium")).toContainText(/200Buy.*Admiral, 6 leagues.*Pay up to 30/);
+  await expect(row(page, "Nettle")).toContainText(/Get 200Check the bid.*Bowditch, 5 leagues.*Worth it up to 114\. The dock asks 122/);
+  await expect(row(page, "Tellurium")).toContainText(/Get 200Buy.*Admiral, 6 leagues.*Pay up to 30/);
   await expect(row(page, "Hemp")).toContainText("Buy at home");
   await expect(row(page, "Iron")).toContainText(/Check the bid.*Scrimshaw/);
   await expect(row(page, "Yellow dye")).toContainText(/Buy ready made.*Making it costs/);
   await expect(row(page, "Red dye")).toContainText(/Make it.*At Vat's Up.*Ready made costs 1,400/);
-  await expect(row(page, "Madder")).toContainText(/400Buy/);
+  await expect(row(page, "Madder")).toContainText(/Get 400, for red dyeBuy/);
   await expect(row(page, "Lobelia")).toContainText(/Buy|Bid|merchants/);
   // With the bar down nobody sails, and up it goes far for less
   const far = page.getByLabel("The most leagues to sail home");
@@ -33,7 +36,7 @@ test("says what to do for each thing, within the limit, and every heading has a 
   await far.fill("12");
   await page.getByLabel("Cost per league in PoE").fill("40");
   await page.getByLabel("Cost per league in PoE").press("Tab");
-  await page.reload(); await page.click('[data-page="supply"]');
+  await again(page, "get");
   await expect(page.getByLabel("Cost per league in PoE")).toHaveValue("40"); // kept
   for (const h of await page.locator("#page h1, #page h2").all()) await expect(h.locator(".qhelp")).toHaveCount(1);
 });
@@ -53,58 +56,98 @@ test("the high bid you type in the list decides that line for sure", async ({ pa
   // A click right after typing still counts
   await bid.fill("106");
   await row(page, "Tellurium").getByRole("button").click();
-  await expect(page.locator(".bz-title h1").last()).toContainText("Tellurium");
-  await page.reload(); await page.click('[data-page="supply"]');
+  await expect(page.getByRole("radiogroup", { name: "Every way to get tellurium" })).toBeVisible();
+  await again(page, "get");
   await expect(bid).toHaveValue("106");
 });
 
-test("one thing: the high bid you saw, needing it now, choosing another way and leaving it out", async ({ page }) => {
+test("one line opens: every way to get it, the high bid, needing it now and choosing another way", async ({ page }) => {
   await start(page);
   await row(page, "Nettle").click();
-  const bid = card(page, "Is a bid ticket worth it?"), ways = card(page, "Every way to get it");
-  await expect(ways).toContainText("Past your limit"); // Armstrong
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("105");
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
-  await expect(bid).toContainText(/Bid ticket fee−1,060/);
-  await expect(bid).toContainText(/Moving it home, 5 leagues−150/);
-  await expect(bid).toContainText(/Worth it\+2,065/);
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("130");
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
-  await expect(bid).toContainText("Not worth it");
-  await expect(page.locator(".bz-title .way")).toHaveText("Buy");
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("");
-  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
-  await expect(page.locator(".bz-title .way")).toHaveText("Check the bid");
-  await bid.getByLabel("When do you need it?").selectOption("now");
-  await expect(page.locator(".bz-title .way")).toHaveText("Buy");
-  await ways.locator("tr", { hasText: "Buy on Bowditch" }).getByRole("button", { name: "Choose" }).click();
-  await expect(ways.locator("tr", { hasText: "Buy on Bowditch" })).toContainText("Chosen");
+  const ways = page.getByRole("radiogroup", { name: "Every way to get nettle" }), way = (name: string) => ways.locator(".sr-way", { hasText: name }), bid = ways.getByLabel("High bid you saw for nettle on Bowditch");
+  await expect(way("Buy on Armstrong")).toContainText("Past your limit");
+  await expect(ways.getByRole("radio", { name: "Buy on Armstrong" })).toBeDisabled();
+  await bid.fill("105"); await bid.press("Tab");
+  await expect(way("Bid on Bowditch")).toContainText(/200 at 105 \+ fee 1,060 \+ sailing 275.*22,335/);
+  await expect(ways.getByRole("radio", { name: "Bid on Bowditch" })).toBeChecked();
+  await bid.fill("130"); await bid.press("Tab");
+  await expect(ways.getByRole("radio", { name: "Buy on Admiral" })).toBeChecked();
+  await bid.fill(""); await bid.press("Tab");
+  await expect(way("Bid on Bowditch")).toContainText("Worth it up to 114");
+  await ways.getByLabel("When do you need it?").selectOption("now");
+  await expect(ways.getByRole("radio", { name: "Buy on Admiral" })).toBeChecked();
+  await ways.getByRole("radio", { name: "Buy on Scrimshaw" }).click();
+  await expect(row(page, "Nettle").locator(".way")).toHaveText("Buy at home");
   await page.getByRole("button", { name: "Let Barnacle choose" }).click();
-  await expect(ways.locator("tr", { hasText: "Buy on Admiral" })).toContainText("Chosen");
-  for (const h of await page.locator("#page h2").all()) await expect(h.locator(".qhelp")).toHaveCount(1);
-  await page.getByRole("button", { name: "Leave it out" }).click();
-  await expect(row(page, "Nettle")).toHaveCount(0);
-  await page.getByRole("button", { name: "Put back" }).click();
-  await expect(row(page, "Nettle")).toHaveCount(1);
+  await expect(row(page, "Nettle").locator(".way")).toHaveText("Buy");
+  await row(page, "Nettle").click();
+  await expect(ways).toHaveCount(0);
+  await row(page, "Yellow dye").click();
+  await page.getByRole("radio", { name: "Make it at Vat's Up" }).click();
+  await expect(row(page, "Yellow dye").locator(".way")).toHaveText("Make it");
+  await expect(row(page, "Weld")).toContainText("Get 400, for yellow dye");
 });
 
-test("adds something, and switches from ready made to making it", async ({ page }) => {
-  await start(page);
-  await page.getByRole("button", { name: "Add something" }).click();
-  await page.getByLabel("What to get", { exact: true }).fill("nothing real");
-  await page.getByLabel("How many").fill("40");
-  await page.getByRole("button", { name: "Add it" }).click();
-  await expect(card(page, "Add something to get")).toContainText('I don\'t know "nothing real"');
-  await page.getByLabel("What to get", { exact: true }).fill("weld");
-  await page.getByRole("button", { name: "Add it" }).click();
-  await expect(row(page, "Weld")).toContainText("40");
-  await row(page, "Yellow dye").click();
-  await page.getByRole("button", { name: "Make it instead" }).click();
-  await expect(page.locator(".bz-title .way")).toHaveText("Make it");
-  await page.getByRole("button", { name: "‹ What to get" }).click();
-  await expect(row(page, "Weld")).toContainText("440"); // 400 for the dye
-  await page.getByRole("button", { name: "Clear these" }).click();
-  await expect(row(page, "Weld")).toContainText("400");
+test("what you need: have, want and so get, for each shoppe, and your own number stays", async ({ page }) => {
+  await start(page, true, "need");
+  await expect(need(page, "Vat's Up", "Nettle")).toContainText(/40.*200/);
+  const box = page.getByLabel("How many nettle you want at Vat's Up");
+  await expect(box).toHaveValue("240");
+  await box.fill("100"); await box.press("Tab");
+  await expect(need(page, "Vat's Up", "Nettle").locator(".get")).toHaveText("60");
+  await again(page, "need");
+  await expect(box).toHaveValue("100");
+  await page.getByRole("button", { name: "Back to 240" }).click();
+  await expect(need(page, "Vat's Up", "Nettle").locator(".get")).toHaveText("200");
+  await page.getByRole("button", { name: "Leave nettle out" }).click();
+  await expect(card(page, "Vat's Up")).toContainText("Left out: nettle");
+  await page.getByRole("button", { name: "Put back" }).click();
+  await expect(need(page, "Vat's Up", "Nettle")).toBeVisible();
+  await page.getByRole("button", { name: "Top up 90" }).click();
+  await expect(need(page, "Vat's Up", "Elderberries").locator(".get")).toHaveText("90");
+  for (const h of await page.locator("#page h1, #page h2").all()) await expect(h.locator(".qhelp")).toHaveCount(1);
+  await page.getByRole("button", { name: "See where to get it" }).click();
+  await expect(row(page, "Elderberries")).toContainText("Get 90");
+});
+
+test("what you want to make puts what goes in on the list, next to the supplies you add", async ({ page }) => {
+  await start(page, true, "need");
+  const shop = card(page, "Sew What");
+  await shop.getByRole("button", { name: "I want to make…" }).click();
+  await shop.getByLabel("What to make").fill("Red dye");
+  await shop.getByLabel("How many to make").fill("200");
+  await shop.getByRole("button", { name: "Add it" }).click();
+  await expect(shop).toContainText("Sew What can't make red dye: that's for an apothecary.");
+  await shop.getByLabel("What to make").fill("Blue cloth"); await shop.getByLabel("What to make").press("Tab");
+  await shop.getByRole("button", { name: "Add it" }).click();
+  await expect(shop.locator(".need-make")).toContainText(/Blue cloth20 orders of 10.*20 blue dyeGet 20.*200 hempIn the hold/);
+  await expect(need(page, "Sew What", "Blue dye")).toContainText("20 for blue cloth");
+  // Made in the other shoppe: then there's nothing to get for it
+  const vats = card(page, "Vat's Up");
+  await vats.getByRole("button", { name: "I want to make…" }).click();
+  await vats.getByLabel("What to make").fill("Blue dye"); await vats.getByLabel("What to make").press("Tab");
+  await vats.getByLabel("How many to make").fill("50");
+  await vats.getByRole("button", { name: "Add it" }).click();
+  await expect(need(page, "Sew What", "Blue dye")).toContainText("You make it");
+  await vats.getByRole("button", { name: "Add a supply" }).click();
+  await vats.getByLabel("What to get").fill("nothing real");
+  await vats.getByLabel("How many you want there").fill("40");
+  await vats.getByRole("button", { name: "Add it" }).click();
+  await expect(vats).toContainText('I don\'t know "nothing real"');
+  await vats.getByLabel("What to get").fill("weld"); await vats.getByLabel("What to get").press("Tab");
+  await vats.getByRole("button", { name: "Add it" }).click();
+  await expect(need(page, "Vat's Up", "Weld").locator(".get")).toHaveText("40");
+  await page.getByRole("button", { name: "Don't make blue cloth" }).click();
+  await expect(need(page, "Sew What", "Blue dye")).toHaveCount(0);
+});
+
+test("amounts from before go to the shoppe that needs them", async ({ page }) => {
+  await start(page, true, "need");
+  await page.evaluate(() => localStorage.setItem("ivt_supply", JSON.stringify({ emerald: { home: "Scrimshaw Island", homes: { "Scrimshaw Island": { qty: { Iron: 300, Weld: 40, Hemp: 0 }, choice: {}, now: [] } } } })));
+  await again(page, "need");
+  await expect(need(page, "Vat's Up", "Iron").locator(".get")).toHaveText("300");
+  await expect(need(page, "Vat's Up", "Weld").locator(".get")).toHaveText("40");
+  await expect(card(page, "Sew What")).toContainText("Left out: hemp");
 });
 
 test("the trip counts the way home, and the phone's page shows the same list with nothing sent", async ({ page }) => {
