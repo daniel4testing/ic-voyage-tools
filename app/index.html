@@ -714,6 +714,11 @@
         <table class="grid crew skills"><tbody id="applicant-rows"></tbody></table>
       </section>
       <p id="crew-summary" class="summary"></p>
+      <div class="fill-crew">
+        <button id="fill-crew" class="secondary small-btn" type="button">Fill crew list</button>
+        <button class="qhelp" data-help="crew#fill-crew-list" aria-label="Help: Fill crew list" title="How does this work?"></button>
+        <p id="fill-crew-msg" class="small" role="status"></p>
+      </div>
       <table class="grid crew">
         <thead><tr><th>Pirate</th><th>Since</th><th class="num">Greedies</th><th></th></tr></thead>
         <tbody id="crew-rows"></tbody>
@@ -723,7 +728,7 @@
         <summary id="crew-gone-title">Left or planked</summary>
         <table class="grid crew"><tbody id="crew-gone"></tbody></table>
       </details>
-      <p class="hint">The game only logs pirates coming aboard after you did, so this lists everyone since you boarded, not necessarily the whole ship. <button class="qhelp" data-help="crew" aria-label="Help: the Crew tab" title="How does this work?"></button></p>
+      <p class="hint">The game only logs pirates coming aboard after you did, so this lists everyone since you boarded. <b>Fill crew list</b> adds who was there before. <button class="qhelp" data-help="crew" aria-label="Help: the Crew tab" title="How does this work?"></button></p>
     </section>
 
     <!-- Settings -->
