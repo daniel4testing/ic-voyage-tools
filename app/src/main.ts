@@ -364,6 +364,7 @@ function renderStatus() {
 // ---------- Crew panel ----------
 
 function renderCrew() {
+  fillForget();
   const smhMode = settings.mode === "smh";
   const here = aboardNow(crew);
   const left = gone(crew);
@@ -436,12 +437,24 @@ function renderCrew() {
  * are only shown, with the blocklist's own tag beside them.
  */
 let filling: { stop: boolean } | null = null;
-const fillButton = () => { $("fill-crew").textContent = filling ? "Stop" : "Fill crew list"; };
-const fillSays = (text: string, bad = false) => { $("fill-crew-msg").textContent = text; $("fill-crew-msg").classList.toggle("warn", bad); };
+const fillButton = () => { for (const b of document.querySelectorAll(".fill-crew-btn")) b.textContent = filling ? "Stop" : "Fill crew list"; };
+/** The button is on the Crew, Atlantis (hunt and sink run) and Kraken tabs: they all say the same. */
+let fillSaidOn: string | undefined | null = null; // the ship it was said about; null: nothing said
+function fillSays(text: string, bad = false) {
+  fillSaidOn = crew.vessel;
+  for (const p of document.querySelectorAll(".fill-crew-msg")) { p.textContent = text; p.classList.toggle("warn", bad); }
+}
+/** On another ship the last answer is old: back to what the button is for. */
+function fillForget() {
+  if (filling || fillSaidOn === null || fillSaidOn === crew.vessel) return;
+  fillSaidOn = null;
+  for (const p of document.querySelectorAll<HTMLElement>(".fill-crew-msg")) { p.textContent = p.dataset.hint ?? ""; p.classList.remove("warn"); }
+}
 async function fillCrew() {
   if (filling) { filling.stop = true; return; }
   const me = client?.pirate, ship = (clientState.aboardVessel !== false && clientState.vessel?.name) || currentVessel;
   if (!me || !clientOpen) return fillSays("Open Puzzle Pirates first.", true);
+  if (clientState.boat) return fillSays("You're out in a boat, and so is part of the crew. Try again when everyone's back on the ship.", true);
   if (!ship || crew.leftAt) return fillSays("Barnacle doesn't know which ship you're on. Go aboard and try again.", true);
   if (clientState.puzzle) return fillSays("Leave the puzzle first: the game's rules don't allow reading it meanwhile.", true);
   const run = filling = { stop: false }, reader = new ListReader(), at = crew.vessel, asked = client;
@@ -459,7 +472,7 @@ async function fillCrew() {
       },
       scroll: (x, y, up, bar) => invoke<boolean>("ship_list_scroll", { pirate, x, y, up, bar }),
       lines: (p, box, more) => reader.lines(p, box, more),
-      stop: () => run.stop ? "Stopped." : clientState.puzzle ? "You went into a puzzle, so it stopped. Try again after it." : client?.pirate !== asked?.pirate || client?.ocean !== asked?.ocean || crew.vessel !== at ? "You changed ship or pirate, so it stopped." : null,
+      stop: () => run.stop ? "Stopped." : clientState.boat ? "You went out in a boat, so it stopped." : clientState.puzzle ? "You went into a puzzle, so it stopped. Try again after it." : client?.pirate !== asked?.pirate || client?.ocean !== asked?.ocean || crew.vessel !== at ? "You changed ship or pirate, so it stopped." : null,
       wait: (ms) => new Promise((r) => setTimeout(r, ms)),
       now: () => Date.now(),
       progress: (read, total, byHand) => fillSays(byHand ? `${read} of ${total} read. Scroll down the list in the game: Barnacle reads along.` : `Reading the list: ${read} of ${total}…`),
@@ -470,6 +483,8 @@ async function fillCrew() {
     for (const n of got.names) sawName(n);
     save(keyed("ivt_crew"), crew);
     renderCrew();
+    renderHunt(); // "Others aboard"
+    sink.render();
     const added = aboardNow(crew).length - before, ocean = currentOcean(), listed = ocean ? got.names.filter((n) => blocklist.find(ocean, n)).length : 0, missing = got.total - got.names.length;
     fillSays(`${added ? `${added} ${added === 1 ? "pirate" : "pirates"} added.` : "Nobody was missing."}${missing > 0 ? ` ${missing} of the ${got.total} couldn't be read: click again to retry.` : ` The game counts ${got.total} aboard, you included.`}${listed ? ` ${listed} ${listed === 1 ? "is" : "are"} on the blocklist.` : ""}`, missing > 0);
   } catch (e) {
@@ -480,7 +495,7 @@ async function fillCrew() {
     fillButton();
   }
 }
-$("fill-crew").addEventListener("click", () => void fillCrew());
+for (const b of document.querySelectorAll(".fill-crew-btn")) b.addEventListener("click", () => void fillCrew());
 
 /** Plank, under Block. The first click asks, the second one planks. */
 function crewPlankButton(pirate: string, state?: PlankState): HTMLButtonElement {

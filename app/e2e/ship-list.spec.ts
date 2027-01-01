@@ -49,9 +49,9 @@ const drawAhoy = (page: Page, d: Drawn) => page.evaluate((d) => {
   };
 }, d);
 
-async function aboard(page: Page, d: Drawn, more: { blocklist?: { pirate: string; ocean: string; reason: string }[]; game?: string } = {}) {
+async function aboard(page: Page, d: Drawn, more: { blocklist?: { pirate: string; ocean: string; reason: string }[]; game?: string; smh?: boolean } = {}) {
   await fakeNative(page, {
-    windows: [PENGYBR], settings: { ivt_log_path: JSON.stringify(LOG), ivt_settings: JSON.stringify({ logPath: LOG }) }, blocklist: more.blocklist,
+    windows: [PENGYBR], settings: { ...(more.smh ? { ivt_mode: "smh" } : {}), ivt_log_path: JSON.stringify(LOG), ivt_settings: JSON.stringify({ logPath: LOG }) }, blocklist: more.blocklist,
     files: { [LOG]: `====== 2026/12/11 ======\n[15:00:00] Going aboard the Hot Carp...\n[15:01:00] ${MADE_UP[4]} has taken a job with 'The Made Up Crew'.\n[15:01:01] ${MADE_UP[4]} has come aboard.\n`, [GAME]: more.game ?? "" },
     clientLogs: [GAME],
   });
@@ -124,4 +124,54 @@ test("never in a puzzle, and Stop stops", async ({ page }) => {
   await page.click("#fill-crew");
   await expect(page.locator("#fill-crew-msg")).toHaveText("Stopped.");
   await expect(page.locator("#fill-crew")).toHaveText("Fill crew list");
+});
+
+const FEW = ["Ablowmere", "Corquibble", MADE_UP[4], "Pengybr"].sort();
+const vwhos = async (page: Page) => (await calls(page, "game_command")).map((c: any) => c.command ?? c[1]?.command).filter((c: any) => c.kind === "vwho");
+
+test("the same button in the Atlantis tab, in a sink run and in the Kraken tab", async ({ page }) => {
+  test.setTimeout(120_000);
+  await aboard(page, { names: FEW }, { smh: true });
+  await page.click("[data-tab=hunt]");
+  const hunt = page.locator("#hunt-view .fill-crew");
+  await expect(hunt).toContainText("Adds who was aboard before you");
+  if (process.env.SHOTS) await hunt.scrollIntoViewIfNeeded(), await page.screenshot({ path: `${process.env.SHOTS}/atlantis.png` });
+  await hunt.locator(".fill-crew-btn").click();
+  await expect(hunt).toContainText("2 pirates added. The game counts 4 aboard", { timeout: 30_000 });
+  await expect(page.locator("#gunner-list summary")).toHaveText("Others aboard (3)");
+  // The sink run asks them for their share too
+  await page.click("#hk-sink");
+  await page.fill("#sr-sinks", "2"); await page.fill("#sr-price", "15,000"); await page.click("#sr-go");
+  await expect(page.locator("#sr-owe")).toHaveText("3 owe");
+  const sink = page.locator("#sr-fill");
+  await sink.locator(".fill-crew-btn").click();
+  await expect(sink).toContainText("Nobody was missing. The game counts 4 aboard", { timeout: 30_000 });
+  if (process.env.SHOTS) await sink.scrollIntoViewIfNeeded(), await page.screenshot({ path: `${process.env.SHOTS}/sink.png` });
+  await page.click("[data-tab=kraken]");
+  const kraken = page.locator("#tab-kraken .fill-crew");
+  await kraken.locator(".fill-crew-btn").click();
+  await expect(kraken.locator(".fill-crew-btn")).toHaveText("Stop");
+  await expect(kraken).toContainText("Nobody was missing", { timeout: 30_000 });
+  expect(await vwhos(page)).toEqual([1, 2, 3].map(() => ({ kind: "vwho", ship: "Hot Carp" })));
+  // Another ship: the old answer goes
+  await page.evaluate((f) => (window as any).__append(f, "[15:30:00] Going aboard the Grumpy Halibut...\n"), LOG);
+  await expect(kraken).toContainText("Adds who was aboard before you to the Crew tab");
+  if (process.env.SHOTS) await kraken.scrollIntoViewIfNeeded(), await page.screenshot({ path: `${process.env.SHOTS}/kraken.png` });
+});
+
+test("out in a kraken boat it waits, and back on the ship it asks about the ship", async ({ page }) => {
+  const game = (text: string) => page.evaluate(([f, t]) => (window as any).__append(f, `2026/12/11 15:02:00:000 INFO a.doLog: ${t}\n`), [GAME, text]);
+  await aboard(page, { names: FEW }, { smh: true, game: "2026/12/11 15:00:00:000 INFO a.doLog: Vessel change [ovid=-1, nvid=500]\n2026/12/11 15:00:00:001 INFO a.doLog: Got vessel object [vobj=Hot Carp (500, The Made Up Crew, smsloop)]\n" });
+  await page.click("[data-tab=kraken]");
+  const kraken = page.locator("#tab-kraken .fill-crew");
+  await game("Vessel change [ovid=500, nvid=900]"); await game("Got vessel object [vobj=Pengybr (900, The Made Up Crew, rowboat)]");
+  await page.waitForTimeout(2500);
+  await kraken.locator(".fill-crew-btn").click();
+  await expect(kraken).toContainText("You're out in a boat");
+  expect(await vwhos(page)).toEqual([]);
+  await game("Vessel change [ovid=900, nvid=500]");
+  await page.waitForTimeout(2500);
+  await kraken.locator(".fill-crew-btn").click();
+  await expect(kraken).toContainText("2 pirates added", { timeout: 30_000 });
+  expect(await vwhos(page)).toEqual([{ kind: "vwho", ship: "Hot Carp" }]);
 });

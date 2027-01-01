@@ -419,6 +419,11 @@
 
         <div id="sr-money" hidden>
           <div class="head-q"><h2 data-icon="pirate">Who's paid</h2><button class="qhelp" data-help="smh#who-has-paid" aria-label="Help: who has paid" title="How does this work?"></button></div>
+          <div id="sr-fill" class="fill-crew">
+            <button class="fill-crew-btn secondary small-btn" type="button">Fill crew list</button>
+            <button class="qhelp" data-help="crew#fill-crew-list" aria-label="Help: Fill crew list" title="How does this work?"></button>
+            <p class="fill-crew-msg small" role="status" data-hint="Adds who was aboard before you, so nobody is missed.">Adds who was aboard before you, so nobody is missed.</p>
+          </div>
           <ul id="sr-rows" class="gunners sr-list"></ul>
           <p id="sr-none" class="quiet">Pirates show up here when they come aboard or pay you.</p>
           <div class="sr-add"><input id="sr-name" type="text" placeholder="Pirate" maxlength="40" aria-label="Pirate" list="sr-names" autocomplete="off"><datalist id="sr-names"></datalist><input id="sr-amount" type="text" inputmode="numeric" maxlength="11" aria-label="PoE" autocomplete="off">
@@ -488,6 +493,11 @@
       </section>
 
       <div class="head-q"><h2 data-icon="pirate">Gunners</h2><button class="qhelp" data-help="smh#gunner-pay" aria-label="Help: gunner pay" title="How does this work?"></button></div>
+      <div class="fill-crew">
+        <button class="fill-crew-btn secondary small-btn" type="button">Fill crew list</button>
+        <button class="qhelp" data-help="crew#fill-crew-list" aria-label="Help: Fill crew list" title="How does this work?"></button>
+        <p class="fill-crew-msg small" role="status" data-hint="Adds who was aboard before you, under Others aboard.">Adds who was aboard before you, under Others aboard.</p>
+      </div>
       <ul id="gunner-list" class="gunners"></ul>
       <div class="row add-gunner"><input id="gunner-add" type="text" placeholder="Add a pirate (type to search)" maxlength="40" aria-label="Add a gunner" list="gunner-names" autocomplete="off"><datalist id="gunner-names"></datalist><button id="gunner-add-btn" class="secondary small-btn">Add</button></div>
       <div class="form gunner-pay">
@@ -571,6 +581,12 @@
         </details>
         <p id="kr-chat-status" class="quiet small" role="status"></p>
       </section>
+
+      <div class="fill-crew">
+        <button class="fill-crew-btn secondary small-btn" type="button">Fill crew list</button>
+        <button class="qhelp" data-help="crew#fill-crew-list" aria-label="Help: Fill crew list" title="How does this work?"></button>
+        <p class="fill-crew-msg small" role="status" data-hint="Adds who was aboard before you to the Crew tab. Use it between entries.">Adds who was aboard before you to the Crew tab. Use it between entries.</p>
+      </div>
 
       <section id="kr-loot" class="panel">
         <div class="head-q"><h1 id="kr-loot-title" data-icon="chest">This entry</h1><button class="qhelp" data-help="smh#who-brought-what" aria-label="Help: who brought what" title="How does this work?"></button>
@@ -715,9 +731,9 @@
       </section>
       <p id="crew-summary" class="summary"></p>
       <div class="fill-crew">
-        <button id="fill-crew" class="secondary small-btn" type="button">Fill crew list</button>
+        <button id="fill-crew" class="fill-crew-btn secondary small-btn" type="button">Fill crew list</button>
         <button class="qhelp" data-help="crew#fill-crew-list" aria-label="Help: Fill crew list" title="How does this work?"></button>
-        <p id="fill-crew-msg" class="small" role="status"></p>
+        <p id="fill-crew-msg" class="fill-crew-msg small" role="status"></p>
       </div>
       <table class="grid crew">
         <thead><tr><th>Pirate</th><th>Since</th><th class="num">Greedies</th><th></th></tr></thead>
