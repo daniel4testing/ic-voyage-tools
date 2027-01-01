@@ -66,7 +66,9 @@ test("old records aren't counted, and a shoppe that supplies the others isn't lo
   await expect(health(page).locator(".hl-do")).toContainText("Copy the Building Records");
   expect(await score(page)).toBeLessThan(80);
   await start(page);
-  await change(page, { coffers: 21_000, coffersAt: Date.now() - 1000 }, { sold: 0.3 });
+  await change(page, { coffers: 21_000, coffersAt: Date.now() - 1000 }, { sold: 0.1 });
+  await expect(page.locator(".shop", { hasText: "Stubborn Anvil" })).toContainText("Costs more than it earns");
+  await expect(page.locator(".shop", { hasText: "Stubborn Anvil" })).not.toContainText("All good");
   await open(page);
   await expect(health(page)).toContainText("Needs care");
   await expect(health(page)).toContainText(/Earn [\d,]+ more a week/);
@@ -120,4 +122,25 @@ test("a shoppe with nothing in it yet has no score, only what to set up", async 
   await page.locator('[data-k="open:3"]').click();
   await expect(page.locator(".hp", { hasText: "Set up this shoppe" }).first()).toBeVisible();
   await expect(health(page)).toHaveCount(0);
+});
+
+test("without minimums in the game, the stock is about best sellers that ran out", async ({ page }) => {
+  await start(page);
+  const none = (have: number) => page.evaluate(async (have) => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); }), t = db.transaction("shoppes", "readwrite"), r = t.objectStore("shoppes").get("1");
+    r.onsuccess = () => t.objectStore("shoppes").put({ ...r.result, needs: [], stock: r.result.stock.map((l: { sell: number | null }) => ({ ...l, min: 0, ...(l.sell === null ? {} : { have }) })) });
+    await new Promise((ok) => { t.oncomplete = ok; });
+    db.close();
+  }, have);
+  await none(500);
+  await page.reload();
+  await open(page);
+  await expect(health(page).locator(".hl-part").nth(2)).toContainText("15 of 15");
+  const full = await score(page);
+  await none(0);
+  await page.reload();
+  await open(page);
+  await expect(health(page).locator(".hl-part").nth(2)).toContainText("0 of 15");
+  await expect(health(page).locator(".hl-do")).toContainText(/Restock (1 best seller|\d best sellers) you've run out of/);
+  expect(await score(page)).toBeLessThan(full);
 });

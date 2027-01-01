@@ -53,7 +53,8 @@ function work(s: Shoppe, now: number): Look {
   if (!coffers) gaps.coffers = have === null ? { words: "Copy the inventory", tab: "restock" } : { words: "Fill in the rent", tab: "settings" };
 
   const read = fresh(s.stockAt), best = new Set((four ? bestOf(s, now).slice(0, BEST) : []).map(([item]) => item)), low = new Set(shortOf(s).map((x) => x.item));
-  const kept = s.stock.filter((l) => l.min > 0 && !s.ignored?.includes(l.item)), short = kept.filter((l) => low.has(l.item)), top = (list: typeof kept) => list.filter((l) => best.has(l.item)).length;
+  // Many set no minimums in the game. Then it's about the best sellers: is there any left to sell?
+  const wanted = s.stock.filter((l) => !s.ignored?.includes(l.item)), least = wanted.filter((l) => l.min > 0), sold = !least.length, kept = sold ? wanted.filter((l) => l.sell !== null && best.has(l.item)) : least, short = kept.filter((l) => (sold ? l.have <= 0 : low.has(l.item))), top = (list: typeof kept) => list.filter((l) => best.has(l.item)).length;
   if (!read) gaps.stock = gaps.prices = { words: "Copy prices and inventory", tab: "restock" };
   else if (!kept.length) gaps.stock = { words: "No minimums set in the game" };
 
@@ -68,7 +69,7 @@ function work(s: Shoppe, now: number): Look {
   // With badges that aren't filled in, it would look like less than it is
   const use = laborOf(s), labor = use && !use.unset ? { have: use.has + use.perhaps, most: use.most, over: use.over } : null;
   if (!people.length && !waiting.length) gaps.work = fresh(s.ordersAt, OLD_ORDERS) ? { words: "No orders and no staff" } : { words: "Open Manage orders", tab: "orders" };
-  return { gaps, f: { supplies: !!s.supplies, profit, coffers, stock: read ? { things: kept.length, short: short.length, best: top(kept), bestShort: top(short) } : null,
+  return { gaps, f: { supplies: !!s.supplies, profit, coffers, stock: read ? { things: kept.length, short: short.length, best: top(kept), bestShort: top(short), sold } : null,
     prices: read ? { things, losses, compared: c.length, rivals: dear } : null, work: { orders: waiting.length, idle: waiting.filter((o) => /^not started/i.test(o.last)).length, staff: people.length, stopped, labor } } };
 }
 
@@ -77,6 +78,7 @@ function wordsOf(key: FixKey, f: Facts): [string, Tab] {
   const { coffers: c, stock: s, prices: p, work: w } = f;
   if (key === "profit") return [`Earn ${poe(Math.ceil(-f.profit!.week))} more a week, so it pays for itself`, "ledger"];
   if (key === "coffers") { const more = poe(Math.ceil(aimOf(c!) - c!.have)); return [cantPay(c) ? `Put ${more} in the coffers for the rent` : `Leave ${more} more in the coffers, for 3 rents`, "ledger"]; }
+  if (key === "stock" && s!.sold) return [`Restock ${plural(s!.short, "best seller", "best sellers")} you've run out of`, "restock"];
   if (key === "stock") { const best = s!.bestShort, all = best === s!.short; return [`Restock ${plural(s!.short, "thing", "things")}${!best ? "" : all ? (best > 1 ? ", all best sellers" : ", a best seller") : best > 1 ? `, ${best} of them best sellers` : ", one a best seller"}`, "restock"]; }
   if (key === "losses") return [`Fix ${plural(p!.losses, "price", "prices")} under what it costs you`, "costs"];
   if (key === "rivals") return [`Look at ${plural(p!.rivals, "price", "prices")} well above others here`, "prices"];
@@ -109,7 +111,7 @@ export function healthCard(s: Shoppe, go: (tab: Tab) => void): HTMLElement[] {
   };
   const missing = [...new Map(PARTS.flatMap((k) => (parts[k] === null && gaps[k]?.tab ? [[gaps[k]!.words, gaps[k]!.tab!] as const] : []))) ], todo = fixes(f).slice(0, Math.max(1, 3 - missing.length));
   const list = [...todo.map(({ key, gain }) => { const [words, tab] = wordsOf(key, f); return line(words, el("span", {}, el("span", { className: "plus", textContent: `+${gain}` }), look(tab, key))); }), ...missing.map(([words, tab]) => line(words, look(tab, words)))];
-  const said = score === null ? "Too much is missing or too old for a score." : why === "missed" ? "The coffers were too low on rent day. That counts before everything else." : why === "rent" ? "The coffers can't pay the next rent. That counts before everything else." : why === "loss" ? "It costs more than it earns, so it can't get past Needs care." : why === "unknown" ? "It can only be Shipshape when Barnacle knows the profit." : "";
+  const said = score === null ? "Too much is missing or too old for a score." : why === "missed" ? "The coffers were too low on rent day. That counts before everything else." : why === "rent" ? "The coffers can't pay the next rent. That counts before everything else." : why === "loss" ? "It costs more than it earns. The bigger the loss, the lower the score can get." : why === "unknown" ? "It can only be Shipshape when Barnacle knows the profit." : "";
   const c = top(el("div", { className: "hl" }, dial(score), el("div", {}, ...PARTS.map(part)), el("div", { className: "hl-do" }, el("h3", { textContent: score === null ? "To get a score" : list.length ? "What helps the most" : "Nothing to fix" }), ...list, ...(said ? [hint(said, why === "unknown" ? "" : "warn")] : []),
     // Making things for your own shoppes looks like losing PoE
     ...(why === "loss" && shoppes().length > 1 ? [row(link("It only supplies my other shoppes", () => supply(s, true), "supplies-link"))] : []))), ...laborStrip(s, () => go("staff")));
@@ -144,3 +146,5 @@ export function healthSaying(s: Shoppe, due: Due[]): { mood: Mood; words: string
   const score = scoreNow(s);
   return score === null || due[0]?.page === "overview" || (score >= 80 && !due.length) ? null : today(SAYINGS.health[bandOf(score)[1]], s.id);
 }
+/** What it's losing isn't among what needs you today, but "All good" would be wrong. */
+export function losing(s: Shoppe): boolean { const f = state.ledgers === null ? null : lookAt(s, Date.now()).f; return !!f?.profit && !f.supplies && f.profit.week < 0; }
