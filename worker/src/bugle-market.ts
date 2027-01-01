@@ -5,6 +5,7 @@
 import type { Db } from "./db";
 import { MARKET as M } from "./bugle-market-jokes";
 import { n0, shuffled, type Desk } from "./bugle-press";
+import { keepIsles } from "./market-isles";
 import { OCEANS } from "./names";
 
 /** `goods`: the usual low price, and how many shoppes sell it. `places`: cheapest island, its price, dearest island, its price. */
@@ -63,13 +64,14 @@ export async function marketLook(db: Db, now: number): Promise<void> {
     // Noted before asking, so a look that the server cuts off counts too
     await db.prepare("INSERT INTO market_days (ocean, day) VALUES (?, ?) ON CONFLICT (ocean, day) DO UPDATE SET tries = tries + 1").bind(ocean, day).run();
     const res = await fetch(`https://${ocean.toLowerCase()}.puzzlepirates.com/yoweb/econ/buysell.wm`, { headers: { "User-Agent": "Barnacle/1 (helper app for Puzzle Pirates; market news, one look a day)" }, signal: AbortSignal.timeout(PATIENCE) }).catch(() => null);
-    const got = res?.ok ? marketDay(await res.text(), day) : null;
+    const text = res?.ok ? await res.text() : "", got = marketDay(text, day);
     if (!got) return;
     await db.batch([
       db.prepare("UPDATE market_days SET goods = ?, places = ? WHERE ocean = ? AND day = ?").bind(JSON.stringify(got.goods), JSON.stringify(got.places), ocean, day),
       db.prepare("UPDATE market_days SET places = '' WHERE ocean = ? AND day < ?").bind(ocean, day),
       db.prepare("DELETE FROM market_days WHERE day < ?").bind(dayOf(now - KEPT_DAYS * DAY)),
     ]);
+    await keepIsles(db, ocean, day, dayOf(now - KEPT_DAYS * DAY), text);
   } catch (err) { console.warn("Market look:", err instanceof Error ? err.message : err); } // migration 0019 not run yet
 }
 

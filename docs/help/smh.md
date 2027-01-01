@@ -76,7 +76,7 @@ From 1.9. On a sink run you fill a ship and sink it in Atlantis on purpose, so e
 
 ![A sink run](img/sink-run.png)
 
-To start one, open the **Atlantis** tab and click **Sink run** at the top. Type how many sinks you plan and the price of each, then **Start the sink run**. If pirates paid you before that, leave **Count what I was paid in the last 30 minutes** ticked. **Hunt** at the top goes back to the segment timer; the run carries on.
+To start one, switch to **SMH**, open the **Atlantis** tab and click **Sink run** at the top. Type how many sinks you plan and the price of each, then **Start the sink run**. If pirates paid you before that, leave **Count what I was paid in the last 30 minutes** ticked. **Hunt** at the top goes back to the segment timer; the run carries on.
 
 ### Who has paid
 

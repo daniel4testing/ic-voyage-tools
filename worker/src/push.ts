@@ -4,7 +4,7 @@ import type { Db } from "./db";
 import { b64url, fromB64url } from "./session";
 
 export interface Phone { endpoint: string; p256dh: string; auth: string }
-export interface News { title: string; body: string; /** A newer one with the same tag takes its place. */ tag: string }
+export interface News { title: string; body: string; /** A newer one with the same tag takes its place. */ tag: string; /** What a tap opens, on barnacle.here. */ url?: string }
 export interface Keys { publicKey: string; sign: CryptoKey }
 
 const enc = new TextEncoder(), P256 = { name: "ECDH", namedCurve: "P-256" } as const, ECDSA = { name: "ECDSA", namedCurve: "P-256" } as const;
@@ -51,6 +51,7 @@ export async function pushKeys(db: Db, secret: string): Promise<Keys> {
   if (have) {
     try { return await open(have); } catch { /* SESSION_SECRET was changed */ }
     await db.batch([db.prepare("DELETE FROM phone_key"), db.prepare("DELETE FROM phones")]); // the phones have to be linked again: they'd refuse a new key
+    await db.prepare("DELETE FROM bugle_readers WHERE kind = 'phone'").run().catch(() => {}); // migration 0023 not run yet
   }
   const pair = (await crypto.subtle.generateKey(ECDSA, true, ["sign", "verify"])) as CryptoKeyPair, iv = crypto.getRandomValues(new Uint8Array(12));
   const jwk = enc.encode(JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)));
