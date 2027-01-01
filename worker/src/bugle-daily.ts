@@ -1,6 +1,7 @@
 // A paper a day: once a day the timer prints a draft for each ocean the admin ticked, and the bot sends the admin a DM about
 // it with two buttons. Nothing goes out by itself: readers only ever get what the admin published.
 import { postPaper } from "./bugle-news";
+import { lastWeek } from "./crew-league";
 import { gameDay, globalLine, newCode, printEdition, putOut } from "./bugle-print";
 import { hiddenOf, read, type Row } from "./bugle-shared";
 import { named, type Issue } from "./bugle-press";
@@ -11,6 +12,9 @@ import { OCEANS } from "./names";
 
 /** From 10:00 UTC the day's market prices come in. Without them the draft waits until 13:00, and is then printed anyway. */
 const FIRST = 10, LAST = 13;
+/** On a Monday the draft waits for the weekend: the last blockades are over by 12:00 UTC, and then the crews are read one by one,
+ *  which takes Emerald about four hours. At 18:00 it's printed without the league's table if that isn't there. */
+const WEEKEND_OVER = 12, LAST_MONDAY = 18;
 /** `edition:daily:…` is a draft nobody has touched: tomorrow's takes its place. Whatever the admin changes in it makes it his own. */
 const DAILY = "edition:daily:";
 export const KEEP = `run = CASE WHEN run LIKE '${DAILY}%' THEN 'edition:' || substr(run, ${DAILY.length + 1}) ELSE run END`;
@@ -23,7 +27,9 @@ export async function dailyDraft(env: ModEnv, now: number): Promise<boolean> {
   let ocean = "";
   try {
     const due = (await db.prepare("SELECT ocean FROM bugle_daily WHERE day < ? ORDER BY ocean").bind(day).all<{ ocean: string }>()).results;
+    const monday = new Date(`${day}T12:00:00Z`).getUTCDay() === 1;
     for (const d of due) {
+      if (monday && hour < LAST_MONDAY && (hour < WEEKEND_OVER || !(await lastWeek(db, d.ocean, now)))) continue;
       if (hour < LAST && !(await db.prepare("SELECT 1 AS x FROM market_days WHERE ocean = ? AND day = ?").bind(d.ocean, new Date(now * 1000).toISOString().slice(0, 10)).first())) continue;
       // Taken first, so two runs of the timer never print two
       if ((await db.prepare("UPDATE bugle_daily SET day = ? WHERE ocean = ? AND day < ?").bind(day, d.ocean, day).run()).meta.changes) { ocean = d.ocean; break; }
