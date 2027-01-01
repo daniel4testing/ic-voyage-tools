@@ -145,6 +145,12 @@ describe("the pages", () => {
 describe("in the Bugle's ocean edition", () => {
   const before: Week = { week: "2026-12-28", crews: standings([crew(1, 200, 100, 100), crew(2, 200, 190, 10), crew(3, 200, 180, 20)], null) }, week: Week = { week: "2027-01-04", crews: standings([crew(1, 200, 199, 1), crew(2, 200, 190, 10), crew(3, 200, 180, 20)], before) };
   const paper = (seed: number, league: Week | null, skip: "league"[] = []) => pressEdition({ ocean: "Emerald", day: "2027-01-11", now: Date.now(), head: "", note: "", news: { results: [], seen: true }, pages: [], league, skip }, seed).issue;
+  it("shares a Monday's front page with the blockades, and never has two bits of news with one title", () => {
+    const news = { seen: true, results: [{ id: 5, island: "Doyle", winner: "Pretend Republic", loser: "Paper Armada", won: 3, lost: 1, held: false, king: null, end: 1 }] }, about: Record<string, number> = {};
+    const table: Week = { week: "2027-01-04", crews: standings([crew(1, 200, 190, 10), crew(2, 200, 150, 50), crew(3, 200, 140, 60)], { week: "2026-12-28", crews: standings([crew(1, 200, 100, 100), crew(2, 200, 150, 50), crew(3, 200, 140, 60)], null) }) };
+    for (let seed = 1; seed < 80; seed++) { const ed = pressEdition({ ocean: "Emerald", day: "2027-01-11", now: Date.now(), head: "", note: "", news, pages: [], league: table }, seed).issue.edition!; about[ed.about ?? "-"] = (about[ed.about ?? "-"] ?? 0) + 1; expect(new Set(ed.world.map((w) => w[0])).size).toBe(3); }
+    expect(about.league).toBeGreaterThan(20); expect(about.blockades).toBeGreaterThan(20); expect(about.league + about.blockades).toBe(79);
+  });
   it("puts the biggest climb in the headline and the top three in the paper", () => {
     for (let seed = 1; seed < 60; seed++) {
       const o = paper(seed, week), html = issuePage(o, "abc234", new Set(), null);

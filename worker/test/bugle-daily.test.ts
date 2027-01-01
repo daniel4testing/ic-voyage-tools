@@ -48,6 +48,15 @@ describe("the daily draft", () => {
     expect(await s.tick("2027-01-05T12:55:00Z")).toBe(false); expect(await s.tick("2027-01-05T13:00:00Z")).toBe(true);
     expect(s.papers()[0].o.edition!.fresh).toBe(0); expect(s.calls[1].body.content).toContain("only jokes");
   });
+  it("waits on a Monday for the blockades and the Crew League's table, but not all day", async () => {
+    const s = start(); s.market("2027-01-11");
+    const crews = [{ id: 1, name: "Pretend Crew", battles: 200, wins: 150, losses: 50, days: 5, seconds: 600, division: "Krakens", place: 1, move: null }];
+    for (const t of ["10:05", "13:00", "15:55"]) expect(await s.tick(`2027-01-11T${t}:00Z`)).toBe(false);
+    s.raw.prepare("INSERT INTO league_weeks (ocean, week, made_at, crews) VALUES ('Emerald', '2027-01-04', 1, ?)").run(JSON.stringify(crews));
+    expect(await s.tick("2027-01-11T11:55:00Z")).toBe(false); expect(await s.tick("2027-01-11T16:10:00Z")).toBe(true);
+    expect(s.papers()[0].o.edition!.league!.week).toBe("2027-01-04");
+    s.market("2027-01-18"); expect(await s.tick("2027-01-18T17:55:00Z")).toBe(false); expect(await s.tick("2027-01-18T18:00:00Z")).toBe(true);
+  });
   it("makes way for the next day's, unless the admin changed it", async () => {
     const s = start();
     await s.tick("2027-01-05T13:00:00Z"); await s.tick("2027-01-06T13:00:00Z");

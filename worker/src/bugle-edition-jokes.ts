@@ -340,7 +340,7 @@ export const EDITION = {
     ["Pay the whole crew without crying", "Barnacle works out greedy pay by yer own rules and types it for ye. All ye do is feel generous."],
     ["Free. Really.", "Barnacle costs nothing and shows no ads. Barney lives on coffee and applause."],
     ["Is yer crew the best on the ocean?", "The Crew League counts every battle won, each week. It's at barnacle.here/league, free, no app needed. Barney didn't make the list. He isn't bitter."],
-    ["Who took which island?", "The Blockade League remembers, so ye can settle it without cannons. It's at barnacle.here/league/blockades."],
+    ["Who took which island?", "The Blockade League remembers, so ye can settle it without cannons. Find it on barnacle.here/league, under Blockades."],
     ["Like this paper?", "Get each new one in yer Discord or on yer phone, at barnacle.here/bugle/get. It's drier that way."],
   ] as Pair[],
   /** The same for what comes with 1.8. Printed once BUGLE_IS_OUT (bugle-edition.ts). */
