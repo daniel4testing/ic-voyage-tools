@@ -57,6 +57,16 @@ describe("the admin's ocean edition", () => {
     await o.admin([["action", "bugle-sections"], ["id", row().code], ...only("story", "world")]);
     expect((await o.open(at)).text).not.toMatch(/Pretendpolly|Pretend Planks/);
   });
+  it("doesn't tell the price news of a paper that's out again, but a draft that nobody read doesn't count", async () => {
+    const o = setup(), day = (back: number) => new Date(now() * 1000 - back * 86_400_000).toISOString().slice(0, 10);
+    const keep = (ocean: string, back: number, iron: number) => o.raw.prepare("INSERT INTO market_days (ocean, day, goods, places) VALUES (?, ?, ?, '{}')").run(ocean, day(back), JSON.stringify({ Iron: [iron, 50], Wood: [40, 50], Swill: [20, 300] }));
+    for (const ocean of ["Emerald", "Cerulean"]) { keep(ocean, 0, 45); keep(ocean, 7, 30); }
+    const print = async (ocean: string) => { await o.admin({ action: "bugle-edition", ocean }); const row = o.raw.prepare("SELECT code, issue FROM bugles ORDER BY rowid DESC LIMIT 1").get() as { code: string; issue: string }; return { code: row.code, iron: row.issue.includes("30 to 45 PoE") }; };
+    expect((await print("Emerald")).iron).toBe(true);
+    const second = await print("Emerald"); expect(second.iron).toBe(true);
+    await o.admin({ action: "bugle-publish", id: second.code });
+    expect((await print("Emerald")).iron).toBe(false); expect((await print("Cerulean")).iron).toBe(true);
+  });
   it("changes a headline about a section that's gone, but never the admin's own", () => {
     const pages: OpenPage[] = [{ pirate: "Pretendpolly", address: "emerald/pretendpolly", look: look("latest"), content: content({ latest }) }], seen = new Set<string>();
     const make = (seed: number, skip: SectionId[] = [], head = "") => pressEdition({ ocean: "Emerald", day: "2026-12-21", now: Date.now(), head, note: "", news: { results: seed % 2 ? finished(list)! : [], seen: true }, pages, skip }, seed).issue;
