@@ -2,6 +2,7 @@
 // and links to the help pages (helpme.barnacle.here, and the same pages on barnacle.here). No scripts:
 // the site's policy allows none. Barney is the locked master drawing (docs/barney/barney-master.svg).
 
+import { SITE_CSS, siteBar, siteFoot } from "../src/site-frame.ts";
 import { HERO_CSS, PAUSE, scenes } from "./barney-scenes.mjs";
 
 const REPO = "https://github.com/daniel4testing/ic-voyage-tools";
@@ -40,7 +41,7 @@ const STEPS = [
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The front page. `barney` is the master SVG's markup. */
-export function frontPage(barney, small = "", coffee = "", tags = "") {
+export function frontPage(barney, coffee = "", tags = "") {
   const art = scenes(barney).hero;
   return `<!doctype html>
 <html lang="en">
@@ -51,9 +52,10 @@ export function frontPage(barney, small = "", coffee = "", tags = "") {
 ${tags}
 <link rel="stylesheet" href="/help.css">
 <link rel="stylesheet" href="/front.css">
+${SITE_CSS}
 </head>
 <body class="front">
-<header class="bar"><a class="brand" href="/">${small}Barnacle</a><nav class="top"><a href="/help">Help</a><a href="/league">Leagues</a><a href="${DISCORD}">Discord</a><a href="/contact">Contact</a><a class="nav-coffee" href="${COFFEE}">Buy Barney a coffee</a></nav></header>
+${siteBar("app")}
 <main>
 <section class="hero">
   <div class="hero-text">
@@ -64,6 +66,15 @@ ${tags}
     <p class="small">Windows 10 and 11 · free · no account needed · <a href="/download">what's new</a> · <a href="/install">install help</a></p>
   </div>
   <div class="hero-art">${art}</div>
+</section>
+
+<section class="oceans">
+  <h2>What's new on the oceans</h2>
+  <p>News, leagues and prices from every ocean, in any browser. Nothing to install.</p>
+  <ul>
+<!--log-->    <li><a class="oc" href="/emerald">Emerald</a><span>The ship's log</span></li><li><a class="oc" href="/meridian">Meridian</a><span>The ship's log</span></li><li><a class="oc" href="/cerulean">Cerulean</a><span>The ship's log</span></li><li><a class="oc" href="/obsidian">Obsidian</a><span>The ship's log</span></li><!--/log-->
+  </ul>
+  <p>Each ocean has its <a href="/emerald">ship's log</a>, the <a href="/bugle/papers">Barnacle Bugle</a>, a <a href="/league">Crew League</a>, a <a href="/league/blockades">Blockade League</a> and a <a href="/market">market</a>.</p>
 </section>
 
 <section class="features">
@@ -116,7 +127,7 @@ ${STEPS.map(([t, d, l, m]) => `    <li><b>${esc(t)}</b><span>${esc(d)}</span><a 
   <a class="card" href="/contact"><b>Contact</b><span>Anything else, straight to the maintainer.</span></a>
 </section>
 </main>
-<footer>Made by players. Not made or endorsed by Grey Havens. · <a href="/help">Help</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="${REPO}">Source</a> ${PAUSE}</footer>
+${siteFoot("", "emerald", PAUSE)}
 </body>
 </html>
 `;
@@ -124,10 +135,6 @@ ${STEPS.map(([t, d, l, m]) => `    <li><b>${esc(t)}</b><span>${esc(d)}</span><a 
 
 export const FRONT_CSS = `/* barnacle.here's front page, in the app's 1.6 look; help.css (same tokens) underneath */
 body.front main { max-width: 64rem; }
-body.front footer { max-width: 64rem; }
-.bar .top { margin-left: auto; display: flex; gap: 1.2rem; font-size: 0.95rem; }
-.bar .top a { color: var(--sage-2); text-decoration: none; font-weight: 700; }
-.bar .top a:hover { color: var(--sun); }
 .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; align-items: center; padding: 2.4rem 0 1.6rem; }
 .kicker { color: var(--salt); font: 1.15rem var(--head); margin: 0; }
 .hero h1 { font-size: 3.4rem; margin: 0.1rem 0 0.6rem; color: var(--sun); }
@@ -135,6 +142,10 @@ body.front footer { max-width: 64rem; }
 .cta { display: flex; flex-wrap: wrap; gap: 0.7rem; margin: 1.4rem 0 0.6rem; }
 .hero-art { display: flex; justify-content: center; }
 .hero-art .barney { width: 100%; max-width: 21rem; height: auto; filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45)); }
+.oceans { margin: 1.4rem 0 2.4rem; } .oceans h2 { border-top: 0; margin: 0 0 0.2rem; padding-top: 0; font-size: 1.9rem; } .oceans p { margin: 0.3rem 0; }
+.oceans ul { list-style: none; margin: 1rem 0; padding: 0.4rem 1.4rem; background: #d7d7be; border: 3px solid var(--brass); border-radius: 10px; color: var(--navy); }
+.oceans li { display: grid; grid-template-columns: 9rem 1fr auto; gap: 0.2rem 1.2rem; align-items: baseline; padding: 0.75rem 0; border-top: 1px solid #b9bb9c; } .oceans li:first-child { border-top: 0; }
+.oceans li a { color: var(--navy); } .oceans .oc { font: 1.5rem/1.2 var(--head); color: #9a2f1f; text-decoration: none; } .oceans .oc:hover { text-decoration: underline; } .oceans .nw { font-weight: 700; } .oceans li span { font-size: 0.92rem; }
 .features { display: grid; gap: 1.2rem; margin: 1.4rem 0; }
 .feature { display: grid; grid-template-columns: 15rem 1fr; gap: 1.6rem; align-items: center; background: var(--deck); border: 2px solid var(--frame-muted); box-shadow: 0 0 0 1px var(--edge); border-radius: 10px; padding: 1.2rem; }
 .feature:nth-child(even) { grid-template-columns: 1fr 15rem; }
@@ -156,8 +167,6 @@ body.front footer { max-width: 64rem; }
 .card:hover { border-color: var(--brass); }
 .card b { font: 1.15rem var(--head); color: var(--parchment); }
 .card span { color: var(--salt); font-size: 0.92rem; }
-.bar .top a.nav-coffee { color: var(--navy); background: var(--brass); padding: 0.15rem 0.75rem; border-radius: 14px; box-shadow: 0 0 0 1px var(--edge); }
-.bar .top a.nav-coffee:hover { color: var(--navy); filter: brightness(1.08); }
 .coffee { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1.6rem; align-items: center; margin: 2.4rem 0; padding: 1.3rem 1.6rem;
   background: linear-gradient(100deg, #24485c, var(--deck) 55%); border: 2px solid var(--gold); box-shadow: 0 0 0 1px var(--edge), 0 14px 30px rgba(0, 0, 0, 0.35); border-radius: 10px; }
 .coffee h2 { border-top: 0; margin: 0 0 0.4rem; padding-top: 0; font-size: 1.7rem; color: var(--sun); }
@@ -166,6 +175,7 @@ body.front footer { max-width: 64rem; }
 .coffee-cta .button { font-size: 1.1rem; padding: 0.75rem 1.4rem; white-space: nowrap; }
 @media (max-width: 52rem) {
   .hero { grid-template-columns: 1fr; padding-top: 1.2rem; }
+  .oceans li { grid-template-columns: 1fr; } .oceans ul { padding: 0.3rem 1rem; }
   .hero-art { order: -1; }
   .hero-art .barney { max-width: 12rem; }
   .hero h1 { font-size: 2.6rem; }
@@ -176,7 +186,5 @@ body.front footer { max-width: 64rem; }
   .links { grid-template-columns: 1fr; }
   .coffee { grid-template-columns: 8rem 1fr; }
   .coffee-cta { grid-column: 1 / -1; }
-  .bar .top a.nav-coffee { display: none; }
-}
-@media (max-width: 30rem) { .steps, .links { grid-template-columns: 1fr; } .bar .top { gap: 0.8rem; } .brand { font-size: 1.1rem; } .coffee { grid-template-columns: 1fr; text-align: center; padding: 1.1rem; } .coffee-face { width: 9rem; margin: 0 auto; } }
-${HERO_CSS}`;
+  }
+@media (max-width: 30rem) { .steps, .links { grid-template-columns: 1fr; } ${HERO_CSS}`;

@@ -1,6 +1,6 @@
 /* barnacle.here/market (worker/src/market-view.ts and market-art.ts), on top of /league/league.css */
 svg text{font-family:Tahoma,Verdana,"Segoe UI",sans-serif}svg .hd{font-family:var(--head)}.narrow{display:none!important}
-.good{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 16px}.good .pick:nth-child(2) summary{font:400 24px var(--head)}.long .menu{max-height:min(60vh,420px);overflow-y:auto;min-width:260px}
+.good{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 16px}.long .menu{max-height:min(60vh,420px);overflow-y:auto;min-width:260px}
 .say{font-size:clamp(18px,2.4vw,21px);line-height:1.45;margin:10px 0 16px}.say b{font:400 1.25em/1 var(--head);color:var(--red)}
 .sea{background:var(--deck-2);color:var(--parchment);border-radius:12px;padding:10px 20px 16px}.sea svg{display:block;width:100%;height:auto}.scene{padding:0;overflow:hidden}.scene a:hover text{text-decoration:underline}
 .sea .hd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 20px}.sea .per a{color:var(--parchment)}.sea .per [aria-current]{border-bottom-color:var(--brass)!important}
