@@ -30,7 +30,7 @@
 <h2 id="the-short-version">The short version</h2>
 <ul>
 <li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tarrybilge has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only five kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>), <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, one fixed thank-you line, or from 1.9 your own words from a phone you linked), and <code>/crew</code> or <code>/vessel</code> with the Barnacle Bugle&#39;s line (from 1.8, once you switch it on), which always ends with an address on barnacle.here/bugle. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>The app <strong>types into Puzzle Pirates only six kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/vwho</code> with your ship&#39;s name (from 1.9, when you click <strong>Fill crew list</strong>), <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>), <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, one fixed thank-you line, or from 1.9 your own words from a phone you linked), and <code>/crew</code> or <code>/vessel</code> with the Barnacle Bugle&#39;s line (from 1.8, once you switch it on), which always ends with an address on barnacle.here/bugle. Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
 <li>It only types <strong>when you click a button</strong>, or when you tap one on a phone or tablet you linked and allowed to (from 1.9), or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you or the Barnacle Bugle when you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>A linked phone or tablet</strong> (from 1.9, off unless you link one) sees the pillage, and can only ask. Everything between it and your PC is encrypted with a key only those two have (AES-256-GCM); our server passes it on and stores nothing. Paying, and typing anything at all, are two switches on the PC that start off. The PC checks every tap again: it pays only pirates who are owed, and only that amount; it does a tap once, and never one older than 12 seconds; and the same rules hold as for automatic features (game or app in front, somebody at the PC in the last 5 minutes). Words to say can&#39;t start with a slash, so they can&#39;t become another command. A code links one device, once, within 10 minutes. At most two can be linked, and Barnacle asks on the PC whether a new one is yours. Unlinking works at once. Code: <code>src/live.ts</code>, <code>src/live-lock.ts</code>, <code>src-tauri/src/live.rs</code>, <code>worker/src/live.ts</code>, <code>docs/site/live/</code>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
@@ -160,6 +160,11 @@
 <td>Nobody else. The admin page shows only how many asked</td>
 </tr>
 <tr>
+<td>Pictures of the game&#39;s window (1.9), after you click <strong>Fill crew list</strong></td>
+<td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
 <td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
 <td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
 <td>Only you</td>
@@ -250,7 +255,7 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters (from 1.9 also your own words from a linked phone, without a slash in front), or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change, or the Barnacle Bugle&#39;s line (from 1.8): <code>/crew /shout</code> or <code>/vessel /shout</code>, up to 175 plain characters of your own message (no slash and no dot inside a word, so no other command or web address), and then always <code>https://barnacle.here/bugle/</code> with a six-character code, which the native code adds itself. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program. From 1.8 the whole line goes to Windows in one go (<code>src-tauri/typing</code>), so your own keys can&#39;t end up in it. It checks whether Ctrl, Alt and Shift are held down, and no other key. What you&#39;re writing in the chat box is cut with the same keys and pasted back right after.</td>
+<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vwho</code> with a ship&#39;s name (from 1.9: up to 40 letters, digits, spaces, apostrophes, hyphens and dots), <code>/vessel</code> with up to 120 plain characters (from 1.9 also your own words from a linked phone, without a slash in front), or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change, or the Barnacle Bugle&#39;s line (from 1.8): <code>/crew /shout</code> or <code>/vessel /shout</code>, up to 175 plain characters of your own message (no slash and no dot inside a word, so no other command or web address), and then always <code>https://barnacle.here/bugle/</code> with a six-character code, which the native code adds itself. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program. From 1.8 the whole line goes to Windows in one go (<code>src-tauri/typing</code>), so your own keys can&#39;t end up in it. It checks whether Ctrl, Alt and Shift are held down, and no other key. What you&#39;re writing in the chat box is cut with the same keys and pasted back right after.</td>
 </tr>
 <tr>
 <td><code>dock_to_client</code>, <code>undock</code></td>
@@ -286,6 +291,16 @@
 <td><code>watch_beside</code>, <code>watch_full</code></td>
 <td>Puts the Barnacle for Business window beside the game, small, while <strong>Watch the game</strong> is on (2.0), and back to how it was</td>
 <td>Moves only that window, never the game&#39;s. They take nothing but which side to use.</td>
+</tr>
+<tr>
+<td><code>ship_list_picture</code></td>
+<td>Takes a picture of the game&#39;s window, for <strong>Fill crew list</strong> (1.9)</td>
+<td>Main window only, and only in the two minutes after that button typed <code>/vwho</code>. Only the window of the pirate the app follows, while it&#39;s in front and the keyboard or mouse was used in the last 2 minutes. It goes straight to the window&#39;s memory: nothing is written to disk.</td>
+</tr>
+<tr>
+<td><code>ship_list_scroll</code></td>
+<td>Scrolls the game&#39;s list for <strong>Fill crew list</strong> (1.9): one turn of the mouse wheel, or one click on the empty part of the scroll bar</td>
+<td>The same limits. Only in the game&#39;s right-hand panel. Before a click, the native code looks at the place again and refuses unless it has the scroll bar&#39;s own colors, so it can&#39;t press a button or a name. Not while you hold a mouse button or another window lies over it. The pointer goes back afterwards.</td>
 </tr>
 <tr>
 <td><code>game_picture</code></td>
@@ -434,15 +449,15 @@
 </tr>
 <tr>
 <td>Entering chat commands from an allowed list, with no unattended use and normal chat rules</td>
-<td>Only <code>/plank</code>, <code>/pay</code>, <code>/mute</code>, <code>/vessel</code> and, from 1.8, <code>/crew</code> (the last two also with <code>/shout</code>), all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
+<td>Only <code>/plank</code>, <code>/pay</code>, <code>/vwho</code>, <code>/mute</code>, <code>/vessel</code> and, from 1.8, <code>/crew</code> (the last two also with <code>/shout</code>), all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
-<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
+<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on, and the names in the Ahoy panel after you click <strong>Fill crew list</strong> (1.9). It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
 </tr>
 <tr>
 <td>Automating the selection and copying of text, and scroll bars, to read tables</td>
-<td>Not used. You scroll and copy; the app only reads.</td>
+<td><strong>Fill crew list</strong> (1.9) scrolls the list of pirates <code>/vwho</code> opened, after your click and never in a puzzle. Everywhere else you scroll and copy; the app only reads.</td>
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
