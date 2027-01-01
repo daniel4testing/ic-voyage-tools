@@ -39,11 +39,12 @@ export async function buglesSection(db: Db, btn: Button, when: (s: number) => st
     const sections = (row: Row, o: Issue) => `${start("bugle-sections", row.code)}<fieldset><legend>What's in it</legend>${ticks(o.edition!.skip ?? [], o.edition!.special ? SPECIAL_SECTIONS : undefined)}</fieldset><p><button>Save</button> <span class="quiet small">The link stays the same. If the headline is about something you leave out, you get a new one.</span></p></form>`;
     const draftBox = ({ row, o, ed }: (typeof drafts)[number]) => `<h4>${esc(kind(o))}, ${esc(o.date)}: ${esc(named(o.head, hiddenOf(row)))}</h4>
 <p><a href="https://barnacle.here/bugle/${esc(row.code)}?draft=${esc(ed.draft!)}">Look at the draft</a>. Only this link opens it.${ed.fresh === 0 ? " <b>No real news in it, only jokes.</b>" : ""}</p>
-<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back, ...(ed.release ? { release: ed.release } : {}) })} ${ed.special ? "" : btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>
+<p>${btn("Publish it", { action: "bugle-publish", id: row.code, back, ...(ed.release ? { release: ed.release } : {}) })} ${btn("Publish it as private", { action: "bugle-publish", id: row.code, back, private: "1", ...(ed.release ? { release: ed.release } : {}) })} ${ed.special ? "" : btn("Print it again, with other jokes", { action: "bugle-again", id: row.code, back })} ${btn("Throw it away", { action: "bugle-delete", id: row.code, back }, "danger")}</p>
 <details><summary>Change it</summary>${headForm(row, o)}${sections(row, o)}</details>`;
-    const outRow = ({ row, o }: (typeof out)[number]) => `<tr><td>${when(row.created_at)}</td><td>${esc(kind(o))}</td><td><a href="https://barnacle.here/bugle/${esc(row.code)}">${esc(named(o.head, hiddenOf(row)))}</a>
-<details><summary>Change it, or share it</summary><p><label class="wide">For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="60" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>${headForm(row, o)}${sections(row, o)}<p>${btn("Take it back", { action: "bugle-back", id: row.code, back })} <span class="quiet small">It becomes a draft again, and its link says the paper has sunk. Whoever got it already has read it.</span></p></details></td>
-<td>${posted.has(row.code) ? "Posted" : channel ? btn("Post it in Discord", { action: "bugle-post", id: row.code, back }) : "No"}</td><td>${btn("Delete", { action: "bugle-delete", id: row.code, back }, "danger")}</td></tr>`;
+    const outRow = ({ row, o, ed }: (typeof out)[number]) => `<tr><td>${when(row.created_at)}</td><td>${esc(kind(o))}</td><td><a href="https://barnacle.here/bugle/${esc(row.code)}">${esc(named(o.head, hiddenOf(row)))}</a>${ed.unlisted ? " <b>Private</b>" : ""}
+<details><summary>Change it, or share it</summary><p><label class="wide">For the game's chat (click it, then Ctrl+A and Ctrl+C)<br><input readonly size="60" value="${esc(globalLine(row.code, o, hiddenOf(row)))}"></label></p>${headForm(row, o)}${sections(row, o)}<p>${ed.unlisted ? `${btn("Make it public", { action: "bugle-public", id: row.code, back })} <span class="quiet small">It goes in the archive and the feeds. The bot posts it, and readers get it if it's less than two days old.</span>` : `${btn("Make it private", { action: "bugle-private", id: row.code, back })} <span class="quiet small">Its link still works, but it leaves the archive, the feeds and the bot's channel. Feed readers and DMs that have it already keep it.</span>`}</p>
+<p>${btn("Take it back", { action: "bugle-back", id: row.code, back })} <span class="quiet small">It becomes a draft again, and its link says the paper has sunk. Whoever got it already has read it.</span></p></details></td>
+<td>${ed.unlisted ? "Private" : posted.has(row.code) ? "Posted" : channel ? btn("Post it in Discord", { action: "bugle-post", id: row.code, back }) : "No"}</td><td>${btn("Delete", { action: "bugle-delete", id: row.code, back }, "danger")}</td></tr>`;
     const turn = (n: number, words: string) => `<a href="/admin?papers=${n}#bugle-out">${words}</a>`;
     return `<h2 id="bugle">The Barnacle Bugle</h2>
 <p><a href="#bugle-new">Print a new one</a> · <a href="#bugle-out">Papers that are out (${many})</a> · <a href="#bugle-who">Who gets it</a> · <a href="#bugle-crews">Crews' own papers (${crewsMany})</a></p>
@@ -128,7 +129,15 @@ export async function bugleAction(env: ModEnv, action: string, form: FormData, a
     return `The headline is changed.${stays}`;
   }
   if (!ed.draft) {
+    if (action === "bugle-post" && ed.unlisted) return "Nothing posted: this paper is private.";
     if (action === "bugle-post") return (await postPaper(env, row)).trim() || "Nothing posted: pick a channel first.";
+    if (action === "bugle-private" || action === "bugle-public") {
+      const hide = action === "bugle-private", { unlisted, ...rest } = ed;
+      if (!!unlisted === hide) return `Nothing changed: it's ${hide ? "private" : "public"} already.`;
+      const issue = JSON.stringify({ ...was, edition: hide ? { ...rest, unlisted: true } : rest });
+      await db.prepare("UPDATE bugles SET issue = ? WHERE code = ?").bind(issue, id).run();
+      return hide ? `It's private now: only its link opens it.${await deletePost(env, id)}` : `It's public now.${await postPaper(env, { ...row, issue })}`;
+    }
     if (action === "bugle-back") { await takeBack(db, row, now); return `It's a draft again.${await deletePost(env, id)}`; }
     return "Nothing changed: that paper is out already.";
   }
@@ -141,7 +150,8 @@ export async function bugleAction(env: ModEnv, action: string, form: FormData, a
   }
   if (action === "bugle-publish") {
     if (ed.release && form.get("sure") !== "1") return "Nothing published: say first that the new version can be downloaded.";
-    const out = await putOut(db, row, now);
+    const out = await putOut(db, row, now, form.get("private") === "1");
+    if (out && form.get("private") === "1") return "It's out as private. Only its link opens it, and it isn't listed or sent anywhere.";
     return out ? `It's out! The line for the game's chat is below, under "Change it, or share it".${await postPaper(env, out)}` : "Nothing changed: it's out already.";
   }
   return "Nothing changed.";

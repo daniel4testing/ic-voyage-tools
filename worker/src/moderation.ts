@@ -276,7 +276,7 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       "page-down": [`Take down barnacle.here/${esc(form.get("name") || id)}? What it shows is deleted, and its owner can't switch it on until you allow it.`, "Yes, take it down"],
       "page-delete": [`Delete barnacle.here/${esc(form.get("name") || id)} and everything kept about it? It can't be undone.`, "Yes, delete it"],
       "bugle-delete": [`Delete the Bugle issue ${esc(id)}? Its link stops working, and it can't be undone.`, "Yes, delete it"],
-      ...(form.get("release") ? { "bugle-publish": [`Can everybody download Barnacle ${esc(form.get("release"))} now? This paper says so, and it goes to every reader.`, "Yes, publish it"] as [string, string] } : {}),
+      ...(form.get("release") ? { "bugle-publish": [`Can everybody download Barnacle ${esc(form.get("release"))} now? This paper says so${form.get("private") ? "" : ", and it goes to every reader"}.`, "Yes, publish it"] as [string, string] } : {}),
       "phone-delete": [`Delete the shoppe dates and phones kept for ${esc(id)}? It can't be undone.`, "Yes, delete them"],
       "shoppes-delete": [`Delete the shoppes ${esc(id)} shares, for everyone in them? It can't be undone.`, "Yes, delete them"],
       "remind-go": ["Is 2.0 out for everybody, on GitHub and in the Microsoft Store? This sends a Discord DM to everyone who asked, and a DM can't be taken back.", "Yes, send the DMs"],

@@ -28,13 +28,13 @@ interface Paper { /** Headline and line under it without pirates' names. */ open
 const isOcean = (o: string): o is Ocean => (OCEANS as readonly string[]).includes(o);
 function paperOf(r: Row, unnamed: Set<string>): Paper | null {
   const o = read<Issue>(r.issue);
-  if (!o?.edition || o.edition.draft) return null;
+  if (!o?.edition || o.edition.draft || o.edition.unlisted) return null;
   const hidden = hiddenIn(r, o, unnamed), t = (s: string) => named(s, hidden), ocean = !o.edition.special && isOcean(o.ocean) ? o.ocean : "";
   return { code: r.code, at: r.created_at, ocean, open: nobody(o.head), openSub: nobody(o.sub ?? ""), label: ocean ? `${ocean} edition` : "Special edition", date: o.date, head: t(o.head), sub: o.sub ? t(o.sub) : "", scene: o.scene };
 }
 /** Newest first. `ocean`: that ocean's and the special ones. */
 async function papers(db: Db, ocean: Ocean | "", before: number, since: number, most: number): Promise<Paper[]> {
-  const rows = (await db.prepare(`SELECT * FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.edition.draft') IS NULL AND created_at < ? AND created_at > ?
+  const rows = (await db.prepare(`SELECT * FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.edition.draft') IS NULL AND json_extract(issue, '$.edition.unlisted') IS NULL AND created_at < ? AND created_at > ?
     AND (? = '' OR json_extract(issue, '$.ocean') = ? OR json_extract(issue, '$.edition.special') = 1 OR json_extract(issue, '$.ocean') NOT IN (${OCEANS.map((o) => `'${o}'`).join(",")})) ORDER BY created_at DESC, code LIMIT ?`)
     .bind(before, since, ocean, ocean, most).all<Row>()).results;
   if (!rows.length) return [];

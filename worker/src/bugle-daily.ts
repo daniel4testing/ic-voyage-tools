@@ -31,7 +31,7 @@ export async function dailyDraft(env: ModEnv, now: number): Promise<boolean> {
     if (!ocean) return false;
     await db.prepare(`DELETE FROM bugles WHERE run LIKE '${DAILY}' || ? || ':%' AND json_extract(issue, '$.edition.draft') IS NOT NULL`).bind(ocean).run();
     // The admin was first today: no second one
-    const last = await db.prepare("SELECT created_at FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.ocean') = ? AND json_extract(issue, '$.edition.special') IS NULL ORDER BY created_at DESC LIMIT 1").bind(ocean).first<{ created_at: number }>();
+    const last = await db.prepare("SELECT created_at FROM bugles WHERE run LIKE 'edition:%' AND json_extract(issue, '$.ocean') = ? AND json_extract(issue, '$.edition.special') IS NULL AND json_extract(issue, '$.edition.unlisted') IS NULL ORDER BY created_at DESC LIMIT 1").bind(ocean).first<{ created_at: number }>();
     if (last && gameDay(last.created_at) === day) return false;
     const { issue, keys } = await printEdition(db, ocean, "", "", [], now), code = newCode();
     await db.prepare("INSERT INTO bugles (code, owner, run, issue, keys, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(code, env.ADMIN_DISCORD_ID, `${DAILY}${ocean}:${day}`, JSON.stringify(issue), JSON.stringify(keys), now).run();

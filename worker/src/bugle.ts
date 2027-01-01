@@ -90,7 +90,7 @@ export async function handleBugle(request: Request, db: Db): Promise<Response | 
   return html(named(issue.head, hidden), issue.sub ? named(issue.sub, hidden) : `${issue.title}, ${issue.date}`, `/bugle/${issue.scene}.png`, issuePage(issue, code, hidden, page && !isNamed(issue.captain, hidden) ? `/${page.address}` : null), 200, false,
     discordCard(issue, `https://barnacle.here/bugle/${code}${draft ? `?draft=${draft}` : ""}`, hidden), "",
     // A paper about an ocean or a chat that names no pirate may be found with a search engine. All others ask to be left out
-    issue.edition && !draft && !/\[\[[^"[]/.test(row.issue) ? `/bugle/${code}` : "");
+    issue.edition && !draft && !issue.edition.unlisted && !/\[\[[^"[]/.test(row.issue) ? `/bugle/${code}` : "");
 }
 
 // ---------- Cleaning up ----------
