@@ -90,7 +90,7 @@ describe("keeping and showing them", () => {
     expect(weekend).toContain("2 blockades, 1 island changed hands"); expect(weekend).toContain("<b><a href=\"/league/blockades/emerald/1?at=2027-01\">Paper Armada</a></b><small>took it</small>"); expect(weekend).toContain("Sample &amp; Sons"); expect(weekend).toContain("noindex");
     const year = (await open("/league/blockades/emerald?at=2027")).text; expect(year).toContain("4 blockades on 2 weekends"); expect(year).toContain("Month by month"); expect(year).toContain("Most rounds won"); expect(year).toContain("Most rounds lost"); expect(year).toContain("changed hands once");
     expect((await open("/league/blockades?at=1999")).text).toContain("February 2027");
-    expect((await open("/league/blockades/meridian")).text).toContain("No blockades yet"); expect((await open("/league/blockades/obsidian")).status).toBe(404); expect((await open("/league/obsidian")).text).toContain('<a href="/league/blockades">Blockade League</a>');
+    expect((await open("/league/blockades/meridian")).text).toContain("No blockades yet"); expect((await open("/league/blockades/obsidian")).status).toBe(404); expect((await open("/league/obsidian")).text).toContain('<a href="/league/blockades">Blockade<span>&nbsp;League</span></a>');
   });
   it("says so while a weekend is still on", async () => {
     vi.useFakeTimers({ now: new Date("2027-02-07T18:00:00Z"), toFake: ["Date"] });
