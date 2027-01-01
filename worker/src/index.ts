@@ -1,4 +1,5 @@
 import { handleBugle, handleBugleApi } from "./bugle";
+import { handleBugleButton, handleBugleNews, isBugleButton, sendPapers } from "./bugle-news";
 import { mondayLook } from "./bugle-blockades";
 import { marketLook } from "./bugle-market";
 import { leagueLook } from "./crew-league";
@@ -77,6 +78,10 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
 
   if (interaction.type === InteractionType.MESSAGE_COMPONENT && interaction.data?.custom_id === AGREE_BUTTON_ID) {
     return json(await handleAgreeButton(interaction, env));
+  }
+
+  if (interaction.type === InteractionType.MESSAGE_COMPONENT && isBugleButton(interaction.data?.custom_id)) {
+    return json(await handleBugleButton(interaction, env));
   }
 
   // 1.6.0: the old /block command is retired; blocklists live in the Barnacle app now
@@ -251,7 +256,7 @@ export default {
   /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     await phoneTimer(env, event.cron, event.scheduledTime);
-    if (event.cron === DAY_TIMER) { await sendReminders(env); await mondayLook(env.DB, Math.floor(event.scheduledTime / 1000)); await marketLook(env.DB, Math.floor(event.scheduledTime / 1000)); await leagueLook(env.DB, Math.floor(event.scheduledTime / 1000)); }
+    if (event.cron === DAY_TIMER) { await sendReminders(env); await sendPapers(env, Math.floor(event.scheduledTime / 1000)); await mondayLook(env.DB, Math.floor(event.scheduledTime / 1000)); await marketLook(env.DB, Math.floor(event.scheduledTime / 1000)); await leagueLook(env.DB, Math.floor(event.scheduledTime / 1000)); }
   },
 };
 
@@ -285,6 +290,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (join) return join;
       const play = await handlePlayPage(request, env); // barnacle.here/play and /wait: Barney's games
       if (play) return play;
+      const papers = await handleBugleNews(request, env); // barnacle.here/bugle/papers, the feeds, and getting each new one
+      if (papers) return papers;
       const bugle = await handleBugle(request, env.DB); // 1.8: barnacle.here/bugle/<code>
       if (bugle) return bugle;
       const league = await handleLeague(request, env.DB); // barnacle.here/league: the Crew League

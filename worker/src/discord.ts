@@ -2,7 +2,7 @@
 // Worker as HTTP POSTs ("interactions endpoint"), so no always-on bot process is needed.
 
 export const InteractionType = { PING: 1, APPLICATION_COMMAND: 2, MESSAGE_COMPONENT: 3 } as const;
-export const ResponseType = { PONG: 1, CHANNEL_MESSAGE: 4 } as const;
+export const ResponseType = { PONG: 1, CHANNEL_MESSAGE: 4, UPDATE_MESSAGE: 7 } as const;
 export const EPHEMERAL = 1 << 6;
 
 export interface CommandOption {
@@ -25,12 +25,12 @@ export interface Interaction {
   member?: { user: DiscordUser; nick?: string | null; roles?: string[] };
   user?: DiscordUser;
   /** Slash commands carry name and options; button presses carry custom_id. */
-  data?: { name?: string; options?: CommandOption[]; custom_id?: string; component_type?: number };
+  data?: { name?: string; options?: CommandOption[]; custom_id?: string; component_type?: number; /** What was picked in a list. */ values?: string[] };
 }
 
 export interface InteractionResponse {
   type: number;
-  data?: { content: string; flags?: number; allowed_mentions: { parse: string[] } };
+  data?: { content: string; flags?: number; allowed_mentions: { parse: string[] }; components?: unknown[] };
 }
 
 /** A message in the channel. Mentions are shown but never ping anyone. */

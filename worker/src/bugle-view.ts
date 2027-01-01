@@ -87,7 +87,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>${ed ? esc(ed.cta) : "Get yer own ship in the news"}</h3><p>${t(ed ? ed.how : o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
   ].filter(Boolean).join("\n");
   return `<main class="w sheet"><span class="nail"></span><article class="paper${o.legend ? " legend" : ""}">${page}</article></main>
-<footer class="foot">${captainPage ? `<p><a href="${esc(captainPage)}">${t(o.captain)}'s pirate page</a></p>` : ""}<p>Yer name's in it and ye'd rather it wasn't? <a href="/bugle/${esc(code)}/names">Take it off</a>. Every issue sinks after 30 days.</p><p>Jokes by Barney, a barnacle who works for <a href="https://buymeacoffee.com/barnacledev" rel="noopener">coffee</a>. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
+<footer class="foot">${ed ? `<p><a href="/bugle/papers">All the papers</a> · <a href="/bugle/get">Get each new one</a></p>` : ""}${captainPage ? `<p><a href="${esc(captainPage)}">${t(o.captain)}'s pirate page</a></p>` : ""}<p>Yer name's in it and ye'd rather it wasn't? <a href="/bugle/${esc(code)}/names">Take it off</a>. ${ed ? "This paper stays afloat for a year" : "Every issue sinks after 30 days"}.</p><p>Jokes by Barney, a barnacle who works for <a href="https://buymeacoffee.com/barnacledev" rel="noopener">coffee</a>. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
 }
 
 /** The small pages: taking a name off, and no issue here. */
