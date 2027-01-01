@@ -1,5 +1,5 @@
 // Who's aboard, from the chat log. The game only logs people coming aboard after you did, so the
-// list is "since you boarded", not necessarily everyone on the ship.
+// list is "since you boarded", until Fill crew list adds the others (ship-list.ts).
 import { parseLine, type LogEvent } from "./logparse";
 
 export interface CrewMember {
@@ -8,6 +8,8 @@ export interface CrewMember {
   status: "aboard" | "left" | "planked";
   since: string; // game time they came aboard
   changedAt: string; // game time of the last change
+  /** 1.9: aboard before you were, or before Barnacle was open. From /vwho, which doesn't say who's a jobber. */
+  early?: boolean;
 }
 
 export interface Crew {
@@ -79,6 +81,28 @@ export function crewFromLines(lines: string[]): Crew {
     if (e) crew = nextCrew(crew, e);
   }
   return crew;
+}
+
+/** The names on the game's own list (/vwho), added to ours. What the log said about a pirate stays as it was. */
+export function addEarly(crew: Crew, names: string[], time: string): Crew {
+  const have = new Set(aboardNow(crew).map((m) => m.pirate.toLowerCase()));
+  const members = { ...crew.members };
+  for (const pirate of names) {
+    if (have.has(pirate.toLowerCase())) continue;
+    members[pirate] = { pirate, role: crew.jobbers.includes(pirate) ? "jobber" : "crew", status: "aboard", since: time, changedAt: time, early: true };
+  }
+  return { ...crew, members };
+}
+
+/** After a restart the list is made again from the log, which never names these: they're kept, on the same ship, unless
+ *  the log says they left. */
+export function keepEarly(crew: Crew, before: Crew, lines: string[]): Crew {
+  if (!crew.vessel || crew.vessel.toLowerCase() !== before.vessel?.toLowerCase()) return crew;
+  const off = new Set<string>();
+  for (const line of lines) { const e = parseLine(line); if (e?.kind === "left" || e?.kind === "planked") off.add(e.pirate); }
+  const members = { ...crew.members };
+  for (const m of Object.values(before.members)) if (m.early && m.status === "aboard" && !members[m.pirate] && !off.has(m.pirate)) members[m.pirate] = m;
+  return { ...crew, members };
 }
 
 export const aboardNow = (crew: Crew) =>
