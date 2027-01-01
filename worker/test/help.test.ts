@@ -41,7 +41,7 @@ describe("help site build", () => {
     const all = Object.entries(files).filter(([n]) => n.endsWith(".html")).map(([, c]) => String(c)).join("\n");
     expect(all).not.toMatch(/href="[^"]*\.md/); // no links to the raw files
     expect(all).not.toContain("github.com/YOUR-NAME");
-    for (const [, path] of all.matchAll(/href="\/([\w-]*)(?:#[\w-]+)?"/g)) expect(path === "league" || (files[`${path || "index"}.html`] ?? files[path]), path).toBeTruthy();
+    for (const [, path] of all.matchAll(/href="\/([\w-]*)(?:#[\w-]+)?"/g)) expect(["league", "market", "emerald", "meridian", "cerulean", "obsidian"].includes(path) || (files[`${path || "index"}.html`] ?? files[path]), path).toBeTruthy();
     for (const [, path] of all.matchAll(/src="\/([^"]+)"/g)) expect(files[path], path).toBeTruthy();
   });
 
@@ -81,7 +81,7 @@ describe("search engines", () => {
       expect(await robots.text()).toContain("Sitemap: https://barnacle.here/sitemap.xml");
     }
     const xml = await (await get("https://barnacle.here/sitemap.xml")).text();
-    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).concat("https://barnacle.here/league", "https://barnacle.here/league/blockades", "https://barnacle.here/market", "https://barnacle.here/bugle/papers", "https://barnacle.here/bugle/get").sort());
+    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).concat(...["emerald", "meridian", "cerulean", "obsidian", "league"].map((p) => `https://barnacle.here/${p}`), "https://barnacle.here/league/blockades", "https://barnacle.here/market", "https://barnacle.here/bugle/papers", "https://barnacle.here/bugle/get").sort());
   });
 
   it("pages about a version still being tested say so, and nothing on the ordinary pages leads to them", () => {
@@ -89,7 +89,7 @@ describe("search engines", () => {
       expect(files[`${n}.html`], n).toContain("Still being tested");
       expect(files[`${n}.html`], n).toContain('<meta name="robots" content="noindex">');
     }
-    for (const [n, html] of pages) if (!TESTING.has(n)) for (const t of TESTING) expect(html, `${n} links to ${t}`).not.toContain(`href="/${t}`);
+    for (const [n, html] of pages) if (!TESTING.has(n)) for (const t of TESTING) expect(html, `${n} links to ${t}`).not.toMatch(new RegExp(`href="/${t}["#]`));
   });
 
   it("/download offers the Store and always the newest GitHub version, never one fixed file", async () => {
@@ -108,6 +108,11 @@ describe("search engines", () => {
 });
 
 describe("helpme.ostras.net", () => {
+  it("sends the menu's ocean tools to barnacle.here, where they are", async () => {
+    for (const at of ["/emerald", "/league/blockades/meridian?at=2026", "/market", "/bugle/papers/emerald"]) expect((await get(`https://helpme.ostras.net${at}`)).headers.get("location")).toBe(`https://barnacle.here${at}`);
+    expect((await get("https://helpme.ostras.net/bugle")).status).toBe(200); // the help page
+  });
+
   it("serves the help home, pages, pictures and the stylesheet with a strict page policy", async () => {
     const home = await get("https://helpme.ostras.net/");
     expect(home.status).toBe(200);

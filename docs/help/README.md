@@ -18,6 +18,7 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [The damage counter](damage.md)
 - [Sea monster hunts (SMH mode)](smh.md): the segment timer and gunner pay
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
+- [The ocean tools](ocean-tools.md): each ocean's news, leagues and prices in one place, on our site
 - [The Crew League](crew-league.md): which crews won the most battles this week, on our site
 - [The Blockade League](blockade-league.md): which flags took and kept the most islands, on our site
 - [The market page](market-prices.md): what each good costs on every island, day by day, on our site

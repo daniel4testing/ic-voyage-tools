@@ -127,7 +127,7 @@ describe("the admin page", () => {
 });
 
 describe("a private paper", () => {
-  const everywhere = ["/bugle/papers", "/bugle/papers/emerald", "/bugle/feed.xml", "/bugle/emerald.xml"];
+  const everywhere = ["/emerald", "/bugle/papers", "/bugle/papers/emerald", "/bugle/feed.xml", "/bugle/emerald.xml"];
   it("opens with its link, and is nowhere else", async () => {
     const s = start(); s.raw.prepare("INSERT INTO bugle_channel (id, channel, name, news) VALUES (1, ?, 'bugle', 1)").run(NEWS);
     await s.say({ action: "bugle-edition", ocean: "Emerald", head: "Hush" }); const { code } = s.papers()[0].row, seen = async () => (await Promise.all(everywhere.map((a) => s.open(a)))).filter((r) => r.text.includes(code)).length;
@@ -138,9 +138,9 @@ describe("a private paper", () => {
     const later = Math.floor(Date.now() / 1000) + 3600;
     expect(await sendPapers(s.env as never, later)).toBe(0);
     await s.say({ action: "bugle-post", id: code }); expect(s.calls).toEqual([]);
-    await s.say({ action: "bugle-public", id: code }); expect(await seen()).toBe(4); expect(s.calls.map((c) => c.method)).toEqual(["POST", "POST"]);
+    await s.say({ action: "bugle-public", id: code }); expect(await seen()).toBe(5); expect(s.calls.map((c) => c.method)).toEqual(["POST", "POST"]);
     await s.say({ action: "bugle-private", id: code }); expect(await seen()).toBe(0); expect(s.calls.at(-1)!.method).toBe("DELETE"); expect(await s.admin()).toContain("<b>Private</b>");
-    await s.say({ action: "bugle-back", id: code }); await s.say({ action: "bugle-publish", id: code }); expect(await seen()).toBe(4);
+    await s.say({ action: "bugle-back", id: code }); await s.say({ action: "bugle-publish", id: code }); expect(await seen()).toBe(5);
   });
 });
 

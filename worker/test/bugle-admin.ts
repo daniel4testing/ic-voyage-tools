@@ -22,7 +22,8 @@ export function setup() {
   const env = { DB: db, SESSION_SECRET: SECRET, ADMIN_DISCORD_ID: ADMIN, ASSETS: { fetch: async () => new Response("nope", { status: 404 }) } };
   const page = (pirate: string, l: Look, c: Content, more: { on?: number; ocean?: string; down?: number } = {}) => raw.prepare("INSERT INTO pirate_pages (key, address, ocean, pirate, owner, owner_name, is_on, taken_down, look, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'Secretdiscord', ?, ?, ?, ?, 1, ?)")
     .run(`${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), `${more.ocean ?? "Emerald"}/${pirate}`.toLowerCase(), more.ocean ?? "Emerald", pirate, `1000000000000000${pirate.length + 10}`, more.on ?? 1, more.down ?? 0, JSON.stringify(l), JSON.stringify(c), now());
-  const cookie = async (uid: string) => `ivt_session=${await signSession({ uid, name: "Admin", exp: now() + 3600, checked: now(), kind: "admin" }, SECRET)}`;
+  const since = now(); // one sign-in for the whole test: the form's token belongs to it, so a new one each second would refuse a press now and then
+  const cookie = async (uid: string) => `ivt_session=${await signSession({ uid, name: "Admin", exp: since + 3600, checked: since, kind: "admin" }, SECRET)}`;
   const admin = async (form?: Record<string, string> | [string, string][], uid = ADMIN, query = "") => {
     const headers = { Cookie: await cookie(uid) };
     const text = await (await worker.fetch(new Request(`https://lists.barnacle.here/admin${query}`, { headers }), env as never)).text();

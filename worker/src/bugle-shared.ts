@@ -3,6 +3,7 @@ import type { Issue } from "./bugle-press";
 import { notePage } from "./bugle-view";
 import type { Db } from "./db";
 import { esc } from "./moderation";
+import { SITE_CSS, siteBar } from "./site-frame";
 
 /** A crew's own paper, and a draft. */
 export const BUGLE_DAYS = 30;
@@ -29,6 +30,6 @@ export const headers = (form: boolean, script = false, find = false) => ({
 });
 export const html = (title: string, about: string, picture: string, body: string, status = 200, form = false, card: string | null = null, script = "", find = "") => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${find ? `<link rel="canonical" href="https://barnacle.here${find}">` : '<meta name="robots" content="noindex">'}<title>${esc(title)}</title>
 <meta name="description" content="${esc(about)}"><meta property="og:type" content="article"><meta property="og:site_name" content="The Barnacle Bugle"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(about)}"><meta property="og:image" content="https://barnacle.here${picture}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d1b82a">
-<link rel="alternate" type="application/rss+xml" title="The Barnacle Bugle" href="/bugle/feed.xml"><link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/bugle/bugle.css">${card ? `<script type="application/json" id="discord:component-embed">${card}</script>` : ""}${script}</head><body>${body}</body></html>`, { status, headers: headers(form, !!script, !!find) });
+<link rel="alternate" type="application/rss+xml" title="The Barnacle Bugle" href="/bugle/feed.xml"><link rel="icon" type="image/png" href="/img/barnacle-icon.png"><link rel="stylesheet" href="/bugle/bugle.css">${SITE_CSS}${card ? `<script type="application/json" id="discord:component-embed">${card}</script>` : ""}${script}</head><body>${siteBar("tools")}${body}</body></html>`, { status, headers: headers(form, !!script, !!find) });
 export const nothing = () => html("No paper here · The Barnacle Bugle", "The funny newspaper of the seas, from Barnacle.", "/img/social-card.png",
   notePage("This paper has sunk", `<p>A crew's own paper goes to the bottom of the sea after 30 days, and an ocean's after a year. Some are sunk sooner. Barney reads the old ones down there.</p><p><a class="btn" href="/bugle/papers">See the papers still afloat</a> <a class="btn" href="/download">Get yer own ship in the news</a></p>`), 404);

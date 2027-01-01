@@ -1,5 +1,6 @@
 // The help site on barnacle.here (and the older helpme.ostras.net): the pages in help-site/ (built from docs/ by
 // scripts/build-help.mjs), served through the ASSETS binding set in wrangler.toml.
+import { SITE_CSS, siteBar, siteFoot } from "./site-frame";
 
 /** Any address starting with this is the help site (helpme.ostras.net, the address before 1.6.0: old links keep working). */
 export const HELP_HOST_PREFIX = "helpme.";
@@ -14,9 +15,9 @@ const HELP_HEADERS: Record<string, string> = {
 };
 
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Not found · Barnacle help</title><link rel="stylesheet" href="/help.css"></head>
-<body><header class="bar"><a class="brand" href="/">Barnacle</a><a class="sub" href="/help">Help</a></header>
-<main><h1>That page isn't here</h1><p>It may have moved. <a href="/help">See all help pages</a>.</p></main></body></html>`;
+<title>Not found · Barnacle help</title><link rel="stylesheet" href="/help.css">${SITE_CSS}</head>
+<body>${siteBar("")}
+<main><h1>That page isn't here</h1><p>It may have moved. <a href="/help">See all help pages</a>.</p></main>${siteFoot()}</body></html>`;
 
 const NOT_SET_UP = "The help pages aren't set up on this Worker yet: add the [assets] lines to wrangler.toml (see SETUP.md).";
 

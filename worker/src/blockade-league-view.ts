@@ -6,7 +6,7 @@ import { discord } from "./bugle-view";
 import { addDays, gameDay } from "./crew-league";
 import { awardBoxes, n0, nth, plural } from "./crew-league-table";
 import type { Db } from "./db";
-import { SITE, copyLink, dates, finder, leagueAddress, leagueHtml, oceanTop } from "./league-shell";
+import { SITE, copyLink, dates, finder, leagueAddress, leagueHtml, row } from "./league-shell";
 import { esc } from "./moderation";
 
 const TOP = 5, MOST = 40, KINDS = [["Weekend", 10], ["Month", 7], ["Year", 4]] as const;
@@ -67,10 +67,9 @@ function inside(fights: Fight[], o: BlockadeOcean, at: string): string {
   return `<h2>${n === 7 ? "Month by month" : "Weekend by weekend"}</h2><div class="scroll"><table class="past"><thead><tr><th>${n === 7 ? "Month" : "Weekend"}</th><th>Blockades</th><th>Changed hands</th></tr></thead><tbody>${keys.map((k) => { const mine = fights.filter((f) => f.weekend.startsWith(k)); return `<tr><td><a href="${base(o)}?at=${k}">${when(k)}</a></td><td>${mine.length}</td><td>${mine.filter(taken).length}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 
-const top = (o: BlockadeOcean, beside = "") => oceanTop("blockades", o, BLOCKADE_OCEANS, beside);
 const search = (o: BlockadeOcean, said: string, value: string) => `<section class="look"${said ? ' id="found"' : ""}>${finder(`/league/blockades/${o.toLowerCase()}#found`, "flag", value)}${said}</section>`;
 const empty = (o: BlockadeOcean) => leagueHtml({ league: "blockades", ocean: o, title: `The Blockade League, ${o} Ocean`, about: "Which Puzzle Pirates flags take and keep the most islands? New results every Monday.", address: base(o),
-  body: `${top(o)}<h2>No blockades yet</h2><p>The first results come on the Monday after the next blockades. Barney has a good seat and a bag of nuts.</p>` });
+  body: `<h2>No blockades yet</h2><p>The first results come on the Monday after the next blockades. Barney has a good seat and a bag of nuts.</p>` });
 
 async function leaguePage(db: Db, o: BlockadeOcean, asked: string | null, looked: string, said: string, now: number): Promise<Response> {
   const all = await weekends(db, o);
@@ -81,7 +80,7 @@ async function leaguePage(db: Db, o: BlockadeOcean, asked: string | null, looked
   const note = at.length === 10 ? `${sum}${running}, ${changed} ${changed === 1 ? "island" : "islands"} changed hands` : `${sum} on ${plural(n, "weekend")}${running}`;
   const best = ranked(fights, "attacks")[0], address = at === all[0].slice(0, 7) ? base(o) : `${base(o)}?at=${at}`;
   return leagueHtml({ league: "blockades", ocean: o, title: `The Blockade League, ${o} Ocean, ${when(at)}`, about: `${sum} ${onOrIn(at)}, and ${changed} changed hands.${best ? ` ${best.name} took ${plural(best.won, "island")}.` : ""}`, address, index: address === base(o),
-    body: `${top(o, kinds(base(o), at, all))}${around(base(o), at, all, note)}${victory(fights, near, at)}${at.length === 10 ? results([...fights].reverse(), o, at) : `${boxes(fights, o, at)}${awards(fights)}${inside(fights, o, at)}`}${search(o, said, looked)}` });
+    body: `${row(around(base(o), at, all, note), kinds(base(o), at, all))}${victory(fights, near, at)}${at.length === 10 ? results([...fights].reverse(), o, at) : `${boxes(fights, o, at)}${awards(fights)}${inside(fights, o, at)}`}${search(o, said, looked)}` });
 }
 
 // ---------- A flag's own page ----------
@@ -119,13 +118,15 @@ async function flagPage(db: Db, o: BlockadeOcean, flag: { id: number; name: stri
   const mine = flag.fights.filter((f) => f.weekend.startsWith(at)).reverse(), wins = x.of.wins;
   const card = `<section class="card"><p class="k">The Blockade League · ${o} · ${when(at)}</p><h2>${esc(flag.name)}</h2>${x.rank ? `<p class="pl"><b>${nth(x.rank.place)}</b><span>${among(x)}<br><em>won ${x.rank.won} of ${x.rank.tried}</em></span></p>` : `<p class="few">${plural(wins.tried, "blockade")} fought. Next time, me hearties.</p>`}<ul class="facts">${TABLES.map((t) => `<li${t === x.brag ? ' class="on"' : ""}><b>${fact(x, t)}</b>${BRAGS[t][1]}</li>`).join("")}</ul><p class="rounds">${roundsOf(x)}</p><img src="/bugle/battle.svg" alt="" width="1000" height="480"><p class="f">barnacle.here/league</p></section>`;
   return leagueHtml({ league: "blockades", ocean: o, title: `${flag.name} in the Blockade League`, about: `${o} Ocean, ${when(at)}. Won ${wins.won} of ${plural(wins.tried, "blockade")}.`, address: `${path}?at=${at}`, card: flagCard(o, x, address),
-    body: `<div class="top"><p class="back"><a href="${base(o)}?at=${at}">The whole league</a></p>${kinds(path, at, all, 1)}</div>${around(path, at, all, `${plural(mine.length, "blockade")}`)}<div class="two">${card}<section class="share"><h3>Share the card</h3><p>Brag about</p><p class="sw">${TABLES.map((t) => (t === x.brag ? `<b aria-current="true">${BRAGS[t][0]}</b>` : `<a href="${esc(to(t))}">${BRAGS[t][0]}</a>`)).join("")}</p>${copyLink(address)}<p class="small">Bookmark <a href="${path}">this page</a>: it always opens on yer flag's newest month.</p></section></div><h2>Its blockades</h2>${results(mine.slice(0, MOST), o, at, flag.id)}` });
+    body: `<p class="back"><a href="${base(o)}?at=${at}">The whole league</a></p>${row(around(path, at, all, `${plural(mine.length, "blockade")}`), kinds(path, at, all, 1))}<div class="two">${card}<section class="share"><h3>Share the card</h3><p>Brag about</p><p class="sw">${TABLES.map((t) => (t === x.brag ? `<b aria-current="true">${BRAGS[t][0]}</b>` : `<a href="${esc(to(t))}">${BRAGS[t][0]}</a>`)).join("")}</p>${copyLink(address)}<p class="small">Bookmark <a href="${path}">this page</a>: it always opens on yer flag's newest month.</p></section></div><h2>Its blockades</h2>${results(mine.slice(0, MOST), o, at, flag.id)}` });
 }
 
 /** barnacle.here/league/blockades and everything under it. Null: not its address. */
 export async function handleBlockades(request: Request, db: Db): Promise<Response | null> {
   const url = new URL(request.url), m = /^\/league\/blockades(?:\/([a-z]+)(?:\/(\d{1,12}))?)?\/?$/i.exec(url.pathname);
   if (!m) return null;
+  // Obsidian has no blockades, but the tab is there on every ocean
+  if (m[1]?.toLowerCase() === "obsidian" && !m[2] && (request.method === "GET" || request.method === "HEAD")) return leagueHtml({ league: "blockades", ocean: "Obsidian", title: "The Blockade League, Obsidian Ocean", about: "There are no blockades on Obsidian.", address: leagueAddress("blockades", "Obsidian"), body: `<h2>No blockades on Obsidian</h2><p>Its islands stay where they are. Pick another ocean above to see who's fighting.</p>` });
   const o = BLOCKADE_OCEANS.find((x) => x.toLowerCase() === (m[1] ?? "Emerald").toLowerCase());
   if (!o) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
