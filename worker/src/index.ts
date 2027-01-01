@@ -1,6 +1,7 @@
 import { handleBugle, handleBugleApi } from "./bugle";
 import { handleBugleButton, handleBugleNews, isBugleButton, sendPapers } from "./bugle-news";
 import { mondayLook } from "./bugle-blockades";
+import { dailyDraft, handleDraftButton, isDraftButton } from "./bugle-daily";
 import { marketLook } from "./bugle-market";
 import { leagueLook } from "./crew-league";
 import { handleLeague } from "./crew-league-view";
@@ -60,7 +61,7 @@ const json = (data: unknown, init: ResponseInit = {}) =>
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-async function handleInteraction(request: Request, env: Env): Promise<Response> {
+async function handleInteraction(request: Request, env: Env, later: (work: Promise<unknown>) => void): Promise<Response> {
   const body = await request.text();
   const valid = await verifyDiscordRequest(
     body,
@@ -82,6 +83,10 @@ async function handleInteraction(request: Request, env: Env): Promise<Response> 
 
   if (interaction.type === InteractionType.MESSAGE_COMPONENT && isBugleButton(interaction.data?.custom_id)) {
     return json(await handleBugleButton(interaction, env));
+  }
+
+  if (interaction.type === InteractionType.MESSAGE_COMPONENT && isDraftButton(interaction.data?.custom_id)) {
+    return json(await handleDraftButton(interaction, env, later, nowSeconds()));
   }
 
   // 1.6.0: the old /block command is retired; blocklists live in the Barnacle app now
@@ -242,12 +247,12 @@ async function handleSignOutEverywhere(request: Request, env: Env): Promise<Resp
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     // One address for the help site: www.barnacle.here moves to barnacle.here (sign-in returns only there)
     const u = new URL(request.url);
     if (u.hostname === "www.barnacle.here") { u.hostname = "barnacle.here"; return Response.redirect(u.toString(), 301); }
     try {
-      return await route(request, env);
+      return await route(request, env, (work) => ctx?.waitUntil(work));
     } catch (err) {
       console.error(`${request.method} ${new URL(request.url).pathname} failed:`, err instanceof Error ? err.stack ?? err.message : err);
       return json({ error: "server_error" }, { status: 500 });
@@ -256,11 +261,17 @@ export default {
   /** Phone notifications (2.0) have two timers, and the first also sends the reminders for 2.0. A failure there never touches a request. */
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     await phoneTimer(env, event.cron, event.scheduledTime);
-    if (event.cron === DAY_TIMER) { await sendReminders(env); await sendPapers(env, Math.floor(event.scheduledTime / 1000)); await mondayLook(env.DB, Math.floor(event.scheduledTime / 1000)); await marketLook(env.DB, Math.floor(event.scheduledTime / 1000)); await leagueLook(env.DB, Math.floor(event.scheduledTime / 1000)); }
+    if (event.cron === DAY_TIMER) { 
+      const now = Math.floor(event.scheduledTime / 1000);
+      await sendReminders(env);
+      // The draft only when no paper is being sent, so one run never makes too many calls. It uses the prices an earlier run read
+      if (!(await sendPapers(env, now))) await dailyDraft(env, now);
+      await mondayLook(env.DB, now); await marketLook(env.DB, now); await leagueLook(env.DB, now);
+    }
   },
 };
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, later: (work: Promise<unknown>) => void): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
   if (isHelpHost(url)) {
@@ -322,7 +333,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const report = request.method === "POST" && pathname.match(/^\/api\/lists\/([\w-]+)\/report$/);
   if (report) return handleReport(request, env, report[1]);
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return handleAdmin(request, env, pathname);
-  if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env);
+  if (request.method === "POST" && pathname === "/discord/interactions") return handleInteraction(request, env, later);
   if (request.method === "POST" && pathname === "/api/notify") return handleNotify(request, env);
   if (pathname === "/api/lists" || pathname.startsWith("/api/lists/")) return handleLists(request, env, new URL(request.url));
   if (request.method === "GET" && pathname.startsWith("/l/")) return handleInvitePage(env, pathname.slice(3));

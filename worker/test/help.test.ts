@@ -81,7 +81,7 @@ describe("search engines", () => {
       expect(await robots.text()).toContain("Sitemap: https://barnacle.here/sitemap.xml");
     }
     const xml = await (await get("https://barnacle.here/sitemap.xml")).text();
-    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).concat("https://barnacle.here/league", "https://barnacle.here/league/blockades").sort());
+    expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).sort()).toEqual(pages.map(([n]) => n).filter((n) => !TESTING.has(n)).map(address).concat("https://barnacle.here/league", "https://barnacle.here/league/blockades", "https://barnacle.here/bugle/papers", "https://barnacle.here/bugle/get").sort());
   });
 
   it("pages about a version still being tested say so, and nothing on the ordinary pages leads to them", () => {

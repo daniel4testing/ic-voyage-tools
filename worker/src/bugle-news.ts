@@ -22,13 +22,15 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 // ---------- The papers that are out ----------
 
-interface Paper { code: string; at: number; /** "": a special edition, for every ocean. */ ocean: Ocean | ""; label: string; date: string; head: string; sub: string; scene: string }
+/** Search engines may list the page with all the papers, so pirates' names stay out of it. */
+const nobody = (s: string) => s.replace(/^\[\[[^\]]*\]\]/, "A pirate").replace(/\[\[[^\]]*\]\]/g, "a pirate");
+interface Paper { /** Headline and line under it without pirates' names. */ open: string; openSub: string; code: string; at: number; /** "": a special edition, for every ocean. */ ocean: Ocean | ""; label: string; date: string; head: string; sub: string; scene: string }
 const isOcean = (o: string): o is Ocean => (OCEANS as readonly string[]).includes(o);
 function paperOf(r: Row, unnamed: Set<string>): Paper | null {
   const o = read<Issue>(r.issue);
   if (!o?.edition || o.edition.draft) return null;
   const hidden = hiddenIn(r, o, unnamed), t = (s: string) => named(s, hidden), ocean = !o.edition.special && isOcean(o.ocean) ? o.ocean : "";
-  return { code: r.code, at: r.created_at, ocean, label: ocean ? `${ocean} edition` : "Special edition", date: o.date, head: t(o.head), sub: o.sub ? t(o.sub) : "", scene: o.scene };
+  return { code: r.code, at: r.created_at, ocean, open: nobody(o.head), openSub: nobody(o.sub ?? ""), label: ocean ? `${ocean} edition` : "Special edition", date: o.date, head: t(o.head), sub: o.sub ? t(o.sub) : "", scene: o.scene };
 }
 /** Newest first. `ocean`: that ocean's and the special ones. */
 async function papers(db: Db, ocean: Ocean | "", before: number, since: number, most: number): Promise<Paper[]> {
@@ -50,7 +52,7 @@ const sheet = (title: string, tag: string, inside: string) => `<main class="w sh
 
 function archive(list: Paper[], ocean: Ocean | "", older: number | null, first: boolean): string {
   const pick = `<nav class="oceans" aria-label="Oceans">${(["", ...OCEANS] as const).map((o) => `<a href="${papersAt(o)}"${o === ocean ? ' aria-current="page"' : ""}>${o || "All oceans"}</a>`).join("")}</nav>`;
-  const item = (p: Paper, top: boolean) => `<li${top ? ' class="top"' : ""}><a href="/bugle/${esc(p.code)}"><img src="/bugle/${esc(p.scene)}.svg" alt="" width="1000" height="480"${top ? "" : ' loading="lazy"'}><div><small>${esc(p.label)} · ${esc(p.date)}</small><h2>${esc(p.head)}</h2>${p.sub ? `<p>${esc(p.sub)}</p>` : ""}</div></a></li>`;
+  const item = (p: Paper, top: boolean) => `<li${top ? ' class="top"' : ""}><a href="/bugle/${esc(p.code)}"><img src="/bugle/${esc(p.scene)}.svg" alt="" width="1000" height="480"${top ? "" : ' loading="lazy"'}><div><small>${esc(p.label)} · ${esc(p.date)}</small><h2>${esc(p.open)}</h2>${p.openSub ? `<p>${esc(p.openSub)}</p>` : ""}</div></a></li>`;
   const none = `<div class="none"><img src="/img/pirate/calm.svg" alt="" width="120" height="112"><div><h2>${first ? `No paper${ocean ? ` from ${ocean}` : ""} yet` : "That's the bottom of the pile"}</h2><p>${first ? "The press is warming up. Barney is looking for his glasses, which he doesn't wear." : "Older papers went to the bottom of the sea. Barney reads them down there."}</p></div></div>`;
   return sheet("The Barnacle Bugle", "Every paper still afloat", `${pick}${list.length ? `<ul class="papers">${list.map((p, i) => item(p, first && i === 0)).join("")}</ul>` : none}
 ${older ? `<p class="more"><a class="btn" href="${papersAt(ocean)}?before=${older}">Older papers</a></p>` : ""}
@@ -105,12 +107,12 @@ export async function handleBugleNews(request: Request, env: ModEnv): Promise<Re
   if (!look || !(p || f || path === "/bugle/get")) return null;
   const word = p?.[1] ?? (f?.[1] === "feed" ? undefined : f?.[1]), ocean = oceanOf(word) ?? "";
   if (word && !ocean) return null;
-  if (path === "/bugle/get") return html("Get the Bugle · The Barnacle Bugle", "Each new paper in yer Discord server, as a DM, on yer phone or in a feed reader.", "/img/social-card.png", getPage(oceanOf(url.searchParams.get("ocean") ?? "") ?? "", await channelOf(db).catch(() => null)), 200, false, null, PHONE_HEAD);
+  if (path === "/bugle/get") return html("Get the Bugle · The Barnacle Bugle", "Each new paper in yer Discord server, as a DM, on yer phone or in a feed reader.", "/img/social-card.png", getPage(oceanOf(url.searchParams.get("ocean") ?? "") ?? "", await channelOf(db).catch(() => null)), 200, false, null, PHONE_HEAD, "/bugle/get");
   const since = now - EDITION_DAYS * 86_400, before = Number(url.searchParams.get("before")) || 0;
   const some = await papers(db, ocean, p && before > 0 ? before : now + 60, since, p ? A_PAGE + 1 : IN_FEED).catch(() => []); // migration 0018 not run yet: no papers
   if (f) return new Response(feed(some, ocean), { headers: { "content-type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" } });
   const list = some.slice(0, A_PAGE);
-  return html(`${ocean ? `${ocean} papers` : "All the papers"} · The Barnacle Bugle`, "Every paper still afloat: blockades, leagues, prices and nonsense.", list[0] ? `/bugle/${list[0].scene}.png` : "/img/social-card.png", archive(list, ocean, some.length > A_PAGE ? list[A_PAGE - 1].at : null, !before));
+  return html(`${ocean ? `${ocean} papers` : "All the papers"} · The Barnacle Bugle`, "Every paper still afloat: blockades, leagues, prices and nonsense.", list[0] ? `/bugle/${list[0].scene}.png` : "/img/social-card.png", archive(list, ocean, some.length > A_PAGE ? list[A_PAGE - 1].at : null, !before), 200, false, null, "", before ? "" : papersAt(ocean));
 }
 
 // ---------- The bot's post in the Barnacle server ----------
@@ -290,7 +292,6 @@ const back = "/admin#bugle";
 export async function postsOf(db: Db): Promise<{ channel: ChannelRow | null; posted: Set<string> }> {
   try { return { channel: await channelOf(db), posted: new Set((await db.prepare("SELECT code FROM bugle_posts").all<{ code: string }>()).results.map((r) => r.code)) }; } catch { return { channel: null, posted: new Set() }; }
 }
-export const postButton = (channel: ChannelRow | null, id: string, btn: Button) => channel ? `<p>${btn("Post it in Discord", { action: "bugle-post", id, back })}</p>` : "";
 
 export async function readersSection(db: Db, token: string, btn: Button, channels: (() => Promise<Channel[] | string>) | null): Promise<string> {
   const pages = `<p>All of them are at <a href="${SITE}/bugle/papers">barnacle.here/bugle/papers</a>, and readers can get each new one: <a href="${SITE}/bugle/get">barnacle.here/bugle/get</a>.</p>`;

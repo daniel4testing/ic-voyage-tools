@@ -69,6 +69,8 @@ export async function limitedAction(db: Db, action: string, form: FormData, now:
 export const LIMITED_CSS = `
 .lim{columns:3 260px;margin:8px 0}.lim>div{break-inside:avoid;padding:2px 0}.lim label{white-space:normal;margin:0}.lim .on{font-weight:700}
 textarea.mats{box-sizing:border-box;width:100%;max-width:420px;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}input.hours{width:70px}
+#bugle~* input,#bugle~* textarea{max-width:100%;box-sizing:border-box}label.wide{white-space:normal}label.wide input{width:100%;max-width:520px}table.stack details{max-width:560px}textarea{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}fieldset{border:1px solid #2b4a5a;border-radius:8px;margin:12px 0}summary{cursor:pointer;color:#7cc0ea;padding:4px 0}
+@media(max-width:700px){main{padding:16px}table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:auto}table.stack th{display:none}table.stack tr{border-bottom:1px solid #2b4a5a;padding:8px 0}table.stack td{border:0;padding:3px 0}}
 `;
 
 type Button = (label: string, fields: Record<string, string>, cls?: string) => string;
