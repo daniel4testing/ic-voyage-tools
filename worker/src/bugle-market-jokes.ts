@@ -9,12 +9,12 @@ export const MARKET = {
   ],
   up: [
     "Barney blames the seagulls. He always does.",
-    "Anyone who bought some last week is walking differently today.",
+    "Anyone who bought some in time is walking differently today.",
     "Economists were asked why. They threw a fish.",
     "Barney used to buy {item}. Now he just visits.",
     "Somewhere a bosun is staring at the receipt.",
     "Barney now keeps his {item} in a locked box, and sits on it.",
-    "Yer grandfather remembers when it was cheaper. It was last week.",
+    "Yer grandfather remembers when it was cheaper. It was the other day.",
     "Please hold yer {item} with both hands.",
   ],
   down: [
