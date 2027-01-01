@@ -316,7 +316,6 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `src/biz-levels.ts` | Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page |
 | `src/biz-art.ts`, `src/biz-art.css`, `src/biz-sayings.ts`, `src/shoppe-pics/`, `scripts/shoppe-scenes.py` | How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet |
 | `src/duty-stats.ts` | Adds up the game's duty reports for a pirate page (1.8) |
-| `src/sinkrun.ts`, `src/sinktab.ts` | Sink runs in the Atlantis tab (1.9): who paid, who owes, the ships sunk, and giving money back |
 | `src/badge-count.ts`, `src/badge-card.ts` | Counts badges from the run history, and Barney's card for a new one (1.9) |
 | `src/waiting.ts`, `src/waiting-game.ts`, `src/game-badges.ts` | Barney's small waiting game (1.9): the boat that leads to it, the game itself (`docs/site/wait/game.js`, stored in the app, sends nothing), and the badges it gives |
 | `mypage.html`, `src/page-window.ts`, `src/page-window.css` | My page (1.8): the phrase, the editor and the preview |
