@@ -312,7 +312,7 @@ export function buildSite() {
   // For search engines: every page may be read, and here's the list of them (always barnacle.here's addresses)
   files["robots.txt"] = `User-agent: *\nAllow: /\nDisallow: /auth/\n\nSitemap: ${SITE}/sitemap.xml\n`;
   const pages = ["index", ...sources.map((s) => s.name).filter((n) => !TESTING.has(n))];
-  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`, `${SITE}/market`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
+  files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.map(address), `${SITE}/league`, `${SITE}/league/blockades`, `${SITE}/market`, `${SITE}/bugle/papers`, `${SITE}/bugle/get`].map((a) => `  <url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`;
   return files;
 }
 

@@ -4,6 +4,21 @@ Who's aboard since you boarded, marked **crew** or **jobber**, when they came ab
 
 ![The Crew tab with skills](img/crew-skills.png)
 
+## Fill crew list
+
+*From 1.9, still being tested.*
+
+The game's chat log only names pirates who come aboard **after** you. The ones who were there before are missing, which you notice most when you job on somebody's ship.
+
+Click **Fill crew list** and Barnacle brings the game forward, types `/vwho` with your ship's name, reads the names in the game's **Ahoy!** panel and scrolls the list until it has everyone. The missing pirates join the list, marked **already aboard**: the game doesn't say who is a jobber.
+
+- **Leave the mouse alone** while it reads. On a big ship that can take half a minute. The pointer moves to the list for a moment to scroll it, and goes back. Click **Stop** in Barnacle to end it.
+- **If the list doesn't move,** scroll it yourself: Barnacle reads along and shows how far it is.
+- **Not in a puzzle.** The game's rules don't allow reading it then, so Barnacle waits for you to ask again.
+- **Blocklisted pirates** are marked in the list. Nobody is ever planked because of this list: names read off a picture can have a letter wrong.
+
+The pictures are read on your PC and forgotten. None is saved or sent.
+
 ## Block and Plank
 
 Each pirate has two buttons:
@@ -17,4 +32,4 @@ Pirates already on a blocklist only have **Plank**.
 
 Open **Skills shown** and tick the duty puzzles you're hiring for (Sailing, Rigging, Carpentry, Patching, Bilging, Duty Navigation, Gunning, Swordfighting, Rumble). The app shows those standings beside everyone aboard and everyone who applied, read from their public Yoweb page at most once a day.
 
-The game only logs pirates coming aboard after you did, so the list is everyone since you boarded, not necessarily the whole ship.
+The game only logs pirates coming aboard after you did, so the list is everyone since you boarded, unless you click [Fill crew list](#fill-crew-list).

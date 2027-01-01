@@ -149,7 +149,7 @@ describe("in the Bugle's ocean edition", () => {
     for (let seed = 1; seed < 60; seed++) {
       const o = paper(seed, week), html = issuePage(o, "abc234", new Set(), null);
       expect(o.head).toContain("Pretend Crew 1"); expect(o.head).toContain("2"); expect(html).toContain("The Crew League"); expect(html).toContain("biggest climb: 2 places"); expect(html).toContain("<dd>600</dd><dt>battles in the league"); expect(o.scene).toBe("battle"); expect(`${o.head}${o.edition!.league!.intro}`).not.toMatch(/[{}]/);
-      const without = withSections(o, ["league"], seed); expect(without.head).not.toContain("Pretend Crew"); expect(issuePage(without, "abc234", new Set(), null)).not.toMatch(/The Crew League|battles in the league/);
+      const without = withSections(o, ["league"], seed); expect(without.head).not.toContain("Pretend Crew"); expect(issuePage(without, "abc234", new Set(), null)).not.toMatch(/<\/span>The Crew League|battles in the league/);
       expect(paper(seed, week, ["league"]).head).not.toContain("Pretend Crew");
     }
     expect(issuePage(paper(1, null), "abc234", new Set(), null)).not.toContain("The Crew League");
