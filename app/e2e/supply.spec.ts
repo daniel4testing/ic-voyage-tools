@@ -141,6 +141,24 @@ test("what you want to make puts what goes in on the list, next to the supplies 
   await expect(need(page, "Sew What", "Blue dye")).toHaveCount(0);
 });
 
+test("a thing that comes in colors asks for them first, and then knows what goes in", async ({ page }) => {
+  await start(page, true, "need");
+  await page.getByLabel("Shoppes on").selectOption("Admiral Island");
+  const shop = card(page, "The Stubborn Anvil");
+  await shop.getByRole("button", { name: "I want to make…" }).click();
+  await shop.getByLabel("What to make").fill("cutlass"); await shop.getByLabel("What to make").press("Tab");
+  await shop.getByLabel("How many to make").fill("10");
+  await shop.getByRole("button", { name: "Add it" }).click();
+  await expect(shop.getByRole("alert")).toContainText(/Pick the colors?: what goes in depends on/);
+  const colors = shop.locator(".bz-form select");
+  await colors.nth(0).selectOption("red");
+  if (await colors.count() > 1) await colors.nth(1).selectOption("black");
+  await shop.getByRole("button", { name: "Add it" }).click();
+  await expect(shop.locator(".need-make")).toContainText(/Cutlass \(red.*red enamel/);
+  await again(page, "need");
+  await expect(shop.locator(".need-make")).toContainText("red enamel"); // kept
+});
+
 test("amounts from before go to the shoppe that needs them", async ({ page }) => {
   await start(page, true, "need");
   await page.evaluate(() => localStorage.setItem("ivt_supply", JSON.stringify({ emerald: { home: "Scrimshaw Island", homes: { "Scrimshaw Island": { qty: { Iron: 300, Weld: 40, Hemp: 0 }, choice: {}, now: [] } } } })));
