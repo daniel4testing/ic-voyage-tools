@@ -267,7 +267,7 @@ body.business-window.is-beside { display: flex; flex-direction: column; height: 
 .sr-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; } .sr-n b { display: block; font: 400 1.7rem var(--head); color: var(--yellow); } .sr-n span { color: var(--salt); font-size: .9rem; }
 .sr-set { display: grid; grid-template-columns: 1.35fr .9fr .9fr 1.15fr; gap: 20px; align-items: end; } .sr-set label { display: grid; gap: 7px; color: var(--salt); font-size: .88rem; min-width: 0; } .sr-set label b { color: var(--parchment); font-size: 1rem; }
 .sr-set input[type=range] { width: 100%; accent-color: #d1b72b; margin: 4px 0; } .sr-set select, .sr-set .bz-num { width: 100%; }
-.plan td { vertical-align: middle; } .plan .isl { display: block; margin-top: 2px; } .plan tr.click { cursor: pointer; } .plan .thing .link { text-align: left; }
+.plan td { vertical-align: middle; } .plan .bid-at .bz-num { width: 92px; } .plan .isl { display: block; margin-top: 2px; } .plan tr.click { cursor: pointer; } .plan .thing .link { text-align: left; }
 .sr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .sr-two > :only-child { grid-column: 1 / -1; } .sr-side { display: grid; gap: 16px; } .bz-line b.big { font: 400 1.3rem var(--head); }
 .sr-two .bz-right .bz-num { width: 96px; } .sr-two .bz-right select { width: 140px; }
 .sr-map { width: 100%; display: block; background: #10303f; border-radius: 8px; } .sr-map .sea { stroke: #3f6679; stroke-width: 2; stroke-dasharray: 3 5; } .sr-map polyline { fill: none; stroke: #f4e04d; stroke-linecap: round; stroke-linejoin: round; } .sr-map polyline.ticket { stroke: #8fc7e0; }

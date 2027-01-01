@@ -46,7 +46,7 @@ test("a new officer is walked through setup, each step working as it goes", asyn
   await expect(page.locator("#guide-body")).toContainText("✓ Using: Pengybr_emerald_chat.txt");
   // Their last pillage shows straight away, read from that log
   await expect(page.locator(".first-look")).toContainText("Your last pillage");
-  await expect(page.locator(".first-look")).toContainText("Dec 11, on the Hot Carp".replace("Dec 11", new Date("2026-12-11T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })));
+  await expect(page.locator(".first-look")).toContainText(/Dec 11(, 2026)?, on the Hot Carp/);
   await expect(page.locator(".look-numbers")).toHaveText("2 battles1 won1 lost3 greedies");
   await expect(page.locator(".first-look")).toContainText("Most greedies: Seaspray 2, Quillfin 1");
   await page.click("#guide-next");

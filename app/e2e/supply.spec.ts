@@ -18,10 +18,10 @@ async function start(page: Page, seed = true) {
 
 test("says what to do for each thing, within the limit, and every heading has a ?", async ({ page }) => {
   await start(page);
-  await expect(row(page, "Nettle")).toContainText(/200Bid.*Bowditch, 5 leagues.*Bid up to 114\. The dock asks 122/);
+  await expect(row(page, "Nettle")).toContainText(/200Check the bid.*Bowditch, 5 leagues.*Worth it up to 114\. The dock asks 122/);
   await expect(row(page, "Tellurium")).toContainText(/200Buy.*Admiral, 6 leagues.*Pay up to 30/);
   await expect(row(page, "Hemp")).toContainText("Buy at home");
-  await expect(row(page, "Iron")).toContainText(/Bid.*Scrimshaw/);
+  await expect(row(page, "Iron")).toContainText(/Check the bid.*Scrimshaw/);
   await expect(row(page, "Yellow dye")).toContainText(/Buy ready made.*Making it costs/);
   await expect(row(page, "Red dye")).toContainText(/Make it.*At Vat's Up.*Ready made costs 1,400/);
   await expect(row(page, "Madder")).toContainText(/400Buy/);
@@ -38,23 +38,43 @@ test("says what to do for each thing, within the limit, and every heading has a 
   for (const h of await page.locator("#page h1, #page h2").all()) await expect(h.locator(".qhelp")).toHaveCount(1);
 });
 
+test("the high bid you type in the list decides that line for sure", async ({ page }) => {
+  await start(page);
+  const bid = page.getByLabel("High bid you saw for nettle on Bowditch"), iron = page.getByLabel("High bid you saw for iron on Scrimshaw");
+  await bid.fill("105"); await bid.press("Tab");
+  await expect(row(page, "Nettle").locator(".way")).toHaveText("Bid");
+  await expect(row(page, "Nettle")).toContainText("Saves 2,065 over the dock, sailing included");
+  await expect(row(page, "Tellurium").getByRole("button")).toBeFocused(); // the place on the page is kept
+  await iron.fill("20"); await iron.press("Enter");
+  await expect(row(page, "Iron").locator(".way")).toHaveText("Buy at home");
+  await bid.fill("130"); await bid.press("Enter");
+  await expect(row(page, "Nettle").locator(".way")).toHaveText("Buy");
+  await expect(row(page, "Nettle")).toContainText("Cheaper than bidding 130 on Bowditch");
+  // A click right after typing still counts
+  await bid.fill("106");
+  await row(page, "Tellurium").getByRole("button").click();
+  await expect(page.locator(".bz-title h1").last()).toContainText("Tellurium");
+  await page.reload(); await page.click('[data-page="supply"]');
+  await expect(bid).toHaveValue("106");
+});
+
 test("one thing: the high bid you saw, needing it now, choosing another way and leaving it out", async ({ page }) => {
   await start(page);
   await row(page, "Nettle").click();
   const bid = card(page, "Is a bid ticket worth it?"), ways = card(page, "Every way to get it");
   await expect(ways).toContainText("Past your limit"); // Armstrong
-  await bid.getByLabel("High bid you saw on Bowditch").fill("105");
-  await bid.getByLabel("High bid you saw on Bowditch").press("Tab");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("105");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
   await expect(bid).toContainText(/Bid ticket fee−1,060/);
   await expect(bid).toContainText(/Moving it home, 5 leagues−150/);
   await expect(bid).toContainText(/Worth it\+2,065/);
-  await bid.getByLabel("High bid you saw on Bowditch").fill("130");
-  await bid.getByLabel("High bid you saw on Bowditch").press("Tab");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("130");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
   await expect(bid).toContainText("Not worth it");
   await expect(page.locator(".bz-title .way")).toHaveText("Buy");
-  await bid.getByLabel("High bid you saw on Bowditch").fill("");
-  await bid.getByLabel("High bid you saw on Bowditch").press("Tab");
-  await expect(page.locator(".bz-title .way")).toHaveText("Bid");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").fill("");
+  await bid.getByLabel("High bid you saw for nettle on Bowditch").press("Tab");
+  await expect(page.locator(".bz-title .way")).toHaveText("Check the bid");
   await bid.getByLabel("When do you need it?").selectOption("now");
   await expect(page.locator(".bz-title .way")).toHaveText("Buy");
   await ways.locator("tr", { hasText: "Buy on Bowditch" }).getByRole("button", { name: "Choose" }).click();

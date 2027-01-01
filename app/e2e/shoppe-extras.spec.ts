@@ -147,6 +147,7 @@ test("what's copied in the game comes in by itself, and the small window says wh
 });
 
 test("Costs lists products by kind, and shows only the kinds you pick", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00")); // December has a limited edition paint with a known recipe, January hasn't
   await fakeNative(page, { settings: { ivt_business_window: "pengybr@emerald" } });
   await page.goto("/business.html");
   await page.evaluate(seedShoppes);
