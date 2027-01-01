@@ -4,9 +4,34 @@ What do your shoppes need, where is it cheapest, and is it worth sailing for? **
 
 ![The Supply run page](img/shoppe-supply.png)
 
-It starts with what [Restock](shoppe-stock.md#what-to-get) says is short, so set a minimum and a maximum there first. You can also add things yourself. Prices come from the game's public market list, the same one as in [Prices on your island](shoppe-prices.md#how-new-it-is). Nothing about you or your shoppes is sent.
+It goes in three steps: **What you need**, **Where to get it** and **The trip**. Prices come from the game's public market list, the same one as in [Prices on your island](shoppe-prices.md#how-new-it-is). Nothing about you or your shoppes is sent.
 
-## What to get
+## What you need
+
+Every shoppe on the island has its own list. Read a line from left to right:
+
+- **You have:** what's in the hold, from the last time you pasted your stock.
+- **You want:** how many you want there in all. It starts at the maximum you set in the game, for what's down to its minimum. Type another number to change it.
+- **So get:** what's missing. In the bar, green is there already and yellow stripes are still to get.
+- **About:** what that costs, the way Barnacle would get it.
+
+Changing a number here is only for the Supply run: your shoppe in the game stays as it is. **Back to** takes your own number away again. The **×** leaves something out, and **Put back** brings it back.
+
+What isn't low yet is under the list, with **Top up** to fill it anyway. **Add a supply** puts anything else on the list.
+
+Bought it? Copy your inventory in the game and paste it into the shoppe. **You have** goes up, and **So get** goes down.
+
+### I want to make
+
+Know what you want to make, but not what goes in? Click **I want to make…**, pick it and say how many. Barnacle adds what goes in to the supplies of that shoppe, in whole orders, and uses what's in the hold first. It's not extra: if you fill up to 1,500 hemp anyway and need 200 of it, the list still says 1,500.
+
+If one of your other shoppes needs something you're making, it's taken off: blue dye you make in your apothecary isn't bought for your weavery.
+
+Things with colors to pick aren't here. Work those out under [Recipes](shoppe-recipes.md), and add what they need with **Add a supply**.
+
+## Where to get it
+
+![Where to get it, with one line open](img/shoppe-supply-bid.png)
 
 Each line says what to do:
 
@@ -26,25 +51,17 @@ At the top you set how far you want to go:
 
 Your own shoppes don't count as sellers. Something bulky, like hemp, is bought at home unless it's a lot cheaper elsewhere.
 
-## Changing the list
-
-**Add something** puts anything on the list. Click a line to change how many, or to **Leave it out**. What you changed stays until you click **Clear these** at the bottom of the list. Then it follows Restock again.
-
-Bought it? Copy your inventory in the game and paste it into the shoppe, and it's off the list.
-
 ## Choosing another way
 
-Click a line to see every way to get it, with the sailing in the price. **Choose** picks another one, and **Let Barnacle choose** takes that back. Ways past your limit are shown, so you know what's out there, but can't be picked.
+Click a line and every way to get it opens under it, with the sum written out: how many, at what price, and the sailing. Pick another one, and **Let Barnacle choose** takes that back. Ways past your limit are shown, so you know what's out there, but can't be picked.
 
-If one of your shoppes can make it, you can switch between making it and buying it ready made. Barnacle needs the wages of that shoppe to compare them. Things with colors to pick are left alone.
+If one of your shoppes can make it, that's one of the ways too. Barnacle needs the wages of that shoppe to compare them.
 
 ## Is a bid ticket worth it?
 
-![A bid ticket, worked out](img/shoppe-supply-bid.png)
-
 A ticket is often the cheapest, but it can take days to fill, and somebody may bid higher than you.
 
-1. Barnacle says **the most worth bidding**: with the fee and the way home in it, a ticket up to there still beats the dock.
+1. Barnacle says up to what it's **worth it**: with the fee and the way home in it, a ticket up to there still beats the dock.
 2. The game doesn't show others' bids on its website. Look at the dock on that island, and type the highest one under **High bid** in the list, or here. Matching it is enough. Now Barnacle knows, and the line says **Bid** or **Buy** for sure. It remembers the bid for seven days.
 3. Does it spawn on more islands within your limit? Click the line to type a bid for each. Barnacle takes the cheapest, with the fee and the way home in it.
 4. In a hurry? Set **When do you need it?** to **I need it now**, and it's bought at the dock.
@@ -69,7 +86,7 @@ The list is in the link itself, after the #, which a browser doesn't send to any
 
 - **"Barnacle doesn't know which island your shoppes are on":** set the island in the shoppe's **Settings**.
 - **"Not found":** nobody sells it within your limit, and there's nowhere close to bid. Move the bar, or check again later.
-- **A new shoppe:** it has nothing on Restock yet. Use **Add something**.
+- **A new shoppe:** Barnacle hasn't read its hold yet. Use **I want to make…** or **Add a supply**.
 - **Prices look old:** the page says when they were read. Barnacle reads them at most once an hour. **Check prices again** does it sooner, but not within five minutes.
 
 Back to [shoppes and stalls](shoppes.md).
