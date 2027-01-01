@@ -49,6 +49,16 @@ export function setWish(kind: "want" | "make", home: string, shoppe: string, ite
   keepSaid(home, { [kind]: { ...was, [shoppe]: n === null ? rest : { ...rest, [item]: n } } });
   return () => keepSaid(home, { [kind]: was });
 }
+export interface Change { home: string; shoppe: string; items: Record<string, number | null> }
+/** Many at once, for more than one shoppe, also on other islands. */
+export function setWishes(kind: "want" | "make", changes: Change[]) {
+  const was = kept().homes;
+  for (const { home, shoppe, items } of changes) {
+    const all = said(home)[kind], mine = { ...all[shoppe], ...items };
+    keepSaid(home, { [kind]: { ...all, [shoppe]: Object.fromEntries(Object.entries(mine).filter((e): e is [string, number] => e[1] !== null)) } });
+  }
+  return () => keep({ homes: was });
+}
 /** Until Jan 2027 an amount to get was for the whole island. It goes to the shoppe that's short of it, or the first that could use it. */
 export function moveOld(home: string) {
   const { qty, ...rest } = kept().homes[home] ?? {}, here = shoppesAt(home);

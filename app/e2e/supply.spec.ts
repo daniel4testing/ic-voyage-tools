@@ -114,31 +114,81 @@ test("what you want to make puts what goes in on the list, next to the supplies 
   await start(page, true, "need");
   const shop = card(page, "Sew What");
   await shop.getByRole("button", { name: "I want to make…" }).click();
-  await shop.getByLabel("What to make").fill("Red dye");
-  await shop.getByLabel("How many to make").fill("200");
-  await shop.getByRole("button", { name: "Add it" }).click();
+  await shop.getByLabel("Find in the list").fill("Red dye");
   await expect(shop).toContainText("Sew What can't make red dye: that's for an apothecary.");
-  await shop.getByLabel("What to make").fill("Blue cloth"); await shop.getByLabel("What to make").press("Tab");
-  await shop.getByRole("button", { name: "Add it" }).click();
+  await shop.getByLabel("Find in the list").fill("blue");
+  await shop.getByRole("checkbox", { name: "Blue cloth", exact: true }).check();
+  await shop.getByRole("button", { name: "Make these" }).click();
+  await expect(shop.getByRole("alert")).toContainText("Say how many, in whole numbers: blue cloth has none.");
+  await shop.getByLabel("How many of each").fill("200");
+  await shop.getByRole("button", { name: "Make these" }).click();
   await expect(shop.locator(".need-make")).toContainText(/Blue cloth20 orders of 10.*20 blue dyeGet 20.*200 hempIn the hold/);
   await expect(need(page, "Sew What", "Blue dye")).toContainText("20 for blue cloth");
   // Made in the other shoppe: then there's nothing to get for it
   const vats = card(page, "Vat's Up");
   await vats.getByRole("button", { name: "I want to make…" }).click();
-  await vats.getByLabel("What to make").fill("Blue dye"); await vats.getByLabel("What to make").press("Tab");
-  await vats.getByLabel("How many to make").fill("50");
-  await vats.getByRole("button", { name: "Add it" }).click();
+  await vats.getByRole("checkbox", { name: "Blue dye", exact: true }).check();
+  await vats.getByLabel("How many blue dye to make").fill("50");
+  await vats.getByRole("button", { name: "Make these" }).click();
   await expect(need(page, "Sew What", "Blue dye")).toContainText("You make it");
-  await vats.getByRole("button", { name: "Add a supply" }).click();
-  await vats.getByLabel("What to get").fill("nothing real");
-  await vats.getByLabel("How many you want there").fill("40");
-  await vats.getByRole("button", { name: "Add it" }).click();
-  await expect(vats).toContainText('I don\'t know "nothing real"');
-  await vats.getByLabel("What to get").fill("weld"); await vats.getByLabel("What to get").press("Tab");
-  await vats.getByRole("button", { name: "Add it" }).click();
+  await vats.getByRole("button", { name: "Add supplies…" }).click();
+  await vats.getByLabel("Find in the list").fill("nothing real");
+  await expect(vats).toContainText('Nothing here is called "nothing real"');
+  await vats.getByLabel("Find in the list").fill("sugar"); // no recipe here uses it
+  await expect(vats.getByRole("checkbox", { name: "Sugar cane" })).toBeVisible();
+  await vats.getByLabel("Find in the list").fill("weld");
+  await vats.getByRole("checkbox", { name: "Weld" }).check();
+  await vats.getByLabel("How many weld you want there").fill("40");
+  await vats.getByRole("button", { name: "Get these" }).click();
   await expect(need(page, "Vat's Up", "Weld").locator(".get")).toHaveText("40");
   await page.getByRole("button", { name: "Don't make blue cloth" }).click();
   await expect(need(page, "Sew What", "Blue dye")).toHaveCount(0);
+});
+
+test("every color at once, for two weaveries, and a new shoppe's empty hold", async ({ page }) => {
+  await start(page, true, "need");
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+    const t = db.transaction("shoppes", "readwrite"), all = t.objectStore("shoppes"), old = await new Promise<object>((ok) => { const r = all.get("s2"); r.onsuccess = () => ok(r.result); });
+    const line = (item: string) => ({ item, have: 0, min: 0, max: 50, buy: null, sell: null, use: null });
+    all.put({ ...old, id: "s8", name: "Spin Doctor", stock: ["Lorandite", "Leushite", "Chalcocite", "Papagoite", "Sincosite", "Red cloth", "Lime cloth", "Fine tan cloth"].map(line) });
+    all.put({ ...old, id: "s9", name: "Far Yarn", island: "Admiral Island", stock: [] });
+    await new Promise((ok) => { t.oncomplete = ok; });
+    db.close();
+  });
+  await again(page, "need");
+  const shop = card(page, "Spin Doctor"), far = card(page, "Far Yarn");
+  await expect(shop).toContainText("None left: chalcocite, 0 of 50");
+  await expect(shop).not.toContainText("Not low yet");
+  await shop.getByRole("button", { name: "Top up all 5" }).click();
+  await expect(need(page, "Spin Doctor", "Lorandite").locator(".get")).toHaveText("50");
+  // What it makes and is out of comes ticked, with what's missing
+  await expect(shop).toContainText("3 things you can make here are under their maximum");
+  await shop.getByRole("button", { name: "Choose what to make" }).click();
+  await expect(shop.locator(".pk-count")).toHaveText("3 ticked");
+  await expect(shop.getByLabel("How many lime cloth to make")).toHaveValue("50");
+  await shop.getByRole("checkbox", { name: "All: cloth", exact: true }).check();
+  await expect(shop.locator(".pk-count")).toHaveText("28 ticked");
+  await shop.getByLabel("How many of each").fill("20");
+  await shop.getByLabel("How many red cloth to make").fill("70");
+  await shop.getByRole("checkbox", { name: "Black cloth", exact: true }).uncheck();
+  await shop.getByLabel("Far Yarn, Admiral Island").check();
+  await shop.getByRole("button", { name: "Make these" }).click();
+  await expect(shop).toContainText("27 things to make");
+  await expect(shop.locator(".need-make")).toHaveCount(3);
+  await shop.getByRole("button", { name: "Show all 27 you're making" }).click();
+  await expect(shop.locator(".need-make")).toHaveCount(27);
+  await expect(need(page, "Spin Doctor", "Hemp")).toContainText("things you're making");
+  await page.getByLabel("Shoppes on").selectOption("Admiral Island");
+  await expect(far).toContainText("27 things to make");
+  // The list opens as it is, and unticking takes things off
+  await far.getByRole("button", { name: "I want to make…" }).click();
+  await expect(far.getByLabel("How many red cloth to make")).toHaveValue("70");
+  await far.getByRole("checkbox", { name: "All: cloth", exact: true }).check();
+  await far.getByRole("checkbox", { name: "All: cloth", exact: true }).uncheck();
+  await far.getByRole("button", { name: "Make these" }).click();
+  await expect(far.locator(".need-make")).toHaveCount(1);
+  await expect(far.locator(".need-make")).toContainText("Fine tan cloth");
 });
 
 test("a thing that comes in colors asks for them first, and then knows what goes in", async ({ page }) => {
@@ -146,14 +196,14 @@ test("a thing that comes in colors asks for them first, and then knows what goes
   await page.getByLabel("Shoppes on").selectOption("Admiral Island");
   const shop = card(page, "The Stubborn Anvil");
   await shop.getByRole("button", { name: "I want to make…" }).click();
-  await shop.getByLabel("What to make").fill("cutlass"); await shop.getByLabel("What to make").press("Tab");
-  await shop.getByLabel("How many to make").fill("10");
-  await shop.getByRole("button", { name: "Add it" }).click();
-  await expect(shop.getByRole("alert")).toContainText(/Pick the colors?: what goes in depends on/);
-  const colors = shop.locator(".bz-form select");
-  await colors.nth(0).selectOption("red");
+  await shop.getByLabel("Find in the list").fill("cutlass");
+  await shop.getByLabel("How many of each").fill("10");
+  await shop.getByRole("button", { name: "Pick colors for cutlass" }).click();
+  const colors = shop.locator(".pk-colors:visible select");
   if (await colors.count() > 1) await colors.nth(1).selectOption("black");
-  await shop.getByRole("button", { name: "Add it" }).click();
+  await colors.nth(0).selectOption("red");
+  await expect(shop.getByRole("checkbox", { name: /^Cutlass \(red/ })).toBeChecked();
+  await shop.getByRole("button", { name: "Make these" }).click();
   await expect(shop.locator(".need-make")).toContainText(/Cutlass \(red.*red enamel/);
   await again(page, "need");
   await expect(shop.locator(".need-make")).toContainText("red enamel"); // kept

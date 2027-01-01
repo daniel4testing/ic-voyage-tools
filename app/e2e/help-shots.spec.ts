@@ -425,6 +425,12 @@ test("the supply run", async ({ page }) => {
   await page.locator(".plan tbody tr").first().waitFor();
   await page.waitForTimeout(400);
   await shot(page, "shoppe-supply");
+  await page.click('[data-k="supply:make:s2"]');
+  await page.getByLabel("How many of each").fill("20");
+  await page.getByRole("checkbox", { name: "All: cloth", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Black cloth", exact: true }).uncheck();
+  await page.waitForTimeout(300);
+  await page.locator(".pk-form").screenshot({ path: `${OUT}/shoppe-supply-many.png` });
   await page.click('[data-k="supply:get"]'); await page.click('[data-k="supply:Nettle"]');
   await page.waitForTimeout(400);
   await shot(page, "shoppe-supply-bid");
