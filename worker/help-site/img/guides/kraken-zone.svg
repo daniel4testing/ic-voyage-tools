@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 592" width="480" height="592" font-family="Tahoma, Verdana, sans-serif" font-size="16">
+<title>The kraken's zone, seen from above</title>
+<rect x="0" y="0" width="480" height="592" fill="#0f2633" />
+<rect x="80" y="80" width="320" height="320" fill="#5a3a3f" />
+<rect x="80" y="80" width="80" height="320" fill="#a8503f" />
+<rect x="320" y="80" width="80" height="320" fill="#a8503f" />
+<rect x="200" y="40" width="80" height="40" fill="#3f8f5c" />
+<rect x="200" y="400" width="80" height="40" fill="#3f8f5c" />
+<path d="M0 0V480M0 0H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M40 0V480M0 40H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M80 0V480M0 80H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M120 0V480M0 120H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M160 0V480M0 160H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M200 0V480M0 200H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M240 0V480M0 240H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M280 0V480M0 280H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M320 0V480M0 320H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M360 0V480M0 360H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M400 0V480M0 400H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M440 0V480M0 440H480" stroke="#2b5670" stroke-width="1"/>
+<path d="M480 0V480M0 480H480" stroke="#2b5670" stroke-width="1"/>
+<rect x="80" y="80" width="320" height="320" fill="none" stroke="#f0d64a" stroke-width="3"/>
+<rect x="200" y="200" width="80" height="80" fill="#0a1a4a" stroke="#e6ecee" stroke-width="2"/>
+<text x="240" y="246" fill="#e6ecee" text-anchor="middle" font-weight="700">Head</text>
+<text x="240" y="28.0" fill="#e6ecee" text-anchor="middle">Back</text>
+<text x="240" y="466" fill="#e6ecee" text-anchor="middle">Front</text>
+<text x="240" y="66" fill="#fff" text-anchor="middle" font-weight="700">Wait</text>
+<text x="240" y="426" fill="#fff" text-anchor="middle" font-weight="700">Wait</text>
+<rect x="16" y="494" width="20" height="20" fill="#a8503f" stroke="#9fb3bb"/>
+<text x="48" y="510" fill="#e6ecee">A Defendacle comes back in each of these</text>
+<rect x="16" y="526" width="20" height="20" fill="#5a3a3f" stroke="#9fb3bb"/>
+<text x="48" y="542" fill="#e6ecee">The rest of the zone: the wave sinks you here</text>
+<rect x="16" y="558" width="20" height="20" fill="#3f8f5c" stroke="#9fb3bb"/>
+<text x="48" y="574" fill="#e6ecee">Good places to wait, just outside</text>
+</svg>

@@ -27,6 +27,8 @@ Short guides for pillages and sea monster hunts with Barnacle. No technical know
 - [The full history](history.md): every run you've led, your own PoE, routes, ships and Kraken's blood
 - [Your pirate page](pirate-page.md): a page on the web about your pirate, with what you choose to show
 
+**Want to get better at the game?** See our [guides](../guides/README.md), starting with [Kraken Hunt bombing](../guides/kraken-bombing.md).
+
 **Used QuarterMaster (QM) before?** See [what Barnacle does instead](quartermaster.md).
 
 **What's next?** See [what's coming next](roadmap.md).
