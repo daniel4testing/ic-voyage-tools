@@ -101,7 +101,7 @@ export function pressEdition(x: { ocean: string; day: string; now: number; note:
   const issue: Issue = {
     title: "The Barnacle Bugle", scene, tag: d.pick(E.tag), price: d.pick(P.price), date: longDate(x.day), ocean: x.ocean, captain: "",
     head, sub: d.pick(E.sub), caption: d.pick(E.caption), storyhead: d.pick(E.storyhead), quote: d.pick(P.quote), closing: "",
-    nums, story: [d.pick(E.open), d.pick(E.middle), d.pick(E.middle), d.pick(E.end)], ex: [], stops: [], haul: [], wanted: [], notices: scraps(d, 4), stop: null, legend: null,
+    nums, story: [d.pick(E.open), d.pick(E.middle), d.pick(E.middle), d.pick(E.end)], ex: [], stops: [], haul: [], wanted: [], notices: shuffled(d, [...some(E.small, 2), ...scraps(d, 2)]), stop: null, legend: null,
     ...(report ? { blockades: report.block } : {}),
     edition: { skip, ...(topic ? { about: topic } : {}), cta: BUGLE_IS_OUT ? "Get yer own ship in the news" : "Come aboard with Barney", note: x.note, world: some(E.world, 3), ads: some(BUGLE_IS_OUT ? [...E.ads, ...E.ads18] : E.ads, 3), how: d.pick(BUGLE_IS_OUT ? E.how18 : E.how), captainIntro: d.pick(E.captainIntro), captains, ...(market ? { market: market.block } : {}), ...(league ? { league } : {}), ...(crewPieces.length ? { crewNotes: crewPieces } : {}), ...(flagPieces.length ? { flagNotes: flagPieces, flagAddress: x.ocean === "Emerald" ? "/league/blockades" : `/league/blockades/${x.ocean.toLowerCase()}` } : {}), told, fresh: real, jobIntro: d.pick(E.jobIntro), jobs },
   };
