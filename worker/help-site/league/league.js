@@ -1,6 +1,5 @@
-// The list of oceans closes with a click beside it or with Escape.
-const pick = document.querySelector(".pick");
-if (pick) {
+// A list (of oceans, or of goods) closes with a click beside it or with Escape.
+for (const pick of document.querySelectorAll(".pick")) {
   document.addEventListener("click", (e) => { if (!pick.contains(e.target)) pick.open = false; });
   pick.addEventListener("keydown", (e) => { if (e.key === "Escape" && pick.open) { pick.open = false; pick.querySelector("summary").focus(); } });
 }

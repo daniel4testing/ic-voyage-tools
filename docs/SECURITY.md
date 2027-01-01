@@ -237,6 +237,7 @@ Grey Havens doesn't approve specific programs, so, as with any tool, each player
 | `migrations/0022_blockade_league.sql` | The Blockade League: every finished blockade, with its island, flags, rounds and points, and the flags that asked to be left out. No pirates |
 | `migrations/0019_market.sql` | What goods cost on each ocean, one line a day, for the Bugle's ocean edition: public prices only, kept 400 days (1.8) |
 | `migrations/0024_market_isles.sql`, `src/market-isles.ts` | What goods cost on each island, one line a day for each ocean, from the list the Bugle's daily look already reads: public prices only, kept 400 days |
+| `src/market.ts`, `src/market-view.ts`, `src/market-art.ts`, `src/market-maps.ts` | barnacle.here/market: pages made from `market_days` and `market_isles`. Anybody can open them; nothing about a visitor is kept |
 | `src/live.ts` | A linked phone or tablet (1.9): the page at barnacle.here/live, and the room (a Durable Object) where your PC and your phone meet. A room's name is 128 random bits. It passes encrypted messages between them, up to 60,000 characters and 60 in ten seconds, and stores and logs nothing |
 | `src/phone.ts`, `src/phone-news.ts`, `src/push.ts` | Phone notifications (2.0): the app's and the phone page's requests, the timer (dates every 5 minutes, one ocean's market list at a time), what's worth telling, and sending it encrypted |
 | `migrations/0015_shared_shoppes.sql` | Shared shoppes: the encrypted parts, who's in them, and open invites (2.0) |

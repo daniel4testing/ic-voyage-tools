@@ -20,6 +20,7 @@ Short guides for running pillages and sea monster hunts with Barnacle. No techni
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [The Crew League](crew-league.md): which crews won the most battles this week, on our site
 - [The Blockade League](blockade-league.md): which flags took and kept the most islands, on our site
+- [The market page](market-prices.md): what each good costs on every island, day by day, on our site
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
 
