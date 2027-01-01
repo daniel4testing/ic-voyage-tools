@@ -140,6 +140,15 @@
     </section>
     <p id="toast" class="toast" hidden></p>
 
+    <!-- 1.9: Barney's card for a new badge (badge-card.ts), on top of the Pillage, Atlantis and Kraken tabs. Never a pop-up. -->
+    <section id="badge-card" class="coffee-card badge-card" role="status" hidden>
+      <div class="head-q"><h1 id="badge-title"></h1><button class="qhelp" data-help="badges" aria-label="Help: badges" title="How does this work?"></button></div>
+      <div class="coffee-row"><div id="badge-face" class="coffee-face"></div>
+        <p id="badge-text"></p>
+        <img id="badge-medal" alt="" width="62" height="63"></div>
+      <p id="badge-buttons" class="btn-row"></p>
+    </section>
+
     <!-- Warnings -->
     <section id="tab-warnings" class="tab">
       <section id="away" class="panel away" hidden>
@@ -809,6 +818,14 @@
           </dd>
         </div>
         <div>
+          <dt>Barney's boat</dt>
+          <dd>
+            <label class="check"><input id="wait-boat-on" type="checkbox" checked> Barney sails by when it's quiet</label>
+            <p class="hint keep">Now and then, at the bottom of the window. Never in a battle, a puzzle or near a warning.</p>
+            <button id="wait-play" type="button" class="secondary small-btn" hidden>Play Barney's game</button>
+          </dd>
+        </div>
+        <div>
           <dt>Blockades</dt>
           <dd>
             <label class="check"><input id="blockade-warn" type="checkbox" checked> Warn me 5 minutes before blockade jobbing opens on my ocean</label>
@@ -916,6 +933,10 @@
       </dl>
     </section>
   </main>
+
+  <!-- 1.9: Barney's waiting game, and the little boat that leads to it (waiting.ts) -->
+  <button id="wait-boat" class="wait-boat" type="button" hidden></button>
+  <div id="wait" class="wait-over" role="dialog" aria-modal="true" aria-label="Barney's long wait" hidden></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

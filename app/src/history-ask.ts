@@ -1,4 +1,5 @@
 // Talking to the history worker, from either window.
+import { gameBadges } from "./game-badges";
 import type { Answer, Ask } from "./history-worker";
 import type { Summary } from "./history-calc";
 
@@ -25,5 +26,14 @@ export async function askSummary(who: string): Promise<Summary> {
   try {
     await w.ask({ ask: "load", who });
     return (await w.ask({ ask: "summary" })).summary!;
+  } finally { w.end(); }
+}
+
+/** The number for each badge (1.9), the same way. */
+export async function askBadges(who: string): Promise<Record<string, number>> {
+  const w = historyWorker();
+  try {
+    await w.ask({ ask: "load", who });
+    return { ...(await w.ask({ ask: "badges" })).badges!, ...gameBadges() };
   } finally { w.end(); }
 }

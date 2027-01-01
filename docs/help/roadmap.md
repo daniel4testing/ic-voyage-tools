@@ -1,8 +1,14 @@
 # What's coming in 2.0
 
-Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
+Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-hunt), [the Barnacle Bugle](bugle.md), [your full history](history.md) and [pirate pages](pirate-page.md). 1.9 adds badges to those pages, 2.0 looks after your shoppes, and 2.1 adds more new ways to sail. Here's where each one stands.
 
-## Next: 2.0
+## Next: 1.9
+
+| What | Where in the app | Status |
+|---|---|---|
+| **Badges** | [Your pirate page](pirate-page.md): [badges](badges.md) for runs you led, streaks, your best runs and your crew, with a picture to share in Discord | Being built |
+
+## After that: 2.0
 
 | What | Where in the app | Status |
 |---|---|---|
@@ -18,7 +24,7 @@ Barnacle covers pillages and SMH, and 1.8 added the [Kraken Hunt](smh.md#kraken-
 | **Shared live pillages** | Pillage mode: two or more pirates follow the same pillage live. One sends the greedy posts and pays; the others watch the counts | Planned |
 | **SMH hand-off** | SMH mode: pass a hunt to the pirate taking over with a code, like a pillage hand-off: gunners, segments, who's been paid, pay settings and the crew list | Planned |
 
-## After that: 2.2 or later
+## After 2.1: 2.2 or later
 
 | What | Where in the app | Status |
 |---|---|---|
