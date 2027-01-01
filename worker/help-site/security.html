@@ -445,7 +445,7 @@
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
-<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look, the daily look at prices and the Crew League below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. No shoppe&#39;s name is kept. For the Crew League, it reads each ocean&#39;s public fame list and then each crew&#39;s public battle record, twice a week (Monday and Thursday), one page every five minutes for each ocean; that also happens with nobody at a PC, and the same button stops it. The Blockade League asks the game for nothing more: it keeps the finished blockades from the list the Bugle already reads.</td>
+<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look, the daily look at prices and the Crew League below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. From the same list it keeps each island&#39;s lowest selling price and highest buying price of each commodity for 400 days, for a price history. No shoppe&#39;s name is kept. For the Crew League, it reads each ocean&#39;s public fame list and then each crew&#39;s public battle record, twice a week (Monday and Thursday), one page every five minutes for each ocean; that also happens with nobody at a PC, and the same button stops it. The Blockade League asks the game for nothing more: it keeps the finished blockades from the list the Bugle already reads.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -582,6 +582,10 @@
 <tr>
 <td><code>migrations/0019_market.sql</code></td>
 <td>What goods cost on each ocean, one line a day, for the Bugle&#39;s ocean edition: public prices only, kept 400 days (1.8)</td>
+</tr>
+<tr>
+<td><code>migrations/0024_market_isles.sql</code>, <code>src/market-isles.ts</code></td>
+<td>What goods cost on each island, one line a day for each ocean, from the list the Bugle&#39;s daily look already reads: public prices only, kept 400 days</td>
 </tr>
 <tr>
 <td><code>src/live.ts</code></td>
