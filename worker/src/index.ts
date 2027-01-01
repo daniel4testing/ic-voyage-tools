@@ -3,6 +3,7 @@ import { handleBugleButton, handleBugleNews, isBugleButton, sendPapers } from ".
 import { mondayLook } from "./bugle-blockades";
 import { dailyDraft, handleDraftButton, isDraftButton } from "./bugle-daily";
 import { marketLook } from "./bugle-market";
+import { handleMarket } from "./market-view";
 import { leagueLook } from "./crew-league";
 import { handleLeague } from "./crew-league-view";
 import { handleLimited } from "./limited";
@@ -307,6 +308,8 @@ async function route(request: Request, env: Env, later: (work: Promise<unknown>)
       if (bugle) return bugle;
       const league = await handleLeague(request, env.DB); // barnacle.here/league: the Crew League
       if (league) return league;
+      const market = await handleMarket(request, env.DB); // barnacle.here/market: prices by island and day
+      if (market) return market;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
     }
