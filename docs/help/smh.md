@@ -24,7 +24,7 @@ Tick who's gunning, then choose how they're paid:
 
 ![Paying gunners at a break](img/hunt-pay.png)
 
-The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
+The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. [Fill crew list](crew.md#fill-crew-list) adds the ones who were there before you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
 
 **You're in the list too**, at the top. Tick yourself when you're gunning, so the list and **This hunt** show everyone on the guns. Barnacle never types a `/pay` to yourself, and you're not counted in the pay card's total or the pay report.
 
@@ -83,6 +83,7 @@ To start one, switch to **SMH**, open the **Atlantis** tab and click **Sink run*
 Barnacle reads the game's "Ye have received … pieces of eight from …" lines, so there's nothing to tick. Pirates can pay for every sink at once or before each one:
 
 - **Owes** means they can't have the next sink yet, and how much is missing. Someone who sent part of it shows what they sent.
+- **Fill crew list** adds the pirates who were aboard before you ([how it works](crew.md#fill-crew-list)).
 - **Ready** means the next sink is paid. Pirates who paid for every sink left are folded under one line.
 - When the ship goes down, one sink is taken from everyone who was aboard. The game lists them all in the same second, so a pirate who got off before isn't charged.
 

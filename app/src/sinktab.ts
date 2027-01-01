@@ -189,6 +189,7 @@ export function setupSink(host: SinkHost) {
       ...(run.over ? [] : fold("waiting", `${rows.filter((r) => r.state === "waiting").length} paid, not aboard`, rows.filter((r) => r.state === "waiting"))),
       ...fold("free", `${rows.filter((r) => r.state === "free").length} sailing free, and you`, rows.filter((r) => r.state === "free")),
       ...(rows.length && me && !rows.some((r) => r.state === "free") ? [el("li", { className: "others-wrap quiet small" }, `${me}: you're running it, so you never pay.`)] : []));
+    $("sr-fill").hidden = !!run.over; // nobody sinks any more
     $("sr-none").hidden = rows.length > 0;
     $("sr-none").textContent = run.over ? "Everyone's square." : "Pirates show up here when they come aboard or pay you.";
     const amount = $<HTMLInputElement>("sr-amount");
