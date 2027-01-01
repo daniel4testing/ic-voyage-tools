@@ -1,8 +1,9 @@
-// 1.8: the pages of The Barnacle Bugle. No scripts and no inline styles: the look is docs/site/bugle/bugle.css, and the
-// pictures are made by scripts/build-help.mjs.
+// 1.8: the pages of The Barnacle Bugle. No scripts (Discord's card is only data in the page's head) and no inline styles:
+// the look is docs/site/bugle/bugle.css, and the pictures are made by scripts/build-help.mjs.
 import { isRandom, whereOf } from "./bugle-market";
 import { isNamed, named, type Issue, type Stop } from "./bugle-press";
 import type { SectionId } from "./bugle-edition";
+import { awardBoxes, tables } from "./crew-league-table";
 import { esc } from "./moderation";
 
 const ic = (k: string) => `<span class="i i-${esc(k)}"></span>`;
@@ -28,9 +29,33 @@ export function map(stops: Stop[], w: number, most: number, cls: string, label: 
   return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><path d="M0 0h${n1(w * 0.3)}q-20 34-60 26-24 40-70 22-20 20-${n1(Math.max(0, w * 0.3 - 130))} 12z" fill="#c4c7ac"/><path d="${d}" fill="none" stroke="#9a2f1f" stroke-width="3" stroke-dasharray="9 8"/>${marks}</svg>`;
 }
 
+/** The issue's numbers, without those of a section that's left out. */
+const numbers = (o: Issue) => o.edition?.special ? o.nums : o.nums.filter(([, l]) => !(o.edition?.skip?.includes("blockades") && /^(blockade|island)/.test(l)) && !(o.edition?.skip?.includes("league") && l === "battles in the league"));
+
+/** Words as Discord shows them: no formatting, mentions or links of their own. */
+export const discord = (s: string) => s.replace(/[\\`*_~|<>[\]()#@:-]/g, "\\$&");
+/** Discord's limit for the card, counted as the bytes on the page. */
+export const CARD_BYTES = 3000;
+/** The card Discord shows under a link to the issue: https://docs.discord.com/developers/link-previews/component-embeds. One
+ *  thing it doesn't know and there's no card at all. Null: too long, and then Discord uses the page's og: tags. */
+export function discordCard(o: Issue, address: string, hidden: ReadonlySet<string>): string | null {
+  const t = (s: string) => discord(named(s, hidden)), say = (content: string) => ({ type: 10, content }), line = { type: 14 };
+  const link = (label: string, url: string) => ({ type: 2, style: 5, label, url });
+  const nums = o.legend === "blank" ? [] : numbers(o).slice(0, 3).map(([v, l]) => `**${discord(v)}** ${discord(l.replace(/ that counted$/, ""))}`);
+  const card = { component: { type: 17, accent_color: 0xd1b82a, components: [
+    { type: 9, components: [say(`-# ${t(o.title)} · ${t(o.ocean)} ${o.edition ? "edition" : "Ocean"} · ${discord(o.date.replace(/^\w+day, /, ""))}`), say(`## ${t(o.head)}`), ...(o.sub ? [say(t(o.sub))] : [])], accessory: { type: 11, media: { url: "https://barnacle.here/img/barnacle-icon.png" } } },
+    { type: 12, items: [{ media: { url: `https://barnacle.here/bugle/${o.scene}.png` } }] },
+    ...(nums.length ? [say(nums.join("  ·  "))] : []),
+    line,
+    { type: 1, components: [link("Read the Bugle", address), link("Get Barnacle free", "https://barnacle.here/download")] },
+  ] } };
+  const text = JSON.stringify(card).replace(/</g, "\\u003c"); // nothing in it can end the page's script tag
+  return new TextEncoder().encode(text).length > CARD_BYTES ? null : text;
+}
+
 export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, captainPage: string | null): string {
   const t = (s: string) => esc(named(s, hidden)), few = o.legend === "blank" || o.legend === "thanks", wanted = o.wanted.filter(([, n]) => !isNamed(n, hidden));
-  const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = on("blockades") || ed?.special ? o.nums : o.nums.filter(([, l]) => !/^(blockade|island)/.test(l));
+  const ed = o.edition, on = (s: SectionId) => !ed?.skip?.includes(s), nums = numbers(o);
   const captains = ed?.captains.filter((c) => !isNamed(c.name, hidden)) ?? [], jobs = ed?.jobs.filter((j) => !isNamed(j.name, hidden)) ?? [];
   const maps = (label: string) => `<div class="map">${map(o.stops, 900, 5, "wide", label)}${map(o.stops, 340, 3, "tall", label)}</div>`;
   const goods = (ed?.market?.list ?? []).filter((m) => !isRandom(m.item)); // papers from before that rule still hold some
@@ -41,6 +66,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     `<div class="lead">${o.legend ? '<b class="seal">Legendary issue</b>' : ""}<h2>${t(o.head)}</h2>${o.sub ? `<p>${t(o.sub)}</p>` : ""}</div>`,
     `<figure><img class="pic" src="/bugle/${esc(o.scene)}.svg" alt="" width="1000" height="480"><figcaption>${t(o.caption)}</figcaption></figure>`,
     `<dl class="nums n${nums.length}">${nums.map(([v, l]) => `<div><dd>${o.legend === "blank" ? "?" : esc(v)}</dd><dt>${esc(l)}</dt></div>`).join("")}</dl>`,
+    ed?.league && on("league") && section("star", "The Crew League", `<p>${t(ed.league.intro)}</p>${tables(ed.league, 3)}${awardBoxes(ed.league.awards)}<p class="small"><a href="${esc(ed.league.address)}">See the whole league</a>, and find yer own crew. From the game's public battle records, Monday to Sunday.</p>`),
     o.stop && `<aside class="stop${o.stop.rare ? " file" : ""}"><b>${esc(o.stop.label)}</b><h3>${t(o.stop.head)}</h3><p>${t(o.stop.text)}</p></aside>`,
     !on("story") ? !!ed?.note && section("scroll", "From the editor", `<p class="note">${esc(ed.note)}</p>`) : section("swords", o.legend ? "The whole story" : named(o.storyhead, hidden), `${ed?.note ? `<p class="note"><b>From the editor:</b> ${esc(ed.note)}</p>` : ""}<div class="story${o.legend ? " one" : ""}">${o.story.map((p, i) => `<p>${t(p)}</p>${i === Math.min(1, o.story.length - 1) && !o.legend ? quote : ""}`).join("")}</div>`),
     o.ex.length && !o.legend && section("compass", "Off the chart", `<ul class="exp">${o.ex.map((e) => `<li>${ic(e.icon)}<div><b>${esc(e.label)}</b><p>${t(e.story)}</p></div></li>`).join("")}</ul>`),
@@ -61,7 +87,7 @@ export function issuePage(o: Issue, code: string, hidden: ReadonlySet<string>, c
     `<section class="get"><img src="/img/pirate/coin.svg" alt="" width="120" height="112"><div><h3>${ed ? esc(ed.cta) : "Get yer own ship in the news"}</h3><p>${t(ed ? ed.how : o.closing)}</p><a class="btn" href="/download">Get Barnacle free</a></div></section>`,
   ].filter(Boolean).join("\n");
   return `<main class="w sheet"><span class="nail"></span><article class="paper${o.legend ? " legend" : ""}">${page}</article></main>
-<footer class="foot">${captainPage ? `<p><a href="${esc(captainPage)}">${t(o.captain)}'s pirate page</a></p>` : ""}<p>Yer name's in it and ye'd rather it wasn't? <a href="/bugle/${esc(code)}/names">Take it off</a>. Every issue sinks after 30 days.</p><p>Jokes by Barney, a barnacle who works for <a href="https://buymeacoffee.com/barnacledev" rel="noopener">coffee</a>. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
+<footer class="foot">${ed ? `<p><a href="/bugle/papers">All the papers</a> · <a href="/bugle/get">Get each new one</a></p>` : ""}${captainPage ? `<p><a href="${esc(captainPage)}">${t(o.captain)}'s pirate page</a></p>` : ""}<p>Yer name's in it and ye'd rather it wasn't? <a href="/bugle/${esc(code)}/names">Take it off</a>. ${ed ? "This paper stays afloat for a year" : "Every issue sinks after 30 days"}.</p><p>Jokes by Barney, a barnacle who works for <a href="https://buymeacoffee.com/barnacledev" rel="noopener">coffee</a>. A fan-made page, not from the makers of Puzzle Pirates. <a href="/privacy">Privacy</a></p></footer>`;
 }
 
 /** The small pages: taking a name off, and no issue here. */

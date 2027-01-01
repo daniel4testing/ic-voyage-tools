@@ -11,7 +11,10 @@ import { isSignedOut, tooFast, type LimitEnv } from "./gate";
 import { phoneAction, phonesSection } from "./phone";
 import { remindAction, remindSection } from "./remind";
 import { sharedShoppesSection, shoppesAction } from "./shared-shoppes";
+import { blockadeAction, blockadeSection } from "./blockade-league";
+import { leagueAction, leagueSection } from "./crew-league";
 import { bugleAction, buglesSection } from "./bugle";
+import { listChannels } from "./bugle-news";
 import { managePage, pageAction, pagesSection } from "./pages";
 import { DEFAULT_RULES_TEXT, postRulesMessage, type RulesEnv } from "./rules";
 import { SESSION_COOKIE, parseCookies, readSession, type Session } from "./session";
@@ -315,7 +318,11 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
     } else if (action.startsWith("page-")) {
       done = (await pageAction(env.DB, action, form, now)) ?? "Nothing changed.";
     } else if (action.startsWith("bugle-")) {
-      done = await bugleAction(env.DB, action, form, s.uid, now);
+      done = await bugleAction(env, action, form, s.uid, now);
+    } else if (action.startsWith("league-")) {
+      done = await leagueAction(env.DB, action, form);
+    } else if (action.startsWith("blockade-")) {
+      done = await blockadeAction(env.DB, action, form);
     } else if (action.startsWith("remind-")) {
       done = await remindAction(env.DB, action, now);
     } else if (action.startsWith("phone-")) {
@@ -397,7 +404,9 @@ ${bans.length ? `<table><tr><th>Discord</th><th>Note</th><th>Since</th><th></th>
 <p>Ban a Discord account by ID: <input name="id" placeholder="Discord user ID" pattern="\\d{15,22}" required> <input name="name" placeholder="Name (for you)"> <input name="reason" placeholder="Why (only you see this)"> <button class="danger">Ban</button></p></form>
 <p class="quiet small">A ban blocks sign-in, shared lists and Discord DMs for that account. The app keeps working on their PC without the online features.</p>
 ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams.get("find") ?? "")}
-${await buglesSection(env.DB, btn, when, token)}
+${await buglesSection(env.DB, btn, when, token, new URL(request.url).searchParams.has("channels") ? () => listChannels(env) : null)}
+${await leagueSection(env.DB, btn, esc, token)}
+${await blockadeSection(env.DB, btn, esc, token)}
 ${await remindSection(env.DB, btn, when)}
 ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}

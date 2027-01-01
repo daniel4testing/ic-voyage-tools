@@ -19,6 +19,8 @@ Barnacle sits beside Puzzle Pirates and takes care of the busywork during pillag
 • Crew: who's aboard, jobbers and applicants, and their Yoweb standings in the duty puzzles you choose.
 • Discord DMs (optional): tells, alerts and chosen chat sent to your own Discord DMs while you're idle or puzzling. Nothing is stored.
 
+On our website, free for everyone, no app needed: the Crew League and the Blockade League, weekly tables of the game's crews and flags, and the Bugle's papers about each ocean.
+
 It works by reading the game's own log files on your computer. It types only the chat commands Puzzle Pirates allows third-party tools to use. Free, with no ads: if you like it, you can buy Barney a coffee.
 
 **Product features** (one per box, up to 200 characters each; click "Add more" after the fifth):
@@ -48,6 +50,7 @@ It works by reading the game's own log files on your computer. It types only the
 • Blocklists: save one as a file for another PC, or mute everyone on it in the game.
 • Crew: kraken trophies of the pirates who apply.
 • Small fixes now arrive by themselves, without a new version.
+• On our website, for everyone: the Crew League, the Blockade League, and the Bugle's papers about each ocean.
 • The terms are new, so Barnacle asks you to accept them again.
 
 **What was new in 1.7:**

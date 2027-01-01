@@ -143,3 +143,40 @@ They only post the line: they don't start or stop the count. Change the keys in 
 The run ends when the booty is divided, the ship changes voyage, or you take a ferry, or when you click **End this run**. The summary shows the run's treasure, who brought the most eggs and pods, what you lost and the time spent in lairs. **Post to vessel** and **Copy** give it in one line, and it's saved to History. If the run ended too early, click **Carry on this run**.
 
 Each entry that's over is listed under **Entries this run**: open one for its own table, with **Post to vessel** and **Copy**.
+
+## Sink runs
+
+Sink runs are in the test versions of 1.9 and 2.0, not in the version you download yet. On a sink run you fill a ship and sink it in Atlantis on purpose, so everyone aboard gets a chance at an injury, and they pay you for each sink. Barnacle keeps track of who paid and which ships went down. You never pay.
+
+![A sink run](img/sink-run.png)
+
+To start one, switch to **SMH**, open the **Atlantis** tab and click **Sink run** at the top. Type how many sinks you plan and the price of each, then **Start the sink run**. If pirates paid you before that, leave **Count what I was paid in the last 30 minutes** ticked. **Hunt** at the top goes back to the segment timer; the run carries on.
+
+### Who has paid
+
+Barnacle reads the game's "Ye have received … pieces of eight from …" lines, so there's nothing to tick. Pirates can pay for every sink at once or before each one:
+
+- **Owes** means they can't have the next sink yet, and how much is missing. Someone who sent part of it shows what they sent.
+- **Ready** means the next sink is paid. Pirates who paid for every sink left are folded under one line.
+- When the ship goes down, one sink is taken from everyone who was aboard. The game lists them all in the same second, so a pirate who got off before isn't charged.
+
+**Ask in vessel chat** tells the ship which sink is next and who still has to pay. **Copy** gives you the same lines to paste yourself.
+
+**Who is this for?** shows up when someone pays more than they need, or pays without being aboard, while others still owe. That's usually a friend's share or an alt's. Pick the pirate, or say it's paid ahead.
+
+**Sails free** is for anyone you don't charge. A trade, or money sent to another of your pirates, isn't seen: type the name and the amount, then **Add payment**. If you were paid for something else, open **Every payment** and click **Remove**.
+
+### Ships sunk
+
+Each ship is listed with its name, its type, the time and how many pirates were aboard. **Remove** takes one off if it wasn't part of the run. Barnacle can't tell who got an injury: the game doesn't write that down in the chat log.
+
+### Giving money back
+
+The run ends after the last sink, or when you click **End the sink run**. Barnacle then shows who paid for more than they got, and how much to give back. The money goes to whoever sent it.
+
+- **Pay back** types a `/pay` for each of them, after you confirm. It waits for the game's "Success" before the next one, and never gives back more than a pirate has left. It only does this when you click.
+- **Pay by hand** has each `/pay` ready to copy. When the game says "Success", that pirate goes off the list.
+
+**Sink one more** carries on after the end. **Close** puts the run away. It stays under **Your past sink runs**, and in **Pillage › History** with your other runs. It isn't in the full history window.
+
+Barnacle counts for one pirate: the one it's following when the money comes in. Take the payments on the pirate who's hosting.

@@ -53,7 +53,7 @@ ${tags}
 <link rel="stylesheet" href="/front.css">
 </head>
 <body class="front">
-<header class="bar"><a class="brand" href="/">${small}Barnacle</a><nav class="top"><a href="/help">Help</a><a href="${DISCORD}">Discord</a><a href="/contact">Contact</a><a class="nav-coffee" href="${COFFEE}">Buy Barney a coffee</a></nav></header>
+<header class="bar"><a class="brand" href="/">${small}Barnacle</a><nav class="top"><a href="/help">Help</a><a href="/league">Leagues</a><a href="${DISCORD}">Discord</a><a href="/contact">Contact</a><a class="nav-coffee" href="${COFFEE}">Buy Barney a coffee</a></nav></header>
 <main>
 <section class="hero">
   <div class="hero-text">

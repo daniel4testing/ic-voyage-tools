@@ -39,6 +39,7 @@
 <li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page, Barnacle Bugle, shared shoppes, phone notifications and linked phones you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
+<li><strong>Giving money back after a sink run</strong> (1.9) only happens when you click <strong>Pay back</strong> and confirm. It&#39;s one <code>/pay</code> at a time, each checked against the game&#39;s own &quot;Success&quot; line, and never more than what that pirate sent and hasn&#39;t used.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
 <li><strong>Chat forwarded to Discord</strong> is escaped, so another player&#39;s tell can&#39;t show up as a disguised clickable link from the bot.</li>
 <li><strong>Keyboard shortcuts</strong> (off unless you turn them on) listen only for the exact key combinations listed in Settings. They change the damage counter, start the kraken count, open the pirate lookup, or type one of the kraken lines (in your own words, if you changed them) into vessel chat (1.8, in SMH mode). The app never sees any other keys you press.</li>
@@ -109,6 +110,11 @@
 <td>Only you</td>
 </tr>
 <tr>
+<td>A sink run in progress (1.9): who paid you and how much, who was aboard each ship that sank, money given back</td>
+<td>The app&#39;s local storage on your PC</td>
+<td>Only you. Never sent anywhere. The names are erased when you close the run; the ships and totals stay in History.</td>
+</tr>
+<tr>
 <td>History of your pillages and hunts; the current hunt (segments, gunners, pay); &quot;While you were away&quot; notes; looked-up Yoweb standings and kraken trophies</td>
 <td>The app&#39;s local storage on your PC</td>
 <td>Only you. &quot;While you were away&quot; includes tells you received; it&#39;s only shown on your screen and never sent anywhere.</td>
@@ -137,6 +143,11 @@
 <td>An issue of the Barnacle Bugle (1.8, off until switched on): one trip&#39;s ship, pirate names, battles, your own PoE, greedies and hauls, as a finished funny page</td>
 <td>The Worker&#39;s database (<code>bugles</code>, <code>0018_bugle.sql</code>), under your Discord ID. The facts it was written from aren&#39;t kept</td>
 <td>Anyone with the link. Deleted after 30 days, or when you or the admin delete it.</td>
+</tr>
+<tr>
+<td><strong>Each new Bugle</strong> (only if you ask): your Discord ID and the bot&#39;s DM channel with you, or a browser&#39;s address and keys for notifications, and which ocean</td>
+<td>The Worker&#39;s database (<code>bugle_readers</code>), until you stop it or it can&#39;t reach you</td>
+<td>Nobody else. The admin page shows only how many</td>
 </tr>
 <tr>
 <td>Phone notifications (2.0, off unless switched on): names and rent days of shoppes whose coffers look too low for the rent; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
@@ -186,6 +197,7 @@
 <li><strong>The Barnacle Bugle</strong> (1.8, <code>worker/src/bugle.ts</code>), at <code>barnacle.here/bugle/&lt;code&gt;</code>, six random letters and digits. Making one takes the app&#39;s sign-in; at most 40 a day for each account. The app sends facts, never sentences: the Worker checks each one, takes only names made of letters and numbers in the sizes a real trip can have, and writes the text itself, so nobody can put their own words or links on a page. <strong>The check has a limit:</strong> like pirate pages, it trusts what the app read on that PC, so somebody who changes the app could make up a trip. Pages run no scripts, carry <code>noindex</code>, and say they&#39;re jokes. Taking a name off needs no sign-in and works only for a name in that issue: anyone with the link can do it, and it can&#39;t be undone, which is on purpose. A banned account&#39;s issues don&#39;t show.</li>
 <li><strong>The Bugle&#39;s ocean edition</strong> (1.8, <code>worker/src/bugle-edition.ts</code>): a paper about a whole ocean, made only from the admin page. It takes one number and the hiring shoppes from pirate pages that are switched on, only from the parts their owners show, and never other pirates named there. A draft opens only with a random key in its link, until the admin publishes it.</li>
 <li><strong>The Bugle&#39;s special edition</strong> (1.8, <code>worker/src/bugle-special.ts</code>): a one-off paper about a chat players had, made only by the admin. The admin pastes the chat in a private page on their own Claude account, where Claude writes the words, and brings only the finished paper to the admin page. The chat never reaches the Worker. The Worker takes plain words in set sizes, no web addresses, one of our own pictures, and only pirate names that can be taken off again; a name that&#39;s left off everybody&#39;s pages is left off here on every ocean. It&#39;s a draft, behind the same random key, until the admin publishes it.</li>
+<li><strong>Getting the Bugle</strong> (<code>worker/src/bugle-news.ts</code>): ocean and special editions that are out are listed at <code>barnacle.here/bugle/papers</code> and in RSS feeds, for a year. Never a draft, and never a crew&#39;s own paper. When the admin publishes one, the bot posts it in the one channel the admin picked in the Barnacle server; it takes only that server&#39;s own channels, and never pings anyone. Players can ask for a DM with a button there (Discord signs who pressed it, and it only ever concerns their own account), or for a notification at <code>barnacle.here/bugle/get</code>, with no sign-in: a browser is known only by its push address, which has to be one of the browser makers&#39;. That page runs one small script of our own; the other Bugle pages still have none. A timer sends ten every 5 minutes, starting ten minutes after a paper is out.</li>
 <li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all. From 2.0 it also switches limited edition ships and paints on and off.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
@@ -433,7 +445,7 @@
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
-<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look and the daily look at prices below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. No shoppe&#39;s name is kept.</td>
+<td>Pirates&#39; public pages, the tax rates and the blockade list, at the slow pace described above. For the market alerts on a phone (2.0), the Worker reads an ocean&#39;s public market list at most once an hour, once for everybody who asked, and only while somebody asked. This, the Monday look, the daily look at prices and the Crew League below are the only things that happen with nobody at a PC, which the rules don&#39;t settle either way; the admin page has a button that stops the market alerts for everyone, and the daily look with them. For the Barnacle Bugle&#39;s blockade jokes (1.8), the Worker reads an ocean&#39;s public blockade list when a captain there prints an issue, at most once an hour for everybody, with nothing about the captain in the question, and once every Monday for each ocean with nobody asking, so no weekend is missed. For the prices in the Bugle&#39;s ocean edition (1.8), it reads each ocean&#39;s public market list once a day (up to three tries if it doesn&#39;t answer) and keeps only sums: each commodity&#39;s price, how many shoppes sell it, and the cheapest and dearest island. From the same list it keeps each island&#39;s lowest selling price and highest buying price of each commodity for 400 days, for a price history. No shoppe&#39;s name is kept. For the Crew League, it reads each ocean&#39;s public fame list and then each crew&#39;s public battle record, twice a week (Monday and Thursday), one page every five minutes for each ocean; that also happens with nobody at a PC, and the same button stops it. The Blockade League asks the game for nothing more: it keeps the finished blockades from the list the Bugle already reads.</td>
 </tr>
 <tr>
 <td>Modifying game files (not allowed)</td>
@@ -560,8 +572,20 @@
 <td>Phone notifications: the dates, the linked phones, codes, the signing key, and when each market list was last read (2.0)</td>
 </tr>
 <tr>
+<td><code>migrations/0021_crew_league.sql</code></td>
+<td>The Crew League: the crews on each ocean&#39;s public fame list, their battles won and lost by day, and each week&#39;s finished table. No pirates</td>
+</tr>
+<tr>
+<td><code>migrations/0022_blockade_league.sql</code></td>
+<td>The Blockade League: every finished blockade, with its island, flags, rounds and points, and the flags that asked to be left out. No pirates</td>
+</tr>
+<tr>
 <td><code>migrations/0019_market.sql</code></td>
 <td>What goods cost on each ocean, one line a day, for the Bugle&#39;s ocean edition: public prices only, kept 400 days (1.8)</td>
+</tr>
+<tr>
+<td><code>migrations/0024_market_isles.sql</code>, <code>src/market-isles.ts</code></td>
+<td>What goods cost on each island, one line a day for each ocean, from the list the Bugle&#39;s daily look already reads: public prices only, kept 400 days</td>
 </tr>
 <tr>
 <td><code>src/live.ts</code></td>
@@ -578,6 +602,14 @@
 <tr>
 <td><code>migrations/0016_limited.sql</code></td>
 <td>Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players</td>
+</tr>
+<tr>
+<td><code>migrations/0023_bugle_readers.sql</code></td>
+<td>Where the bot posts each new Bugle, its posts, and who asked to get each one</td>
+</tr>
+<tr>
+<td><code>src/bugle-news.ts</code>, <code>src/bugle-shared.ts</code></td>
+<td>All the Bugle&#39;s published papers on one page, the RSS feeds, the bot&#39;s post, and the DMs and notifications players asked for</td>
 </tr>
 <tr>
 <td><code>migrations/0017_reminders.sql</code></td>
@@ -612,8 +644,16 @@
 <td>The Barnacle Bugle (1.8): the check on what the app sends, making and deleting an issue, taking a name off and the admin&#39;s part; which jokes may be printed for which facts; the weekend&#39;s blockade results from the game&#39;s public list, kept for ten weeks; the jokes; and the page</td>
 </tr>
 <tr>
+<td><code>src/crew-league.ts</code>, <code>src/crew-league-table.ts</code>, <code>src/crew-league-view.ts</code>, <code>src/crew-league-jokes.ts</code></td>
+<td>The Crew League at <code>barnacle.here/league</code>: reading crews&#39; public battle records twice a week, the week&#39;s table, its pages and a crew&#39;s card, and its lines in the Bugle&#39;s ocean edition. No sign-in; the only script is <code>league.js</code>, which copies a link and closes the list of oceans</td>
+</tr>
+<tr>
+<td><code>src/blockade-league.ts</code>, <code>src/blockade-league-view.ts</code>, <code>src/league-shell.ts</code></td>
+<td>The Blockade League at <code>barnacle.here/league/blockades</code>: keeping the finished blockades from the game&#39;s public list, counting them by weekend, month and year, its pages and a flag&#39;s card, and the frame both leagues share. No sign-in</td>
+</tr>
+<tr>
 <td><code>src/retention.ts</code></td>
-<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes issues of the Barnacle Bugle after 30 days (1.8), phone notifications unused for 180 days (2.0), shared shoppes unused for a year (2.0), shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
+<td>How long data is kept (1.6.0): once a day, inside an ordinary request (no scheduled job), deletes issues of the Barnacle Bugle after 30 days, or a year for an ocean or special edition (1.8), phone notifications unused for 180 days (2.0), shared shoppes unused for a year (2.0), shared lists and pirate pages unused for over 2 years, blocklist history and removed or ended entries older than 12 months, and reports dealt with over 90 days ago. A failure is logged as a warning and never fails the request.</td>
 </tr>
 <tr>
 <td><code>src/lists.ts</code></td>
@@ -712,6 +752,10 @@
 <tr>
 <td><code>src/logparse.ts</code></td>
 <td>Recognises the chat log lines the app uses (boarding, job applications, planks, battles, greedies, payments, booty division). Strict patterns, so chat messages can&#39;t fake them.</td>
+</tr>
+<tr>
+<td><code>src/sinkrun.ts</code>, <code>src/sinktab.ts</code></td>
+<td>Sink runs in the Atlantis tab (1.9): who paid, who owes, the ships sunk, and giving money back</td>
 </tr>
 <tr>
 <td><code>src/hunt.ts</code></td>
