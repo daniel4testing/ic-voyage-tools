@@ -8,10 +8,10 @@ const heads = ["Ab", "Bril", "Cor", "Dun", "Ell", "Fig", "Gal", "Hop", "Il", "Ji
 const MADE_UP = heads.flatMap((h) => tails.map((t) => h + t)).slice(0, 49);
 const ABOARD = [...MADE_UP, "Pengybr"].sort();
 
-interface Drawn { names: string[]; ship?: string; total?: number; /** What moves the list. */ by?: "wheel" | "bar" | "hand"; high?: number }
+interface Drawn { names: string[]; ship?: string; total?: number; /** What moves the list. */ by?: "wheel" | "bar" | "hand"; high?: number; /** Another ship of that name, under this one. */ after?: string[] }
 const drawAhoy = (page: Page, d: Drawn) => page.evaluate((d) => {
   const W = 1262, H = d.high ?? 900, X0 = 1003, X1 = 1248, Y0 = 417, Y1 = H - 38, ROW = 28, view = Y1 - Y0;
-  const whole = 236 + d.names.length * ROW, g = window as any;
+  const whole = 236 + (d.names.length + (d.after ? d.after.length + 1 : 0)) * ROW, g = window as any;
   g.__ahoy = {
     offset: 0, moves: [] as string[], away: false,
     to(y: number) { this.offset = Math.max(0, Math.min(whole - view, y)); },
@@ -25,7 +25,7 @@ const drawAhoy = (page: Page, d: Drawn) => page.evaluate((d) => {
       if (this.away) return new ArrayBuffer(0);
       const c = document.createElement("canvas"); c.width = W; c.height = H;
       const p = c.getContext("2d")!, box = (x: number, y: number, w: number, h: number, f: string) => { p.fillStyle = f; p.fillRect(x, y, w, h); };
-      const say = (t: string, x: number, y: number, line = false, bold = false) => { p.font = `${bold ? "bold " : ""}16px Arial, Liberation Sans, sans-serif`; p.fillStyle = "#000"; p.fillText(t, x, y); if (line) box(x, y + 1, Math.round(p.measureText(t).width), 1, "#000"); };
+      const say = (t: string, x: number, y: number, line = false, bold = false) => { p.font = `${bold ? "bold " : ""}16px Arial, Liberation Sans, sans-serif`; p.fillStyle = "#022158"; p.fillText(t, x, y); if (line) box(x, y + 1, Math.round(p.measureText(t).width), 1, "#022158"); };
       box(0, 0, W, H, "#2c5f7a"); box(3, 50, 980, H - 90, "#c5c7ae"); box(1001, 400, 261, H - 400, "#000000");
       p.save(); p.beginPath(); p.rect(X0, Y0, X1 - X0, view); p.clip();
       const o = Y0 - this.offset;
@@ -35,6 +35,7 @@ const drawAhoy = (page: Page, d: Drawn) => page.evaluate((d) => {
       say("Last seen near Turtle", 1008, o + 170); say("Island.", 1008, o + 193);
       say(`Pirates on board (${d.total ?? d.names.length}/75):`, 1008, o + 227);
       d.names.forEach((n, i) => say(n, 1015, o + 258 + i * ROW, true));
+      if (d.after) { const y = o + 258 + d.names.length * ROW; box(X0 + 4, y - 14, X1 - X0 - 8, 1, "#022158"); d.after.forEach((t, i) => say(t, i ? 1052 : 1005, y + 6 + i * ROW, i > 0)); }
       p.restore();
       if (whole > view) {
         box(1249, 416, 1, view, "#475a5e"); box(1250, 416, 9, view, "#7d9094"); box(1259, 416, 1, view, "#475a5e"); box(1250, 417, 9, 9, "#2c5f7a"); box(1250, Y1 - 10, 9, 10, "#2c5f7a");
@@ -174,4 +175,17 @@ test("out in a kraken boat it waits, and back on the ship it asks about the ship
   await kraken.locator(".fill-crew-btn").click();
   await expect(kraken).toContainText("2 pirates added", { timeout: 30_000 });
   expect(await vwhos(page)).toEqual([{ kind: "vwho", ship: "Hot Carp" }]);
+});
+
+test("the officer in charge, in brackets, a name that's hard to read, and another ship of that name under it", async ({ page }) => {
+  await aboard(page, { names: ["Brilwagger", "Querrygirlix", "Tillowellie", "Pengybr", "(Corquibble)"], total: 5, after: ["Hot Carp", "Herrings", "Gullible"] });
+  await page.click("#fill-crew");
+  await expect(page.locator("#fill-crew-msg")).toHaveText("3 pirates added. The game counts 5 aboard, you included.", { timeout: 30_000 });
+  for (const n of ["Corquibble", "Querrygirlix", "Tillowellie"]) await expect(page.locator("#crew-rows")).toContainText(n);
+  for (const n of ["Herrings", "Gullible", "("]) await expect(page.locator("#crew-rows")).not.toContainText(n);
+  // One of them left without a line in the log: a whole list takes them off again
+  await drawAhoy(page, { names: ["Brilwagger", "Tillowellie", "Pengybr", "(Corquibble)"] });
+  await page.click("#fill-crew");
+  await expect(page.locator("#fill-crew-msg")).toContainText("Nobody was missing. The game counts 4 aboard", { timeout: 30_000 });
+  await expect(page.locator("#crew-rows")).not.toContainText("Querrygirlix");
 });
