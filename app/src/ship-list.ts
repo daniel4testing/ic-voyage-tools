@@ -47,9 +47,12 @@ export function handleOf(p: Pixels, at: Panel): { y0: number; y1: number; top: b
 export interface Line { text: string; /** 0 to 100. */ sure: number; y0: number; y1: number }
 
 const PIRATE = /^[A-Z][a-z]{1,30}(?:-(?:East|West))?$/;
-/** A pirate's name as the reader saw it. Names have one capital, in front, so an I and an l can be told apart. */
+/** The officer in charge stands in brackets. The reader may see one of the two as a letter. */
+const IN_CHARGE = /^(?:[([{]\s*(.+?)\s*[)\]}|lJ1]?|[Cc|lI1]\s*([A-Z].*?)\s*[)\]}])[._,'-]*$/;
+const inside = (text: string): string => { const m = IN_CHARGE.exec(text.trim()); return (m ? m[1] ?? m[2] : text).trim(); };
+/** A pirate's name as the reader saw it, without the brackets of who's in charge. Names have one capital, in front, so an I and an l can be told apart. */
 export function nameOf(text: string): string | null {
-  const t = text.trim().replace(/^[|l1]/, "I").replace(/^0/, "O").replace(/(?<=.)[|1I]/g, "l").replace(/(?<=.)0/g, "o").replace(/[._,'-]+$/, "");
+  const t = inside(text).replace(/^[|l1]/, "I").replace(/^0/, "O").replace(/(?<=.)[|1I]/g, "l").replace(/(?<=.)0/g, "o").replace(/[._,'-]+$/, "");
   return PIRATE.test(t) ? t : null;
 }
 
@@ -64,6 +67,18 @@ export function apart(a: string, b: string, inside = false): number {
   }
   return inside ? best : row[b.length];
 }
+
+/** The black line under the ship's part of the panel: another ship of that name, with its own pirates, can come after it. */
+export function endsAt(p: Pixels, list: Box, from: number): number {
+  for (let y = Math.max(list.y0 + 30, Math.ceil(from)); y < list.y1; y++) {
+    let dark = 0;
+    for (let x = list.x0; x < list.x1; x++) { const i = (y * p.width + x) * 4; if (p.data[i] + p.data[i + 1] + p.data[i + 2] < DARK) dark++; }
+    if (dark > (list.x1 - list.x0) * 0.9) return y;
+  }
+  return Infinity;
+}
+/** The game writes in a dark blue (2, 33, 88), not in black. */
+const DARK = 200;
 
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const COUNT = /on\s*board\s*[([{]?\s*(\d+)\s*[/|l]\s*(\d+)/i;
@@ -149,7 +164,7 @@ export async function readShipList(g: Game, ship: string, me: string, known: str
     if (!head) continue;
     if (!head.ours) { other = true; continue; }
     at = panel; total = head.total; last = p;
-    names.add(lines.filter((l) => l.y0 >= head.under));
+    names.add(lines.filter((l) => l.y0 >= head.under && l.y1 <= endsAt(p, panel.list, head.under)));
   }
   const list = at.list, print = (p: Pixels) => exact(p, list);
   const read = () => names.list(total);
@@ -158,7 +173,8 @@ export async function readShipList(g: Game, ship: string, me: string, known: str
   const take = async (p: Pixels) => {
     last = p;
     const lines = await g.lines(p, list, handleOf(p, at!)?.end === false), head = lines.find((l) => COUNT.test(l.text));
-    names.add(head ? lines.filter((l) => l.y0 >= head.y1) : lines);
+    const from = head?.y1 ?? list.y0, to = endsAt(p, list, from);
+    names.add(lines.filter((l) => l.y0 >= from && l.y1 <= to));
     g.progress(read().length, total, false);
   };
   g.progress(read().length, total, false);
@@ -207,7 +223,17 @@ export async function readShipList(g: Game, ship: string, me: string, known: str
 
 // ---- Letters that look alike: g and q over an underline, l and i, v and y. Each way a name could have been meant is drawn
 // in the game's own kind of letters, and the one most like the picture wins.
-const ALIKE = ["gqa", "ijl", "vy", "ceo", "nmh"];
+const ALIKE = ["gqa", "ijl", "vy", "ceo", "nmh"], ABC = "abcdefghijklmnopqrstuvwxyz";
+/** One letter more, less or another, whatever it looks like: for a name that fits its picture badly. */
+function any(name: string): string[] {
+  const out = new Set<string>();
+  for (let i = 1; i <= name.length; i++) {
+    if (i < name.length) out.add(name.slice(0, i) + name.slice(i + 1));
+    for (const c of ABC) { out.add(name.slice(0, i) + c + name.slice(i)); if (i < name.length) out.add(name.slice(0, i) + c + name.slice(i + 1)); }
+  }
+  out.delete(name);
+  return [...out];
+}
 function others(name: string): string[] {
   const out = new Set<string>();
   for (let i = 1; i < name.length; i++) {
@@ -237,28 +263,52 @@ class Drawn {
     return one;
   }
   wide(name: string, size: number) { let w = 0; for (const c of name) w += this.letter(c, size).width; return w; }
-  /** How much the name, drawn, differs from the picture: 0 is the same. `base`: the row it stands on; the underline isn't compared. */
-  differs(name: string, at: Ink, size: number, left: number, wide: number, base: number): number {
-    const own = this.wide(name, size), stretch = wide / own;
-    let x = left, sum = Math.abs(own - wide) * 400;
-    for (const c of name) {
+  /**
+   * How much a name, drawn, differs from the picture, for each pixel of its width: 0 is the same. `base`: the row it stands
+   * on; the underline isn't compared. The game gives each letter whole pixels (an l gets less than its own width, an e
+   * more), so a letter may stand a pixel further from the one before it than it does here, and that adds up.
+   */
+  fit(at: Ink, size: number, left: number, wide: number, base: number): (name: string) => number {
+    const done = new Map<string, number>();
+    const one = (c: string, x: number) => {
+      const key = `${c}${x}`, had = done.get(key);
+      if (had !== undefined) return had;
       const l = this.letter(c, size), w = Math.ceil(l.width);
-      let best = Infinity;
-      for (let move = -1; move <= 1; move++) {
-        let d = 0;
-        for (let r = -13; r <= 4; r++) for (let k = 0; k < w; k++) {
-          const py = base + r, px = Math.round(x) + move + k;
-          if (r === 2 || py < 0 || py >= at.height) continue;
-          d += Math.abs((px < 0 || px >= at.width ? 255 : at.grey[py * at.width + px]) - l.grey[(20 + r - 1) * 32 + 4 + k]);
-        }
-        best = Math.min(best, d);
+      let d = 0;
+      for (let r = -13; r <= 4; r++) for (let k = 0; k < w; k++) {
+        const py = base + r, px = x + k;
+        if (r === 2 || py < 0 || py >= at.height) continue;
+        d += Math.abs((px < 0 || px >= at.width ? 255 : at.grey[py * at.width + px]) - l.grey[(20 + r - 1) * 32 + 4 + k]);
       }
-      sum += best;
-      x += l.width * stretch;
-    }
-    return sum;
+      done.set(key, d);
+      return d;
+    };
+    /** The writing in one column of pixels: what a gap between two letters, or after the last one, would leave out. */
+    const column = (x: number) => {
+      let d = 0;
+      if (x >= 0 && x < at.width) for (let r = -13; r <= 4; r++) if (r !== 2 && base + r >= 0 && base + r < at.height) d += 255 - at.grey[(base + r) * at.width + x];
+      return d;
+    };
+    const end = Math.round(left + wide);
+    return (name) => {
+      // What it costs to get to each shift (-SHIFT to SHIFT pixels) with the letters so far
+      let x = left, cost = new Array<number>(SHIFT * 2 + 1).fill(Infinity);
+      cost[SHIFT] = 0;
+      for (const c of name) {
+        const from = Math.round(x) - SHIFT;
+        cost = cost.map((_, i) => Math.min(cost[i], (cost[i - 1] ?? Infinity) + STEP + column(from + i - 1), (cost[i + 1] ?? Infinity) + STEP) + one(c, from + i));
+        x += this.letter(c, size).width;
+      }
+      return Math.min(...cost.map((c, i) => {
+        const stop = Math.round(x) + i - SHIFT;
+        let over = Math.abs(stop - end) * 400;
+        for (let k = stop; k < end; k++) over += column(k);
+        return c + over;
+      })) / wide;
+    };
   }
 }
+const SHIFT = 6, STEP = 150;
 
 const BY = 3; // the game's writing is small: the reader does better with it larger
 /** The reader itself (the one the booty screenshots use), for one list. */
@@ -305,7 +355,7 @@ export class ListReader {
         let run = 0;
         for (let x = 0; x <= raw.width; x++) {
           const i = ((part.y0 + y) * p.width + part.x0 + x) * 4;
-          if (x < raw.width && p.data[i] + p.data[i + 1] + p.data[i + 2] < 120) { run++; continue; }
+          if (x < raw.width && p.data[i] + p.data[i + 1] + p.data[i + 2] < DARK) { run++; continue; }
           if (run > line.n) line = { n: run, x: x - run, y };
           run = 0;
         }
@@ -313,18 +363,30 @@ export class ListReader {
       return line.n >= 12 ? { l, name, at: raw, left: line.x, wide: line.n, base: line.y - 2 } : null;
     }).filter((r) => r !== null);
     if (!rows.length) return;
-    const sizes = rows.map((r) => (16 * r.wide) / this.drawn.wide(r.name, 16)).sort((a, b) => a - b), size = Math.round(sizes[sizes.length >> 1] * 4) / 4;
-    for (const r of rows) {
-      const cost = (n: string) => this.drawn.differs(n, r.at, size, r.left, r.wide, r.base);
-      let name = r.name, least = cost(name);
-      const was = least;
-      for (let round = 0; round < 4; round++) {
-        let next = name;
-        for (const o of others(name)) { const c = cost(o); if (c < least) { least = c; next = o; } }
-        if (next === name) break;
-        name = next;
-      }
-      if (name !== r.name && least < was * 0.995) r.l.text = name;
+    const shown = (r: { l: Line }, n: string) => (r.l.text !== n && inside(r.l.text) !== r.l.text.trim() ? `(${n})` : n);
+    const sizes = rows.map((r) => (16 * r.wide) / this.drawn.wide(shown(r, r.name), 16)).sort((a, b) => a - b), size = Math.round(sizes[sizes.length >> 1] * 4) / 4;
+    const fits = rows.map((r) => {
+      const fit = this.drawn.fit(r.at, size, r.left, r.wide, r.base), cost = (n: string) => fit(shown(r, n));
+      /** The best one that can be reached a letter at a time. It has to be clearly better: some letters differ by a dot. */
+      const better = (name: string, ways: (n: string) => string[], rounds: number) => {
+        let least = cost(name);
+        for (let round = 0; round < rounds; round++) {
+          let next = name, low = least * 0.985;
+          for (const o of ways(name)) { const c = cost(o); if (c < low) { low = c; next = o; } }
+          if (next === name) break;
+          name = next; least = low;
+        }
+        return { name, least };
+      };
+      return { r, better, ...better(r.name, others, 4) };
+    });
+    // What the right names differ by depends on the PC's letters, so a bad one is told by the others in the list
+    const usual = fits.map((f) => f.least).sort((a, b) => a - b)[(fits.length - 1) >> 1];
+    for (const f of fits) {
+      let { name, least } = f;
+      if (least > usual * 1.3) ({ name, least } = f.better(name, any, 8));
+      f.r.l.text = name;
+      if (least > usual * 1.45) f.r.l.sure = 0; // not like its picture: better missing than somebody who isn't there
     }
   }
 
