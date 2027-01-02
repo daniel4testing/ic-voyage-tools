@@ -87,4 +87,4 @@ Under the battles, **Kraken's blood?** asks about the last battle you won: the c
 
 ## Full history
 
-**Open full history** (in History) opens a window with every run Barnacle has saved: your own PoE, routes, best battles and who sailed with you. See [the full history](history.md).
+**Open full history** (in History, or **Full history** behind your pirate's name at the top) opens a window with every run Barnacle has saved: your own PoE, routes, best battles and who sailed with you. See [the full history](history.md).

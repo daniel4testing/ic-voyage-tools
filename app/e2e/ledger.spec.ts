@@ -80,9 +80,9 @@ test("the rent in the records sets the next rent day, undo takes a paste back, a
   await paste(page, copied(LIST));
   await expect(page.locator("#undo")).toContainText("8 new records");
   await button(page, "Overview").click();
-  await expect(page.locator(".hk")).toContainText("Rent, 5,000");
+  await expect(page.locator("#page")).toContainText("5,000 rent comes out of them");
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".hk")).toContainText("Rent day not set");
+  await expect(page.locator("#page")).not.toContainText("rent comes out of them");
   await button(page, "Ledger").click();
   await expect(page.locator("#page")).toContainText("Paste your Building Records");
   await paste(page, copied(LIST));
@@ -91,7 +91,7 @@ test("the rent in the records sets the next rent day, undo takes a paste back, a
   await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
   await expect(tile(page, 1)).toHaveText("6,000");
   // Deleting the shoppe takes them along, and undo brings both back
-  await button(page, "Overview").click();
+  await button(page, "Settings").click();
   await button(page, "Edit").click();
   await button(page, "Delete this shoppe").click();
   const records = () => page.evaluate(() => new Promise<number>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => { const c = r.result.transaction("ledger").objectStore("ledger").count(); c.onsuccess = () => { r.result.close(); ok(c.result); }; }; }));
@@ -126,6 +126,46 @@ test("with more shoppes it asks where the records go, or sees it by itself", asy
   await expect(tile(page, 1)).toHaveText("7,100");
   await page.getByLabel("Shoppe", { exact: true }).selectOption({ label: "Test Loom" });
   await expect(tile(page, 1)).toHaveText("1,100");
+});
+
+test("two tailors: records that don't fit the open one are asked about, and mixed ones are taken apart", async ({ page }) => {
+  await start(page);
+  await add(page, "Test Needle", "Tailor");
+  await add(page, "Test Thread", "Tailor");
+  const rent: Record[] = [2, 9, 16, 23].map((d) => [ago(d * 24), -7250, "Weekly tax collected."]);
+  const sales = (item: string, hour: number): Record[] => [3, 10, 17, 20].map((d) => [ago(d * 24 + hour), 500, `Sold 5 units of ${item} to Buyerbee at Proper Carp.`]);
+  const newest = (list: Record[]) => copied([...list].sort((a, b) => b[0] - a[0])), needle = newest([...rent, ...sales("Red shirt", 1)]), thread = newest([...rent, ...sales("Blue shirt", 2)]);
+  const go = async (name: string) => { await page.locator(".bz-nav [data-page=shoppes]").click(); await page.locator(".shop", { hasText: name }).getByRole("button", { name: "Open" }).click(); };
+  await go("Test Needle");
+  await paste(page, needle);
+  await expect(page.locator("#undo")).toContainText("Test Needle: 8 new records");
+  // The other one's, with the first one open: the rent is the same, but the sales aren't
+  await paste(page, thread);
+  await expect(page.locator("#page")).toContainText("They don't look like Test Needle's");
+  await page.getByLabel("Shoppe", { exact: true }).selectOption({ label: "Test Thread" });
+  await button(page, "Add them").click();
+  await expect(page.locator("#undo")).toContainText("Test Thread: 8 new records");
+  // Mixed before: the first one has the other's sales too
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business"); r.onsuccess = () => ok(r.result); });
+    const t = db.transaction("ledger", "readwrite"), s = t.objectStore("ledger"), all = await new Promise<any[]>((ok) => { const r = s.getAll(); r.onsuccess = () => ok(r.result); });
+    const a = all.find((l) => l.lines.some((x: any) => /Red/.test(x.text))), b = all.find((l) => l !== a);
+    a.lines = [...a.lines, ...b.lines.filter((x: any) => /Blue/.test(x.text))].sort((x: any, y: any) => x.at - y.at);
+    s.put(a);
+    await new Promise((ok) => { t.oncomplete = ok; });
+    db.close();
+  });
+  await page.reload();
+  await go("Test Needle");
+  await button(page, "Ledger").click();
+  await expect(card(page, "Also in Test Thread")).toContainText("4 of these records");
+  await button(page, "Test Thread's: take them out here").click();
+  await expect(page.locator("#undo")).toContainText("4 records taken out of Test Needle");
+  await expect(card(page, "Also in Test Thread")).toHaveCount(0);
+  await expect(card(page, "Every record")).not.toContainText("Blue shirt");
+  await expect(card(page, "Every record")).toContainText("Weekly tax");
+  await page.locator("#undo").getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, "Also in Test Thread")).toBeVisible();
 });
 
 test("days with nothing between two pastes are pointed out", async ({ page }) => {

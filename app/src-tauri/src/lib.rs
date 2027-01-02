@@ -1,6 +1,9 @@
 mod discord;
+mod dutyfile;
+mod fix;
 mod listfile;
 mod logpath;
+mod music;
 
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -205,6 +208,54 @@ async fn fetch_tax_page(ocean: String) -> Result<String, String> {
         return Err("That isn't a known ocean.".into());
     }
     yoweb_page(&format!("https://{ocean}.puzzlepirates.com/yoweb/econ/taxrates.wm")).await
+}
+
+/// The longest market list the app takes. Emerald's was 2.5 MB in December 2026.
+const MOST_MARKET: usize = 12_000_000;
+
+/// 2.0: downloads an ocean's public market list (https://<ocean>.puzzlepirates.com/yoweb/econ/buysell.wm), for what
+/// other shoppes on an island sell and buy things for in Barnacle for Business. At most once an hour while you look at
+/// a shoppe's prices, for all your shoppes together, or when you click for it. Nothing about you is sent.
+#[tauri::command]
+async fn fetch_market_list(ocean: String) -> Result<String, String> {
+    let ocean = ocean.to_lowercase();
+    if !OCEANS.contains(&ocean.as_str()) {
+        return Err("That isn't a known ocean.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .user_agent("Barnacle/2 (helper app for Puzzle Pirates; one look an hour at most)")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(format!("https://{ocean}.puzzlepirates.com/yoweb/econ/buysell.wm")).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("Yoweb answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    if body.len() > MOST_MARKET {
+        return Err("That's too long for the list.".into());
+    }
+    Ok(body)
+}
+
+/// 2.0: which limited edition ships and paints can be ordered now, with their recipes, from our own server
+/// (`/api/limited`), when Barnacle for Business opens. Without the sign-in, and nothing about you is sent.
+#[tauri::command]
+async fn fetch_limited() -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client.get(format!("{SERVER}/api/limited")).send().await.map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("The server answered {}", res.status().as_u16()));
+    }
+    let body = res.text().await.map_err(|e| e.to_string())?;
+    if body.len() > 400_000 {
+        return Err("That's too long for the list.".into());
+    }
+    Ok(body)
 }
 
 /// 1.8: downloads a pirate's public trophy page (https://<ocean>.puzzlepirates.com/yoweb/trophy/), for the kraken
@@ -557,6 +608,8 @@ enum GameCommand {
     Mute { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
+    /// From 1.9: who's aboard a ship. The game answers in its Ahoy panel, which `ship_list_picture` then reads.
+    Vwho { ship: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
     Thanks,
 }
@@ -569,11 +622,19 @@ impl GameCommand {
             GameCommand::Pay { pirate, amount } if is_pirate_name(pirate) && (1..=50_000_000).contains(amount) => {
                 Ok(format!("/pay {pirate} {amount}"))
             }
+            GameCommand::Vwho { ship } if is_ship_name(ship) => Ok(format!("/vwho {ship}")),
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
             GameCommand::Thanks => Ok(THANKS_LINE.into()),
             _ => Err("That command isn't allowed.".into()),
         }
     }
+}
+
+/// A ship's name as the game's log gives it: letters, digits and a few signs, starting with a letter or digit.
+fn is_ship_name(name: &str) -> bool {
+    (1..=40).contains(&name.len())
+        && name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || " '-.".contains(c))
 }
 
 /// Short messages of plain characters only (the damage report, greedy counts, kraken warnings and so on).
@@ -589,11 +650,77 @@ fn is_safe_message(text: &str) -> bool {
 ///   window in front. If anything else is in front (Discord, a browser…), it refuses, so it never
 ///   types into another program.
 #[tauri::command(async)]
-fn game_command(command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
+fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_front: bool, pirate: Option<String>) -> Result<(), String> {
     let pirate = pirate.filter(|p| is_pirate_name(p));
-    // One message at a time: typing is key by key, so two at once would interleave their letters
+    let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    // One message at a time: each sets the player's own text aside and gives it back
     let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
-    win::type_into_client(&command.to_chat()?, bring_to_front, pirate.as_deref())
+    let asked = matches!(command, GameCommand::Vwho { .. });
+    win::type_into_client(own, &command.to_chat()?, bring_to_front, pirate.as_deref())?;
+    if asked {
+        *SHIP_ASKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    }
+    Ok(())
+}
+
+/// When /vwho was last typed for the player. Only for a short while after it can the main window see the game or scroll it.
+static SHIP_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
+const SHIP_LIST_FOR: Duration = Duration::from_secs(120);
+fn reading_ship_list(window: &tauri::WebviewWindow) -> bool {
+    window.label() == "main"
+        && SHIP_ASKED.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < SHIP_LIST_FOR)
+        && win::idle_seconds() <= 120
+}
+
+/// A picture of the game's window, to read who's aboard after **Fill crew list** typed /vwho (1.9). Only for the main
+/// window, only in the two minutes after that, and only of this pirate's game while it's the window in front: otherwise
+/// the answer is empty. Like `game_picture`, it goes straight to the window's memory and nothing is written to disk.
+#[tauri::command(async)]
+fn ship_list_picture(window: tauri::WebviewWindow, pirate: Option<String>) -> Result<tauri::ipc::Response, String> {
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    let picture = if reading_ship_list(&window) && win::in_front_for(pirate.as_deref()) { win::front_picture()? } else { None };
+    Ok(tauri::ipc::Response::new(picture.unwrap_or_default()))
+}
+
+/// Scrolls that same list, as the game's rules allow while you're not in a puzzle: with the wheel, or with one click on the
+/// empty part of its scroll bar. `x` and `y` are in the picture. Before a click, the place is looked at again and has to
+/// have the scroll bar's own colours, so it can't land on anything else. The pointer goes back to where it was.
+#[tauri::command(async)]
+fn ship_list_scroll(window: tauri::WebviewWindow, pirate: Option<String>, x: i32, y: i32, up: bool, bar: bool) -> Result<bool, String> {
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
+    if !reading_ship_list(&window) || !win::in_front_for(pirate.as_deref()) {
+        return Ok(false);
+    }
+    let Some(picture) = win::front_picture()? else { return Ok(false) };
+    if !(if bar { on_scroll_bar(&picture, x, y) } else { in_right_panel(&picture, x, y) }) {
+        return Ok(false);
+    }
+    win::scroll_front(x, y, up, bar)
+}
+
+/// One pixel of a picture from `front_picture`.
+fn pixel(picture: &[u8], x: i32, y: i32) -> Option<[i32; 3]> {
+    let size = |at: usize| Some(u32::from_le_bytes(picture.get(at..at + 4)?.try_into().ok()?) as i32);
+    let (w, h) = (size(0)?, size(4)?);
+    if !(0..w).contains(&x) || !(0..h).contains(&y) {
+        return None;
+    }
+    let at = 8 + (y as usize * w as usize + x as usize) * 4;
+    picture.get(at..at + 3).map(|p| [p[0] as i32, p[1] as i32, p[2] as i32])
+}
+fn near(pixel: Option<[i32; 3]>, colour: [i32; 3]) -> bool {
+    pixel.is_some_and(|p| (0..3).map(|i| (p[i] - colour[i]).abs()).sum::<i32>() <= 18)
+}
+/// The empty part of the game's scroll bar: its own colour, with the bar's dark edge just left of it.
+fn on_scroll_bar(picture: &[u8], x: i32, y: i32) -> bool {
+    in_right_panel(picture, x, y)
+        && (-2..=2).all(|d| near(pixel(picture, x, y + d), [0x7d, 0x90, 0x94]) && near(pixel(picture, x - 1, y + d), [0x47, 0x5a, 0x5e]))
+}
+/// The game's panel on the right, where /vwho's answer is.
+fn in_right_panel(picture: &[u8], x: i32, y: i32) -> bool {
+    let width = picture.get(..4).and_then(|b| b.try_into().ok()).map_or(0, u32::from_le_bytes) as i32;
+    x > width - 420 && x > width / 2 && pixel(picture, x, y).is_some()
 }
 
 /// Held while a message is being typed into the game.
@@ -895,6 +1022,29 @@ async fn open_business_window(app: AppHandle) -> Result<(), String> {
     result
 }
 
+/// 2.0: "Open Barnacle" on barnacle.here/join starts Barnacle with barnacle://join#<the invite>. Any web page can do that, so
+/// it's only kept here until the main window asks for it, and all that window does with it is fill in the form to join.
+static INVITE: Mutex<Option<String>> = Mutex::new(None);
+fn invite_in(args: &[String]) -> Option<String> {
+    let rest = args.iter().skip(1).find_map(|a| a.strip_prefix("barnacle://join"))?;
+    let text = rest.strip_prefix('/').unwrap_or(rest).strip_prefix('#')?;
+    let fine = !text.is_empty() && text.len() <= 4000 && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_~%,".contains(c));
+    fine.then(|| format!("#{text}"))
+}
+fn keep_invite(args: &[String]) -> bool {
+    let Some(i) = invite_in(args) else { return false };
+    *INVITE.lock().unwrap_or_else(|e| e.into_inner()) = Some(i);
+    true
+}
+/// The invite Barnacle was opened with, once.
+#[tauri::command]
+fn take_invite(window: tauri::WebviewWindow) -> Option<String> {
+    if window.label() != "main" {
+        return None;
+    }
+    INVITE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 /// A picture of the game's window, for reading shoppe pages while the player has "Watch the game" switched on.
 /// Only the game's own window, only while it's the window being used and a key or the mouse was touched in the last two
 /// minutes, and only for the business window: anywhere else the answer is empty. The picture goes straight to that
@@ -907,6 +1057,144 @@ fn game_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, St
     Ok(tauri::ipc::Response::new(win::front_picture()?.unwrap_or_default()))
 }
 
+/// What was copied, and Windows' own number for that copy: a higher one next time means something new was copied.
+#[derive(serde::Serialize)]
+struct Copied {
+    mark: u32,
+    text: Option<String>,
+}
+
+/// The table or the records the player just copied in the game, while "Watch the game" is on in the business window.
+/// Windows says which program made a copy. Only the game's own copies are opened, and only while the game or
+/// Barnacle is in front: anything copied anywhere else, like a password, is never looked at. `after` is the last copy that was seen;
+/// without it, nothing is read and the answer only says which one is newest.
+#[tauri::command(async)]
+fn game_copy(window: tauri::WebviewWindow, after: Option<u32>) -> Result<Copied, String> {
+    if window.label() != "business" {
+        return Ok(Copied { mark: 0, text: None });
+    }
+    // The player's half-written chat line may be on the clipboard for a moment while a message is typed: that isn't a copy
+    let quiet = TYPING.try_lock();
+    if let (Err(_), Some(mark)) = (&quiet, after) {
+        return Ok(Copied { mark, text: None });
+    }
+    let (mark, text) = win::front_copy(after)?;
+    Ok(Copied { mark, text })
+}
+
+/// Where Barney's pop-up goes, in pixels from the top left corner of the game's window.
+#[derive(serde::Deserialize, Clone, Copy)]
+struct TipPlace {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+impl TipPlace {
+    fn is_sane(&self) -> bool {
+        (0..=8000).contains(&self.x) && (0..=8000).contains(&self.y) && (40..=2000).contains(&self.w) && (30..=600).contains(&self.h)
+    }
+}
+
+/// The pop-up that's showing: over which game window, where, and when the business window last asked for it.
+struct TipNow {
+    client: isize,
+    place: TipPlace,
+    asked: std::time::Instant,
+}
+
+/// The pop-up, and whether something is keeping it in its place.
+#[derive(Default)]
+struct TipState {
+    now: Option<TipNow>,
+    kept: bool,
+}
+static TIP: Mutex<TipState> = Mutex::new(TipState { now: None, kept: false });
+/// Without news from the business window for this long, the pop-up goes away by itself.
+const TIP_FOR: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Barney's pop-up over the game (2.0), while the business window watches it: a small window of our own that says what to
+/// copy next. It lies over the game but isn't part of it: it takes no clicks and no keys, both go to the game, and it's
+/// hidden whenever the game isn't the window in front. `place` null takes it away. What it says comes from tip.html.
+/// Async for the same reason as the enemy window.
+#[tauri::command]
+async fn game_tip(window: tauri::WebviewWindow, place: Option<TipPlace>) -> Result<(), String> {
+    if window.label() != "business" {
+        return Ok(());
+    }
+    let app = window.app_handle().clone();
+    let Some(place) = place.filter(TipPlace::is_sane) else {
+        TIP.lock().unwrap_or_else(|e| e.into_inner()).now = None;
+        hide_tip(&app);
+        return Ok(());
+    };
+    if app.get_webview_window("tip").is_none() {
+        build_tip_window(&app)?;
+    }
+    let keep = {
+        let mut tip = TIP.lock().unwrap_or_else(|e| e.into_inner());
+        // The game in front is the one that was looked at. Clicked away meanwhile: the one from before
+        let Some(client) = win::front_game().or(tip.now.as_ref().map(|t| t.client)) else { return Ok(()) };
+        tip.now = Some(TipNow { client, place, asked: std::time::Instant::now() });
+        !std::mem::replace(&mut tip.kept, true)
+    };
+    if keep {
+        std::thread::spawn(move || keep_tip(&app));
+    }
+    Ok(())
+}
+
+/// Keeps the pop-up in its place while the game is moved, and hides it when you go to another program.
+fn keep_tip(app: &AppHandle) {
+    loop {
+        let now = {
+            let mut tip = TIP.lock().unwrap_or_else(|e| e.into_inner());
+            if tip.now.as_ref().is_some_and(|t| t.asked.elapsed() > TIP_FOR) {
+                tip.now = None;
+            }
+            let Some(t) = &tip.now else {
+                tip.kept = false;
+                break;
+            };
+            (t.client, t.place)
+        };
+        let Some(own) = app.get_webview_window("tip").and_then(|w| w.hwnd().ok()) else {
+            TIP.lock().unwrap_or_else(|e| e.into_inner()).kept = false;
+            return;
+        };
+        win::lay_over(own.0 as isize, now.0, (now.1.x, now.1.y, now.1.w, now.1.h));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    hide_tip(app);
+}
+
+fn hide_tip(app: &AppHandle) {
+    if let Some(own) = app.get_webview_window("tip").and_then(|w| w.hwnd().ok()) {
+        win::hide(own.0 as isize);
+    }
+}
+
+/// See-through, without a frame or a place on the taskbar, and never the window being used. Like the other page windows it
+/// isn't in capabilities/default.json.
+fn build_tip_window(app: &AppHandle) -> Result<(), String> {
+    let w = tauri::WebviewWindowBuilder::new(app, "tip", tauri::WebviewUrl::App("tip.html".into()))
+        .title("Barnacle - Barney")
+        .inner_size(300.0, 84.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .focusable(false)
+        .visible(false) // shown by lay_over, without taking the keyboard from the game
+        .additional_browser_args(BROWSER_ARGS)
+        .build()
+        .map_err(|e| e.to_string())?;
+    w.set_ignore_cursor_events(true).map_err(|e| e.to_string())
+}
+
 /// One word of letters, optionally ending in -East or -West.
 fn is_pirate_name(name: &str) -> bool {
     let base = name.strip_suffix("-East").or_else(|| name.strip_suffix("-West")).unwrap_or(name);
@@ -917,7 +1205,7 @@ fn is_pirate_name(name: &str) -> bool {
 mod win {
     use std::thread::sleep;
     use std::time::Duration;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+    use windows::Win32::Foundation::{BOOL, HGLOBAL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
@@ -925,17 +1213,15 @@ mod win {
     };
     use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::SystemInformation::GetTickCount;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyboardLayout, GetLastInputInfo, SendInput, VkKeyScanExW, INPUT, INPUT_0, INPUT_KEYBOARD,
-        KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, LASTINPUTINFO, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
-        VK_RETURN, VK_SHIFT,
-    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
         GWL_EXSTYLE, GW_HWNDPREV, PW_RENDERFULLCONTENT, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SWP_NOZORDER, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
+        SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WS_EX_TOPMOST,
     };
 
     const PREFIX: &str = "Puzzle Pirates - ";
@@ -993,6 +1279,95 @@ mod win {
         unsafe { title_of(GetForegroundWindow()).filter(|t| t.starts_with(PREFIX)) }
     }
 
+    /// The game's window, if it's the one in front.
+    pub fn front_game() -> Option<isize> {
+        client_in_front().then(|| unsafe { GetForegroundWindow() }.0 as isize)
+    }
+
+    pub fn hide(own_raw: isize) {
+        let own = HWND(own_raw as *mut _);
+        unsafe {
+            if IsWindowVisible(own).as_bool() {
+                let _ = ShowWindow(own, SW_HIDE);
+            }
+        }
+    }
+
+    /// Puts a window of ours over a part of the game's window, or hides it when the game isn't in front. The active
+    /// window and the game's own window never change.
+    pub fn lay_over(own_raw: isize, client_raw: isize, (x, y, w, h): (i32, i32, i32, i32)) {
+        let (own, client) = (HWND(own_raw as *mut _), HWND(client_raw as *mut _));
+        unsafe {
+            let mut r = RECT::default();
+            if GetForegroundWindow() != client || IsIconic(client).as_bool() || GetWindowRect(client, &mut r).is_err() {
+                return hide(own_raw);
+            }
+            let (left, top) = (r.left + x, r.top + y);
+            let mut at = RECT::default();
+            let there = GetWindowRect(own, &mut at).is_ok() && (at.left, at.top, at.right - at.left, at.bottom - at.top) == (left, top, w, h);
+            if !there || !is_topmost(own) || !IsWindowVisible(own).as_bool() {
+                let _ = SetWindowPos(own, HWND_TOPMOST, left, top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+        }
+    }
+
+    /// This pirate's game (any game, when no pirate is known) is the window in front.
+    pub fn in_front_for(pirate: Option<&str>) -> bool {
+        unsafe {
+            let front = GetForegroundWindow();
+            match pirate {
+                Some(_) => client_for(pirate) == Some(front),
+                None => title_of(front).is_some_and(|t| t.starts_with(PREFIX)),
+            }
+        }
+    }
+
+    /// One turn of the wheel, or one click, at a place in the game's window, which has to be in front. The pointer goes
+    /// back unless the player moved it meanwhile. False: not now, a mouse button is held or something lies over the game.
+    pub fn scroll_front(x: i32, y: i32, up: bool, click: bool) -> Result<bool, String> {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_WHEEL,
+            MOUSEINPUT, MOUSE_EVENT_FLAGS, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+        };
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetCursorPos, SetCursorPos, WindowFromPoint, GA_ROOT};
+        unsafe {
+            let game = GetForegroundWindow();
+            if !title_of(game).is_some_and(|t| t.starts_with(PREFIX))
+                || [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(|k| GetAsyncKeyState(k.0 as i32) < 0)
+            {
+                return Ok(false);
+            }
+            let mut r = RECT::default();
+            GetWindowRect(game, &mut r).map_err(|e| e.to_string())?;
+            let (mut before, to) = (POINT::default(), POINT { x: r.left + x, y: r.top + y });
+            GetCursorPos(&mut before).map_err(|e| e.to_string())?;
+            if GetAncestor(WindowFromPoint(to), GA_ROOT) != game {
+                return Ok(false);
+            }
+            SetCursorPos(to.x, to.y).map_err(|e| e.to_string())?;
+            sleep(Duration::from_millis(30));
+            let mouse = |flags: MOUSE_EVENT_FLAGS, data: i32| INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+            };
+            let moves = if click {
+                vec![mouse(MOUSEEVENTF_LEFTDOWN, 0), mouse(MOUSEEVENTF_LEFTUP, 0)]
+            } else {
+                vec![mouse(MOUSEEVENTF_WHEEL, if up { 120 } else { -120 })]
+            };
+            // Moved in that moment: nothing is clicked anywhere else
+            let mut now = POINT::default();
+            let there = GetCursorPos(&mut now).is_ok() && now == to && GetForegroundWindow() == game;
+            let sent = there && SendInput(&moves, std::mem::size_of::<INPUT>() as i32) as usize == moves.len();
+            sleep(Duration::from_millis(60));
+            if GetCursorPos(&mut now).is_ok() && now == to {
+                let _ = SetCursorPos(before.x, before.y);
+            }
+            Ok(sent)
+        }
+    }
+
     /// The game's window as a picture, if the player is using it: width, height, then red, green, blue and alpha.
     /// PrintWindow draws that one window, so nothing lying over it (or beside it) can end up in the picture.
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
@@ -1041,6 +1416,60 @@ mod win {
         }
     }
 
+    unsafe fn program_of(hwnd: HWND) -> u32 {
+        let mut program = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut program));
+        program
+    }
+
+    const PLAIN_TEXT: u32 = 13; // CF_UNICODETEXT
+    const LONGEST_COPY: usize = 4_000_000; // letters
+
+    /// The newest copy's number, and its text if the game made it after the one numbered `after`.
+    pub fn front_copy(after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        unsafe {
+            let mark = GetClipboardSequenceNumber();
+            let Some(after) = after else { return Ok((mark, None)) };
+            if mark == after {
+                return Ok((mark, None));
+            }
+            // Which program copied it. Not the game, or Windows doesn't say: it stays closed.
+            let owner = GetClipboardOwner().map(|w| program_of(w)).unwrap_or(0);
+            if owner == 0 || !client_windows().iter().any(|(w, _)| program_of(*w) == owner) {
+                return Ok((mark, None));
+            }
+            // Another program is in front: it's looked at when the player is back in that game. Barnacle's own window
+            // counts too, because that's where you look right after copying.
+            let front = GetForegroundWindow();
+            let game = program_of(front) == owner && title_of(front).is_some_and(|t| t.starts_with(PREFIX));
+            if !game && program_of(front) != std::process::id() {
+                return Ok((after, None));
+            }
+            OpenClipboard(HWND::default()).map_err(|e| e.to_string())?;
+            // Something else may have been copied just now
+            let text = if GetClipboardSequenceNumber() == mark { Some(plain_text()) } else { None };
+            let _ = CloseClipboard();
+            Ok(match text {
+                Some(text) => (mark, text),
+                None => (after, None),
+            })
+        }
+    }
+
+    /// The text on the clipboard, which has to be open.
+    unsafe fn plain_text() -> Option<String> {
+        let data = HGLOBAL(GetClipboardData(PLAIN_TEXT).ok()?.0);
+        let start = GlobalLock(data) as *const u16;
+        if start.is_null() {
+            return None;
+        }
+        let all = std::slice::from_raw_parts(start, GlobalSize(data) / 2);
+        let end = all.iter().position(|c| *c == 0).unwrap_or(all.len());
+        let text = (end > 0 && end <= LONGEST_COPY).then(|| String::from_utf16_lossy(&all[..end]));
+        let _ = GlobalUnlock(data);
+        text
+    }
+
     pub fn idle_seconds() -> u64 {
         unsafe {
             let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
@@ -1048,30 +1477,6 @@ mod win {
                 return 0;
             }
             (GetTickCount().wrapping_sub(info.dwTime) / 1000) as u64
-        }
-    }
-
-    fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: vk,
-                    wScan: 0,
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
-        }
-    }
-
-    fn send(inputs: &[INPUT]) -> Result<(), String> {
-        let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
-        if sent as usize == inputs.len() {
-            Ok(())
-        } else {
-            Err("Windows blocked the keystrokes.".into())
         }
     }
 
@@ -1287,20 +1692,9 @@ mod win {
         Err("Windows didn't let the app bring Puzzle Pirates to the front.".into())
     }
 
-    /// Before each key: the game must still be in front. If this app was clicked, the game comes back and the
-    /// typing goes on; if it's another program, the typing stops, so nothing is typed there.
-    unsafe fn keep_in_front(hwnd: HWND) -> Result<(), String> {
-        let front = GetForegroundWindow();
-        if front == hwnd {
-            Ok(())
-        } else if is_ours(front) {
-            bring_to_front(hwnd)
-        } else {
-            Err("another program came to the front while typing. Check the game's chat box for a half-typed line.".into())
-        }
-    }
-
-    pub fn type_into_client(text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
+    /// Types it in one go, with what the player is writing in the chat box set aside meanwhile (typing/src/lib.rs).
+    /// `own`: a window of ours.
+    pub fn type_into_client(own: isize, text: &str, bring_forward: bool, pirate: Option<&str>) -> Result<(), String> {
         let hwnd = client_for(pirate).ok_or_else(|| match pirate {
             Some(p) => format!("{p}'s game window isn't open."),
             None => "Puzzle Pirates isn't open.".to_string(),
@@ -1314,35 +1708,8 @@ mod win {
                 }
                 bring_to_front(hwnd)?;
             }
-
-            // Use the game window's keyboard layout, so "/" is found on any layout (e.g. Brazilian ABNT2).
-            let thread = GetWindowThreadProcessId(hwnd, None);
-            let layout = GetKeyboardLayout(thread);
-
-            for ch in text.encode_utf16() {
-                keep_in_front(hwnd)?;
-                let scan = VkKeyScanExW(ch, layout);
-                if scan == -1 {
-                    return Err(format!("Can't type '{}' on this keyboard layout.", char::from_u32(ch as u32).unwrap_or('?')));
-                }
-                let vk = VIRTUAL_KEY((scan & 0xff) as u16);
-                let mods = (scan >> 8) & 0xff;
-                let mut down = Vec::new();
-                if mods & 1 != 0 { down.push(VK_SHIFT); }
-                if mods & 2 != 0 { down.push(VK_CONTROL); }
-                if mods & 4 != 0 { down.push(VK_MENU); }
-
-                let mut inputs: Vec<INPUT> = down.iter().map(|m| key(*m, false)).collect();
-                inputs.push(key(vk, false));
-                inputs.push(key(vk, true));
-                inputs.extend(down.iter().rev().map(|m| key(*m, true)));
-                send(&inputs)?;
-                sleep(Duration::from_millis(12));
-            }
-            keep_in_front(hwnd)?;
-            send(&[key(VK_RETURN, false), key(VK_RETURN, true)])?;
         }
-        Ok(())
+        barnacle_typing::type_line(hwnd, HWND(own as *mut _), text)
     }
 }
 
@@ -1350,6 +1717,11 @@ mod win {
 mod win {
     pub fn set_topmost(_own: isize, _on: bool) {}
     pub fn reopen(_own: isize) {}
+    pub fn hide(_own: isize) {}
+    pub fn front_game() -> Option<isize> {
+        None
+    }
+    pub fn lay_over(_own: isize, _client: isize, _place: (i32, i32, i32, i32)) {}
     pub fn minimise(_own: isize) -> bool {
         false
     }
@@ -1382,10 +1754,19 @@ mod win {
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
         Ok(None)
     }
+    pub fn in_front_for(_pirate: Option<&str>) -> bool {
+        false
+    }
+    pub fn scroll_front(_x: i32, _y: i32, _up: bool, _click: bool) -> Result<bool, String> {
+        Ok(false)
+    }
+    pub fn front_copy(_after: Option<u32>) -> Result<(u32, Option<String>), String> {
+        Ok((0, None))
+    }
     pub fn idle_seconds() -> u64 {
         0
     }
-    pub fn type_into_client(_text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
+    pub fn type_into_client(_own: isize, _text: &str, _bring_to_front: bool, _pirate: Option<&str>) -> Result<(), String> {
         Err("Only works on Windows.".into())
     }
 }
@@ -1480,25 +1861,40 @@ fn show_app(app: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let fixes = fix::load(&mut context);
+    keep_invite(&std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>());
     tauri::Builder::default()
         // Only one copy of the app: starting it again just brings the running one to the front.
         // (Must be the first plugin.)
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             bring_forward(app);
+            if keep_invite(&args) {
+                let _ = app.emit("invite", ());
+            }
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
         .manage(DockFollows::default())
         .manage(WatchPlace::default())
+        .manage(fixes)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            fix::watch(app.handle());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // Closing the main window closes the whole app, including the enemy window.
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
+            }
+            // Nobody is watching the game any more
+            if window.label() == "business" && matches!(event, tauri::WindowEvent::Destroyed) {
+                TIP.lock().unwrap_or_else(|e| e.into_inner()).now = None;
             }
             // Let the main window know the enemy window was closed (e.g. with its ✕).
             if window.label() == "enemy" && matches!(event, tauri::WindowEvent::Destroyed) {
@@ -1506,13 +1902,18 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            music::music_watch,
+            music::music_press,
             read_log,
+            dutyfile::read_duty_reports,
             find_client_windows,
             start_login_listener,
             idle_seconds,
             client_in_front,
             front_client,
             game_command,
+            ship_list_picture,
+            ship_list_scroll,
             dock_to_client,
             undock,
             watch_beside,
@@ -1521,8 +1922,11 @@ pub fn run() {
             close_enemy_window,
             open_history_window,
             open_business_window,
+            take_invite,
             open_page_window,
             game_picture,
+            game_copy,
+            game_tip,
             find_chat_log,
             search_chat_logs,
             list_chat_logs,
@@ -1533,21 +1937,68 @@ pub fn run() {
             find_client_logs,
             fetch_pirate_page,
             fetch_tax_page,
+            fetch_market_list,
+            fetch_limited,
             fetch_trophy_page,
             show_app,
             fetch_blockades,
             discord_notify,
             lists_api,
             set_discord_activity,
+            fix::fix_info,
+            fix::fix_ready,
+            fix::fix_check,
             listfile::save_list_file,
             listfile::open_list_file
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Barnacle");
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_ships_name_goes_with_vwho() {
+        use super::GameCommand;
+        let ask = |ship: &str| GameCommand::Vwho { ship: ship.into() }.to_chat();
+        assert_eq!(ask("Imperial Barnacle").unwrap(), "/vwho Imperial Barnacle");
+        assert!(ask("Davy's Half-Moon").is_ok());
+        for bad in ["", " Sloop", "/pay Someone 5", "Sloop\n/pay Someone 5", "Caf\u{e9}", &"x".repeat(41)] {
+            assert!(ask(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_click_only_lands_on_the_scroll_bar() {
+        let (w, h) = (1000i32, 100i32);
+        let mut p = vec![0u8; 8 + (w * h * 4) as usize];
+        p[..4].copy_from_slice(&(w as u32).to_le_bytes());
+        p[4..8].copy_from_slice(&(h as u32).to_le_bytes());
+        for y in 20..60 {
+            for (x, c) in [(989, [0x47, 0x5a, 0x5e]), (990, [0x7d, 0x90, 0x94])] {
+                let at = 8 + ((y * w + x) * 4) as usize;
+                p[at..at + 3].copy_from_slice(&c);
+            }
+        }
+        assert!(super::on_scroll_bar(&p, 990, 40));
+        for (x, y) in [(990, 10), (990, 59), (980, 40), (991, 40), (-1, 40), (990, 500)] {
+            assert!(!super::on_scroll_bar(&p, x, y), "{x} {y}");
+        }
+        assert!(super::in_right_panel(&p, 800, 40) && !super::in_right_panel(&p, 400, 40));
+        assert!(!super::on_scroll_bar(&[], 0, 0));
+    }
+
+    #[test]
+    fn an_invite_is_only_taken_when_it_looks_like_one() {
+        let given = |a: &str| super::invite_in(&["barnacle.exe".to_string(), a.to_string()]);
+        assert_eq!(given("barnacle://join#ABCD-EFGH~Test_Forge~Iron_monger,JKLM").as_deref(), Some("#ABCD-EFGH~Test_Forge~Iron_monger,JKLM"));
+        assert_eq!(given("barnacle://join/#AB%27C").as_deref(), Some("#AB%27C")); // some browsers add the slash
+        for bad in ["", "barnacle://join", "barnacle://join#", "barnacle://other#ABCD", "https://barnacle.here/join#ABCD", "barnacle://join#A B", "barnacle://join#<script>", "barnacle://join#A\"B"] {
+            assert_eq!(given(bad), None, "{bad}");
+        }
+        assert_eq!(given(&format!("barnacle://join#{}", "A".repeat(4001))), None);
+        assert_eq!(super::invite_in(&["barnacle://join#ABCD".to_string()]), None); // the program's own name
+    }
     #[test]
     fn history_window_stays_on_barnacles_screen() {
         let place = super::history_place;
@@ -1566,7 +2017,7 @@ mod tests {
 
     #[test]
     fn chat_log_names() {
-        for ok in ["Pengybr_emerald_peng", "Tange_Meridian_my log.txt", "Some-East_cerulean_"] {
+        for ok in ["Pengybr_emerald_peng", "Tangbarrel_Meridian_my log.txt", "Some-East_cerulean_"] {
             assert!(super::is_chat_log_name(ok), "{ok}");
         }
         for bad in ["Pengybr_emerald", "notes_for_work", "tax_2026_emerald", "_emerald_x", "Peng ybr_emerald_x"] {
@@ -1581,7 +2032,7 @@ mod tests {
         for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "notes.txt"] {
             std::fs::write(dir.join("YPP").join(name), "x").unwrap();
         }
-        std::fs::write(dir.join("YPP").join("old").join("Tange_emerald_t"), "x").unwrap();
+        std::fs::write(dir.join("YPP").join("old").join("Tangbarrel_emerald_t"), "x").unwrap();
         let found = super::chat_logs_in(super::subfolders(&dir), super::is_chat_log_name);
         assert_eq!(found.len(), 1);
         assert!(found[0].path.ends_with("Pengybr_emerald_peng"));
@@ -1593,12 +2044,12 @@ mod tests {
     fn hearties_logs_are_told_apart() {
         let dir = std::env::temp_dir().join(format!("barnacle-hearties-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tange_emerald_hearties"] {
+        for name in ["Pengybr_emerald_peng", "Pengybr_emerald_peng_hearties", "Tangbarrel_emerald_hearties"] {
             std::fs::write(dir.join(name), "").unwrap();
         }
         assert!(super::is_hearties_log(&dir.join("Pengybr_emerald_peng_hearties")));
         assert!(!super::is_hearties_log(&dir.join("Pengybr_emerald_peng")));
-        assert!(!super::is_hearties_log(&dir.join("Tange_emerald_hearties")));
+        assert!(!super::is_hearties_log(&dir.join("Tangbarrel_emerald_hearties")));
         assert!(!super::is_hearties_log(&dir.join("é_x")));
         std::fs::remove_dir_all(&dir).unwrap();
     }

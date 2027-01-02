@@ -81,19 +81,19 @@ describe("warnings close by themselves", () => {
 });
 
 describe("History's top greedier follows the pay rules", () => {
-  // Starryskye: 15 greedies in all, but 6 of them in the two lost battles. Mollellie: 12, all in won battles.
+  // Starrybilge: 15 greedies in all, but 6 of them in the two lost battles. Mollybilge: 12, all in won battles.
   const battle = (result: "won" | "lost", greedies: Record<string, number>) => ({ enemy: "X", startedAt: "00:00:00", result, greedies, plunder: result === "won" ? 10_000 : null }) as never;
-  const p = { battles: [battle("won", { Starryskye: 5, Mollellie: 7 }), battle("lost", { Starryskye: 4 }), battle("won", { Starryskye: 4, Mollellie: 5 }), battle("lost", { Starryskye: 2 })],
+  const p = { battles: [battle("won", { Starrybilge: 5, Mollybilge: 7 }), battle("lost", { Starrybilge: 4 }), battle("won", { Starrybilge: 4, Mollybilge: 5 }), battle("lost", { Starrybilge: 2 })],
     crew: {}, startedAt: "00:00:00", endedAt: "01:00:00", ended: true } as unknown as Pillage;
 
-  it("won battles only: Mollellie (12), as in the pillage overview", () => {
-    expect(summarize(p, {}, "won").top).toEqual({ pirate: "Mollellie", greedies: 12 });
-    expect(summarize(p, {}, "all").top).toEqual({ pirate: "Starryskye", greedies: 15 });
+  it("won battles only: Mollybilge (12), as in the pillage overview", () => {
+    expect(summarize(p, {}, "won").top).toEqual({ pirate: "Mollybilge", greedies: 12 });
+    expect(summarize(p, {}, "all").top).toEqual({ pirate: "Starrybilge", greedies: 15 });
   });
 
   it("History says when an entry counted all battles (entries from before 1.4.6 did)", () => {
     const base = { kind: "pillage", endedAt: NOW, minutes: 60, battles: 4, won: 2, lost: 2, plunder: 20_000, greedies: 12, paid: 0 } as const;
-    expect(topText({ ...base, top: "Mollellie", topGreedies: 12, counted: "won" } as Extract<HistoryEntry, { kind: "pillage" }>)).toBe("top greedy Mollellie (12)");
-    expect(topText({ ...base, top: "Starryskye", topGreedies: 15 } as Extract<HistoryEntry, { kind: "pillage" }>)).toBe("top greedy Starryskye (15, all battles)");
+    expect(topText({ ...base, top: "Mollybilge", topGreedies: 12, counted: "won" } as Extract<HistoryEntry, { kind: "pillage" }>)).toBe("top greedy Mollybilge (12)");
+    expect(topText({ ...base, top: "Starrybilge", topGreedies: 15 } as Extract<HistoryEntry, { kind: "pillage" }>)).toBe("top greedy Starrybilge (15, all battles)");
   });
 });

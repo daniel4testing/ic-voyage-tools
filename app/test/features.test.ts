@@ -15,21 +15,21 @@ describe("pillage tracking", () => {
       "[06:35:11] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.",
       "[16:07:00] You intercepted the Xebec 'Cowardly Lamprey'!",
       "[15:58:35] Hot Carp has grappled Cowardly Lamprey. A melee breaks out between the crews!",
-      "[15:59:33] Kenbache executes a masterful strike against Cracked Jude, who drops some treasure in surprise!",
-      "[15:59:48] Hugoboss performs a powerful attack against Fiery Sawyer, and steals some loot in the process!",
-      "[16:00:27] Kenbache swings a devious blow against Wild Dagger, jarring some treasure loose!",
+      "[15:59:33] Kelpbarrel executes a masterful strike against Cracked Jude, who drops some treasure in surprise!",
+      "[15:59:48] Huggabarrel performs a powerful attack against Fiery Sawyer, and steals some loot in the process!",
+      "[16:00:27] Kelpbarrel swings a devious blow against Wild Dagger, jarring some treasure loose!",
       "[16:02:45] The victors plundered 86,727 pieces of eight and 28 units of goods from the defeated vessel.",
       "[16:02:45] Ye received 2065 pieces of eight as your initial cut of the booty!",
       "[18:25:48] You have been intercepted by the Grand Frigate 'Bright Halibut'!",
       "[18:28:53] Bright Halibut has grappled Hot Carp. A melee breaks out between the crews!",
-      "[18:30:00] Sonatar delivers an overwhelming barrage against Brassy Holly, causing some treasure to fall from their grip!",
+      "[18:30:00] Sonarbilge delivers an overwhelming barrage against Brassy Holly, causing some treasure to fall from their grip!",
       "[18:38:38] The victors plundered 20,849 pieces of eight and 252 units of goods from the defeated vessel.",
       "[18:38:38] The victors reclaim 27 Lavish Lockers that had been stolen during the fight.",
       "[18:43:15] The booty has been divided!",
     ]);
     const [won, lost] = t.pillage.battles;
-    expect(won).toMatchObject({ enemy: "Cowardly Lamprey", result: "won", greedies: { Kenbache: 2, Hugoboss: 1 } });
-    expect(lost).toMatchObject({ enemy: "Bright Halibut", result: "lost", greedies: { Sonatar: 1 } });
+    expect(won).toMatchObject({ enemy: "Cowardly Lamprey", result: "won", greedies: { Kelpbarrel: 2, Huggabarrel: 1 } });
+    expect(lost).toMatchObject({ enemy: "Bright Halibut", result: "lost", greedies: { Sonarbilge: 1 } });
     expect(t.pillage.ended).toBe(true);
   });
 
@@ -238,7 +238,7 @@ describe("damage counter", () => {
 });
 
 import { applyAction, undoLast } from "../src/damage";
-import { duplicates, fromKeyEvent, normalise, prettyKeys, SHORTCUTS } from "../src/shortcuts";
+import { defaultShortcutMap, duplicates, fromKeyEvent, normalise, prettyKeys, SHORTCUTS } from "../src/shortcuts";
 
 describe("damage actions shared by both windows and shortcuts", () => {
   it("applies hits, picks and undo-last", () => {
@@ -278,6 +278,11 @@ describe("shortcuts", () => {
       const key = s.defaultKeys.split("+").pop()!;
       expect(/^(Digit[0-9]|Key[A-Z])$/.test(key)).toBe(true);
     }
+  });
+
+  it("start with keys of their own, and none that would close the game or type a character on a Brazilian keyboard", () => {
+    expect([...duplicates(defaultShortcutMap())]).toEqual([]);
+    for (const s of SHORTCUTS) expect(s.defaultKeys).not.toMatch(/F4$|^Ctrl\+Alt\+Key[QWE]$/);
   });
 
   it("shows keys readably and spots clashes", () => {
@@ -323,16 +328,16 @@ describe("crew panel", () => {
     const crew = crewFromLines([
       "[19:00:00] Going aboard the Hot Carp...",
       "[19:01:00] Marrowind has come aboard.",
-      "[19:02:00] Sicksf has taken a job with 'Midnight Aurora'.",
-      "[19:02:05] Sicksf has come aboard.",
-      "[19:03:00] Tbarry has come aboard.",
-      "[19:03:30] Tbarry has taken a job with 'Midnight Aurora'.",
-      "[19:04:00] Grimwake has come aboard.",
-      "[19:04:10] Pengybr forced Grimwake to walk the plank.",
+      "[19:02:00] Sickbilge has taken a job with 'Midnight Aurora'.",
+      "[19:02:05] Sickbilge has come aboard.",
+      "[19:03:00] Tarrybilge has come aboard.",
+      "[19:03:30] Tarrybilge has taken a job with 'Midnight Aurora'.",
+      "[19:04:00] Grimbilge has come aboard.",
+      "[19:04:10] Pengybr forced Grimbilge to walk the plank.",
       "[19:05:00] Marrowind has left the vessel.",
     ]);
-    expect(aboardNow(crew).map((m) => `${m.pirate}:${m.role}`)).toEqual(["Sicksf:jobber", "Tbarry:jobber"]);
-    expect(gone(crew).map((m) => `${m.pirate}:${m.status}`)).toEqual(["Marrowind:left", "Grimwake:planked"]);
+    expect(aboardNow(crew).map((m) => `${m.pirate}:${m.role}`)).toEqual(["Sickbilge:jobber", "Tarrybilge:jobber"]);
+    expect(gone(crew).map((m) => `${m.pirate}:${m.status}`)).toEqual(["Marrowind:left", "Grimbilge:planked"]);
     expect(crewFromLines(["[19:01:00] Marrowind has come aboard.", "[20:00:00] Going aboard the Misty Roach..."]).members).toEqual({});
   });
 });
@@ -366,9 +371,9 @@ describe("top basher bonus and live greedies", () => {
   });
 
   it("you (and excluded pirates) never get the bonus; the cap doesn't limit it", () => {
-    const p = pillage([battle(1, "won", { Pengybr: 9, Marrowind: 2, Grimwake: 3 })]);
-    p.crew = { Grimwake: "planked" };
-    expect(pay(p, { bonusOn: true, bonusAmount: 10000, cap: 1000 })).toEqual({ Pengybr: 0, Grimwake: 0, Marrowind: 11000 });
+    const p = pillage([battle(1, "won", { Pengybr: 9, Marrowind: 2, Grimbilge: 3 })]);
+    p.crew = { Grimbilge: "planked" };
+    expect(pay(p, { bonusOn: true, bonusAmount: 10000, cap: 1000 })).toEqual({ Pengybr: 0, Grimbilge: 0, Marrowind: 11000 });
   });
 
   it("the battle being fought shows live, but only counts once it's won", () => {
@@ -391,17 +396,17 @@ describe("forwarding chat to Discord", () => {
   const line = (l: string, over: Partial<typeof DEFAULT_FORWARD>, self = "Pengybr") => forwardLine(parse2(l)!, s(over), self);
 
   it("reads chat channels and who attacked whom", () => {
-    expect(parse2('[21:00:00] Omnii trade chats, "selling 17 pete trinkets 90k"')).toMatchObject({ kind: "chat", channel: "trade", pirate: "Omnii", text: "selling 17 pete trinkets 90k" });
-    expect(parse2('[21:00:00] Elerrina officer chats, "spoon"')).toMatchObject({ kind: "chat", channel: "officer" });
+    expect(parse2('[21:00:00] Omnibilge trade chats, "selling 17 pete trinkets 90k"')).toMatchObject({ kind: "chat", channel: "trade", pirate: "Omnibilge", text: "selling 17 pete trinkets 90k" });
+    expect(parse2('[21:00:00] Elderbilge officer chats, "spoon"')).toMatchObject({ kind: "chat", channel: "officer" });
     expect(parse2("[22:35:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!")).toMatchObject({ kind: "battleStart", attacked: true });
     expect(parse2("[22:35:00] You intercepted the Xebec 'Greedy Shiner'!")).toMatchObject({ kind: "battleStart", attacked: false });
   });
 
   it("follows the 'what to send' setting", () => {
-    const tell = '[12:00:00] Tange tells ye, "are you running the 8pm pilly?"';
+    const tell = '[12:00:00] Tangbarrel tells ye, "are you running the 8pm pilly?"';
     const job = "[12:01:00] Quillfin has applied for the posted job.";
     expect(line(tell, { what: "off" })).toBeNull();
-    expect(line(tell, { what: "tells" })).toBe('💬 **Tange** tells ye: are you running the 8pm pilly?');
+    expect(line(tell, { what: "tells" })).toBe('💬 **Tangbarrel** tells ye: are you running the 8pm pilly?');
     expect(line(job, { what: "tells" })).toBeNull();
     expect(line(job, { what: "alerts" })).toBe("📝 **Quillfin** applied for the posted job");
     expect(line("[22:35:00] You have been intercepted by the Grand Frigate 'Tall Mullet'!", { what: "alerts" })).toContain("attacked");
@@ -409,11 +414,11 @@ describe("forwarding chat to Discord", () => {
   });
 
   it("trade and global chat when ticked; watched words from any channel; never your own lines", () => {
-    const trade = '[21:00:00] Omnii trade chats, "selling 17 pete trinkets"';
-    const glob = '[21:00:00] Naploen global chats, "anyone up for SMH tonight?"';
-    const officer = '[21:00:00] Elerrina officer chats, "Pengybr can you nav?"';
+    const trade = '[21:00:00] Omnibilge trade chats, "selling 17 pete trinkets"';
+    const glob = '[21:00:00] Napkeel global chats, "anyone up for SMH tonight?"';
+    const officer = '[21:00:00] Elderbilge officer chats, "Pengybr can you nav?"';
     expect(line(trade, {})).toBeNull();
-    expect(line(trade, { channels: ["trade"] })).toBe("🛒 [trade] **Omnii**: selling 17 pete trinkets");
+    expect(line(trade, { channels: ["trade"] })).toBe("🛒 [trade] **Omnibilge**: selling 17 pete trinkets");
     expect(line(glob, { channels: ["trade"] })).toBeNull();
     expect(line(glob, { words: ["smh"] })).toContain("[global]");
     expect(line(officer, { words: ["pengybr"] })).toContain("[officer]");
@@ -442,19 +447,19 @@ import { migrateForward } from "../src/forward";
 describe("all chat channels", () => {
   const f = (l: string, channels: string[]) => forwardLine(parse2(l)!, { ...DEFAULT_FORWARD, consent: 1, channels: channels as never }, "Pengybr");
   it("reads every channel format from real chat logs", () => {
-    expect(parse2('[21:00:00] Omnii says, "ahoy"')).toMatchObject({ kind: "chat", channel: "say" });
-    expect(parse2('[21:00:00] Omnii shouts, "selling"')).toMatchObject({ kind: "chat", channel: "shout" });
-    expect(parse2('[21:00:00] Omnii flag officer chats, "meeting at 9"')).toMatchObject({ kind: "chat", channel: "flagofficer" });
-    expect(parse2('[21:00:00] Omnii officer chats, "x"')).toMatchObject({ kind: "chat", channel: "officer" });
-    expect(parse2('[21:00:00] Omnii flag broadcasts, "blockade tonight"')).toMatchObject({ kind: "chat", channel: "flagbroadcast" });
-    expect(parse2('[21:00:00] Omnii crew chats, "x"')).toMatchObject({ kind: "chat", channel: "crew" });
-    expect(parse2('[21:00:00] Omnii flag chats, "x"')).toMatchObject({ kind: "chat", channel: "flag" });
+    expect(parse2('[21:00:00] Omnibilge says, "ahoy"')).toMatchObject({ kind: "chat", channel: "say" });
+    expect(parse2('[21:00:00] Omnibilge shouts, "selling"')).toMatchObject({ kind: "chat", channel: "shout" });
+    expect(parse2('[21:00:00] Omnibilge flag officer chats, "meeting at 9"')).toMatchObject({ kind: "chat", channel: "flagofficer" });
+    expect(parse2('[21:00:00] Omnibilge officer chats, "x"')).toMatchObject({ kind: "chat", channel: "officer" });
+    expect(parse2('[21:00:00] Omnibilge flag broadcasts, "blockade tonight"')).toMatchObject({ kind: "chat", channel: "flagbroadcast" });
+    expect(parse2('[21:00:00] Omnibilge crew chats, "x"')).toMatchObject({ kind: "chat", channel: "crew" });
+    expect(parse2('[21:00:00] Omnibilge flag chats, "x"')).toMatchObject({ kind: "chat", channel: "flag" });
   });
   it("sends the channels picked, and only those", () => {
-    expect(f('[21:00:00] Omnii flag officer chats, "meeting at 9"', ["flagofficer"])).toBe("🏴 [flag officer] **Omnii**: meeting at 9");
-    expect(f('[21:00:00] Omnii officer chats, "x"', ["flagofficer"])).toBeNull(); // officer isn't flag officer
-    expect(f('[21:00:00] Omnii says, "ahoy"', ["say"])).toBe("🗨️ [says] **Omnii**: ahoy");
-    expect(f('[21:00:00] Omnii flag broadcasts, "blockade tonight"', ["flagbroadcast"])).toContain("[flag broadcast]");
+    expect(f('[21:00:00] Omnibilge flag officer chats, "meeting at 9"', ["flagofficer"])).toBe("🏴 [flag officer] **Omnibilge**: meeting at 9");
+    expect(f('[21:00:00] Omnibilge officer chats, "x"', ["flagofficer"])).toBeNull(); // officer isn't flag officer
+    expect(f('[21:00:00] Omnibilge says, "ahoy"', ["say"])).toBe("🗨️ [says] **Omnibilge**: ahoy");
+    expect(f('[21:00:00] Omnibilge flag broadcasts, "blockade tonight"', ["flagbroadcast"])).toContain("[flag broadcast]");
   });
   it("keeps 1.3's trade and global ticks", () => {
     expect(migrateForward({ ...DEFAULT_FORWARD, consent: 5, trade: true, global: true } as never)).toMatchObject({ consent: 5, channels: ["trade", "global"] });
@@ -467,7 +472,7 @@ import { crewSnapshot, mergeCrew } from "../src/crew";
 import type { Pillage as PillageT } from "../src/pillage";
 describe("officer hand-off codes", () => {
   const pillage: PillageT = {
-    startedAt: "19:05:00", ended: false, crew: { Grimwake: "planked" },
+    startedAt: "19:05:00", ended: false, crew: { Grimbilge: "planked" },
     battles: [
       { id: 1, enemy: "Cowardly Lamprey", startedAt: "19:05:00", result: "won", melee: true, greedies: { Marrowind: 3, Seaspray: 1 }, plunder: 86727 },
       { id: 2, enemy: "Thick Bass", startedAt: "19:30:00", result: "ongoing", melee: true, greedies: { Seaspray: 2 } },
@@ -500,7 +505,7 @@ describe("officer hand-off codes", () => {
     const crew = { vessel: "Hot Carp", jobbers: ["Quillfin"], members: {
       Seaspray: { role: "crew" as const, status: "aboard" as const, since: "19:01:00" },
       Quillfin: { role: "jobber" as const, status: "aboard" as const, since: "19:02:00" },
-      Grimwake: { role: "crew" as const, status: "planked" as const, since: "19:03:00" } } };
+      Grimbilge: { role: "crew" as const, status: "planked" as const, since: "19:03:00" } } };
     const back = await readHandoffCode(await makeHandoffCode({ ...handoff, crew }));
     expect(back.crew).toEqual(crew);
     expect(describeHandoff(back)).toBe("Pengybr's pillage since 19:05: 2 battles, 6 greedies, 1 pirate already paid, 3 pirates on the crew list.");
@@ -541,10 +546,10 @@ import { owedOf } from "../src/pillage";
 describe("what each pirate is still owed", () => {
   const row = (pirate: string, pay: number) => ({ pirate, greedies: 1, pay, note: "" });
   it("is earnings minus payments, never below zero", () => {
-    expect(owedOf(row("Monlizzy", 600), {})).toBe(600);
-    expect(owedOf(row("Monlizzy", 600), { Monlizzy: 400 })).toBe(200); // paid after an earlier battle
-    expect(owedOf(row("Monlizzy", 600), { Monlizzy: 600 })).toBe(0);
-    expect(owedOf(row("Gagne", 0), { Gagne: 200 })).toBe(0); // planked after being paid: nothing more, nothing back
+    expect(owedOf(row("Moonbilge", 600), {})).toBe(600);
+    expect(owedOf(row("Moonbilge", 600), { Moonbilge: 400 })).toBe(200); // paid after an earlier battle
+    expect(owedOf(row("Moonbilge", 600), { Moonbilge: 600 })).toBe(0);
+    expect(owedOf(row("Gannetkeel", 0), { Gannetkeel: 200 })).toBe(0); // planked after being paid: nothing more, nothing back
   });
 });
 
@@ -588,19 +593,19 @@ describe("the pillage summary counts greedies like the pay rules", () => {
   const p = {
     startedAt: "21:11:34", endedAt: "00:40:00", ended: true, crew: {},
     battles: [
-      { id: 1, enemy: "Hot Mummichog", startedAt: "21:20:00", result: "won" as const, melee: true, greedies: { Mollellie: 12, Starryskye: 10 }, plunder: 100 },
-      { id: 2, enemy: "Jealous Pollack", startedAt: "23:00:00", result: "lost" as const, melee: true, greedies: { Starryskye: 5, Mollellie: 0 } },
+      { id: 1, enemy: "Hot Mummichog", startedAt: "21:20:00", result: "won" as const, melee: true, greedies: { Mollybilge: 12, Starrybilge: 10 }, plunder: 100 },
+      { id: 2, enemy: "Jealous Pollack", startedAt: "23:00:00", result: "lost" as const, melee: true, greedies: { Starrybilge: 5, Mollybilge: 0 } },
     ],
   };
   it("won battles only: the same top greedier as the pay list", () => {
     const s = summarize2(p as never, {}, "won");
-    expect([s.greedies, s.top]).toEqual([22, { pirate: "Mollellie", greedies: 12 }]);
-    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 22 greedies in won battles, top greedy: Mollellie (12).");
+    expect([s.greedies, s.top]).toEqual([22, { pirate: "Mollybilge", greedies: 12 }]);
+    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 22 greedies in won battles, top greedy: Mollybilge (12).");
   });
   it("all battles: everything counts", () => {
     const s = summarize2(p as never, {}, "all");
-    expect([s.greedies, s.top]).toEqual([27, { pirate: "Starryskye", greedies: 15 }]);
-    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 27 greedies, top greedy: Starryskye (15).");
+    expect([s.greedies, s.top]).toEqual([27, { pirate: "Starrybilge", greedies: 15 }]);
+    expect(summaryLines2(s)[1]).toBe("Plunder 100 PoE, 27 greedies, top greedy: Starrybilge (15).");
   });
 });
 
@@ -608,29 +613,29 @@ import { DEFAULT_MY_LIST, cleanPirate, combine, editableLists, has, upsert, with
 describe("personal and shared blocklists", () => {
   const e = (pirate: string, ocean = "Emerald", reason = "x") => ({ pirate, ocean, reason, addedAt: 1 });
   it("cleans pirate names like the game", () => {
-    expect(cleanPirate(" saltbeard ")).toBe("Saltbeard");
-    expect(cleanPirate("yassenn-west")).toBe("Yassenn-West");
+    expect(cleanPirate(" saltbilge ")).toBe("Saltbilge");
+    expect(cleanPirate("yawnkeel-west")).toBe("Yawnkeel-West");
     expect(cleanPirate("two words")).toBeNull();
     expect(cleanPirate("<script>")).toBeNull();
   });
   it("adds, updates and removes on your own list", () => {
     let list = upsert([], e("Tidewalker"));
-    list = upsert(list, e("Saltbeard", "Emerald", "first"));
-    list = upsert(list, e("saltbeard", "Emerald", "second")); // same pirate: reason updated
-    expect(list.map((x) => [x.pirate, x.reason])).toEqual([["saltbeard", "second"], ["Tidewalker", "x"]]);
-    expect(has(list, "SALTBEARD", "Emerald")).toBe(true);
-    expect(has(list, "Saltbeard", "Cerulean")).toBe(false); // oceans are separate
-    expect(without(list, "Saltbeard", "Emerald").map((x) => x.pirate)).toEqual(["Tidewalker"]);
+    list = upsert(list, e("Saltbilge", "Emerald", "first"));
+    list = upsert(list, e("saltbilge", "Emerald", "second")); // same pirate: reason updated
+    expect(list.map((x) => [x.pirate, x.reason])).toEqual([["saltbilge", "second"], ["Tidewalker", "x"]]);
+    expect(has(list, "SALTBILGE", "Emerald")).toBe(true);
+    expect(has(list, "Saltbilge", "Cerulean")).toBe(false); // oceans are separate
+    expect(without(list, "Saltbilge", "Emerald").map((x) => x.pirate)).toEqual(["Tidewalker"]);
   });
   it("warns from your list and every joined list that's switched on, naming each list", () => {
-    const my = { ...DEFAULT_MY_LIST, entries: [e("Saltbeard", "Emerald", "Mine")] };
+    const my = { ...DEFAULT_MY_LIST, entries: [e("Saltbilge", "Emerald", "Mine")] };
     const joined = [
-      { id: "a", name: "IC blocklist", owner: "Pengybr", role: "member" as const, showReasons: true, enabled: true, etag: null, entries: [e("Saltbeard", "Emerald", "Theirs"), e("Grimwake")] },
+      { id: "a", name: "IC blocklist", owner: "Pengybr", role: "member" as const, showReasons: true, enabled: true, etag: null, entries: [e("Saltbilge", "Emerald", "Theirs"), e("Grimbilge")] },
       { id: "b", name: "Off list", owner: "Ann", role: "editor" as const, showReasons: false, enabled: false, etag: null, entries: [{ pirate: "Quietone", ocean: "Emerald", addedAt: 1 }] },
     ];
     const b = combine(my, joined);
-    expect(b.find("Emerald", "saltbeard")).toMatchObject({ reason: "Mine", list: "My list, IC blocklist" });
-    expect(b.find("Emerald", "Grimwake")).toMatchObject({ list: "IC blocklist" });
+    expect(b.find("Emerald", "saltbilge")).toMatchObject({ reason: "Mine", list: "My list, IC blocklist" });
+    expect(b.find("Emerald", "Grimbilge")).toMatchObject({ list: "IC blocklist" });
     expect(b.find("Emerald", "Quietone")).toBeNull(); // switched off
     expect(editableLists(joined).map((l) => l.name)).toEqual(["My list", "Off list"]);
   });
@@ -735,7 +740,7 @@ describe("voyage changes (1.5.7)", () => {
     expect(parseLine("[15:28:10] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.")?.kind).toBe("pillageStart");
     expect(parseLine("[15:28:10] This vessel has been designated battle ready. Any officer in the crew may now sail her into sinking blockades, flotillas, and sea monster encounters.")).toBeNull();
     // Chat can't fake it
-    expect(parseLine('[15:28:10] Asterius says, "This vessel is now Evading."')?.kind).not.toBe("voyageChange");
+    expect(parseLine('[15:28:10] Astrobilge says, "This vessel is now Evading."')?.kind).not.toBe("voyageChange");
   });
 });
 
@@ -750,11 +755,11 @@ describe("gunner pay rules", () => {
     expect(gunnerAmount("5000000", "fixed", true)).toEqual({ value: 1000000, clamped: true });
   });
   it("fixed pay goes to gunners with the minimum segments", () => {
-    const log = [{ gunners: ["Freaper", "Ohfroggyone"] }, { gunners: ["Freaper", "freaper"] }, { gunners: ["Freaper", "Late"] }, {}];
-    expect(segmentsGunned(log)).toEqual([{ pirate: "Freaper", segments: 3 }, { pirate: "Late", segments: 1 }, { pirate: "Ohfroggyone", segments: 1 }]);
+    const log = [{ gunners: ["Frothkeel", "Ohfrogkeel"] }, { gunners: ["Frothkeel", "frothkeel"] }, { gunners: ["Frothkeel", "Late"] }, {}];
+    expect(segmentsGunned(log)).toEqual([{ pirate: "Frothkeel", segments: 3 }, { pirate: "Late", segments: 1 }, { pirate: "Ohfrogkeel", segments: 1 }]);
     const r = fixedPayout(log, 2);
-    expect(r.paid.map((g) => g.pirate)).toEqual(["Freaper"]);
-    expect(r.short.map((g) => g.pirate)).toEqual(["Late", "Ohfroggyone"]);
+    expect(r.paid.map((g) => g.pirate)).toEqual(["Frothkeel"]);
+    expect(r.short.map((g) => g.pirate)).toEqual(["Late", "Ohfrogkeel"]);
     expect(fixedPayout(log, 0).min).toBe(1);
   });
 });
@@ -763,8 +768,8 @@ describe("crew list across leaving and boarding (1.5.9)", () => {
   const at = (s: string) => `[20:00:${s}] `;
   it("going back aboard the same ship carries on; another ship or a ferry starts over; a log-in keeps it", async () => {
     const { crewFromLines, aboardNow, nextCrew } = await import("../src/crew");
-    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Freaper has come aboard.", at("02") + "Ohfroggyone has come aboard."]);
-    expect(aboardNow(crew).map((m) => m.pirate)).toEqual(["Freaper", "Ohfroggyone"]);
+    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Frothkeel has come aboard.", at("02") + "Ohfrogkeel has come aboard."]);
+    expect(aboardNow(crew).map((m) => m.pirate)).toEqual(["Frothkeel", "Ohfrogkeel"]);
     expect(crew.vessel).toBe("Misty Roach");
     const back = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("10") + "Going aboard the Misty Roach...")!);
     expect(aboardNow(back)).toHaveLength(2);
@@ -776,14 +781,14 @@ describe("crew list across leaving and boarding (1.5.9)", () => {
 
   it("a jobber taking the job keeps the ship, so stepping off and back on still carries on (1.6.5)", async () => {
     const { crewFromLines, aboardNow, nextCrew } = await import("../src/crew");
-    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Freaper has come aboard.",
+    let crew = crewFromLines([at("00") + "Going aboard the Misty Roach...", at("01") + "Frothkeel has come aboard.",
       at("02") + "Quillfin has applied for the posted job.", at("03") + "Seaspray has taken a job with 'Imperial Coalition'."]);
     expect(crew.vessel).toBe("Misty Roach");
     expect(crew.applicants).toHaveProperty("Quillfin");
     expect(crew.jobbers).toEqual(["Seaspray"]);
-    crew = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("04") + "Ohfroggyone has taken a job with 'Imperial Coalition'.")!);
+    crew = nextCrew({ ...crew, leftAt: 1 }, parseLine(at("04") + "Ohfrogkeel has taken a job with 'Imperial Coalition'.")!);
     expect(crew.leftAt).toBe(1);
     const back = nextCrew(crew, parseLine(at("10") + "Going aboard the Misty Roach...")!);
-    expect(aboardNow(back).map((m) => m.pirate)).toEqual(["Freaper"]);
+    expect(aboardNow(back).map((m) => m.pirate)).toEqual(["Frothkeel"]);
   });
 });

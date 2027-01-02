@@ -4,7 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, loadAll, loadLedgers, loadLinks, removeLink, saveLink, within } from "./biz-db";
 import type { Choices } from "./biz-ledger";
-import { checkDoc, checkRecords, codeKey, codePrint, docOf, inviteLink, lock, mergeDocs, mergeRecords, newCode, newKey, news, putDoc, recordsOf, sameDoc, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
+import { namesOf } from "./biz-names";
+import { checkDoc, checkRecords, codeKey, codePrint, docOf, lock, mergeDocs, mergeRecords, moreSeen, newCode, newKey, news, putDoc, recordsOf, sameDoc, sameSeen, tell, unlock, words, type Doc, type Link, type Person, type Records } from "./biz-share";
 import { newShoppe, type Shoppe } from "./biz-types";
 import { WORKER_URL } from "./config";
 import { load, save } from "./util";
@@ -13,7 +14,10 @@ interface Reply<T> { status: number; data: T & { error?: string; gone?: true; ag
 async function api<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<Reply<T>> {
   const token = getToken();
   if (!token) return { status: 401, data: { error: "Sign in with Discord first." } as never };
-  const res = await invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/shoppes${path}`, method, token, json: body === undefined ? null : JSON.stringify(body), etag: null });
+  const ask = () => invoke<{ status: number; body: string }>("lists_api", { base: WORKER_URL, path: `/api/shoppes${path}`, method, token, json: body === undefined ? null : JSON.stringify(body), etag: null });
+  let res = await ask();
+  // Many shoppes at once can be more than the server takes in a minute. It did nothing with this one yet, so it can be asked again
+  for (let i = 0; res.status === 429 && i < 8; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); res = await ask(); }
   let data = null;
   try { data = JSON.parse(res.body); } catch { /* not JSON */ }
   return { status: res.status, data: data ?? { error: `The server answered ${res.status}.` } };
@@ -21,6 +25,8 @@ async function api<T>(method: "GET" | "POST", path: string, body?: unknown): Pro
 /** What went wrong, in words to show. */
 class Wrong extends Error {}
 const good = <T>(r: Reply<T>): T => { if (r.status !== 200) throw new Wrong(r.data.error ?? `The server answered ${r.status}.`); return r.data; };
+/** It never got an answer, so the next one won't either. */
+export const lostTouch = (e: unknown) => !(e instanceof Wrong);
 export const whyNot = (e: unknown) => (e instanceof Wrong ? e.message : `The server can't be reached (${e instanceof Error ? e.message : String(e)}).`);
 
 interface Row { id: string; owner: boolean; versions: Record<string, number>; people: Person[] }
@@ -32,15 +38,16 @@ const place = (l: Pick<Link, "shared">, part: string) => `${l.shared}/${part}`;
 /** Nobody's app can lock their name but their own; one that can't be read is still somebody. */
 const named = (l: Pick<Link, "shared" | "key">, people: Person[]) => Promise.all(people.map(async (p) => ({ ...p, name: await unlock<string>(l.key, place(l, "name"), p.name).then((n) => String(n).slice(0, 30)).catch(() => "Somebody") })));
 
-class Trouble extends Error { constructor(readonly what: Link["trouble"]) { super(what); } }
+class Trouble extends Error { constructor(readonly what: Link["trouble"], /** Which part of the shoppe couldn't be read. */ readonly part = "") { super(part ? `${what}: ${part}` : what); } }
 async function fetchPart(l: Link, part: "shoppe" | "ledger"): Promise<{ version: number; value: Doc | Records | null }> {
   const { version, data } = good(await api<{ version: number; data: string | null }>("GET", `/${l.shared}/${part}`));
   if (!data) return { version, value: null };
   let open: unknown;
   try { open = await unlock(l.key, place(l, part), data); } catch { throw new Trouble("key"); }
   if (part === "ledger") { const r = checkRecords(open); if (!r) throw new Trouble("key"); return { version, value: r }; }
-  const d = checkDoc(open);
-  if (!d || d === "newer") throw new Trouble(d ? "newer" : "key");
+  let wrong = "";
+  const d = checkDoc(open, (p) => { wrong = p; });
+  if (!d || d === "newer") throw new Trouble(d ? "newer" : "key", wrong);
   return { version, value: d };
 }
 
@@ -59,11 +66,11 @@ async function level(id: string, row: Row): Promise<void> {
     let send: Doc | null = null, sendRecords: Records | null = null;
     await within(id, (now) => {
       if (!now.shoppe || !now.link) return {};
-      const base = now.link.base, mine = docOf(now.shoppe, now, choices(), base?.told ?? []), next = mergeDocs(base, mine, theirs), had = recordsOf(now.ledger), lines = mergeRecords(now.link.records, had, theirRecords);
-      send = sameDoc(next, theirs) ? null : { ...next, at: Math.max(next.at, Date.now()), told: tell(theirs.told, me, news(theirs, next), Date.now()) };
+      const base = now.link.base, mine = docOf(now.shoppe, now, choices(), base?.told ?? [], me), next = mergeDocs(base, mine, theirs), had = recordsOf(now.ledger), lines = mergeRecords(now.link.records, had, theirRecords);
+      send = sameDoc(next, theirs) && !moreSeen(next, theirs, now.link.checkedAt) ? null : { ...next, at: Math.max(next.at, Date.now()), told: tell(theirs.told, me, news(theirs, next), Date.now()) };
       sendRecords = words(lines) === words(theirRecords) ? null : lines;
       if (words(next.choices) !== words(mine.choices)) save(CHOICES, { ...choices(), ...next.choices });
-      return { link: { ...now.link, base: theirs, records: theirRecords, versions, checkedAt: Date.now(), trouble: "" }, ...(sameDoc(next, mine) ? {} : { put: putDoc(next, mine, now.shoppe, now) }), ...(words(lines) === words(had) ? {} : { ledger: { id, ...lines } }) };
+      return { link: { ...now.link, base: theirs, records: theirRecords, versions, checkedAt: Date.now(), trouble: "" }, ...(sameDoc(next, mine) && sameSeen(next, mine) ? {} : { put: putDoc(next, mine, now.shoppe, now, me) }), ...(words(lines) === words(had) ? {} : { ledger: { id, ...lines } }) };
     });
     let again = false;
     for (const [part, value] of [["shoppe", send], ["ledger", sendRecords]] as ["shoppe" | "ledger", Doc | Records | null][]) {
@@ -100,7 +107,7 @@ export const syncAll = (error: (what: string, why: string) => void = () => {}) =
       const people = await named(l, row.people);
       if (words(people) !== words(l.people) || l.owner !== row.owner) await within(l.id, (now) => (now.link ? { link: { ...now.link, people, owner: row.owner } } : {}));
       await level(l.id, row);
-    } catch (e) { await mark(l, e instanceof Trouble ? e.what : "offline"); error("shared shoppe", e instanceof Trouble ? e.what : String(e)); }
+    } catch (e) { await mark(l, e instanceof Trouble ? e.what : "offline"); error("shared shoppe", e instanceof Trouble ? e.message : String(e)); }
   }
 });
 
@@ -109,7 +116,7 @@ async function changedHere(): Promise<boolean> {
   const links = [...(await loadLinks()).values()].filter((l) => !l.ended && l.base);
   if (!links.length) return false;
   const all = await loadAll(), ledgers = await loadLedgers();
-  return links.some((l) => { const s = all.shoppes.find((x) => x.id === l.id); return !!s && (!sameDoc(docOf(s, all, { ...l.base!.choices, ...choices() }, []), l.base!) || words(recordsOf(ledgers.get(l.id))) !== words(l.records ?? { lines: [], spans: [] })); });
+  return links.some((l) => { const s = all.shoppes.find((x) => x.id === l.id); if (!s) return false; const mine = docOf(s, all, { ...l.base!.choices, ...choices() }, []); return (!sameDoc(mine, l.base!) || moreSeen(mine, l.base!, l.checkedAt) || words(recordsOf(ledgers.get(l.id))) !== words(l.records ?? { lines: [], spans: [] })); });
 }
 
 /** From the Sharing page to the main window: look now. */
@@ -138,7 +145,7 @@ export async function share(s: Shoppe, name: string): Promise<void> {
   const l: Link = { id: s.id, shared: "", key: newKey(), account: "", owner: true, people: [], versions: {}, base: null, records: null, checkedAt: Date.now(), trouble: "" };
   await alone(async () => {
     // The place isn't known before it's made, so the first copy is locked for "new" and sent again right after
-    const all = await loadAll(), doc = docOf(s, all, choices(), [{ at: Date.now(), who: name, what: "shared the shoppe" }]);
+    const all = await loadAll(), doc = docOf(s, all, choices(), [{ at: Date.now(), who: name, what: "shared the shoppe" }], name);
     l.shared = good(await api<{ id: string }>("POST", "/new", { name: await lock(l.key, "new", name), data: await lock(l.key, "new", doc) })).id;
     try {
       good(await api("POST", `/${l.shared}/name`, { name: await lock(l.key, place(l, "name"), name) }));
@@ -150,10 +157,10 @@ export async function share(s: Shoppe, name: string): Promise<void> {
     } catch (e) { await api("POST", `/${l.shared}/leave`, {}).catch(() => undefined); throw e; }
   });
 }
-/** A new invite: the link to send, and when it runs out. The one before stops working. */
-export async function invite(l: Link): Promise<{ code: string; link: string; until: number }> {
+/** A new invite: its code, and when it runs out. The one before stops working. */
+export async function invite(l: Link): Promise<{ code: string; until: number }> {
   const code = newCode(), r = good(await api<{ until: number }>("POST", `/${l.shared}/invite`, { code: await codePrint(code), key: await lock(await codeKey(code), "key", l.key) }));
-  return { code, link: inviteLink(code), until: r.until * 1000 };
+  return { code, until: r.until * 1000 };
 }
 export interface Joined { id: string; name: string; ocean: string; /** It became one with a copy that was here. */ met: boolean }
 export const join = (code: string, name: string): Promise<Joined> => alone(async () => {
@@ -167,10 +174,12 @@ export const join = (code: string, name: string): Promise<Joined> => alone(async
   good(await api("POST", "/join", { code: print, name: await lock(key, place(l, "name"), name) }));
   const out = async (why: string): Promise<never> => { if (!before) await api("POST", `/${l.shared}/leave`, {}).catch(() => undefined); throw new Wrong(why); };
   let doc: Doc;
-  try { doc = (await fetchPart(l, "shoppe")).value as Doc; } catch (e) { return out(e instanceof Trouble && e.what === "newer" ? "This shoppe was shared from a newer Barnacle. Update yours, then ask for a new invite." : "That shoppe couldn't be opened. Ask for a new invite."); }
+  try { doc = (await fetchPart(l, "shoppe")).value as Doc; } catch (e) { return out(e instanceof Trouble && e.what === "newer" ? "This shoppe was shared from a newer Barnacle. Update yours, then ask for a new invite."
+    : e instanceof Trouble && e.part ? `Barnacle couldn't read this shoppe's ${e.part}. A new invite won't help until that's fixed: please tell us on Discord.`
+    : e instanceof Trouble ? "That shoppe couldn't be opened. Ask for a new invite." : `${whyNot(e)} The invite is used up, so ask for a new one.`); }
   // One island can't have two shoppes with the same name, so the same name there is the same shoppe
   const about = doc.about as unknown as Shoppe, low = (t: string) => t.trim().toLowerCase(), all = await loadAll();
-  const mine = all.shoppes.find((s) => s.ocean === about.ocean && low(s.name) === low(about.name) && (!s.island || !about.island || low(s.island) === low(about.island)));
+  const mine = all.shoppes.find((s) => s.ocean === about.ocean && namesOf(s).some((n) => namesOf(about).some((x) => low(x) === low(n))) && (!s.island || !about.island || low(s.island) === low(about.island)));
   if (mine && links.some((x) => x.id === mine.id && !x.ended)) return out(`You already share ${mine.name} yourself. One of you has to stop sharing it first, on its Sharing tab.`);
   const list = good(await api<Listed>("GET", "")), row = list.shoppes.find((x) => x.id === l.shared);
   if (!row) return out("That didn't work. Ask for a new invite.");

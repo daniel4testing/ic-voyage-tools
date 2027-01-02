@@ -1,3 +1,4 @@
+import { handleLimited } from "./limited";
 import { apiGate, handleAdmin, handleContact, handleReport } from "./moderation";
 import { handlePages, handlePiratePage } from "./pages";
 import { handleJoinPage, handleShoppesApi } from "./shared-shoppes";
@@ -267,7 +268,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (url.hostname === "barnacle.here") {
       const phone = await handlePhonePage(request, env); // 2.0: barnacle.here/phone
       if (phone) return phone;
-      const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe
+      const join = await handleJoinPage(request, env); // 2.0: barnacle.here/join, for an invite to a shared shoppe, and /supply, a Supply run on the phone
       if (join) return join;
       const page = await handlePiratePage(request, env.DB);
       if (page) return page;
@@ -285,6 +286,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) return handlePages(request, env, pathname);
   if (pathname === "/api/phone" || pathname.startsWith("/api/phone/")) return handlePhoneApi(request, env, pathname);
   if (pathname === "/api/shoppes" || pathname.startsWith("/api/shoppes/")) return handleShoppesApi(request, env, pathname);
+  if (pathname === "/api/limited") return handleLimited(request, env.DB);
   if (pathname === "/api/handoff") return handleHandoff(request, env, null);
   const handoffGet = pathname.match(/^\/api\/handoff\/([\w-]{8,20})$/);
   if (handoffGet) return handleHandoff(request, env, handoffGet[1]);

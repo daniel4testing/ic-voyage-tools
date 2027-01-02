@@ -28,8 +28,8 @@
 <p>This document explains, in plain terms, what Barnacle can and can&#39;t do, what data goes where, and what every file in the <a href="https://github.com/daniel4testing/ic-voyage-tools" rel="noopener">app&#39;s GitHub repository</a> is for. Everything here can be checked against that source code; file names are given so you can look.</p>
 <h2 id="the-short-version">The short version</h2>
 <ul>
-<li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tbarry has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
-<li>The app <strong>types into Puzzle Pirates only four kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>) and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
+<li>The desktop app <strong>reads the Puzzle Pirates chat log</strong> you choose, to spot events such as &quot;Tarrybilge has come aboard&quot;, and, from 1.1, <strong>the game&#39;s own client log</strong> (<code>yohoho_*.log</code>, which Grey Havens&#39; rules also allow), to know battle turns, which puzzle you&#39;re in, and when you leave a ship. It never uploads either.</li>
+<li>The app <strong>types into Puzzle Pirates only five kinds of command</strong>: <code>/plank Name</code>, <code>/pay Name amount</code>, <code>/vwho</code> with your ship&#39;s name (from 1.9, when you click <strong>Fill crew list</strong>), <code>/mute Name</code> (from 1.8, for the pirates on a list, when you click <strong>Mute</strong>) and <code>/vessel</code> with a short message (the damage score, greedy counts, summaries, or one fixed thank-you line). Anything else is refused by the app&#39;s own native code before a key is pressed.</li>
 <li>It only types <strong>when you click a button</strong>, or for the automatic features (auto-plank, auto-posting the damage score or greedy count, the thank-you after you divide the booty, automatic gunner pay in sea monster hunts) <strong>only while the game or the app itself is the window in front and someone has used the keyboard or mouse in the last 5 minutes</strong>.</li>
 <li><strong>Blocklists are kept and changed in the app only:</strong> your own list, and shared lists you can edit.</li>
 <li>From 1.5 each person has <strong>their own blocklist</strong>, kept <strong>only on their PC</strong> unless they share it. A shared list is stored by the Worker and can only be joined with its <strong>invitation link</strong> (lists can&#39;t be searched or browsed). Owners choose whether members see reasons, who may edit, and can delete the list (and everything in it) at any time. The flag&#39;s old Discord-based list (below) is kept read-only for older app versions until it&#39;s switched off.</li>
@@ -37,9 +37,10 @@
 <li>The only server of ours it talks to is <strong>our own Cloudflare Worker</strong>, for shared lists, sign-in, and the Discord DMs, pirate page, shared shoppes and phone notifications you turn on, plus this repository&#39;s GitHub releases to check for updates. Ship pictures are stored in the app (before 1.7 they were loaded from <strong>YPPedia</strong>, the official Puzzle Pirates wiki). The app window itself is <strong>blocked from connecting to the internet</strong> by its content policy; those downloads are made by the app&#39;s native code, which only accepts those addresses. Sign-in is through Discord and asks only for your <strong>basic Discord identity</strong> (username and ID): not your email, messages, or server list.</li>
 <li><strong>Gunner pay has limits</strong> too (from 1.6.0): up to 20,000 PoE per segment or 200,000 for a hunt, or 50,000 and 1,000,000 with &quot;Allow higher pay&quot; (the same switch). A fixed hunt amount is only paid by itself when the game ends the hunt.</li>
 <li><strong>Automatic gunner pay never types over you</strong> (from 1.5.10): it waits until the keyboard and mouse have been still for 2 seconds, skips gunners the game shows were already paid, retypes a payment only when the game answered &quot;Unknown command&quot; (nothing was paid), and stops rather than typing on when a payment gets no answer.</li>
+<li><strong>Giving money back after a sink run</strong> (1.9) only happens when you click <strong>Pay back</strong> and confirm. It&#39;s one <code>/pay</code> at a time, each checked against the game&#39;s own &quot;Success&quot; line, and never more than what that pirate sent and hasn&#39;t used.</li>
 <li><strong>Greedy pay has limits</strong> (from 1.5.6): up to 5,000 PoE per greedy and a 100,000 top basher bonus, or 15,000 and 500,000 if the player turns on &quot;Allow higher pay&quot; on their own PC. A <strong>hand-off code</strong> from someone else can&#39;t change those limits: its pay rules are checked field by field and only used if they&#39;re within the receiver&#39;s limits, and the preview shows who the code says it&#39;s from, its rules and who it marks as paid.</li>
 <li><strong>Chat forwarded to Discord</strong> is escaped, so another player&#39;s tell can&#39;t show up as a disguised clickable link from the bot.</li>
-<li><strong>Keyboard shortcuts</strong> (off unless you turn them on) listen only for the exact key combinations listed in Settings, and only change the damage counter. The app never sees any other keys you press.</li>
+<li><strong>Keyboard shortcuts</strong> (off unless you turn them on) listen only for the exact key combinations listed in Settings. They change the damage counter, start the kraken count, open the pirate lookup, or type one of the fixed kraken lines into vessel chat (1.8, in SMH mode). The app never sees any other keys you press.</li>
 <li><strong>Only one copy</strong> of the app runs at a time; starting it again brings the open one to the front.</li>
 <li><strong>Updates</strong> come only from this repository&#39;s GitHub releases, and the app installs one only if it&#39;s signed with the maintainer&#39;s private key (checked against a public key built into the app). By default it asks before installing.</li>
 <li><strong>Sending chat to Discord is off unless you turn it on</strong>, and asks you to agree first. When on, only the lines you chose (tells, alerts, trade or global chat, chat with your watched words) are sent, only while you&#39;re idle or in a puzzle (as you set), and only to <strong>your own</strong> Discord DMs. Our server passes them straight to Discord and <strong>stores nothing, not even in its logs</strong>.</li>
@@ -107,6 +108,11 @@
 <td>Only you</td>
 </tr>
 <tr>
+<td>A sink run in progress (1.9): who paid you and how much, who was aboard each ship that sank, money given back</td>
+<td>The app&#39;s local storage on your PC</td>
+<td>Only you. Never sent anywhere. The names are erased when you close the run; the ships and totals stay in History.</td>
+</tr>
+<tr>
 <td>History of your pillages and hunts; the current hunt (segments, gunners, pay); &quot;While you were away&quot; notes; looked-up Yoweb standings and kraken trophies</td>
 <td>The app&#39;s local storage on your PC</td>
 <td>Only you. &quot;While you were away&quot; includes tells you received; it&#39;s only shown on your screen and never sent anywhere.</td>
@@ -132,13 +138,23 @@
 <td>The people who were invited. The Worker and the maintainer see only which Discord accounts share something, when, and how big it is. Deleted when the one who shares it stops, or after a year without use.</td>
 </tr>
 <tr>
-<td>Phone notifications (2.0, off unless switched on): shoppe names and rent days; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
+<td>Phone notifications (2.0, off unless switched on): names and rent days of shoppes whose coffers look too low for the rent; staff names with the days badges dust and labor runs out; time of day and time zone; for the market alerts, each shoppe&#39;s ocean, island and what it sells; the phones&#39; push addresses</td>
 <td>The Worker&#39;s database (<code>phone_people</code>, <code>phones</code>, <code>phone_codes</code>, <code>0014_phones.sql</code>), under your Discord ID</td>
 <td>Only you, on your phones. The maintainer&#39;s admin page shows how many people use it, not their data. Never coffers, prices, orders, stock or notes. Deleted when you switch it off, or after 180 days without the app being in touch.</td>
 </tr>
 <tr>
+<td>Pictures of the game&#39;s window (1.9), after you click <strong>Fill crew list</strong></td>
+<td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
 <td>Pictures of the game&#39;s window (2.0), while <strong>Watch the game</strong> is on</td>
 <td>Nowhere: each is read in the app&#39;s memory on your PC and dropped</td>
+<td>Only you</td>
+</tr>
+<tr>
+<td>What you copy in the game (2.0), while <strong>Watch the game</strong> is on</td>
+<td>Nowhere: a table or records go into that shoppe on your PC, anything else is dropped</td>
 <td>Only you</td>
 </tr>
 <tr>
@@ -166,7 +182,7 @@
 <li><strong>Reports.</strong> Members of a shared list can report it (<code>POST /api/lists/&lt;id&gt;/report</code>): one open report per person and list, kept in <code>list_reports</code> until the admin marks it dealt with, then deleted 90 days later (1.6.0, <code>src/retention.ts</code>). The admin gets a bot DM.</li>
 <li><strong>Contact form</strong> on the help site (<code>/contact</code>). Sign in with Discord to send (any account, no flag channel needed). The message goes to the admin as a bot DM, with no pings or masked links, and isn&#39;t stored; <code>contact_sent</code> keeps only when each account last sent, for a day, to allow 3 messages an hour and 10 a day. The form carries a signed token, so another site can&#39;t send it for you.</li>
 <li><strong>Pirate pages</strong> (2.0, <code>worker/src/pages.ts</code>), at <code>barnacle.here/&lt;ocean&gt;/&lt;pirate&gt;</code>. Making one takes a Discord sign-in and saying a phrase the Worker picked, in the game, within five minutes; a phrase works once. <strong>The check has a limit:</strong> the app reports what it saw in the chat log on that PC, so somebody who changes the app or their log could claim a pirate that isn&#39;t theirs. That&#39;s why pages say their numbers aren&#39;t checked, there&#39;s no &quot;verified&quot; mark, and a second claim pauses the page until the admin settles it. Everything the app sends is checked and cut to size again by the Worker, and shown as plain text: no links, pictures or HTML of the player&#39;s own. Pages carry <code>noindex</code>. Switched off, the content column is emptied. On the admin page, the admin can change a page&#39;s address (never to another page&#39;s), take it down, delete it with everything kept about it, and leave a pirate&#39;s name off everybody&#39;s pages. At most 12 pages an account.</li>
-<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all.</li>
+<li><strong>Admin page</strong> (<code>/admin</code> on the lists address). Only the Discord account in the <code>ADMIN_DISCORD_ID</code> secret can open it, after signing in for it. It lists shared lists (with reasons and members), open reports and bans; it can delete a list, ban and lift bans, post the rules button in the Barnacle server&#39;s #rules, remove the old /block command, and choose which Barney shows on players&#39; Discord profiles (from 1.7: <code>worker/src/barneys.ts</code>, tables in <code>0011_barneys.sql</code>; uploads must be square GIFs up to 1 MB, and nothing about players is kept). Every form carries a signed token, deleting and banning ask once more, everything players typed is escaped, and the page has a strict policy with no scripts at all. From 2.0 it also switches limited edition ships and paints on and off.</li>
 <li><strong>Rules button</strong> in the Barnacle Discord server (<code>worker/src/rules.ts</code>). Pressing <strong>I agree to the rules</strong> in #rules sends the Worker a signed Discord interaction (checked like every other one); the Worker gives that account the role in <code>BARNACLE_MEMBER_ROLE_ID</code>, only in the server in <code>BARNACLE_GUILD_ID</code>, and answers only the person who pressed. Nothing is stored. For this the bot needs <strong>Manage Roles</strong> in that server, with its own role above that role (keep it below moderator roles). Joining the server from the app&#39;s sign-in gives no role: new members press the button like everyone else.</li>
 </ul>
 <h2 id="what-the-app-can-do-on-your-pc">What the app can do on your PC</h2>
@@ -217,7 +233,7 @@
 <tr>
 <td><code>game_command</code></td>
 <td>Types one chat command and Enter into the game</td>
-<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program.</td>
+<td>Only <code>/plank</code> or <code>/mute</code> (1.8) with a valid pirate name, <code>/pay</code> with a valid pirate name and an amount from 1 to 50,000,000, <code>/vwho</code> with a ship&#39;s name (from 1.9: up to 40 letters, digits, spaces, apostrophes, hyphens and dots), <code>/vessel</code> with up to 120 plain characters, or the end-of-pillage thank-you (from 1.7), a fixed line kept in the native code that the window can ask for but not change. Anything else is rejected before typing. It only ever types into the game window of the pirate the app is following (by its title, e.g. &quot;Puzzle Pirates - Pengybr on the …&quot;), never another pirate&#39;s window. Without a click, it refuses unless the game or the app itself is the window in front. If one of the app&#39;s windows is in front (you were just clicking its buttons), it brings the game forward before typing. If anything else is in front, it refuses, so it can&#39;t type into another program. From 1.8 the whole line goes to Windows in one go (<code>src-tauri/typing</code>), so your own keys can&#39;t end up in it. It checks whether Ctrl, Alt and Shift are held down, and no other key. What you&#39;re writing in the chat box is cut with the same keys and pasted back right after.</td>
 </tr>
 <tr>
 <td><code>dock_to_client</code>, <code>undock</code></td>
@@ -240,6 +256,11 @@
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
 </tr>
 <tr>
+<td><code>read_duty_reports</code></td>
+<td>Reads the game&#39;s own file of one pirate&#39;s duty reports, for <strong>On duty</strong> on a pirate page (2.0)</td>
+<td>Only <code>exported_data\&lt;ocean&gt;\duty_reports_&lt;Pirate&gt;.jsonl</code> in the folders the game can be installed in, or one you chose yourself. It&#39;s given an ocean and a pirate&#39;s name, both checked, never a path. The app asks for it only while <strong>Read my duty reports</strong> is ticked, and only totals leave your PC.</td>
+</tr>
+<tr>
 <td><code>open_page_window</code></td>
 <td>Opens <strong>My page</strong> in its own window (2.0), or brings it to the front</td>
 <td>It&#39;s the same app, with the same content policy, and with none of the permissions listed below the table. Never more than one at a time.</td>
@@ -250,9 +271,29 @@
 <td>Moves only that window, never the game&#39;s. They take nothing but which side to use.</td>
 </tr>
 <tr>
+<td><code>ship_list_picture</code></td>
+<td>Takes a picture of the game&#39;s window, for <strong>Fill crew list</strong> (1.9)</td>
+<td>Main window only, and only in the two minutes after that button typed <code>/vwho</code>. Only the window of the pirate the app follows, while it&#39;s in front and the keyboard or mouse was used in the last 2 minutes. It goes straight to the window&#39;s memory: nothing is written to disk.</td>
+</tr>
+<tr>
+<td><code>ship_list_scroll</code></td>
+<td>Scrolls the game&#39;s list for <strong>Fill crew list</strong> (1.9): one turn of the mouse wheel, or one click on the empty part of the scroll bar</td>
+<td>The same limits. Only in the game&#39;s right-hand panel. Before a click, the native code looks at the place again and refuses unless it has the scroll bar&#39;s own colors, so it can&#39;t press a button or a name. Not while you hold a mouse button or another window lies over it. The pointer goes back afterwards.</td>
+</tr>
+<tr>
 <td><code>game_picture</code></td>
 <td>Takes a picture of the game&#39;s window, for <strong>Watch the game</strong> (2.0)</td>
 <td>Only the game&#39;s own window, never the screen or what lies over it, and only while the game is in front and the keyboard or mouse was used in the last 2 minutes. Only the Barnacle for Business window gets it, and only while you have Watch the game switched on. It goes straight to that window&#39;s memory: nothing is written to disk.</td>
+</tr>
+<tr>
+<td><code>game_copy</code></td>
+<td>Reads the text the game last copied, for <strong>Watch the game</strong> (2.0)</td>
+<td>Windows names the window that made a copy. It&#39;s opened only when that window belongs to the game&#39;s own program, while the game or Barnacle itself is in front, and only when it was copied after you started watching. Copies made in any other program are never opened. Only the Barnacle for Business window gets it, which uses it only when it&#39;s a prices, products or inventory table or Building Records. Nothing else is kept.</td>
+</tr>
+<tr>
+<td><code>game_tip</code></td>
+<td>Shows Barney&#39;s pop-up over the game, or takes it away, while <strong>Watch the game</strong> is on (2.0)</td>
+<td>A small see-through window of the app&#39;s own that says what to copy next. It lies over the game&#39;s window and is never part of it: Windows passes every click through it to the game, it can&#39;t take the keyboard, and the game&#39;s window isn&#39;t moved or changed. It&#39;s hidden whenever the game isn&#39;t in front, and goes away by itself after 15 seconds without news. Only the Barnacle for Business window can ask for it, and gives only a place and a size. The pop-up&#39;s page has none of the permissions listed below the table.</td>
 </tr>
 <tr>
 <td><code>set_damage_state</code>, <code>get_damage_state</code>, <code>enemy_action</code></td>
@@ -275,6 +316,16 @@
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/taxrates.wm</code>, for the four oceans, at most once an hour while you look at costs or recipes, or when you click <strong>Check again</strong> (not twice in a minute). Nothing about you is sent.</td>
 </tr>
 <tr>
+<td><code>fetch_market_list</code></td>
+<td>Downloads an ocean&#39;s public market list (from 2.0), to compare a shoppe&#39;s prices with the others on its island in Barnacle for Business</td>
+<td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/econ/buysell.wm</code>, for the four oceans, at most once an hour while you look at a shoppe&#39;s Overview or Prices, once for all your shoppes there, or when you click <strong>Check again</strong> (not twice in five minutes). The last list is kept on your PC (IndexedDB <code>barnacle-market</code>). Nothing about you is sent.</td>
+</tr>
+<tr>
+<td><code>fetch_limited</code></td>
+<td>Asks which limited edition ships and paints can be ordered now, with their recipes (from 2.0)</td>
+<td>Only <code>https://lists.barnacle.here/api/limited</code>, once each time Barnacle for Business opens. No sign-in and nothing about you is sent. The answer is checked: only names, amounts and hours are used.</td>
+</tr>
+<tr>
 <td><code>fetch_trophy_page</code></td>
 <td>Downloads one pirate&#39;s public Yoweb trophy page (from 1.8), for the kraken trophies in the Crew tab</td>
 <td>Only <code>https://&lt;ocean&gt;.puzzlepirates.com/yoweb/trophy/</code>, with a valid pirate name and, for the trophies the page folds away under Hidden, the number in its own <strong>Show</strong> link. Only in SMH mode: for a pirate you typed in, or for job applicants and jobbers aboard if you&#39;ve ticked <strong>Kraken</strong>. Each page at most once a day, and never less than 6 seconds after any other pirate page. Nothing about you is sent.</td>
@@ -292,7 +343,12 @@
 <tr>
 <td><code>set_discord_activity</code></td>
 <td>Shows Barnacle on your Discord profile (from 1.7, <code>src/discord.rs</code>), through the pipe the Discord app opens on your PC (<code>\\.\pipe\discord-ipc-0</code> to <code>9</code>)</td>
-<td>The window can only choose two lines of up to 128 characters, a start time, the date and hour, and whether Barney is the usual one or the blockade one; the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship or crew name. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
+<td>The window can only choose two lines of up to 128 characters, a start or end time, the date and hour, and which Barney goes with it (usual, blockade, Kraken Hunt or shoppes); the app&#39;s name, the site the picture comes from and the button (both barnacle.here) are fixed. What the lines say is decided in <code>src/presence.ts</code>: never a pirate, ship, crew or shoppe name, and never money or stock. No sign-in or token is used, and nothing goes to our server. Discord loads the pictures itself.</td>
+</tr>
+<tr>
+<td><code>music_watch</code>, <code>music_press</code></td>
+<td>The music bar (from 2.0, <code>src/music.rs</code>): asks Windows&#39; own media controls for the title, artist and length of what&#39;s playing, and asks that player to play, pause or skip</td>
+<td>Only &quot;toggle&quot;, &quot;next&quot; and &quot;previous&quot; can be pressed. What&#39;s playing goes to the main window only: never saved, never sent. Switched off in Settings, it stops asking</td>
 </tr>
 <tr>
 <td><code>find_chat_log</code></td>
@@ -315,14 +371,19 @@
 <td>You pick the file in Windows&#39; own box, never the app window. It holds only oceans, pirate names, reasons and end dates. An opened file must be one Barnacle saved, up to 4 MB, and anything in it that isn&#39;t an ocean or a pirate name is left out.</td>
 </tr>
 <tr>
+<td><code>fix_check</code>, <code>fix_info</code>, <code>fix_ready</code></td>
+<td>Get a small fix to the app&#39;s own pages (2.0, <code>src/fix.rs</code>), say which one is in use, and that it works</td>
+<td>Downloads only from this repository&#39;s GitHub release of the version you have, and keeps only what&#39;s signed with the update key and made for exactly that version. The window can&#39;t choose the address. See <a href="#small-fixes">Small fixes</a>.</td>
+</tr>
+<tr>
 <td><code>start_login_listener</code></td>
 <td>Opens a temporary address on your PC (<code>127.0.0.1</code> only, not reachable from the internet) for Discord sign-in to return to</td>
 <td>Accepts one sign-in reply, then closes. Gives up after 5 minutes.</td>
 </tr>
 </tbody></table>
 </div>
-<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app can&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at the clipboard only when you paste something, or click a paste button: <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
-<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
+<p>The app window&#39;s permissions are listed in <code>app/src-tauri/capabilities/default.json</code>: basic window functions, flashing the taskbar for warnings, the file-open dialog (used only for choosing the chat log), and opening a web link in your browser (used only for sign-in). It can check for and install signed updates, and restart itself afterwards. It can also register <strong>global keyboard shortcuts</strong>, which is how the damage counter shortcuts work while you&#39;re in the game. Windows only tells the app when one of those exact combinations is pressed; the app doesn&#39;t see any other keystrokes, and nothing is registered unless you turn shortcuts on in Settings. It has no general file-system, shell or process access. It looks at what&#39;s on the clipboard only when you paste something, or click a paste button (when it types a command it sets the clipboard&#39;s contents aside for about a second, without looking at them: see <a href="#honest-limits-and-risks">Honest limits</a>): <strong>Paste a screenshot</strong> (2.0) looks only for a picture, and <strong>Paste stock and prices</strong> in Barnacle for Business (2.0) for the tables the game copies.</p>
+<p><strong>Network:</strong> the app window&#39;s content policy (<code>app/src-tauri/tauri.conf.json</code>) allows <strong>no internet connections</strong> from the window at all, and it can&#39;t load images from outside the app (from 1.7 the ship pictures are stored in the app). From 2.0 the policy also allows WebAssembly (<code>&#39;wasm-unsafe-eval&#39;</code>), which the picture reader needs; it doesn&#39;t allow scripts from outside the app, nor <code>eval</code>. (A <a href="#small-fixes">small fix</a> becomes a part of the app: the native code checks its signature before any window sees it.) Everything the app sends or downloads is done by its native code, each command accepting only its own kind of address: shared lists (<code>lists_api</code>), Discord DMs (<code>discord_notify</code>), Yoweb pages (<code>fetch_pirate_page</code>, <code>fetch_trophy_page</code>) and the update check (see Updates). So the &quot;only talks to our server&quot; promise doesn&#39;t depend on reading the app&#39;s TypeScript.</p>
 <h2 id="updates">Updates</h2>
 <ul>
 <li><strong>What it checks:</strong> when the app starts (and every six hours while it&#39;s open), it downloads a small file, <code>latest.json</code>, from this repository&#39;s newest GitHub release. The file says which version is newest and where its installer is. Nothing about you or your PC is sent, beyond the normal web request.</li>
@@ -330,6 +391,17 @@
 <li><strong>When:</strong> by default the app shows &quot;Version X is available&quot; and only installs when you click <strong>Install and restart</strong>. In Settings you can choose to install automatically when the app starts instead (never mid-session).</li>
 <li><strong>How:</strong> the same per-user installer as a manual install, run in passive mode (a progress window, no questions), then the app reopens. Settings, sign-in and counts are kept.</li>
 <li><strong>Turning it off:</strong> there&#39;s no setting to stop the check itself, but the app never installs anything without your click unless you turn on automatic installs.</li>
+</ul>
+<h2 id="small-fixes">Small fixes</h2>
+<p>From 2.0 a fix to what Barnacle&#39;s windows show can reach you without a new version. The windows are pages that come with the app; a small fix is a newer set of those pages.</p>
+<ul>
+<li><strong>What it checks:</strong> when the app starts, and every six hours, it looks in this repository&#39;s GitHub release of the version you have for a small file that says which fix is newest (<code>fix-github.json</code>, or <code>fix-store.json</code> for the Microsoft Store edition). Nothing about you or your PC is sent, beyond the normal web request.</li>
+<li><strong>What it accepts:</strong> only a fix whose signature matches the same public key as the app&#39;s updates, made for exactly your version and edition, and newer than the one you have. The native code checks this before it keeps a fix, and again each time the app starts. Anything else is refused.</li>
+<li><strong>What it can change:</strong> only the pages: texts, looks, and how they work things out. The pages can type the allowed commands and read the chat log, just like those that came with the app, which is why they have to be signed. What the native part can do at all (its commands, what each one accepts, the content policy) stays exactly as it was installed. The build refuses to make a fix when anything in <code>app/src-tauri</code> changed.</li>
+<li><strong>When:</strong> it&#39;s downloaded by itself and used from the next start. The app says so and offers <strong>Restart now</strong>. If you chose to install updates automatically, it restarts right away when it finds one while starting, never later.</li>
+<li><strong>If it doesn&#39;t work:</strong> the pages have to say they started. If they don&#39;t within a minute, or in two starts, Barnacle drops that fix for good and goes back to the last pages that worked, or its own.</li>
+<li><strong>Where it&#39;s kept:</strong> <code>%LOCALAPPDATA%\com.imperialcoalition.voyagetools\fixes</code>.</li>
+<li><strong>Turning it off:</strong> untick <strong>Get small fixes by themselves</strong> in Settings.</li>
 </ul>
 <h2 id="puzzle-pirates-rules">Puzzle Pirates rules</h2>
 <p>Grey Havens publishes a list of what third-party software may do (<a href="https://yppedia.puzzlepirates.com/Official:Third_Party_Software" rel="noopener">Official:Third Party Software</a>). The app was designed against that list:</p>
@@ -350,15 +422,15 @@
 </tr>
 <tr>
 <td>Entering chat commands from an allowed list, with no unattended use and normal chat rules</td>
-<td>Only <code>/plank</code>, <code>/pay</code>, <code>/mute</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
+<td>Only <code>/plank</code>, <code>/pay</code>, <code>/vwho</code>, <code>/mute</code> and <code>/vessel</code>, all on Grey Havens&#39; list. Automatic actions pause after 5 minutes without input. <code>/mute</code> is typed only after you click <strong>Mute</strong>, one every 3 seconds or so, and it waits when you leave the game, start a puzzle or step away. Automatic damage posts happen at most once every 30 seconds.</td>
 </tr>
 <tr>
 <td>Reading text that&#39;s normally visible in the game while not playing a puzzle</td>
-<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff and panel (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on. It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
+<td>The booty&#39;s numbers (2.0), from a screenshot you take and paste yourself, and a shoppe&#39;s orders, staff, panel, tabs and buttons (2.0), from pictures of the game&#39;s window while you have <strong>Watch the game</strong> switched on, and the names in the Ahoy panel after you click <strong>Fill crew list</strong> (1.9). It takes none while the game&#39;s log says you&#39;re in a puzzle.</td>
 </tr>
 <tr>
 <td>Automating the selection and copying of text, and scroll bars, to read tables</td>
-<td>Not used. You scroll and copy; the app only reads.</td>
+<td><strong>Fill crew list</strong> (1.9) scrolls the list of pirates <code>/vwho</code> opened, after your click and never in a puzzle. Everywhere else you scroll and copy; the app only reads.</td>
 </tr>
 <tr>
 <td>Reading public ocean websites at normal manual rates</td>
@@ -370,6 +442,7 @@
 </tr>
 </tbody></table>
 </div>
+<p>The list says nothing about a window that lies over the game, like Barney&#39;s pop-up in a shoppe (2.0). It only tells you where to click yourself, it isn&#39;t shown in a puzzle, and it can be switched off.</p>
 <p>Grey Havens doesn&#39;t approve specific programs, so, as with any tool, each player is responsible for how they use it.</p>
 <h2 id="building-and-trusting-the-installer">Building and trusting the installer</h2>
 <ul>
@@ -382,11 +455,11 @@
 <ul>
 <li><strong>Anyone with access to your Windows account</strong> could read the app&#39;s local storage, including your sign-in token. That token only works for your shared lists, Discord DMs and hand-off codes, and it expires after 30 days. If you think someone has it, use <strong>Settings › Account › Sign out everywhere</strong> (from 1.7).</li>
 <li><strong>The app trusts the game&#39;s window title.</strong> If another program named its window &quot;Puzzle Pirates - …&quot;, an automatic plank or damage post could type into it instead of the game. The typed text would still only be one of the three allowed commands.</li>
-<li><strong>Typing goes to the game&#39;s chat box.</strong> If you&#39;ve half-typed something, the command gets added to it, and the game will usually reject it. The app tells you when a plank or payment isn&#39;t confirmed. If another program comes to the front while it&#39;s typing, it stops, so nothing is typed there. Posts are looked for in your chat log before the app says &quot;Posted&quot;.</li>
+<li><strong>Typing goes to the game&#39;s chat box.</strong> From 1.8, half-written text there is cut first and pasted back in front of anything you wrote since, with the cursor at the end. For about a second your text is on the Windows clipboard. What the clipboard had before is held in memory and put back; neither is read, stored or sent. A clipboard manager, or Windows&#39; own clipboard history if you&#39;ve turned it on, may keep a copy of the text. If the clipboard can&#39;t be held (another program has it open, or it&#39;s over 128 MB), nothing is cut and the command gets added to what you wrote, as it always did before 1.8. The app tells you when a plank or payment isn&#39;t confirmed. If another program comes to the front right after a command, your text isn&#39;t pasted there: it stays on the clipboard. Posts are looked for in your chat log before the app says &quot;Posted&quot;.</li>
 <li><strong>Shared shoppes (2.0):</strong> each has a random 256-bit key, made in the app of whoever shares it. What&#39;s sent is gzipped and encrypted with AES-GCM, tied to that shoppe and that part of it (<code>lock</code> in <code>src/biz-share.ts</code>). An invite code has 100 random bits. From it the app makes two things: a fingerprint, which the server finds the invite by, and the key that the shoppe&#39;s key is locked with. The code itself never reaches the server: in the link it&#39;s after the #, and barnacle.here/join may not connect to anything (<code>connect-src &#39;none&#39;</code>). An invite works once, for 7 days. The server checks the membership for every request, lets only the owner invite and remove people, and only takes a save made on top of the newest version. Taking somebody off stops what they get, but the key isn&#39;t changed: it can&#39;t take back what they had. What comes in is checked before it&#39;s used (<code>checkDoc</code>), because whoever has the code runs their own app.</li>
 <li><strong>Phone notifications (2.0):</strong> a phone is linked with a code shown on the PC: 8 characters, 10 minutes, once, and 20 tries a minute from one connection (counted in memory, not stored). Whoever types it gets that person&#39;s notifications until the phone is removed, so don&#39;t show it to others. The Worker only sends to the push services of Google, Apple, Mozilla and Microsoft (<code>isPushAddress</code>), and encrypts each notification for that phone (RFC 8291). Its signing key is made on first use and kept in the database, encrypted with the sign-in signing key.</li>
 <li><strong>Server secrets</strong> (the Discord bot token and the sign-in signing key) are stored as encrypted secrets in Cloudflare, not in this repository.</li>
-<li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
+<li><strong>The update signing key</strong> is the most sensitive secret: anyone holding it <em>and</em> able to publish releases on this repository could push an update or a small fix. It&#39;s stored only as a GitHub repository secret. If it&#39;s ever exposed, generate a new pair, put the new public key in <code>tauri.conf.json</code>, and release; older versions will then need one manual install.</li>
 </ul>
 <h2 id="file-by-file">File by file</h2>
 <h3 id="repository-root">Repository root</h3>
@@ -494,6 +567,10 @@
 <tr>
 <td><code>migrations/0015_shared_shoppes.sql</code></td>
 <td>Shared shoppes: the encrypted parts, who&#39;s in them, and open invites (2.0)</td>
+</tr>
+<tr>
+<td><code>migrations/0016_limited.sql</code></td>
+<td>Limited edition ships and paints: which can be ordered now, and recipes written on the admin page (2.0). Nothing about players</td>
 </tr>
 <tr>
 <td><code>src/shared-shoppes.ts</code></td>
@@ -666,6 +743,18 @@
 <td>Watch the game (2.0): when it asks for a picture, how it tells a shoppe page from anything else by its colours, reading it, and the tables you paste</td>
 </tr>
 <tr>
+<td><code>src/biz-copies.ts</code>, <code>src/biz-news.ts</code></td>
+<td>What you copy in the game while it&#39;s watched (2.0): when it&#39;s asked for, which shoppe it goes to, and what&#39;s different from before</td>
+</tr>
+<tr>
+<td><code>tip.html</code>, <code>src/tip-window.ts</code>, <code>src/tip-window.css</code>, <code>src/biz-pointer.ts</code>, <code>src/biz-tips.ts</code>, <code>src/biz-spots.ts</code></td>
+<td>Barney&#39;s pop-up over the game (2.0): its page, when it shows, what it asks for next, and finding the tabs and buttons it points at by their colours</td>
+</tr>
+<tr>
+<td><code>src/biz-digits.ts</code></td>
+<td>Tells the numbers in the orders and the wages apart by their pixels, without the text reader (2.0)</td>
+</tr>
+<tr>
 <td><code>src/biz-tree.ts</code>, <code>src/biz-recipe-data.ts</code>, <code>src/biz-due.ts</code>, <code>src/biz-apply.ts</code>, <code>src/biz-types.ts</code>, <code>src/biz-db.ts</code></td>
 <td>Recipes and costs, what needs you, putting what was read into a shoppe, and saving it</td>
 </tr>
@@ -698,6 +787,10 @@
 <td><strong>Add my shoppes</strong> (2.0): the shoppes and stalls a pirate owns or manages, from their public Yoweb page</td>
 </tr>
 <tr>
+<td><code>src/biz-moves.ts</code></td>
+<td>Finds the goods one of your shoppes sent to another on a ship, by the records of both (2.0)</td>
+</tr>
+<tr>
 <td><code>src/biz-ledger.ts</code>, <code>src/biz-ledger-page.ts</code></td>
 <td>The ledger (2.0): reads the Building Records you paste, adds up what came in and went out, and works out the profit</td>
 </tr>
@@ -706,12 +799,40 @@
 <td>The game&#39;s sales tax (2.0): reads the values from the ocean&#39;s public Tax Rates page and works out the tax on an order</td>
 </tr>
 <tr>
+<td><code>src/biz-market.ts</code>, <code>src/biz-prices.ts</code></td>
+<td>Prices on your island (2.0): reads the ocean&#39;s public market list, keeps the last one on this PC, compares your prices with it, and shows that on the Overview and the Prices tab</td>
+</tr>
+<tr>
+<td><code>src/biz-supply.ts</code>, <code>src/biz-supply-state.ts</code>, <code>src/biz-supply-page.ts</code>, <code>src/biz-supply-phone.ts</code>, <code>src/biz-sea.ts</code>, <code>src/ocean-maps.ts</code></td>
+<td>Supply run (2.0): from the same market list, where to get what a shoppe is short of, with the distances from maps in the app. What you set stays on this PC. &quot;Send to my phone&quot; puts the list in a link, after the #: it isn&#39;t sent to our service</td>
+</tr>
+<tr>
+<td><code>src/biz-health.ts</code>, <code>src/biz-health-card.ts</code></td>
+<td>Barnacle Health (2.0): works out a shoppe&#39;s score from what&#39;s already kept about it, on this PC, and shows it on the Overview and All shoppes. The score itself isn&#39;t saved or sent</td>
+</tr>
+<tr>
+<td><code>src/biz-doubloons.ts</code>, <code>src/biz-doubloon-data.ts</code></td>
+<td>How many doubloons an order takes to deliver (2.0): a list from YPPedia that comes with the app, your own price for a doubloon and your own numbers, kept on this PC. Nothing is downloaded</td>
+</tr>
+<tr>
+<td><code>src/biz-limited.ts</code></td>
+<td>Limited edition ships and paints (2.0): asks the server which can be ordered now, and goes by the month without it</td>
+</tr>
+<tr>
 <td><code>src/biz-levels.ts</code></td>
 <td>Which labor a pirate can do at each crafting puzzle (2.0), from their public Yoweb page</td>
 </tr>
 <tr>
 <td><code>src/biz-art.ts</code>, <code>src/biz-art.css</code>, <code>src/biz-sayings.ts</code>, <code>src/shoppe-pics/</code>, <code>scripts/shoppe-scenes.py</code></td>
 <td>How Barnacle for Business looks (2.0): our own pictures of shoppes, goods and pirates, and what Barney says. Nothing is loaded from the internet</td>
+</tr>
+<tr>
+<td><code>src/duty-stats.ts</code></td>
+<td>Adds up the game&#39;s duty reports for a pirate page (2.0)</td>
+</tr>
+<tr>
+<td><code>src/sinkrun.ts</code>, <code>src/sinktab.ts</code></td>
+<td>Sink runs in the Atlantis tab (1.9): who paid, who owes, the ships sunk, and giving money back</td>
 </tr>
 <tr>
 <td><code>mypage.html</code>, <code>src/page-window.ts</code>, <code>src/page-window.css</code></td>
@@ -807,7 +928,7 @@
 </tr>
 <tr>
 <td><code>src/edition.ts</code></td>
-<td>Whether this is the Microsoft Store edition (built with <code>VITE_STORE=1</code>). The Store edition never checks GitHub for updates: the Store updates it.</td>
+<td>Whether this is the Microsoft Store edition (built with <code>VITE_STORE=1</code>). The Store edition never checks GitHub for new versions: the Store updates it. It does get <a href="#small-fixes">small fixes</a> from there.</td>
 </tr>
 <tr>
 <td><code>src/links.ts</code></td>
@@ -846,8 +967,20 @@
 <td>Generates the warning sound and shortcut tick (no sound files)</td>
 </tr>
 <tr>
+<td><code>scripts/pack-fix.mjs</code>, <code>scripts/try-fix.ps1</code></td>
+<td>Put the pages of a small fix in one file, and try one in the real program (<code>.github/workflows/native.yml</code>: on Windows, for each pull request that changes the native part, with a key made for that run)</td>
+</tr>
+<tr>
+<td><code>src-tauri/typing/</code></td>
+<td>Typing a command in one go, with what you&#39;re writing in the chat box set aside and given back (1.8). <code>tests/</code> tries it on Windows against a stand-in for the game&#39;s window</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/fix.rs</code>, <code>src-tauri/fixes/</code></td>
+<td><a href="#small-fixes">Small fixes</a>: downloading, checking the signature, keeping them, and going back when one doesn&#39;t work</td>
+</tr>
+<tr>
 <td><code>src/updates.ts</code></td>
-<td>Checks for updates, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs)</td>
+<td>Checks for updates and small fixes, shows the update banner, and installs signed updates when you click (or at startup if you chose automatic installs)</td>
 </tr>
 <tr>
 <td><code>src/styles.css</code></td>
@@ -890,12 +1023,24 @@
 <td>Saves and opens blocklist files, and checks what&#39;s in them (1.8)</td>
 </tr>
 <tr>
+<td><code>src-tauri/src/dutyfile.rs</code></td>
+<td>Finds and reads the game&#39;s duty report file of one pirate, for a pirate page (2.0)</td>
+</tr>
+<tr>
 <td><code>src-tauri/src/logpath.rs</code></td>
 <td>Which files the app may open: only the game&#39;s logs, only on this PC (1.7)</td>
 </tr>
 <tr>
 <td><code>src-tauri/src/discord.rs</code></td>
 <td>Barnacle on your Discord profile: talks to the Discord app on your PC</td>
+</tr>
+<tr>
+<td><code>src-tauri/src/music.rs</code>, <code>src/music.ts</code></td>
+<td>The music bar: what&#39;s playing on your PC, from Windows&#39; own media controls</td>
+</tr>
+<tr>
+<td><code>src/surprise.ts</code>, <code>src/songs/</code></td>
+<td>Barney&#39;s surprise songs: when they play, and the seven songs, stored in the app</td>
 </tr>
 <tr>
 <td><code>src-tauri/icons/</code></td>

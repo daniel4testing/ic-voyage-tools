@@ -33,7 +33,7 @@ describe("goals", () => {
 });
 
 describe("goals in a shared shoppe", () => {
-  const doc = (goals: Goal[]) => docOf(shoppe(), { staff: [], usual: [], goals }, {}, []);
+  const doc = (goals: Goal[]) => docOf(shoppe(), { staff: [], goals }, {}, []);
   it("only the ones for that shoppe alone go along", () => expect(Object.keys(doc([goal(), goal({ id: "two", shoppes: ["a", "b"] })]).goals!)).toEqual(["g"]));
   it("two people's goals both stay, and a deleted one stays gone", () => {
     const base = doc([goal()]);
@@ -68,6 +68,27 @@ describe("bid tickets", () => {
   const bid = (days: number, qty: number, poe: number): Line => ({ at: NOW - days * DAY, poe: -poe, text: `Testmate placed a bid for ${qty} units of Iron at 4 pieces of eight at Admiral Island.` });
   const tickets = boughtLately(book([bid(80, 100, 900), bid(10, 100, 400), bid(5, 300, 1600)]), NOW).get("iron")!;
   it("count at the average of the last eight weeks", () => expect(tickets.bid).toMatchObject({ qty: 400, paid: 2000 }));
+  const held = (days: number, what: string, full = " (100% filled)."): Line => ({ at: NOW - days * DAY, poe: 0, text: `Testmate has ${what}${full}` });
+  it("only in the records as taken: the fee is worked out", () => {
+    const t = boughtLately(book([held(3, "taken a Ticket for 1000 units of Hemp, at Test Island for 4 pieces of eight.")]), NOW).get("hemp")!;
+    expect(t.newest).toMatchObject({ units: 1000, bid: 4, island: "Test Island", each: 4.21 });
+    expect(t.bid).toMatchObject({ qty: 1000, paid: 4210 });
+    expect(boughtLately(book([held(3, "taken a Ticket for 1,000 units of Rum Spice, at Test Island for 1 piece of eight.", "")]), NOW).get("rum spice")!.newest).toMatchObject({ units: 1000, each: 1.06 });
+  });
+  it("placed, put in and taken is one ticket; two of the same are two", () => {
+    const placed = (days: number): Line => ({ at: NOW - days * DAY, poe: -4210, text: "Testmate placed a bid for 1000 units of Hemp at 4 pieces of eight at Test Island." });
+    const added = (days: number) => held(days, "added a Ticket for 1000 units of Hemp, at Test Island for 4 pieces of eight.", " (0% filled)."), taken = (days: number) => held(days, "taken a Ticket for 1000 units of Hemp, at Test Island for 4 pieces of eight.");
+    const got = (...l: Line[]) => boughtLately(book(l), NOW).get("hemp");
+    expect(got(placed(5), added(4), taken(2))!.bid).toMatchObject({ qty: 1000, paid: 4210 });
+    expect(got(placed(5), taken(2), taken(1))!.bid).toMatchObject({ qty: 2000, paid: 8420 });
+    // Placed more than eight weeks ago, so it isn't a new one now
+    expect(got(placed(70), taken(2))).toBeUndefined();
+  });
+  it("half full counts half; still empty, only its price is known", () => {
+    const get = (full: string) => boughtLately(book([held(1, "taken a Ticket for 1000 units of Hemp, at Test Island for 4 pieces of eight.", ` (${full}% filled).`)]), NOW).get("hemp")!;
+    expect(get("50").bid).toMatchObject({ qty: 500, paid: 2105 });
+    expect(get("0")).toMatchObject({ bid: null, newest: { each: 4.21 } });
+  });
   it("count when you get it that way; your own price goes first", () => {
     const line = { ...stock(0)[0], buy: 9 }, own = (way: "bid" | "dock", price: number | null) => ({ way, qty: null, price });
     expect(paidFor(line, own("bid", null), tickets)).toEqual({ price: 5, from: "bid" });

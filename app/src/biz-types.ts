@@ -1,5 +1,7 @@
 // Barnacle for Business (2.0): what's kept about shoppes and stalls. It's all on this PC (biz-db.ts).
 
+import type { Source } from "./biz-tree";
+
 export const TRADES = ["Apothecary", "Distillery", "Furnisher", "Iron monger", "Shipyard", "Tailor", "Weavery", "Estate agent"] as const;
 export type Trade = (typeof TRADES)[number];
 
@@ -23,6 +25,9 @@ export type PerLabor<T> = Record<Labor, T>;
 /** One line of the shoppe's Manage Prices table, with what's in the hold. A price is null when it's switched off. */
 export interface StockLine { item: string; have: number; buy: number | null; sell: number | null; use: number | null; min: number; max: number }
 
+/** One line of the game's Products table: everything the shoppe can make, whether it takes orders for it, and what it adds to the price of an order (or takes off). */
+export interface Product { key: string; name: string; on: boolean; adjust: number }
+
 /** One line of the orders table. `ready` is the game's own words: "Ready", "8 hours", "A long time", "Abandoned". */
 export interface Order { buyer: string; item: string; qty: number; last: string; ready: string; escrow: number | null; /** Barnacle isn't sure it read this line right. */ unsure?: true }
 
@@ -31,10 +36,17 @@ export interface Reminder { id: string; item: string; qty: number; why: string; 
 /** Something the shoppe needs in its hold for a reminder. */
 export interface Need { id: string; item: string; qty: number; why: string; at: number }
 
+/** What there is to bring up to date from the game, page by page. */
+export type StepKey = "orders" | "wages" | "staff" | "prices" | "inventory" | "products" | "records";
+/** When a page was last brought up to date, also when nothing on it had changed. `who`: somebody you share the shoppe with. Without it, it was you. */
+export interface Look { at: number; who?: string }
+
 export interface Shoppe {
   id: string;
   ocean: string;
   name: string;
+  /** What it was called before it got another name in the game. */
+  was?: string[];
   trade: Trade;
   size: Size;
   island: string;
@@ -44,6 +56,12 @@ export interface Shoppe {
   notes: string;
   /** What an hour of each labor costs. */
   wages: PerLabor<number | null>;
+  /** What it charges a buyer for an hour of each labor. */
+  charged?: PerLabor<number | null>;
+  products?: Product[];
+  productsAt?: number;
+  /** How you get each material here and your own price for it. Every shoppe has its own. */
+  own: Record<string, Source>;
   /** The most labor an hour, from the Staff page in the game. Null: what its type and size give (`limitOf`). */
   throughput: number | null;
   rent: number | null;
@@ -62,6 +80,15 @@ export interface Shoppe {
   ordersTotal: number;
   reminders: Reminder[];
   needs: Need[];
+  /** What isn't kept in stock on purpose, whatever its minimum says. */
+  ignored?: string[];
+  /** What isn't compared with other shoppes' prices, like something you keep for yourself behind a high price. */
+  uncompared?: string[];
+  /** What brings in less than it costs on purpose, so there's no warning (the keys of biz-loss.ts). */
+  atLoss?: string[];
+  /** It only supplies your other shoppes, so its profit isn't in its Barnacle Health. */
+  supplies?: boolean;
+  seen?: Partial<Record<StepKey, Look>>;
   changedAt: number;
 }
 
@@ -105,7 +132,7 @@ export const LABOR_DAYS = 31;
 export const newShoppe = (v: Pick<Shoppe, "ocean" | "name" | "trade"> & Partial<Shoppe>): Shoppe => ({
   id: crypto.randomUUID(), size: "shoppe", island: "", role: "owner", owner: "", managers: [], notes: "",
   wages: { basic: null, skilled: null, expert: null }, throughput: null, rent: null, rentDue: null, stock: [], stockAt: null, coffers: null, coffersAt: null, recordsAt: null,
-  orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], changedAt: Date.now(), ...v,
+  orders: [], ordersAt: null, ordersTotal: 0, reminders: [], needs: [], own: {}, changedAt: Date.now(), ...v,
 });
 
 /** Midnight at the start of a day, `add` days later. */

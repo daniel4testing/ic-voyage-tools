@@ -25,7 +25,7 @@ const ocrFiles: Plugin = {
 };
 
 // Tauri expects a fixed port in development and builds into ../dist.
-// Five pages: the main window, the enemy window used by the Split damage layout, the full history window, Barnacle for Business and My page.
+// Six pages: the main window, the enemy window used by the Split damage layout, the full history window, Barnacle for Business, My page and Barney's pop-up over the game.
 export default defineConfig({
   plugins: [ocrFiles],
   clearScreen: false,
@@ -33,7 +33,7 @@ export default defineConfig({
   build: {
     target: "chrome105",
     outDir: "dist",
-    rollupOptions: { input: { main: resolve(__dirname, "index.html"), enemy: resolve(__dirname, "enemy.html"), history: resolve(__dirname, "history.html"), business: resolve(__dirname, "business.html"), mypage: resolve(__dirname, "mypage.html") } },
+    rollupOptions: { input: { main: resolve(__dirname, "index.html"), enemy: resolve(__dirname, "enemy.html"), history: resolve(__dirname, "history.html"), business: resolve(__dirname, "business.html"), mypage: resolve(__dirname, "mypage.html"), tip: resolve(__dirname, "tip.html") } },
   },
   // Unit tests only; the click-through tests in e2e/ run with Playwright (npm run e2e).
   test: { include: ["test/**/*.test.ts"] },

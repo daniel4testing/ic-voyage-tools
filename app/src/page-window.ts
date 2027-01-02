@@ -1,13 +1,15 @@
 import "@fontsource/bree-serif/latin-400.css";
 // My page (2.0): make barnacle.here/<ocean>/<pirate>. The main window hears the phrase in the chat log and signs in; the rest is here.
 import { invoke } from "@tauri-apps/api/core";
-import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Tab } from "../../worker/src/page-view";
+import { COLOURS, DEFAULT_LOOK, MOTTO_MAX, PAGE_CSS, PICTURES, SECTIONS, STATIONS, ownWords, pageBody, pictureFile, type Content, type Look, type Section, type Station, type Tab } from "../../worker/src/page-view";
 import { getToken } from "./auth";
 import { BUSINESS_CHANNEL, BUSINESS_WHO, loadAll } from "./biz-db";
+import { readDuty } from "./duty-stats";
 import { card, check, hint, link, main, row, small, text } from "./biz-look";
 import { NOTHING, shownFields } from "./biz-show";
+import { namesOf } from "./biz-names";
 import type { Shoppe } from "./biz-types";
-import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
+import { PAGES_KEY, PAGE_CHANNEL, PAGE_LISTEN, PAGE_WHO, buildContent, keep, kept, pagesApi, sendPage, shoppeKey, shownAs, underNewNames, type Kept, type Listen, type MyPage, type PageNote, type Shown } from "./page-api";
 import { HISTORY_CHANNEL } from "./run-db";
 import { talk } from "./biz-art";
 import { SAYINGS } from "./biz-sayings";
@@ -127,16 +129,20 @@ async function edit() {
   const now = ++turn, here = kept(who!);
   // The server's own layout wins: it may have been changed on another PC. Shoppes picked elsewhere stay picked
   const look = page!.look ?? here?.look ?? DEFAULT_LOOK;
-  mine = { on: page!.on, look: here?.turnOn ? withShoppes(look) : look, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
+  // One the server doesn't know of yet, or doesn't list for an older Barnacle, goes after the others
+  const order = [...look.order, ...(Object.keys(SECTIONS) as Section[]).filter((s) => !look.order.includes(s))];
+  mine = { on: page!.on, look: { ...(here?.turnOn ? withShoppes(look) : look), order }, turnOn: here?.turnOn, shoppes: here?.shoppes ?? Object.fromEntries((page!.content?.shoppes ?? []).map((s) => [shoppeKey(s), shownAs(s)])) };
   keep(who!, mine);
   shoppes = (await loadAll().catch(() => ({ shoppes: [] as Shoppe[] }))).shoppes.filter((s) => s.ocean === who!.split("@")[1]);
   if (now !== turn) return;
+  mine = { ...mine, shoppes: underNewNames(mine.shoppes, shoppes) };
   drawEditor();
   await count();
 }
+let counts = 0;
 async function count() {
-  const now = turn;
-  try { const c = await buildContent(who!, mine, page?.content ?? null); if (now === turn) { content = c; drawPreview(); } } catch (e) { say(`The history couldn't be read (${String(e)}).`); }
+  const now = turn, n = ++counts; // two quick changes: an older count that ends last mustn't undo the newer one
+  try { const c = await buildContent(who!, mine, page?.content ?? null); if (now === turn && n === counts) { content = c; drawPreview(); } } catch (e) { say(`The history couldn't be read (${String(e)}).`); }
 }
 
 let timer = 0, saves = 0;
@@ -193,6 +199,7 @@ function drawEditor() {
     card("", el("div", { className: "pw-on" }, title, on), el("div", { className: "address" }, el("code", { textContent: address() }), copy),
       hint(page!.takenDown ? "This page was taken down for breaking the terms of use. If you think that's wrong, use the contact form on barnacle.here." : "Turn it off and on whenever you like. Off, everything it shows is deleted from the server, and the address stays yours. Anyone who knows the address can see it while it's on; search engines are asked not to list it."), remove),
     card("What shows, in this order", order(), hint("Drag to change the order, or press the up and down keys. Pirates who sailed with you shows other players' names.")),
+    dutyCard(),
     shops(),
     card("Picture", ...Object.entries(PICTURES).flatMap(([group, list]) => [hint(group), el("div", { className: `pics ${group.toLowerCase()}` }, ...Object.entries(list).map(([id, name]) =>
       choice(el("img", { src: pic(pictureFile(id)), alt: "" }), name, mine.look.picture === id, () => { mine.look = { ...mine.look, picture: id }; })))])),
@@ -220,7 +227,8 @@ function order(): HTMLElement {
       mine.turnOn = undefined;
       mine.look = { ...mine.look, on: c.input.checked ? [...mine.look.on, s] : mine.look.on.filter((x) => x !== s) };
       li.className = c.input.checked ? "" : "off";
-      if (s === "shoppes" || s === "monsters") tab = c.input.checked ? s : null; // see what was just switched on
+      if (s === "duty") document.querySelector(".duty")!.replaceWith(dutyCard());
+      if (s === "shoppes" || s === "monsters" || s === "duty") tab = c.input.checked ? s : null; // see what was just switched on
       changed(true);
     });
     grip.addEventListener("keydown", (e) => {
@@ -253,9 +261,28 @@ function order(): HTMLElement {
   return ul;
 }
 
+/** Whether Barnacle reads the game's duty report file, and which stations show. The same switch as "On duty" in the list. */
+function dutyCard(): HTMLElement {
+  const on = mine.look.on.includes("duty"), k = check("Read my duty reports", on), found = hint("");
+  k.input.addEventListener("change", () => { const c = document.querySelector<HTMLInputElement>('.order [data-s="duty"] input')!; c.checked = k.input.checked; c.dispatchEvent(new Event("change")); });
+  found.setAttribute("role", "status");
+  if (on) void readDuty(who!).catch(() => null).then((text) => {
+    found.textContent = text?.trim() ? `Found ${pirate()}'s duty reports.` : `There are no duty reports of ${pirate()} on this PC yet. In the game, open Options, then General, and switch on logging your duty performance. They count from then on.`;
+  });
+  const stations = el("div", { className: "stations" }, ...(Object.keys(STATIONS) as Station[]).map((s) => {
+    const c = check(STATIONS[s], !mine.look.hide?.includes(s));
+    c.input.addEventListener("change", () => { mine.look = { ...mine.look, hide: c.input.checked ? mine.look.hide?.filter((x) => x !== s) : [...(mine.look.hide ?? []), s] }; tab = "duty"; changed(true); });
+    return c.box;
+  }));
+  const c = card("Duty stats", k.box, ...(on ? [found, hint("Stations to show, once they have 10 reports"), stations] : [hint("Your ratings at each station, cannons, maneuver tokens and chests, from a file the game keeps when you ask it to.")]),
+    hint("Barnacle reads that file only while this is ticked, and only the totals in the preview go on your page. The game's rules for tools don't mention this file, so using it is your choice."));
+  c.classList.add("duty");
+  return c;
+}
+
 /** Which shoppes show, and what the page says about each. */
 function shops(): HTMLElement {
-  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => shoppeKey(x) === shoppeKey(s)))];
+  const all = [...shoppes, ...(page?.content?.shoppes ?? []).filter((s) => !shoppes.some((x) => x.trade === s.trade && namesOf(x, shoppes).includes(s.name)))];
   const business = small("Open my shoppes", () => { localStorage.setItem(BUSINESS_WHO, who!); void invoke("open_business_window").catch((e) => say(`That window couldn't be opened (${String(e)}).`)); });
   const c = card("Shoppes on your page", ...(all.length ? [] : [hint("Do you own or manage a shoppe or a stall? Add it to Barnacle for Business, and it can be on your page too.")]), ...all.map((s) => {
     const key = shoppeKey(s), k = check(s.name, key in mine.shoppes), body = el("div");

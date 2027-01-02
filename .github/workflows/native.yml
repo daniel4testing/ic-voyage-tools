@@ -1,0 +1,62 @@
+# Builds the real Windows program when a pull request changes its native part, starts it, and tries small fixes in it: one
+# that works, and one that doesn't, after which Barnacle has to go back by itself. Nothing is released, and no secrets are
+# used: the signing key is made for this run and thrown away.
+name: Native part
+
+on:
+  pull_request:
+    paths:
+      - "app/src-tauri/**"
+      - "app/scripts/*-fix.*"
+      - ".github/workflows/native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Small fixes in the real program
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri -> target
+      - name: Build it with a key of its own, and try
+        working-directory: app
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          npx tauri signer generate --ci -p "" -w "$env:RUNNER_TEMP/try.key" | Out-Null
+          $conf = "src-tauri/tauri.conf.json"
+          $was = (Get-Content $conf -Raw | ConvertFrom-Json).plugins.updater.pubkey
+          (Get-Content $conf -Raw).Replace($was, (Get-Content "$env:RUNNER_TEMP/try.key.pub" -Raw).Trim()) | Set-Content $conf -NoNewline
+          npx tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { throw "The program couldn't be built." }
+          $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:RUNNER_TEMP/try.key" -Raw
+          $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+          ./scripts/try-fix.ps1
+
+  typing:
+    name: Typing while somebody writes
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri -> target
+      # A Java window stands in for the game, which is a Java program too
+      - name: Post into a chat box that's in use
+        working-directory: app/src-tauri
+        run: cargo test --locked -p barnacle-typing -- --ignored --nocapture

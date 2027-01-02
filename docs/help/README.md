@@ -20,6 +20,7 @@ Short guides for pillages, sea monster hunts and shoppes with Barnacle. No techn
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [Get tells and alerts on Discord](discord-dms.md) while you're away or puzzling
 - [Barnacle on your Discord profile](discord-profile.md): what it shows and how to hide it
+- [The music bar](music-bar.md): see, pause and skip your music without leaving Barnacle (from 2.0)
 
 **Your history and your page** (from 2.0)
 
@@ -31,6 +32,9 @@ Short guides for pillages, sea monster hunts and shoppes with Barnacle. No techn
 - [Shoppes and stalls](shoppes.md): start here
 - [Orders, and watching the game](shoppe-orders.md)
 - [Stock, prices and rent](shoppe-stock.md)
+- [Prices on your island](shoppe-prices.md)
+- [Supply run](shoppe-supply.md)
+- [Barnacle Health: how your shoppe is doing](shoppe-health.md)
 - [What things cost you to make](shoppe-costs.md)
 - [Goals](shoppe-goals.md)
 - [The ledger: what your shoppes earn](shoppe-ledger.md)

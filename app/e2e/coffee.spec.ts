@@ -51,12 +51,12 @@ test("Buy Barney a coffee opens the page in the browser and rests 90 days", asyn
 });
 
 test("never next to a real warning: a blocklisted pirate boarding hides the note", async ({ page }) => {
-  await fakeNative(page, world(due(), { blocklist: [{ pirate: "Grimwake", ocean: "Emerald", reason: "Stole from the hold." }] }));
+  await fakeNative(page, world(due(), { blocklist: [{ pirate: "Grimbilge", ocean: "Emerald", reason: "Stole from the hold." }] }));
   await page.goto("/");
   await page.waitForTimeout(1200);
   await page.click("[data-tab=warnings]");
   await expect(page.locator("#coffee-card")).toBeVisible();
-  await append(page, CHAT, "[21:01:00] Grimwake has come aboard.\n");
+  await append(page, CHAT, "[21:01:00] Grimbilge has come aboard.\n");
   await expect(page.locator("#alerts li")).toHaveCount(1);
   await expect(page.locator("#coffee-card")).toBeHidden();
 });

@@ -1,8 +1,8 @@
 # Sea monster hunts (SMH mode)
 
-Switch to **SMH** at the top of the app (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
+Click the button at the top of the app and pick **SMH** (it offers to when a hunt starts). Pillage and Damage make way for two tabs, and greedy features are off, since hunts have no greedies:
 
-- **Atlantis**: the segment timer and gunner pay, for hunts played in segments.
+- **Atlantis**: the segment timer and gunner pay, for hunts played in segments, and [sink runs](#sink-runs) (from 1.9).
 - **Kraken**: the entry clock, who brought what, and the bombing timer, for kraken lairs. It's described [further down](#kraken-hunt).
 
 ## The segment timer
@@ -24,7 +24,9 @@ Tick who's gunning, then choose how they're paid:
 
 ![Paying gunners at a break](img/hunt-pay.png)
 
-The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
+The list shows the gunners you ticked and everyone the game has seen leave a gun since the hunt started (including pirates who were aboard before you). Station swaps before the hunt starts don't count. Everyone else aboard is folded under **Others aboard**, where you can tick them too. [Fill crew list](crew.md#fill-crew-list) adds the ones who were there before you. Someone who hasn't left their gun yet isn't listed: start typing their name in **Add a pirate**, which suggests pirates seen aboard this ship (at a station, greedy-hitting or talking). Pirates who left or were planked, and people from other ships or the port, aren't suggested.
+
+**You're in the list too**, at the top. Tick yourself when you're gunning, so the list and **This hunt** show everyone on the guns. Barnacle never types a `/pay` to yourself, and you're not counted in the pay card's total or the pay report.
 
 ### Gunner pay limits
 
@@ -41,7 +43,7 @@ Automatic pay also:
 
 **Paying by hand.** While you're gunning, your mouse keeps moving, so automatic pay may wait until you stop. To pay yourself instead, open **Pay by hand: copy each /pay** on the pay card: each gunner still owed has their `/pay` ready to copy. Paste it in the game's chat and press Enter. As soon as the game says "Success", that gunner is counted as paid for the segment, and Barnacle never pays them again.
 
-**Pay report.** Under **This hunt**, **Post pay report** sends what each gunner has been paid so far to vessel chat (for example "Gunner pay so far (6 segments): Nornirishh 30,000, Deathtoplums 30,000, total 60,000 PoE"); **Copy report** copies it instead, one chat line at a time when there are many gunners: the first line is copied, and the others appear below with their own **Copy**. It counts payments the game confirmed, by Barnacle or by hand.
+**Pay report.** Under **This hunt**, **Post pay report** sends what each gunner has been paid so far to vessel chat (for example "Gunner pay so far (6 segments): Norbilge 30,000, Dreadplumkin 30,000, total 60,000 PoE"); **Copy report** copies it instead, one chat line at a time when there are many gunners: the first line is copied, and the others appear below with their own **Copy**. It counts payments the game confirmed, by Barnacle or by hand.
 
 ## When the hunt ends
 
@@ -64,7 +66,47 @@ The chat log never says how many boxes are in the booty. After the first segment
 2. Press **Windows + Shift + S** and select them.
 3. In Barnacle, click **Paste a screenshot** (or press Ctrl + V), check the numbers, then click **Save to this hunt**.
 
+It stays there after the hunt, with the ship set to Evading, until the booty is divided and you move on. After that, add the numbers in [the full history](history.md#atlantis-and-kraken-runs).
+
 The picture is read on your PC and isn't kept. A number Barnacle isn't sure of stays blank for you to type.
+
+## Sink runs
+
+From 1.9. On a sink run you fill a ship and sink it in Atlantis on purpose, so everyone aboard gets a chance at an injury, and they pay you for each sink. Barnacle keeps track of who paid and which ships went down. You never pay.
+
+![A sink run](img/sink-run.png)
+
+To start one, open the **Atlantis** tab and click **Sink run** at the top. Type how many sinks you plan and the price of each, then **Start the sink run**. If pirates paid you before that, leave **Count what I was paid in the last 30 minutes** ticked. **Hunt** at the top goes back to the segment timer; the run carries on.
+
+### Who has paid
+
+Barnacle reads the game's "Ye have received … pieces of eight from …" lines, so there's nothing to tick. Pirates can pay for every sink at once or before each one:
+
+- **Owes** means they can't have the next sink yet, and how much is missing. Someone who sent part of it shows what they sent.
+- **Fill crew list** adds the pirates who were aboard before you ([how it works](crew.md#fill-crew-list)).
+- **Ready** means the next sink is paid. Pirates who paid for every sink left are folded under one line.
+- When the ship goes down, one sink is taken from everyone who was aboard. The game lists them all in the same second, so a pirate who got off before isn't charged.
+
+**Ask in vessel chat** tells the ship which sink is next and who still has to pay. **Copy** gives you the same lines to paste yourself.
+
+**Who is this for?** shows up when someone pays more than they need, or pays without being aboard, while others still owe. That's usually a friend's share or an alt's. Pick the pirate, or say it's paid ahead.
+
+**Sails free** is for anyone you don't charge. A trade, or money sent to another of your pirates, isn't seen: type the name and the amount, then **Add payment**. If you were paid for something else, open **Every payment** and click **Remove**.
+
+### Ships sunk
+
+Each ship is listed with its name, its type, the time and how many pirates were aboard. **Remove** takes one off if it wasn't part of the run. Barnacle can't tell who got an injury: the game doesn't write that down in the chat log.
+
+### Giving money back
+
+The run ends after the last sink, or when you click **End the sink run**. Barnacle then shows who paid for more than they got, and how much to give back. The money goes to whoever sent it.
+
+- **Pay back** types a `/pay` for each of them, after you confirm. It waits for the game's "Success" before the next one, and never gives back more than a pirate has left. It only does this when you click.
+- **Pay by hand** has each `/pay` ready to copy. When the game says "Success", that pirate goes off the list.
+
+**Sink one more** carries on after the end. **Close** puts the run away. It stays under **Your past sink runs**, and in **Pillage › History** with your other runs. It isn't in the full history window.
+
+Barnacle counts for one pirate: the one it's following when the money comes in. Take the payments on the pirate who's hosting.
 
 ## Hunts in the full history
 
@@ -102,10 +144,10 @@ The count starts by itself when a keg sinks the head, because the game's own log
 |---|---|
 | 1 and 2 | Safe: no tentacles |
 | 3 | The last safe turn: the tentacles come back when its moves have played out |
-| 4 | The tentacles are back, and the guard tentacles come when it ends |
-| 5 | The guards are back: get out of the zone. The head rises when this turn ends, and its wave sinks boats nearby |
+| 4 | The tentacles are back. This is the turn to get out of the zone (**OOZ next!** in vessel chat): the moves you set now are the last ones played before the head is up |
+| 5 | The guard tentacles are back. The head rises when this turn ends, before your moves are played, and its wave sinks boats still in the zone |
 
-**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
+**Kraken sunk** under the loot table counts the kegs that hit the head in each entry. If you're in the powder boat, they count for you. If someone else is bombing, pick them from the **Bomber** list, which has everyone who went out in the boats: the game's log says when the head goes down, but not who did it. The next entry keeps the same bomber, and **Edit** can change it later.
 
 A keg that hits while the head is still down starts the five turns over, and Barnacle follows that too. In turns 1 and 2 the game doesn't show it, so Barnacle says **Still down** if the head isn't back after five turns.
 
@@ -115,8 +157,22 @@ Just before your keg lands, press **Down 1**, **Down 2**, **Down 3** or **Down 4
 
 Open **Warnings for vessel chat** to choose what happens with the warnings for the ship:
 
-- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing.
-- **Post for me**: Barnacle types each one with `/vessel` at its turn, only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+- **I copy them** (how it starts): each warning has a **Copy** button, and Barnacle types nothing by itself.
+- **Post for me**: Barnacle types each one with `/vessel` at its turn, once the last moves have finished playing, and only while the game or Barnacle is in front. A warning that would come too late isn't typed. When the count starts by itself, only the pirate in the powder boat posts, so the ship doesn't hear it twice.
+
+If you're writing in the chat box when Barnacle posts, your text is set aside for a moment and put back, so the two don't mix.
+
+**Say it yourself:** with keyboard shortcuts on in Settings, each line has its own keys in the game. It goes out at once, whichever choice you made above, and Barnacle doesn't repeat it for that turn.
+
+| Line | Keys |
+|---|---|
+| Kraken down! Tentacles back in 3 turns. | Ctrl + Alt + K |
+| OOZ next! | Ctrl + Alt + O |
+| Head up next! | Ctrl + Alt + H |
+| Bomber sunk! No bombing for now. | Ctrl + Alt + S |
+| Down 1! to Down 4! | Ctrl + Shift + 1 to 4 |
+
+They only post the line: they don't start or stop the count. Change the keys in **Settings › Shortcuts**.
 
 ### The run summary
 

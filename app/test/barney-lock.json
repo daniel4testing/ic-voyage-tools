@@ -25,8 +25,11 @@
   "app/src/barney-faces.ts#BARNEY_COFFEE_HUNGRY": "359e1aebb92a1ba1a03e64c6726dbe94c5e2283262db37ec9c0797b5d8a71df0",
   "app/src/barney-faces.ts#BARNEY_COFFEE_SAD": "12b18f93a6530c762f25c44956dd0f2fca4bcb961e392207752a63d51f86ae97",
   "app/src/barney-faces.ts#BARNEY_COIN": "ea69f2b78c9547b4fea03329156e923b64282ed92924ce202d8928d6c12b70c5",
+  "app/src/barney-faces.ts#BARNEY_MUSIC": "564bcededdfd422d1fc73d49be3ba149457331b7b4149cfeb2d33dda748e06e4",
+  "app/src/barney-faces.ts#BARNEY_MUSIC_SLEEPY": "ddcccd9c7f49bac9c226fc9c02550f7135e8377dda1c773dcb95604a4d4cb885",
   "app/src/barney-faces.ts#BARNEY_SAD": "2b698915cdb906e71cbd69abbfa8539f41b7c90938085fa7ab947b5935c6d716",
   "app/src/barney-faces.ts#BARNEY_SLEEPY": "2a873ea421497722cab1e52dc85a431eda798f8a885db2fd4b8dbc56777fb7ef",
+  "app/src/barney-faces.ts#BARNEY_SNORKEL": "43b20649b840af105bf2905cf0ec0d8a54855dfb2a4d464714368d9af4d9a382",
   "app/src/barney-faces.ts#BARNEY_WAR_CANNON": "befbe64191f90ff0814d6094486334c373ed9c94364ad6c63b0a43cd496999a1",
   "docs/barney/barney-master.svg": "1eac34a0841ae9299f60be8b5bee577abe727d99970793c6d64c5b17fee76c63"
 }

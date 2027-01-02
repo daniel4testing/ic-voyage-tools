@@ -45,6 +45,9 @@ export function parseClientLine(line: string): ClientEvent | null {
   return null;
 }
 
+/** The boats you go out in at a kraken lair: rowboat, harpoonboat, powderboat. */
+const BOAT = /^[a-z]+boat(?:_|$)/;
+
 export interface ClientState {
   inBattle: boolean;
   turn: number; // turns resolved in the current battle
@@ -52,6 +55,7 @@ export interface ClientState {
   puzzle: string | null; // e.g. "navi", "gunnery", "sword" while you're in it
   aboardVessel: boolean | null; // null until the log says
   vesselId: number | null; // the vessel you're on (a kraken boat counts), from "Vessel change"
+  boat?: boolean; // out in a kraken boat
   vessel: LogVessel | null; // the last real ship you boarded (kraken boats are skipped), until you leave it
 }
 
@@ -66,12 +70,12 @@ export function nextClientState(s: ClientState, e: ClientEvent): ClientState {
     case "puzzleStart": return { ...s, puzzle: e.game };
     case "puzzleEnd": return { ...s, puzzle: null };
     case "vesselChange":
-      return { ...s, aboardVessel: e.to >= 0, vesselId: e.to >= 0 ? e.to : null,
+      return { ...s, aboardVessel: e.to >= 0, vesselId: e.to >= 0 ? e.to : null, boat: undefined,
         ...(e.to < 0 ? { inBattle: false, turnRunning: false, vessel: null } : {}) };
     case "vesselObject": {
       // A kraken boat (or anything the Damage counter doesn't know) keeps the ship you came from.
       const ship = shipFromGameCode(e.code);
-      return ship ? { ...s, vessel: { id: e.id, name: e.name, ship: ship.id } } : s;
+      return ship ? { ...s, vessel: { id: e.id, name: e.name, ship: ship.id } } : e.id === s.vesselId && BOAT.test(e.code) ? { ...s, boat: true } : s;
     }
   }
 }
@@ -96,7 +100,7 @@ export function ownerFromLines(lines: string[]): string | null {
   for (const l of lines) {
     const e = parseClientLine(l);
     if (e?.kind === "vesselChange") vessel = e.to;
-    if (e?.kind === "vesselObject" && e.id === vessel && /^[a-z]+boat(?:_|$)/.test(e.code) && PIRATE.test(e.name)) owner = e.name;
+    if (e?.kind === "vesselObject" && e.id === vessel && BOAT.test(e.code) && PIRATE.test(e.name)) owner = e.name;
     if (e?.kind === "puzzleStart" && e.players.length === 1 && PIRATE.test(e.players[0])) owner = e.players[0];
   }
   return owner;

@@ -6,12 +6,15 @@ The first time you open the app, a short guide walks you through it. Open it aga
 
 ![The setup guide](img/guide-welcome.png)
 
-From 1.8, it goes like this:
+You don't need an account, and you can skip any step. From 1.8, it goes like this:
 
-1. **Your chat log.** Barnacle looks for it in the [usual places](chat-log.md#the-app-finds-it-by-itself). If the game isn't open yet, it shows the pirates it found and asks which one is you. If there's no chat log, it shows how to turn chat logging on.
-2. **Your last pillage.** As soon as it has your log, it shows your last pillage: battles, wins and greedies.
-3. **Discord.** Join the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx) to meet the other players and get help, and [sign in](sign-in.md) to share blocklists and get Discord DMs. It's optional: **Not now** skips it.
-4. **Docking.** Keep Barnacle beside the game window, or not.
+1. **What Barnacle reads.** The chat log and game log that Puzzle Pirates writes on your PC, and what it never does: ask for or see your game password, record what you type, or track you. The [privacy page](../PRIVACY.md) and the [security guide](../SECURITY.md) say it in full.
+2. **Your chat log.** Barnacle looks for it in the [usual places](chat-log.md#the-app-finds-it-by-itself). If the game isn't open yet, it shows the pirates it found and asks which one is you. If there's no chat log, it shows how to turn chat logging on.
+3. **Your last pillage.** As soon as it has your log, it shows your last pillage: battles, wins and greedies.
+4. **Discord (optional).** Join the [Barnacle Discord server](https://discord.gg/Ae5wU2MKzx) to meet the other players and get help, and [sign in](sign-in.md) to share blocklists and get Discord DMs. Pillages and hunts work without it: **Skip this step** moves on.
+5. **Docking.** Keep Barnacle beside the game window, or not.
+
+![What Barnacle reads, and what it never does](img/guide-reads.png)
 
 ![Barnacle asks which pirate is you](img/guide-is-this-you.png)
 
@@ -43,7 +46,7 @@ Each of their windows has its own short start the first time you open it. The li
 
 While it's docked, the app stays with the game (from 1.7): other programs cover both, and when you minimise the game, the app minimises too and comes back with it. It keeps reading the log and warning you meanwhile, with the sound and a flash in the taskbar. To look at it while the game is minimised, click it in the taskbar.
 
-With **Don't dock**, the app stays on top of other programs.
+With **Don't dock**, it's a normal window: whatever you click comes in front of it. To keep it in front of everything instead, tick **Stay in front of other programs** under Dock.
 
 ## More than one game open
 
@@ -63,7 +66,7 @@ The app follows the pirate you're playing, switching about 10 seconds after anot
 
 ## Pillage or SMH
 
-The **Pillage | SMH** switch at the top changes the app for [sea monster hunts](smh.md). The app offers to switch when a hunt starts.
+The button at the top says what Barnacle is doing now. Click it to pick **Pillage**, **SMH** for [sea monster hunts](smh.md), or **Shoppes** for [your shoppes and stalls](shoppes.md). The app offers to switch when a hunt starts.
 
 ## Damage layout and shortcuts
 

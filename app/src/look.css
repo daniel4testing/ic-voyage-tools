@@ -41,9 +41,10 @@ h1, h2 { color: var(--sun); }
 }
 [data-icon="book"] { --icon: var(--icon-book); } [data-icon="bell"] { --icon: var(--icon-bell); } [data-icon="scroll"] { --icon: var(--icon-scroll); }
 [data-icon="flag"] { --icon: var(--icon-flag); } [data-icon="pirate"] { --icon: var(--icon-pirate); }
+[data-icon="swords"] { --icon: var(--icon-swords); } [data-icon="kraken"] { --icon: var(--icon-kraken); }
 [data-icon="chest"] { --icon: var(--icon-chest); } [data-icon="coin"] { --icon: var(--icon-coin); }
 [data-icon="hourglass"] { --icon: var(--icon-hourglass); } [data-icon="compass"] { --icon: var(--icon-compass); }
-[data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
+[data-icon="note"] { --icon: var(--icon-note); } [data-icon="star"] { --icon: var(--icon-star); } [data-icon="gear"] { --icon: var(--icon-gear); } [data-icon="ball"] { --icon: var(--icon-ball); }
 [data-icon="skull"] { --icon: var(--icon-skull); } [data-icon="bottle"] { --icon: var(--icon-bottle); }
 [data-icon="shot1"] { --icon: var(--icon-shot1); } [data-icon="shot2"] { --icon: var(--icon-shot2); }
 [data-icon="rock"] { --icon: var(--icon-rock); } [data-icon="ram"] { --icon: var(--icon-ram); }
@@ -54,9 +55,27 @@ h1, h2 { color: var(--sun); }
 /* Top bar, mode switch, tabs */
 header.bar { background: var(--deck-2); border-bottom: 1px solid var(--gold); }
 .brand { color: var(--sun); font-size: 1.1rem; }
-.mode-switch { border: 1px solid var(--gold); border-radius: 12px; }
-.mode-switch button { color: var(--sage-2); }
-.mode-switch button.on { background: var(--gold); color: var(--deck-2); }
+.mode-pick { position: relative; flex: none; }
+.mode-btn { position: relative; display: flex; align-items: center; background: var(--deck); color: var(--sun); border: 1.5px solid var(--gold); border-radius: 9px; padding: 0.25rem 0.55rem; font: 400 0.95rem/1.25 var(--head); }
+.mode-btn::after { content: ""; margin-left: 0.45rem; border: 5px solid transparent; border-top: 6px solid var(--gold); border-bottom: 0; }
+.mode-btn[aria-expanded="true"]::after { transform: scaleY(-1); }
+.mode-btn:hover, .mode-btn[aria-expanded="true"] { background: #24506a; }
+.mode-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--alarm); border: 2px solid var(--deck-2); }
+.mode-menu { position: absolute; z-index: 60; left: 0; top: calc(100% + 6px); width: 236px; display: grid; gap: 2px; padding: 5px; background: var(--deck-2); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 0 0 1px var(--edge), 0 10px 26px rgba(0, 0, 0, .6); }
+.mode-menu[hidden] { display: none; }
+/* Your own pages, behind your pirate's name: the same button, a little quieter */
+.you-pick { position: relative; display: flex; flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+.you-btn { min-width: 0; max-width: 100%; color: var(--parchment); border-color: var(--steel); }
+.you-btn .who { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; } .who:not(:empty) + .you-word, .you-btn .who:empty { display: none; }
+.you-menu { left: auto; right: 0; }
+@media (max-width: 460px) { .you-pick { position: static; } .you-menu { right: 0.5rem; top: calc(100% - 2px); } } /* from the edge of the window, not of a short name */
+.mode-menu button { display: flex; align-items: center; gap: 0.3rem; width: 100%; padding: 0.5rem 0.55rem; background: none; border: 0; border-radius: 7px; color: var(--parchment); text-align: left; }
+.mode-menu button::before { width: 28px; height: 28px; }
+.mode-menu button > span:first-child { flex: 1; min-width: 0; }
+.mode-menu b { display: block; font: 400 1rem/1.25 var(--head); }
+.mode-menu small { display: block; color: var(--salt); font-size: 0.8rem; }
+.mode-menu button:hover { background: var(--deck); }
+.mode-menu button.on { background: var(--deck); box-shadow: inset 3px 0 0 var(--sun); } .mode-menu button.on b { color: var(--sun); }
 .top-help { border-color: var(--gold); color: var(--sun); font-family: var(--head); font-weight: 400; }
 .top-help:hover, .top-help:focus-visible { background: var(--brass); color: var(--navy); }
 .tabs { gap: 3px; padding: 7px 8px 0; background: var(--deck-2); border-bottom: 3px solid var(--brass); }
@@ -459,7 +478,7 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .gunner-pay #gunner-min { width: 4rem; }
 .gunner-pay .hint.warn { color: #f4a492; }
 
-/* beta.9.4: the two compact cards are mirror images (Mollellie's feedback). The ship name always has its own
+/* beta.9.4: the two compact cards are mirror images (a player's feedback). The ship name always has its own
    row under the picture: it used to sit beside it when short and drop below when long, so the cards differed.
    And a card's rows keep their own height: the shorter card was being stretched, spacing its rows out. */
 .cmp-col { align-content: start; grid-template-columns: minmax(0, 1fr); }
@@ -603,7 +622,7 @@ select { max-width: 100%; min-width: 0; }
    still, wide-eyed face instead of the pop. */
 /* 9.18: the header also has the progress bars' .bar class (styles.css: 1.7rem high, overflow hidden), so it clipped
    Barney's eyes against the top of the window. He now starts 2px lower (same space in the layout) and may overhang the header. */
-header.bar { overflow: visible; }
+header.bar { overflow: visible; box-sizing: border-box; height: 3.25rem; padding-top: 0; padding-bottom: 0; border-width: 0 0 1px; border-radius: 0; }
 header.bar .barney-wrap { position: relative; flex: none; display: block; width: 44px; height: 31px; margin: -3px -0.1rem -7px 0; }
 header.bar .barney { width: 44px; height: 31px; display: block; overflow: visible; }
 .barney .bn-eye { transform-box: fill-box; transform-origin: center; animation: bn-blink 6s infinite; }
@@ -994,15 +1013,11 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .sailed { display: block; color: var(--salt); font-size: .78rem; font-weight: 400; }
 
 /* ---- 2.0: the Shoppes tab ---- */
-.mode-switch .badge { margin-left: 0.25rem; }
-/* The word, or only the chest when the pirate's name wouldn't fit beside it (biztab.ts) */
-#mode-shoppes::before { display: none; }
-.bar.tight #mode-shoppes { position: relative; padding-left: 0.35rem; padding-right: 0.35rem; }
-.bar.tight #mode-shoppes::before { display: inline-block; margin: 0; }
-.bar.tighter { gap: 0.3rem; padding-left: 0.35rem; padding-right: 0.35rem; }
-.bar.tighter .mode-switch button { font-size: 0.7rem; padding-left: 0.3rem; padding-right: 0.3rem; }
-.bar.tight .mode-word { display: none; }
-.bar.tight #shoppes-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; min-width: 0; padding: 0; margin: 0; font-size: 0; }
+/* The pirate's name wouldn't fit: Barnacle's own name and Barney make room (biztab.ts) */
+.bar.tight .brand, .bar.tight .barney-wrap { display: none; }
+.bar.tighter { gap: 0.3rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.bar.tighter .mode-btn { padding: 0.25rem 0.4rem; font-size: 0.84rem; }
+.bar.tighter .mode-btn::after { margin-left: 0.3rem; }
 .shoppes-due { list-style: none; margin: 0.2rem 0 0.7rem; padding: 0; }
 .shoppes-due:empty { display: none; }
 .shoppes-due li { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
@@ -1016,3 +1031,85 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .new20 li > div { min-width: 0; } .new20 li span { display: block; color: var(--salt); font-size: .85rem; } .new20 li > button { width: auto; flex: none; }
 #new20-barney .bz-face { width: 62px; height: 49px; } #new20-barney .talk { gap: 12px; } #new20-barney .bubble { padding: 7px 11px; } #new20-barney .bubble p { font-size: .92rem; }
 .new20 h1 { font-size: 1.25rem; margin: 0; }
+#shoppes-watch { font-size: 1.05rem; padding: 0.65rem; } #shoppes-watch + .hint { margin: 0.35rem 0 0.8rem; }
+#highlights h2 { margin: 1.1rem 0 0.4rem; }
+#highlights .talk { gap: 14px; margin: .2rem 0 .7rem; } #highlights .bz-face { width: 62px; height: 49px; } #highlights .bubble { padding: 7px 11px; } #highlights .bubble p { font-size: .92rem; }
+.high-goals, .high-list { list-style: none; margin: 0 0 0.7rem; padding: 0; }
+.high-goals li, .high-list li { padding: 0.55rem 0; border-top: 1px solid var(--rule); } .high-goals li:first-child, .high-list li:first-child { border-top: 0; }
+.high-goals small, .high-list small { display: block; margin-top: 0.2rem; color: var(--salt); }
+.high-goals .goal-top { display: flex; justify-content: space-between; gap: 0.7rem; } .high-goals .goal-top b { min-width: 0; overflow-wrap: anywhere; } .high-goals .goal-top span { flex: none; color: var(--salt); }
+.high-goals .near .goal-top span { color: var(--sun); font-weight: 700; } .high-goals .done .goal-top span { color: var(--good); font-weight: 700; }
+.high-goals .goal-bar { height: 12px; margin-top: 0.35rem; border-radius: 6px; overflow: hidden; background: var(--deck-2); } .high-goals .goal-bar i { display: block; height: 100%; background: var(--brass); } .high-goals .done .goal-bar i { background: var(--good); }
+.high-list li { display: flex; gap: 0.7rem; align-items: center; } .high-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.high-icon { flex: none; width: 28px; height: 28px; background: var(--icon-coin) center / contain no-repeat; image-rendering: pixelated; } .high-icon.week { background-image: var(--icon-star); } .high-icon.shoppe { background-image: var(--icon-flag); }
+
+/* ---- 2.0: the music bar (music.ts), at the bottom of the main window on every tab ---- */
+.mus { position: relative; flex: none; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 0.55rem; height: 56px; padding: 0 0.6rem 0 0.55rem; background: var(--deck-2); border-top: 1px solid var(--gold); }
+.mus-line { position: absolute; left: 0; top: -1px; width: 100%; height: 3px; background: var(--steel); transform-origin: 0 50%; pointer-events: none; }
+.mus.playing .mus-line { background: var(--sun); }
+.mus-barney { position: relative; width: 50px; height: 45px; align-self: end; margin-bottom: 3px; }
+.mus-dance { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.mus-dance svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mus.playing .bn-music-sleepy, .mus:not(.playing) .bn-music, .mus:not(.playing) .mus-note { display: none; }
+.mus-note { position: absolute; left: -4px; top: 12px; width: 11px; height: 13px; opacity: 0; }
+.mus-note + .mus-note { left: 42px; }
+.mus-song { min-width: 0; }
+.mus-song b, .mus-song span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-song b { font: 400 0.98rem/1.4 var(--head); color: var(--parchment); }
+.mus-song span { font-size: 0.8rem; line-height: 1.25; color: var(--salt); }
+.mus-song span:empty { display: none; }
+.mus.says .mus-song b { white-space: normal; line-height: 1.2; color: var(--yellow); }
+.mus-buttons { display: flex; align-items: center; gap: 2px; }
+.mus-buttons button { display: grid; place-items: center; width: 32px; height: 36px; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; color: var(--sage); }
+.mus-buttons button:hover:not(:disabled) { color: var(--yellow); }
+.mus-buttons button:disabled { opacity: 0.35; cursor: default; }
+.mus-buttons .mus-toggle { width: 36px; border-radius: 50%; background: var(--sun); color: var(--navy); }
+.mus-buttons .mus-toggle:hover:not(:disabled) { background: var(--yellow); color: var(--navy); }
+.mus-buttons svg { width: 18px; height: 18px; fill: currentColor; }
+/* The dance goes in about 12 steps a second, not 60: measured on Windows, that takes about a third of the work (0.25% of a PC, not 0.6%) */
+.mus.playing .mus-dance { animation: mus-dance 1.04s steps(3) infinite; }
+.mus.playing .mus-note { animation: mus-note 2.08s steps(4) infinite; }
+.mus.playing .mus-note + .mus-note { animation-delay: -1.04s; }
+.mus .zz { animation: bn-zz 4s steps(6) infinite; }
+@keyframes mus-dance { 0%, 50%, 100% { transform: translateY(0) rotate(0) scaleY(0.95); } 25% { transform: translateY(-3px) rotate(5deg); } 75% { transform: translateY(-3px) rotate(-5deg); } }
+@keyframes mus-note { 0% { opacity: 0; transform: translateY(0); } 17%, 67% { opacity: 1; } 100% { opacity: 0; transform: translateY(-17px); } }
+body.barney-still .mus-dance, body.barney-still .mus-note, body.barney-still .mus .zz { animation: none !important; }
+body.barney-still .mus .zz { opacity: 0.6; }
+@media (max-width: 320px) { .mus { gap: 0.4rem; } .mus-buttons [data-press="previous"] { display: none; } }
+
+/* ---- 2.0: Barney's waiting game (waiting.ts), and the little boat that leads to it ---- */
+.wait-over { position: fixed; inset: 3.25rem 0 0; z-index: 45; background: #0f2129; }
+.wait-over .wait-foot { display: flex; justify-content: space-between; gap: 0.6rem; padding: 7px 10px; background: var(--deck); border-top: 2px solid var(--brass); }
+.wait-game .wait-foot button { margin: 0; padding: 0 0.9rem; background: #24495a; color: var(--parchment); box-shadow: none; font-size: 0.95rem; }
+.wait-boat { position: fixed; left: 0; bottom: 0; z-index: 30; display: flex; align-items: flex-end; margin: 0; padding: 4px 6px 0; border: 0; background: none; box-shadow: none; cursor: pointer; animation: wb-sail 32s linear both; }
+.wait-boat:hover, .wait-boat:focus-visible { animation-play-state: paused; }
+.wb-sign { position: relative; margin: 0 13px 12px 0; padding: 3px 9px 4px; background: #ffe9b8; color: #2a2208; border: 2px solid #2a2208; border-radius: 4px; font: 700 0.85rem/1.3 Tahoma, Verdana, sans-serif; white-space: nowrap; }
+.wb-sign::after { content: ""; position: absolute; left: 100%; top: 50%; width: 16px; border-top: 2px solid #c98a4b; }
+.wait-boat:hover .wb-sign { background: var(--yellow); }
+.wb-ship { position: relative; display: block; width: 66px; height: 56px; animation: wb-bob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.wb-ship svg { position: absolute; }
+.wb-ship .wb-hull { inset: 0; width: 100%; height: 100%; }
+.wb-ship .barney { left: 14px; top: 9px; width: 42px; height: 29px; }
+.wait-boat.still { left: auto; right: 0; animation: none; }
+.wait-boat.still .wb-ship { animation: none; }
+@keyframes wb-sail { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes wb-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(2px) rotate(3deg); } }
+
+/* ---- 1.9: sink runs, the other half of the Atlantis tab (sinktab.ts) ---- */
+.hunt-kind { margin-bottom: 0.6rem; }
+.sink-view .panel > p { margin: 0.4rem 0; }
+.sr-first { display: flex; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.6rem; } .sr-first .bn { width: 72px; height: 58px; flex: none; }
+.sr-first p { margin: 0; } .sr-first ol { margin: 0.4rem 0 0; padding-left: 1.2rem; } .sr-first li { margin: 0.15rem 0; }
+.sr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; } .sr-two label { font-size: 0.88rem; color: var(--salt); }
+.sr-two input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.2rem; }
+.sink-view .check { margin: 0.6rem 0; } .sink-view .panel .row { flex-wrap: wrap; gap: 0.5rem; }
+.sr-list li { gap: 0.6rem; } .sr-who { min-width: 0; overflow-wrap: anywhere; } .sr-who small { display: block; color: var(--salt); font-size: 0.8rem; }
+.sr-right { flex: none; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sr-right .owe { color: #f4a492; } .sr-right .ok { color: var(--good); } .sr-right .off { color: var(--salt); font-weight: 400; }
+.sr-ask { border-top: 4px solid var(--sun); } .sr-for { display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 1 1 100%; } .sr-for select { flex: 1; min-width: 0; }
+.sr-say { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem; }
+.sr-add { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.4rem; margin-top: 0.4rem; } .sr-add input { min-width: 0; width: 100%; box-sizing: border-box; } .sr-add button { margin: 0; }
+.sr-totals { margin: 0.6rem 0; } .sr-totals div { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.12rem 0; } .sr-totals dt { color: var(--salt); } .sr-totals dd { margin: 0; font-weight: 700; }
+.sr-past { margin-top: 0.8rem; } .sr-past summary { cursor: pointer; color: #a9c9e6; }
+#sr-over h1 { position: relative; }
+#year-note-barney .bz-face { width: 62px; height: 49px; } #year-note-barney .talk { gap: 12px; } #year-note-barney .bubble { padding: 7px 11px; } #year-note-barney .bubble p { font-size: .92rem; }

@@ -3,7 +3,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { INVENTORY, PRICES } from "./business-seed";
+import { INVENTORY, PRICES, drawGame } from "./business-seed";
 import { fakeNative } from "./fake-native";
 
 test.use({ actionTimeout: 10_000 });
@@ -69,8 +69,11 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await ann.add("Test Forge", "Iron monger");
   await ann.paste(PRICES); await ann.paste(INVENTORY);
   await expect(ann.page.locator("#undo")).toContainText("Test Forge");
+  // A name with -East or -West in it once kept everybody from joining
+  await ann.tab("Staff"); await ann.button("Add staff").first().click(); await ann.page.getByLabel("Pirate", { exact: true }).fill("Testmate-East"); await ann.button("Save").click();
+  await expect(ann.page.locator("#page")).toContainText("Testmate-East");
   const invite = await share(ann);
-  expect(invite).toMatch(/join#([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}$/);
+  expect(invite).toMatch(/join#([2-9A-HJ-NP-Z]{4}-){4}[2-9A-HJ-NP-Z]{4}~Test_Forge~Iron_monger~Admiral_Island$/);
   await expect(ann.page.locator(".hp", { hasText: "Who runs it" })).toContainText("Ann (you)");
   // Nothing the server got can be read, and it never saw the code
   const kept = JSON.stringify(s.all);
@@ -81,7 +84,9 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await join(bob, `Come run it with me: ${invite}`);
   await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
   await expect(bob.page.locator(".bz-title h1")).toContainText("you manage it");
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".shared-top")).toContainText("Updated just now by");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
+  await bob.tab("Staff"); await expect(bob.page.locator("#page")).toContainText("Testmate-East"); await bob.tab("Overview");
   // Bob adds a pirate and a note; Ann sees both, with who did it
   await bob.button("notes").or(bob.page.locator("[data-k=notes]")).first().click();
   await bob.page.locator("textarea").fill("Buy iron on Mondays");
@@ -93,13 +98,53 @@ test("shared with an invite: both see the same shoppe, and what either changes",
   await ann.tab("Overview");
   await expect(ann.page.locator(".note")).toHaveText("Buy iron on Mondays");
   await ann.button("‹ All shoppes").click();
-  await expect(ann.page.locator(".shop-shared")).toHaveText("Shared with Bob");
+  await expect(ann.page.locator(".shop-shared")).toHaveText(["Shared with Bob", "Updated just now by Bob"]);
   // The code worked once
   await bob.button("‹ All shoppes").click();
   await join(bob, invite);
   await expect(bob.page.getByRole("alert")).toContainText("already used");
   await bob.button("Cancel").click();
   // Both windows quiet: nothing goes back and forth
+  await ann.page.waitForTimeout(6000);
+  const saves = s.count();
+  await ann.page.waitForTimeout(6000);
+  expect(s.count()).toBe(saves);
+  expect([...ann.errors, ...bob.errors]).toEqual([]);
+  await ann.close(); await bob.close();
+});
+
+test("beside the game: who brought each page up to date last, and Barney doesn't ask for it again", async ({ browser }) => {
+  test.slow();
+  const s = server(), ann = await pirate(browser, s, "ann"), bob = await pirate(browser, s, "bob"), slow = { timeout: 40_000 };
+  await ann.add("Test Forge", "Iron monger");
+  const invite = await share(ann);
+  await join(bob, invite);
+  await expect(bob.page.locator("#undo")).toContainText("Test Forge is on your list");
+  await ann.paste(INVENTORY);
+  await expect(ann.page.locator("#undo")).toContainText("What's in the hold");
+  await expect.poll(() => s.all[0].parts.shoppe.version, { timeout: 15_000 }).toBeGreaterThan(2);
+  // Bob walks in: it looks for what the others did right then
+  const beside = async (p: Pirate, more = {}) => {
+    await p.page.evaluate(() => { (window as any).__beside = "docked"; });
+    await p.page.click("#watch");
+    await p.page.setViewportSize({ width: 340, height: 900 });
+    await drawGame(p.page, { shoppe: "Test Forge", trade: "Iron Monger", owner: "Ann", managers: ["Bob"], tax: ["Weekly tax:", "7,250", "Due in 5 days."], ...more });
+    return (name: string) => p.page.locator("#beside .beside-steps > li", { has: p.page.locator(`b:text-matches("^${name}")`) });
+  };
+  const step = await beside(bob, { wages: { pay: ["21", "34", "8"], charge: ["35", "45", "60"] } });
+  await expect(step("Inventory").locator(".by.theirs")).toHaveText("Updated just now by Ann", slow);
+  await expect(step("Prices").locator(".by")).toHaveCount(0);
+  await expect(step("Wages")).toContainText("Read just now", slow);
+  await expect(step("Wages").locator(".by")).toHaveCount(0);
+  // Ann sees that the wages are done, and by whom
+  await ann.look();
+  await expect(ann.page.locator(".hp", { hasText: "Latest changes" })).toContainText("Bob", { timeout: 15_000 });
+  const hers = await beside(ann);
+  await expect(hers("Wages").locator(".by.theirs")).toContainText("by Bob", slow);
+  await expect(hers("Inventory")).toContainText("just now"); // what she did herself says so as before
+  await expect(hers("Inventory").locator(".by")).toHaveCount(0);
+  if (process.env.SHOTS) { await ann.page.screenshot({ path: `${process.env.SHOTS}/beside-ann.png` }); await bob.page.screenshot({ path: `${process.env.SHOTS}/beside-bob.png` }); }
+  // Nothing goes back and forth
   await ann.page.waitForTimeout(6000);
   const saves = s.count();
   await ann.page.waitForTimeout(6000);
@@ -119,7 +164,7 @@ test("the copy somebody had becomes one with it, leaving keeps it, and a removed
   await bob.button("‹ All shoppes").click();
   await join(bob, invite);
   await expect(bob.page.locator("#undo")).toContainText("the copy you had are one now");
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
   await expect(bob.page.locator(".note")).toHaveText("Written by Bob");
   await bob.button("‹ All shoppes").click();
   await expect(bob.page.locator(".shop")).toHaveCount(1);
@@ -156,15 +201,57 @@ test("without a connection nothing is lost: both people's changes meet afterward
   s.set(true);
   await ann.tab("Overview"); await ann.page.locator("[data-k=notes]").click(); await ann.page.locator("textarea").fill("From Ann"); await ann.button("Save").click();
   await bob.tab("Overview"); await bob.paste(INVENTORY);
-  await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await expect(bob.page.locator(".ov")).toContainText("120,500");
   await ann.look();
   await expect(ann.page.locator("#page")).toContainText("couldn't reach the server", { timeout: 15_000 });
   s.set(false);
   await ann.button("Look now").click(); await expect(ann.page.locator("#page")).not.toContainText("couldn't reach the server", { timeout: 15_000 });
   await bob.look(); await expect(bob.page.locator(".hp", { hasText: "Latest changes" })).toContainText("changed the notes", { timeout: 15_000 });
-  await bob.tab("Overview"); await expect(bob.page.locator(".note")).toHaveText("From Ann"); await expect(bob.page.locator(".hk")).toContainText("120,500");
+  await bob.tab("Overview"); await expect(bob.page.locator(".note")).toHaveText("From Ann"); await expect(bob.page.locator(".ov")).toContainText("120,500");
   await ann.look(); await expect(ann.page.locator(".hp", { hasText: "Latest changes" })).toContainText("updated the stock and prices", { timeout: 15_000 });
-  await ann.tab("Overview"); await expect(ann.page.locator(".hk")).toContainText("120,500"); await expect(ann.page.locator(".note")).toHaveText("From Ann");
+  await ann.tab("Overview"); await expect(ann.page.locator(".ov")).toContainText("120,500"); await expect(ann.page.locator(".note")).toHaveText("From Ann");
+  await ann.close(); await bob.close();
+});
+
+test("one invite for several shoppes: what works is joined, and what doesn't is named", async ({ browser }) => {
+  test.slow();
+  const s = server(), ann = await pirate(browser, s, "ann"), bob = await pirate(browser, s, "bob");
+  for (const [n, t] of [["Test Forge", "Iron monger"], ["Test Threads", "Tailor"], ["Test Looms", "Weavery"], ["Test Rum", "Distillery"]]) { await ann.add(n, t); await ann.button("‹ All shoppes").click(); }
+  const box = (n: string) => ann.page.getByRole("checkbox", { name: n });
+  await ann.button("Invite somebody").click();
+  await ann.button("Make the invite").click();
+  await expect(ann.page.getByRole("alert")).toContainText("Pick the shoppes first");
+  await ann.button("Pick all of them").click();
+  await box("Test Rum").uncheck();
+  if (process.env.SHOTS) await ann.page.screenshot({ path: `${process.env.SHOTS}/pick.png` });
+  await ann.button("Make an invite for 3 shoppes").click();
+  const link = ann.page.locator(".sh-link");
+  await expect(link).toContainText("barnacle.here/join#", { timeout: 20_000 });
+  if (process.env.SHOTS) await ann.page.screenshot({ path: `${process.env.SHOTS}/made.png` });
+  const invite = (await link.textContent())!;
+  expect(s.all).toHaveLength(3);
+  expect(JSON.stringify(s.all)).not.toMatch(/Forge|Threads|Looms/); // the server doesn't get the names
+  await ann.button("Done").click();
+  await expect(ann.page.locator(".shop", { hasText: "Test Rum" })).not.toContainText("Shared");
+  await expect(ann.page.locator(".shop", { hasText: "Test Forge" })).toContainText("Shared, nobody joined yet");
+  // One of them is taken back before Bob gets to it
+  s.all[1].invite = null;
+  await bob.button("Join a shoppe").click();
+  await bob.page.getByLabel("Invite code or link").fill(`For you: ${invite}`);
+  await expect(bob.page.locator(".sh-for li")).toHaveCount(3);
+  await expect(bob.page.locator(".sh-for")).toContainText("Test Forge Iron monger, Admiral Island");
+  if (process.env.SHOTS) await bob.page.screenshot({ path: `${process.env.SHOTS}/join.png` });
+  await bob.button("Join it").click();
+  await expect(bob.page.getByRole("alert")).toContainText(/Test (Forge|Threads|Looms): That invite isn't right/, { timeout: 20_000 });
+  await expect(bob.page.locator("#page")).toContainText("You're in 2 of them");
+  if (process.env.SHOTS) await bob.page.screenshot({ path: `${process.env.SHOTS}/some.png` });
+  await bob.button("OK").click();
+  await expect(bob.page.locator(".shop")).toHaveCount(2);
+  if (process.env.SHOTS) { await bob.page.screenshot({ path: `${process.env.SHOTS}/cards.png` }); await bob.button("Open").first().click(); await bob.page.screenshot({ path: `${process.env.SHOTS}/top.png` }); }
+  // Bob can't invite to what Ann shares
+  await expect(bob.button("Invite somebody")).toHaveCount(0);
+  for (const width of [700, 480]) { await ann.button("Invite somebody").click(); await ann.page.setViewportSize({ width, height: 860 }); expect(await ann.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0); await ann.button("Cancel").click(); }
+  expect([...ann.errors, ...bob.errors]).toEqual([]);
   await ann.close(); await bob.close();
 });
 
@@ -192,10 +279,34 @@ test("barnacle.here/join shows the code, and says so when there's none", async (
   await expect(page.locator("#code")).toHaveText("ABCD-EFGH-JKLM-NPQR-2345");
   await expect(page.locator("#none")).toBeHidden();
   expect(asked.join()).not.toMatch(/ABCD/);
+  await expect(page.locator("#shoppes")).toBeHidden(); // an invite from before it said which shoppe it is
+  await page.goto(`${at}#ABCD-EFGH-JKLM-NPQR-2345~Bob%27s_Forge~Iron_monger_stall~Admiral_Island`);
+  await expect(page.locator("#shoppes")).toHaveText("Bob's ForgeIron monger stall · Admiral Island");
+  await expect(page.locator("#code")).toHaveText("ABCD-EFGH-JKLM-NPQR-2345");
+  await expect(page.getByRole("link", { name: "Open Barnacle" })).toHaveAttribute("href", "barnacle://join#ABCD-EFGH-JKLM-NPQR-2345~Bob%27s_Forge~Iron_monger_stall~Admiral_Island");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page1.png`, fullPage: true });
+  await page.goto(`${at}#ABCD-EFGH-JKLM-NPQR-2345~%3Cb%3EForge~Tailor~Admiral_Island,ABCD-EFGH-JKLM-NPQR-2346~Test_Rum~Distillery~Admiral_Island`);
+  await expect(page.locator("#has-title")).toHaveText("You're invited to 2 shoppes");
+  await expect(page.locator("#shoppes")).toContainText("<b>Forge");
+  await expect(page.locator("#code")).toBeHidden();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page2.png`, fullPage: true });
+  expect(asked.join()).not.toMatch(/ABCD|Forge|Rum/);
   await page.goto(`${at}#ABCD`); await page.reload();
   await expect(page.locator("#none")).toBeVisible();
   await expect(page.locator("#has")).toBeHidden();
   await page.setViewportSize({ width: 360, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   web.close();
+});
+
+test("Open Barnacle on the invite's page fills in the form, and joins nothing by itself", async ({ browser }) => {
+  const s = server(), bob = await pirate(browser, s, "bob"), code = "ABCD-EFGH-JKLM-NPQR-2345";
+  await bob.home.evaluate((c) => { const g = window as any, was = g.__TAURI_INTERNALS__.invoke; g.__TAURI_INTERNALS__.invoke = (cmd: string, a: unknown, o: unknown) => (cmd === "take_invite" ? Promise.resolve(`#${c}~Test_Forge~Iron_monger~Admiral_Island`) : was(cmd, a, o)); g.__deliver("invite", null); }, code);
+  await expect(bob.page.getByLabel("Invite code or link")).toHaveValue(new RegExp(code));
+  await expect(bob.page.locator(".sh-for")).toHaveText("Test Forge Iron monger, Admiral Island");
+  await expect(bob.button("Join it")).toBeEnabled();
+  expect(await bob.home.evaluate(() => (window as any).__calls.some(([c]: [string]) => c === "open_business_window"))).toBe(true);
+  expect(s.all).toEqual([]);
+  expect(bob.errors).toEqual([]);
+  await bob.close();
 });

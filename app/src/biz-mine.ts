@@ -1,10 +1,12 @@
 // Barnacle for Business: the shoppes and stalls a pirate owns or manages, from their public Yoweb page, to add them at once.
 import { pirateHtml, proper } from "./biz-levels";
 import { shoppeCalled } from "./biz-apply";
-import { card, check, field, hint, line, link, main, row, small, text, two } from "./biz-look";
+import { card, check, field, hint, line, link, main, pick, row, small, text, two } from "./biz-look";
 import { room } from "./biz-art";
+import { renamed } from "./biz-names";
+import { followShoppe } from "./biz-show";
 import { removeShoppe } from "./biz-db";
-import { open, reload, render, say, shoppes, state, store } from "./biz-state";
+import { open, reload, render, say, shoppeById, shoppes, state, store } from "./biz-state";
 import { TRADES, isStall, newShoppe, type Shoppe, type Trade } from "./biz-types";
 import { ISLANDS, shortIsland } from "./islands";
 import { el } from "./util";
@@ -69,6 +71,10 @@ export function mineCard(): HTMLElement {
   const again = small("Look up", go, "mine:look");
   again.disabled = busy;
   let adding = false;
+  const beside = (old: HTMLElement | null, words: HTMLElement) => (old ? el("div", { className: "was" }, words, old) : words);
+  /** Yours of the same kind and place that isn't on the page: it can have got another name. */
+  const before = (m: Mine, pirate: string, list: Mine[]) => shoppes().filter((s) => s.trade === m.trade && s.role === m.role && isStall(s) === m.stall && (!s.island || shortIsland(s.island).toLowerCase() === shortIsland(m.island).toLowerCase())
+    && !list.some((x) => shoppeCalled(x.name, x.trade, [s])) && (m.role === "owner" ? !s.owner || s.owner.toLowerCase() === pirate.toLowerCase() : !s.managers.length || s.managers.some((n) => n.toLowerCase() === pirate.toLowerCase())));
   const body: Node[] = [row(field("Pirate", name), again)];
   if (busy) body.push(hint("Reading their page…"));
   if (trouble) body.push(hint(trouble, "warn"));
@@ -77,15 +83,24 @@ export function mineCard(): HTMLElement {
     if (!fresh.length) body.push(hint(list.length ? "All of them are here already." : `${pirate}'s page shows no shoppes or stalls.`));
     else {
       adding = true;
-      const ticks = fresh.map((m) => ({ m, box: check(m.name, true) }));
-      body.push(...ticks.map(({ m, box }) => line(el("span", { className: "thing" }, room(m.trade, "mini"), box.box), el("span", { className: "quiet", textContent: [`${m.trade}${m.stall ? " stall" : ""}`, shortIsland(m.island), m.role === "owner" ? "Owner" : "Manager"].join(" · ") }))));
+      const could = fresh.map((m) => before(m, pirate, list));
+      const ticks = fresh.map((m, i) => {
+        // Only one it can be, on the same island, and that one can't be another: most likely it is
+        const like = could[i], sure = like.length === 1 && !!like[0].island && !could.some((l, n) => n !== i && l.includes(like[0]));
+        return { m, box: check(m.name, true), old: like.length ? pick(`What ${m.name} is`, [["", "A new one"], ...like.map((s): [string, string] => [s.id, `${s.name}, renamed`])], sure ? like[0].id : "") : null };
+      });
+      body.push(...ticks.map(({ m, box, old }) => line(el("span", { className: "thing" }, room(m.trade, "mini"), box.box), beside(old, el("span", { className: "quiet", textContent: [`${m.trade}${m.stall ? " stall" : ""}`, shortIsland(m.island), m.role === "owner" ? "Owner" : "Manager"].join(" · ") })))));
+      if (ticks.some((t) => t.old)) body.push(hint("If a shoppe got another name in the game, pick the name it had. Its records, staff, goals and sharing stay."));
       if (had) body.push(hint(`${had} more ${had === 1 ? "is" : "are"} here already.`));
       body.push(hint("The page doesn't say how big they are, so check the size of each one. Barnacle also sets it by itself when it reads the shoppe's Staff page."));
       body.push(row(main("Add them", () => {
-        const all = ticks.filter((t) => t.box.input.checked).map((t) => toShoppe(t.m, pirate));
-        if (!all.length) return;
+        const on = ticks.filter((t) => t.box.input.checked), all = on.filter((t) => !t.old?.value).map((t) => toShoppe(t.m, pirate));
+        const again = on.flatMap((t) => { const s = shoppeById(t.old?.value || null); return s ? [{ s, next: { ...s, ...renamed(s, t.m.name), island: s.island || toShoppe(t.m, pirate).island } }] : []; });
+        if (!on.length) return;
+        if (new Set(again.map((x) => x.s.id)).size < again.length) { say("You picked the same shoppe twice. It can only have one new name."); return; }
+        const back = again.map((x) => followShoppe(x.s, x.next)), count = (n: number) => `${n} ${n === 1 ? "shoppe" : "shoppes"}`;
         state.form = null; found = null;
-        void store({ shoppes: all }).then(() => say(`${all.length} ${all.length === 1 ? "shoppe" : "shoppes"} added${all.some(isStall) ? ", stalls too" : ""}.`, () => { void (async () => { for (const s of all) await removeShoppe(s.id, [], []); await reload(); render(); })(); }));
+        void store({ shoppes: [...all, ...again.map((x) => x.next)] }).then(() => say(`${[...(all.length ? [`${count(all.length)} added${all.some(isStall) ? ", stalls too" : ""}`] : []), ...(again.length ? [`${count(again.length)} renamed`] : [])].join(", ")}.`, () => { void (async () => { for (const b of back) b(); if (again.length) await store({ shoppes: again.map((x) => ({ ...x.s, was: x.s.was ?? [] })) }); for (const s of all) await removeShoppe(s.id, [], []); await reload(); render(); })(); }));
       }), link("Cancel", () => { found = null; open(null); })));
     }
   }

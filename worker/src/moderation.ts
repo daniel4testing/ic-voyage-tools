@@ -4,6 +4,7 @@
 // - the contact form on the help site (barnacle.here/contact), delivered to the admin as a bot DM;
 // - the admin page (/admin on the lists address), for the admin's Discord account only.
 // Nothing here is shown to anyone but the admin. Contact messages are never stored.
+import { LIMITED_CSS, limitedAction, limitedSection } from "./limited";
 import { BARNEY_CSS, barneyAction, barneyPreview, barneySection } from "./barneys";
 import type { Db } from "./db";
 import { isSignedOut, tooFast, type LimitEnv } from "./gate";
@@ -232,7 +233,7 @@ th{color:#d1b82a;font-weight:700}td.reason{max-width:26rem;overflow-wrap:anywher
 form.inline{display:inline}button{font:inherit;padding:4px 12px;border-radius:12px;border:1px solid #7f7442;background:#2b5670;color:#e6ecee;cursor:pointer}
 button.danger{background:#7a2e2e;border-color:#b55}input{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid #2b4a5a;background:#16384a;color:#e6ecee}
 .flash{background:#1f4a30;border:1px solid #3c8a5a;padding:8px 12px;border-radius:8px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-${BARNEY_CSS}`;
+${BARNEY_CSS}${LIMITED_CSS}`;
 const ADMIN_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
@@ -317,6 +318,10 @@ export async function handleAdmin(request: Request, env: ModEnv, pathname: strin
       const r = await barneyAction(env.DB, action, form, now);
       if (r.error) return adminPage(`<h1>Barnacle admin</h1><p>${esc(r.error)} <a href="/admin#barneys">Back</a></p>`, 400);
       done = r.done!;
+    } else if (action.startsWith("limited-")) {
+      const r = await limitedAction(env.DB, action, form, now);
+      if (r.error) return adminPage(`<h1>Barnacle admin</h1><p>${esc(r.error)} Use your browser's Back button to change it, or <a href="/admin#limited">start again</a>.</p>`, 400);
+      done = r.done!;
     } else {
       return adminPage(`<p>Unknown action. <a href="/admin">Back</a></p>`, 400);
     }
@@ -386,6 +391,7 @@ ${await pagesSection(env.DB, btn, when, token, new URL(request.url).searchParams
 ${await phonesSection(env.DB, btn, when, token)}
 ${await sharedShoppesSection(env.DB, token)}
 ${await barneySection(env.DB, token, btn, esc, nowSeconds())}
+${await limitedSection(env.DB, token, btn, esc, (new URL(request.url).searchParams.get("fix") ?? "").slice(0, 80))}
 ${rulesSection(env, token)}
 <h2>Discord: old /block command</h2>
 <p class="quiet small">Retired in 1.6. If it still shows in the Imperial Coalition server, this removes it. Pressing it again does no harm.</p>

@@ -9,8 +9,8 @@ The ledger adds up what came into a shoppe's coffers, what went out, and what yo
 ## Getting the records in
 
 1. In the game, stand in your shoppe and click **Building Records**. The owner and the managers can.
-2. Leave the filters off. To go further back, click **Download older entries** a few times.
-3. Select the lines with the mouse and press **Ctrl+C**.
+2. Leave the filters off. To go further back, click **Download older entries** until there are no more.
+3. Select a bit of the list with the mouse, press **Ctrl+A** to select all of it, then **Ctrl+C**.
 4. Go to Barnacle for Business and press **Ctrl+V**, or click **Paste records**.
 
 Do it again every week or so. **Lines you already pasted aren't counted twice**, so copy more than you need rather than less.
@@ -35,11 +35,31 @@ If you spend 50,000 on hemp today and sell the cloth next week, you didn't lose 
 - **Orders for other pirates:** what the order brought in, minus the materials. The game already took the wages out of it.
 - **Rent** comes off, and so do lines you marked as money out.
 - **Goods you still have** don't count yet. The PoE isn't lost: it's on your shelves.
-- **Things you plundered** cost nothing, if you said so [in Recipes](shoppe-recipes.md) with **Use this every time**.
+- **Things you plundered** cost nothing, if you said so under [How you get it](shoppe-costs.md#how-you-get-it), or [in Recipes](shoppe-recipes.md) with **Use this every time**.
 
-**Taken out for yourselves** lists what went from the shoppe to a ship or another hold, like dye for your own cloth. It shows what it cost you, but it's not a sale and not a loss.
+**Taken out for yourselves** lists what went from the shoppe to a ship or another hold, like dye for your own cloth. It shows what it cost you, but it's not a sale and not a loss. Once it's unloaded in another shoppe of yours, it's under [Moved between your shoppes](#goods-moved-between-your-shoppes) instead.
 
 If Barnacle doesn't know what something cost, it leaves it out of the profit and says so. Set your wages, paste your prices, or say how you get it in Recipes.
+
+## Records of two shoppes in one ledger
+
+Barnacle says **Records that look mixed** when a shoppe has records that another one has too, or two rents within a week. To put it right, copy the Building Records of the other shoppe in the game first, with **Watch the game** on and all the older entries. Then open the mixed shoppe's **Ledger**: it says which records are in both, and you can take them out of one. **Undo** puts them back. Copy the inventory again afterwards, so the coffers are right.
+
+## Goods moved between your shoppes
+
+You make cloth in one shoppe, load it on a ship, and sell it in a stall on another island. Barnacle connects the two, so the shoppe that made the cloth gets the profit.
+
+![Goods moved between two shoppes, what was sold of them, and the switch](img/shoppe-moved.png)
+
+Paste the **Building Records** of both shoppes. Barnacle matches what one "transferred away" to a ship with what the other "transferred in" from the same ship: the same goods, unloaded after they were loaded, within 30 days. Half a load works too. What's still on the ship stays under **Taken out for yourselves**.
+
+- **The shoppe that sent the goods** gets the profit. **What earned the most** says where they were sold.
+- **The shoppe that sold them** has the PoE in its coffers, and says how much of it was for goods of your other shoppes. A stall that only sells for the others shows its rent and other costs as a loss.
+- **All your shoppes together** count each sale once.
+
+If a stall also has goods of its own of the same kind, what came in first counts as sold first.
+
+To count every sale for the shoppe that sold it, untick **Count a sale for the shoppe that sent the goods**. You can switch it back at any time: your records don't change.
 
 ## Where it came from, and where it went
 

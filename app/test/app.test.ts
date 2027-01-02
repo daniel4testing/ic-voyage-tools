@@ -4,17 +4,17 @@ import { AlertMaker, Blocklist, splitLines } from "../src/matcher";
 
 describe("log lines", () => {
   it("finds boardings and job applications", () => {
-    expect(parseLine("[15:17:04] Sicksf has come aboard.")).toEqual({ kind: "boarded", pirate: "Sicksf", time: "15:17:04" });
-    expect(parseLine("[09:01:00] Tbarry has applied for the posted job.\r")).toEqual({ kind: "applied", pirate: "Tbarry", time: "09:01:00" });
-    expect(parseLine("[09:01:00] Yassenn-West has come aboard.")).toMatchObject({ pirate: "Yassenn-West" });
+    expect(parseLine("[15:17:04] Sickbilge has come aboard.")).toEqual({ kind: "boarded", pirate: "Sickbilge", time: "15:17:04" });
+    expect(parseLine("[09:01:00] Tarrybilge has applied for the posted job.\r")).toEqual({ kind: "applied", pirate: "Tarrybilge", time: "09:01:00" });
+    expect(parseLine("[09:01:00] Yawnkeel-West has come aboard.")).toMatchObject({ pirate: "Yawnkeel-West" });
   });
 
   it("reads pirates taking a job", () => {
-    expect(parseLine("[15:17:04] Sicksf has taken a job with '- Virtute et Armis -'.")).toEqual({ kind: "jobTaken", pirate: "Sicksf", crew: "- Virtute et Armis -", time: "15:17:04" });
+    expect(parseLine("[15:17:04] Sickbilge has taken a job with '- Virtute et Armis -'.")).toEqual({ kind: "jobTaken", pirate: "Sickbilge", crew: "- Virtute et Armis -", time: "15:17:04" });
   });
 
   it("reads pirates leaving the ship", () => {
-    expect(parseLine("[15:17:04] Sicksf has left the vessel.")).toEqual({ kind: "left", pirate: "Sicksf", time: "15:17:04" });
+    expect(parseLine("[15:17:04] Sickbilge has left the vessel.")).toEqual({ kind: "left", pirate: "Sickbilge", time: "15:17:04" });
   });
 
   it("reads log-in sections and ferries, which mean you're no longer aboard", () => {
@@ -28,8 +28,8 @@ describe("log lines", () => {
   });
 
   it("reads plank confirmations", () => {
-    expect(parseLine("[12:00:01] Breezybree forced Achinaboys to walk the plank.")).toEqual({
-      kind: "planked", by: "Breezybree", pirate: "Achinaboys", time: "12:00:01",
+    expect(parseLine("[12:00:01] Breezybilge forced Anchorbeard to walk the plank.")).toEqual({
+      kind: "planked", by: "Breezybilge", pirate: "Anchorbeard", time: "12:00:01",
     });
   });
 
@@ -42,8 +42,8 @@ describe("log lines", () => {
       expect(parseLine(l)).toBeNull();
     }
     // Someone typing a boarding line in chat is chat, never a boarding
-    expect(parseLine('[15:17:04] Tbarry says, "Sicksf has come aboard."')).toMatchObject({ kind: "chat", channel: "say", pirate: "Tbarry" });
-    expect(parseLine('[15:17:04] Tbarry global chats, "Sicksf has applied for the posted job."')).toMatchObject({ kind: "chat" });
+    expect(parseLine('[15:17:04] Tarrybilge says, "Sickbilge has come aboard."')).toMatchObject({ kind: "chat", channel: "say", pirate: "Tarrybilge" });
+    expect(parseLine('[15:17:04] Tarrybilge global chats, "Sickbilge has applied for the posted job."')).toMatchObject({ kind: "chat" });
   });
 
   it("reads the client window title", () => {
@@ -58,37 +58,37 @@ describe("log lines", () => {
 
 describe("warnings", () => {
   const list = new Blocklist([
-    { pirate: "Tbarry", ocean: "Emerald", reason: "stole", addedBy: "Alice", addedAt: 0, expiresAt: null },
+    { pirate: "Tarrybilge", ocean: "Emerald", reason: "stole", addedBy: "Alice", addedAt: 0, expiresAt: null },
     { pirate: "Oldnews", ocean: "Emerald", reason: "x", addedBy: "Alice", addedAt: 0, expiresAt: 1000 },
   ]);
   const boarded = (pirate: string) => ({ kind: "boarded" as const, pirate, time: "12:00:00" });
 
   it("warns for listed pirates on the same ocean only", () => {
     const maker = new AlertMaker();
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", "Pengybr", 5_000_000)?.reason).toBe("stole");
-    expect(new AlertMaker().check(boarded("Tbarry"), list, "Meridian", "Pengybr", 5_000_000)).toBeNull();
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", "Pengybr", 5_000_000)?.reason).toBe("stole");
+    expect(new AlertMaker().check(boarded("Tarrybilge"), list, "Meridian", "Pengybr", 5_000_000)).toBeNull();
     expect(new AlertMaker().check(boarded("Someone"), list, "Emerald", "Pengybr", 5_000_000)).toBeNull();
   });
 
   it("skips expired entries, yourself, and an unknown ocean", () => {
     expect(new AlertMaker().check(boarded("Oldnews"), list, "Emerald", null, 2_000_000)).toBeNull();
-    expect(new AlertMaker().check(boarded("Tbarry"), list, "Emerald", "tbarry", 5_000_000)).toBeNull();
-    expect(new AlertMaker().check(boarded("Tbarry"), list, null, null, 5_000_000)).toBeNull();
+    expect(new AlertMaker().check(boarded("Tarrybilge"), list, "Emerald", "tarrybilge", 5_000_000)).toBeNull();
+    expect(new AlertMaker().check(boarded("Tarrybilge"), list, null, null, 5_000_000)).toBeNull();
   });
 
   it("warns again when a pirate comes back after leaving or being planked", () => {
     const maker = new AlertMaker();
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_000_000)).not.toBeNull();
-    maker.forget("Tbarry"); // planked
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_010_000)).not.toBeNull();
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", null, 5_000_000)).not.toBeNull();
+    maker.forget("Tarrybilge"); // planked
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", null, 5_010_000)).not.toBeNull();
   });
 
   it("doesn't repeat the same warning within two minutes", () => {
     const maker = new AlertMaker();
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_000_000)).not.toBeNull();
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_060_000)).toBeNull();
-    expect(maker.check({ ...boarded("Tbarry"), kind: "applied" }, list, "Emerald", null, 5_060_000)).not.toBeNull();
-    expect(maker.check(boarded("Tbarry"), list, "Emerald", null, 5_121_000)).not.toBeNull();
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", null, 5_000_000)).not.toBeNull();
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", null, 5_060_000)).toBeNull();
+    expect(maker.check({ ...boarded("Tarrybilge"), kind: "applied" }, list, "Emerald", null, 5_060_000)).not.toBeNull();
+    expect(maker.check(boarded("Tarrybilge"), list, "Emerald", null, 5_121_000)).not.toBeNull();
   });
 });
 
@@ -133,8 +133,8 @@ describe("jobbing", () => {
 
 describe("chat said from the shore (9.18)", () => {
   it("is local chat, like says", () => {
-    expect(parseLine('[17:37:16] Swiggity says from the shore, "howdy"')).toEqual({ kind: "chat", channel: "say", pirate: "Swiggity", text: "howdy", time: "17:37:16" });
-    expect(parseLine('[17:37:20] Swiggity says, "hi"')).toMatchObject({ kind: "chat", channel: "say" });
+    expect(parseLine('[17:37:16] Swigbarrel says from the shore, "howdy"')).toEqual({ kind: "chat", channel: "say", pirate: "Swigbarrel", text: "howdy", time: "17:37:16" });
+    expect(parseLine('[17:37:20] Swigbarrel says, "hi"')).toMatchObject({ kind: "chat", channel: "say" });
   });
 });
 

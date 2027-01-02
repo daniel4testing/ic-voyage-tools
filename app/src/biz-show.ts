@@ -6,9 +6,9 @@ import { talk } from "./biz-art";
 import { BUSINESS_WHO } from "./biz-db";
 import { proper } from "./biz-levels";
 import { SAYINGS } from "./biz-sayings";
-import { state } from "./biz-state";
+import { shoppes, state } from "./biz-state";
 import type { Shoppe } from "./biz-types";
-import { PAGE_WHO, keep, kept, onSale, pageOn, shoppeKey, type Shown } from "./page-api";
+import { PAGE_WHO, keep, kept, onSale, pageOn, shoppeKey, underNewNames, type Shown } from "./page-api";
 import { el } from "./util";
 
 export const NOTHING: Shown = { about: "", hiring: false, sells: [], prices: true };
@@ -41,9 +41,10 @@ export function shownFields(s: Shoppe | null, name: string, shown: Shown, change
 
 const openPage = (who: string) => { localStorage.setItem(PAGE_WHO, who); void invoke("open_page_window").catch((e) => console.warn("page window", e)); };
 
+const shownBy = (who: string) => { const k = kept(who); return k && { ...k, shoppes: underNewNames(k.shoppes, shoppes()) }; };
 /** In a shoppe's Overview: the switch that puts it on the page of the pirate you play there. */
 export function showCard(s: Shoppe): HTMLElement {
-  const who = pageOn(s.ocean, state.me), k = who ? kept(who) : null, key = shoppeKey(s);
+  const who = pageOn(s.ocean, state.me), k = who ? shownBy(who) : null, key = shoppeKey(s);
   if (!who || !k) {
     const me = localStorage.getItem(BUSINESS_WHO)?.endsWith(`@${s.ocean}`) ? `${state.me}@${s.ocean}` : null;
     return card("On your pirate page", talk("cheer", SAYINGS.noPage), hint("A free page on the web about your pirate. It can show this shoppe, what it sells and that you're hiring."),
@@ -53,10 +54,10 @@ export function showCard(s: Shoppe): HTMLElement {
   on.setAttribute("role", "switch");
   on.dataset.k = "show-on-page";
   const save = (shown: Shown | null) => {
-    const now = kept(who) ?? k, shoppes = { ...now.shoppes };
-    if (shown) shoppes[key] = shown; else delete shoppes[key];
+    const now = shownBy(who) ?? k, list = { ...now.shoppes };
+    if (shown) list[key] = shown; else delete list[key];
     const first = !!shown && !now.look.on.includes("shoppes");
-    keep(who, { ...now, shoppes, ...(first ? { look: { ...now.look, on: [...now.look.on, "shoppes"] }, turnOn: true } : {}) });
+    keep(who, { ...now, shoppes: list, ...(first ? { look: { ...now.look, on: [...now.look.on, "shoppes"] }, turnOn: true } : {}) });
   };
   let last = k.shoppes[key] ?? NOTHING; // switched off and on again: what was filled in is still there
   const draw = () => body.replaceChildren(...(on.checked ? [shownFields(s, s.name, last, (v) => { last = v; save(v); })] : []),

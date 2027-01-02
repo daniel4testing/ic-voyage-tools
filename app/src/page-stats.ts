@@ -45,8 +45,11 @@ export function pageContent(all: Shown[], on: Section[], now: number): Omit<Cont
   }
   if (on.includes("monsters")) {
     const a = mine.filter((r): r is ShownAtlantis => r.kind === "atlantis"), k = mine.filter((r): r is ShownKraken => r.kind === "kraken"), loot = k.map(lootOf);
+    const own = k.flatMap((r) => Object.entries(r.loot).filter(([p]) => p.toLowerCase() === r.who.split("@")[0].toLowerCase()).map(([, c]) => c));
+    const most = loot.reduce((b, l, i) => (l.ink > (loot[b]?.ink ?? 0) ? i : b), 0);
     out.monsters = { atlantis: a.length ? { runs: a.length, citadels: sum(a, (r) => r.citadels ?? 0), chests: sum(a, (r) => r.chests?.opened ?? 0) } : null,
-      kraken: k.length ? { runs: k.length, entries: sum(k, (r) => r.entryCount), eggs: sum(loot, (l) => l.eggs), pods: sum(loot, (l) => l.pods), ink: sum(loot, (l) => l.ink) } : null };
+      kraken: k.length ? { runs: k.length, entries: sum(k, (r) => r.entryCount), eggs: sum(loot, (l) => l.eggs), pods: sum(loot, (l) => l.pods), ink: sum(loot, (l) => l.ink),
+        mine: { eggs: sum(own, (c) => c.eggs), pods: sum(own, (c) => c.pods), ink: sum(own, (c) => c.ink) }, ...(loot[most].ink ? { most: { ink: loot[most].ink, at: dayOf(k[most].endedAt) } } : {}) } : null };
   }
   return out;
 }

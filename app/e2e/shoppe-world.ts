@@ -56,3 +56,25 @@ export const seedGoals = async () => {
   await new Promise((ok) => { t.oncomplete = ok; });
   db.close();
 };
+/** Dye the second shoppe sent to the third on a ship, and what the third sold of it. */
+export const seedMoves = async () => {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+  const now = Math.floor(Date.now() / 60_000) * 60_000, ago = (h: number) => now - h * 3_600_000, t = db.transaction("ledger", "readwrite").objectStore("ledger");
+  const old = await new Promise<{ lines: { at: number }[] }>((ok) => { const r = t.get("2"); r.onsuccess = () => ok(r.result); });
+  t.put({ ...old, lines: [...old.lines, { at: ago(30), poe: 0, text: "Quillfin transferred away 200 units of Red dye to Merry Haddock" }].sort((a, b) => a.at - b.at) });
+  const lines = [{ at: ago(26), poe: 0, text: "Quillfin transferred in 160 units of Red dye from Merry Haddock." }, { at: ago(20), poe: 5500, text: "Sold 50 units of Red dye to Marrowind at Marrowind's Villa." }, { at: ago(4), poe: -2100, text: "Weekly tax collected." }];
+  await new Promise((ok) => { t.put({ id: "3", lines, spans: [[ago(40), ago(1)]] }).onsuccess = ok; });
+  db.close();
+};
+/** An apothecary and a weavery on one island, short of a few things, for the Supply run. */
+export async function seedSupply() {
+  const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open("barnacle-business", 4); r.onsuccess = () => ok(r.result); });
+  const line = (item: string, have: number, max: number, buy: number | null = null, min = 50) => ({ item, have, min, max, buy, sell: null, use: null });
+  const shoppe = (id: string, name: string, trade: string, stock: object[]) => ({ id, ocean: "emerald", name, trade, size: "shoppe", island: "Scrimshaw Island", role: "owner", owner: "Pengybr", managers: [], notes: "", wages: { basic: 10, skilled: 18, expert: 30 }, rent: 1000, rentDue: null, own: {}, needs: [], reminders: [],
+    stock, stockAt: Date.now(), coffers: 64_200, orders: [], ordersAt: null, ordersTotal: 0, recordsAt: null, changedAt: 1 });
+  const t = db.transaction("shoppes", "readwrite"), all = t.objectStore("shoppes");
+  all.put(shoppe("s1", "Vat's Up", "Apothecary", [line("Nettle", 40, 240, 110), line("Tellurium", 20, 220), line("Lobelia", 10, 60, 700), line("Iron", 100, 600, 12, 100), line("Elderberries", 310, 400)]));
+  all.put(shoppe("s2", "Sew What", "Weavery", [line("Red dye", 0, 100), line("Yellow dye", 20, 120), line("Hemp", 500, 1500, null, 500)]));
+  await new Promise((ok) => { t.oncomplete = ok; });
+  db.close();
+}

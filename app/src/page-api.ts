@@ -1,10 +1,12 @@
 // My page (2.0): talking to the server, and putting the page together. Used by the My page window, and by the main window,
 // which sends a page that's on again after each pillage.
 import { invoke } from "@tauri-apps/api/core";
-import { cleanContent, type Content, type Look, type ShoppeCard } from "../../worker/src/page-view";
+import { cleanContent, dutyWithout, type Content, type Look, type ShoppeCard } from "../../worker/src/page-view";
 import { getToken } from "./auth";
 import { loadAll } from "./biz-db";
+import { namesOf } from "./biz-names";
 import type { Shoppe } from "./biz-types";
+import { dutyStats, readDuty } from "./duty-stats";
 import { historyWorker } from "./history-ask";
 import { load, save } from "./util";
 import { WORKER_URL } from "./config";
@@ -44,6 +46,11 @@ export function cardOf(s: Shoppe, v: Shown): ShoppeCard {
   return { name: s.name, trade: s.trade, island: s.island || null, role: s.role, about: v.about, ...(v.hiring ? { hiring: true } : {}), ...(sells.length ? { sells } : {}), ...(sells.length && v.prices && s.stockAt ? { pricedAt: s.stockAt } : {}) };
 }
 export const shoppeKey = (s: { name: string; trade: string }) => `${s.name}|${s.trade}`;
+/** What's shown of each shoppe, with those that got another name on another PC under the name they have now. */
+export function underNewNames(shown: Kept["shoppes"], here: Shoppe[]): Kept["shoppes"] {
+  const now = new Map(here.flatMap((s) => namesOf(s, here).slice(1).map((name): [string, string] => [shoppeKey({ name, trade: s.trade }), shoppeKey(s)])));
+  return Object.fromEntries(Object.entries(shown).flatMap(([k, v]) => { const to = now.get(k) ?? k; return to !== k && to in shown ? [] : [[to, v]]; }));
+}
 
 /** Which PC this is, for the server: a random name, made here once. */
 function pcName(): string {
@@ -59,10 +66,15 @@ export async function buildContent(who: string, k: Kept, before: Content | null)
     await w.ask({ ask: "load", who });
     const counted = (await w.ask({ ask: "page", on: k.look.on })).page!;
     const out: Content = { ...counted, pc: pcName() };
+    if (k.look.on.includes("duty")) {
+      const text = await readDuty(who).catch(() => null), hide = k.look.hide ?? [];
+      // None on this PC: the page keeps what another one sent
+      out.duty = (text && dutyStats(text, hide, pcName(), Date.now())) || (before?.duty && dutyWithout(before.duty, hide));
+    }
     if (k.look.on.includes("shoppes")) {
       const here = (await loadAll()).shoppes.filter((s) => s.ocean === who.split("@")[1]);
       // One that was put on the page from another PC stays as it was
-      out.shoppes = Object.entries(k.shoppes).flatMap(([key, v]): ShoppeCard[] => {
+      out.shoppes = Object.entries(underNewNames(k.shoppes, here)).flatMap(([key, v]): ShoppeCard[] => {
         const s = here.find((x) => shoppeKey(x) === key), was = before?.shoppes?.find((x) => shoppeKey(x) === key);
         return s ? [cardOf(s, v)] : was ? [{ ...was, about: v.about, hiring: v.hiring || undefined }] : [];
       });

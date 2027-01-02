@@ -98,3 +98,25 @@ export function tooMuch(all: Shoppe[], staff: Helper[], now: number): Map<string
   for (const [s, who] of lost) { const hours = who.reduce((t, w) => t + w.hours, 0); if (hours >= NORMAL_HOURS) out.set(s, { hours, who: who.sort((a, b) => b.hours - a.hours), room }); }
   return out;
 }
+
+/** A shoppe's labor an hour. `by`: what it can count on, by the best labor each pirate can do. `perhaps`: only when their other shoppes
+ *  have no work. `over`: what no shoppe can use (`tooMuch`). `unset`: staff without a badge filled in, who aren't in it. */
+export interface Use { by: PerLabor<number>; has: number; perhaps: number; most: number; over: number; unset: number }
+/** Null: it can't be said. Without badges, one subscription's hours are shared by an account's pirates, and who that is isn't known. */
+export function useOf(s: Shoppe, staff: Helper[], all: Shoppe[], now: number, extra: Extra | undefined = tooMuch(all, staff, now).get(s.id)): Use | null {
+  const d = dayOf(s, staff, all, now), most = d.most / 24, over = (extra?.hours ?? 0) / 24;
+  if (!hasBadges(s.ocean) || !most) return null;
+  const none = (): PerLabor<number> => ({ basic: 0, skilled: 0, expert: 0 }), own = none(), shared = none(), sum = (x: PerLabor<number>) => LABORS.reduce((n, l) => n + x[l], 0);
+  let people = 0;
+  for (const h of staff) {
+    if (!h.jobs.some((j) => j.shoppe === s.id)) continue;
+    people++;
+    const { hours, before, same, unknown } = shareAt(s, h, all, now), can = canDo(s, h), l = PUZZLES[s.trade] ? can[can.length - 1] : "basic";
+    if (hours && !before.length && !unknown.length) (same.length ? shared : own)[l] += hours / (same.length + 1) / 24;
+  }
+  // Past the most it can use, whoever also works at another shoppe with room goes there
+  const mine = sum(own), theirs = sum(shared), part = theirs && mine + theirs > most ? Math.min(1, Math.max(0, most + over - mine) / theirs) : 1;
+  const by = none();
+  for (const l of LABORS) by[l] = own[l] + shared[l] * part;
+  return people ? { by, has: sum(by), perhaps: d.perhaps / 24, most, over, unset: d.unset } : null;
+}

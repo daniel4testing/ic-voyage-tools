@@ -11,6 +11,7 @@
   <url><loc>https://barnacle.here/download</loc></url>
   <url><loc>https://barnacle.here/history</loc></url>
   <url><loc>https://barnacle.here/install</loc></url>
+  <url><loc>https://barnacle.here/music-bar</loc></url>
   <url><loc>https://barnacle.here/pillage</loc></url>
   <url><loc>https://barnacle.here/pirate-page</loc></url>
   <url><loc>https://barnacle.here/quartermaster</loc></url>
@@ -18,13 +19,16 @@
   <url><loc>https://barnacle.here/setup</loc></url>
   <url><loc>https://barnacle.here/shoppe-costs</loc></url>
   <url><loc>https://barnacle.here/shoppe-goals</loc></url>
+  <url><loc>https://barnacle.here/shoppe-health</loc></url>
   <url><loc>https://barnacle.here/shoppe-ledger</loc></url>
   <url><loc>https://barnacle.here/shoppe-orders</loc></url>
   <url><loc>https://barnacle.here/shoppe-phone</loc></url>
+  <url><loc>https://barnacle.here/shoppe-prices</loc></url>
   <url><loc>https://barnacle.here/shoppe-recipes</loc></url>
   <url><loc>https://barnacle.here/shoppe-sharing</loc></url>
   <url><loc>https://barnacle.here/shoppe-staff</loc></url>
   <url><loc>https://barnacle.here/shoppe-stock</loc></url>
+  <url><loc>https://barnacle.here/shoppe-supply</loc></url>
   <url><loc>https://barnacle.here/shoppes</loc></url>
   <url><loc>https://barnacle.here/sign-in</loc></url>
   <url><loc>https://barnacle.here/smh</loc></url>

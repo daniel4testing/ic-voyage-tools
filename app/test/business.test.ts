@@ -4,12 +4,12 @@ import { paidFor } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { levelOf, levelsFrom, withLevels } from "../src/biz-levels";
 import { applyPage, applyPaste, stillToOrder, withOrders } from "../src/biz-apply";
-import { dueNow, shortOf } from "../src/biz-due";
+import { dueNow, rentOf, shortOf } from "../src/biz-due";
 import { closest, hoursLeft, parsePaste, readCount, readOrder, readPanel } from "../src/biz-parse";
-import { addsUp, joinOrders } from "../src/biz-read";
-import { RECIPES, eachCost, onlyIn, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
+import { addsUp } from "../src/biz-read";
+import { RECIPES, eachCost, shoppeCosts, toSend, tree, type Context, type Source } from "../src/biz-tree";
 import { SIZES, TRADES, dayStart, limitOf, newShoppe, sizeWith, type Helper, type Order, type Shoppe, type Size } from "../src/biz-types";
-import { dayOf, tooMuch } from "../src/biz-labor";
+import { dayOf, tooMuch, useOf } from "../src/biz-labor";
 import { shoppesFrom } from "../src/biz-mine";
 import { orderTax, parseTaxes } from "../src/biz-tax";
 import { INVENTORY, MY_SHOPPES, PRICES, TAXES } from "../e2e/business-seed";
@@ -55,6 +55,12 @@ describe("what's read off the game", () => {
   it("an order line, with the doubtful ones marked", () => {
     const o = readOrder({ buyer: "TESTMATE", item: "Smal cannon balls", qty: "1,000", last: "Dec 23", ready: "Along time", escrow: "40,400" }, RECIPES.keys(), []);
     expect(o).toEqual({ buyer: "Testmate", item: "Small cannon balls", qty: 1000, last: "Dec 23", ready: "A long time", escrow: 40400 });
+    // A narrow table: the game cuts names off
+    const cut = (item: string, last = "") => readOrder({ buyer: "The Testsm...", item, qty: "1,000", last, ready: "Ready", escrow: "0" }, ["Large cannon balls", "Small cannon balls", "Large mug", "Fine rum", "Fine rug"], ["The Testsmiths", "Quillfin"])!;
+    expect(cut("Large cannon bal...")).toMatchObject({ item: "Large cannon balls", buyer: "The Testsmiths" });
+    expect(cut("Large ca...").item).toBe("Large cannon balls");
+    expect(cut("Fine ru...").item).toBe("Fine ru...");
+    expect(["Dec 255.11 AM", "Dec23 512 AM", "Dec27 8:31PM", "Dec 2 11:05 AM", "Dec 111:20 AM", "Not started"].map((l) => cut("Fine rum", l).last)).toEqual(["Dec 25 5:11 AM", "Dec 23 5:12 AM", "Dec 27 8:31 PM", "Dec 2 11:05 AM", "Dec 111:20 AM", "Not started"]);
     expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "5", last: "", ready: "S hou", escrow: "x" }, [], [])).toMatchObject({ unsure: true });
     expect(readOrder({ buyer: "Testmate", item: "Iron", qty: "", last: "", ready: "Ready", escrow: "0" }, [], [])).toBeNull();
     expect([hoursLeft("Ready"), hoursLeft("8 hours"), hoursLeft("2 days"), hoursLeft("A long time")]).toEqual([0, 8, 48, null]);
@@ -62,12 +68,12 @@ describe("what's read off the game", () => {
   it("the panel names the shoppe, and nothing else is taken for one", () => {
     expect(readPanel(["Test Forge", "Iron Monger", "Since April 2023"], ["Owner: Testmate", "Managers:", "Pengybr", "Weekly tax:", "7,250", "Due in 5 days."], NOW)).toMatchObject({ name: "Test Forge", trade: "Iron monger", owner: "Testmate", managers: ["Pengybr"], rent: 7250, rentDue: dayStart(NOW, 5) });
     expect(readPanel(["Nice Sloop", "Moored"], [], NOW)).toBeNull();
+    // A long name on two lines, and one that's called what it is
+    expect(readPanel(["The Very Long", "Test Forge", "Iron Monger", "Since April 2023"], [], NOW)).toMatchObject({ name: "The Very Long Test Forge", trade: "Iron monger" });
+    expect(readPanel(["Weavery", "Weavery", "Since April 2023"], [], NOW)).toMatchObject({ name: "Weavery", trade: "Weavery" });
   });
-  it("a scrolled table is put together, unless the table changed", () => {
-    const a = order("Iron", 1), b = order("Wood", 2), c = order("Hemp", 3);
-    expect(joinOrders([a, b, null], [null, b, c])).toEqual([a, b, c]);
-    expect(joinOrders([a, b, null], [null, c, b])).toEqual([null, c, b]);
-    expect(joinOrders([a, b], [null, b, c])).toEqual([null, b, c]);
+  it("a table adds up to the game's own total, or it can't be told", () => {
+    const a = order("Iron", 1), b = order("Wood", 2);
     expect([addsUp([a, b], 200), addsUp([a, b], 300), addsUp([a, null], 100), addsUp([a], null)]).toEqual([true, false, null, null]);
   });
 });
@@ -136,19 +142,29 @@ describe("costs", () => {
     expect(sent.find((x) => x.shoppe.id === apothecary.id)).toMatchObject({ orders: [{ item: "Kraken's blood", qty: 15 }], needs: [{ item: "Kraken's ink", qty: 300 }] });
     expect(sent.find((x) => x.shoppe.id === weavery.id)!.orders).toEqual([{ item: "Black cloth", qty: 100 }]);
   });
+  it("a price you set counts at the shoppe you set it for, and at no other", () => {
+    const one = shoppe("One", "Iron monger"), two = shoppe("Two", "Iron monger"), prices = new Map([[one.id, 11], [two.id, 4]]);
+    const c = context([one, two], (item, at) => (item === "Iron" && at ? { way: "bid", qty: null, price: prices.get(at.id)! } : null));
+    const iron = (id?: string) => tree("Large cannon balls", 10, id ? { "Large cannon balls": [{ way: "make", qty: null, price: null, shoppe: id }] } : {}, c).parts[0].materials.find((m) => m.item === "Iron")!;
+    expect([iron(one.id), iron(two.id)].map((n) => [n.at?.name, n.cost / n.need])).toEqual([["One", 11], ["Two", 4]]);
+  });
 });
 
 describe("what needs you", () => {
   const job = (s: Shoppe) => ({ shoppe: s.id });
   const mate = (more: Partial<Helper>): Helper => ({ id: "h", ocean: "emerald", pirate: "Testmate", badge: null, jobs: [], crafts: {}, changedAt: 0, ...more });
   const said = (s: Shoppe, staff: Helper[] = []) => dueNow([s], staff, NOW).map((d) => d.text);
-  it("rent, close by or late", () => {
-    const at = (n: number | null) => said(shoppe("Forge", "Iron monger", { rentDue: n === null ? null : dayStart(NOW, n) }));
-    expect([at(0), at(1), at(3), at(4), at(-1), at(null)]).toEqual([["Rent due today"], ["Rent due tomorrow"], ["Rent due in 3 days"], [], ["Rent was due yesterday: check it was paid"], []]);
+  it("the game takes the rent from the coffers, so it's only news when they can't cover it", () => {
+    const at = (coffers: number | null, n: number | null, read: number | null = NOW) => said(shoppe("Forge", "Iron monger", { rent: 5000, coffers, coffersAt: read, rentDue: n === null ? null : dayStart(NOW, n) }));
+    expect([at(5000, 0), at(9000, 1), at(null, 1), at(3800, null), at(3800, 4), at(5000, -2), at(null, -1)]).toEqual([[], [], [], [], [], [], []]);
+    expect([at(3800, 0), at(3800, 3), at(3800, 3, null)]).toEqual([["Rent due today, coffers 1,200 short when read today"], ["Rent due in 3 days, coffers 1,200 short when read today"], ["Rent due in 3 days, coffers 1,200 short"]]);
   });
-  it("the game takes the rent from the coffers, so it says when they're short", () => {
-    const at = (coffers: number, n: number) => said(shoppe("Forge", "Iron monger", { rent: 5000, coffers, rentDue: dayStart(NOW, n) }));
-    expect([at(3800, 3), at(5000, 3), at(3800, -2)]).toEqual([["Rent due in 3 days, coffers 1,200 short"], ["Rent due in 3 days"], ["Rent was due 2 days ago, coffers 1,200 short"]]);
+  it("a rent day that passed: missed when the coffers were too low before it, and otherwise the next one counts", () => {
+    const s = (coffers: number, n: number, read: number) => shoppe("Forge", "Iron monger", { rent: 5000, coffers, coffersAt: dayStart(NOW, read), rentDue: dayStart(NOW, n) });
+    expect(said(s(3800, -2, -4))[0]).toMatch(/^Rent was due 2 days ago, coffers 1,200 short when read /);
+    expect(rentOf(s(3800, -2, -1), NOW)).toMatchObject({ day: dayStart(NOW, 5), missed: false, short: 1200 });
+    expect(rentOf(s(9000, -9, -12), NOW)).toMatchObject({ day: dayStart(NOW, 5), missed: false, short: 0 });
+    expect(said(s(3800, -5, -1))[0]).toMatch(/^Rent due in 2 days/);
   });
   it("no badges on Cerulean, which has subscriptions", () => {
     const s = shoppe("Forge", "Iron monger", { ocean: "cerulean" });
@@ -179,10 +195,10 @@ it("labor an hour by type and size, and the size from the labor", () => {
   expect(sizeWith("Iron monger", 7)).toBeNull();
 });
 
-it("some paints can only be ordered in their month", () => {
-  expect(onlyIn("Plum paint", new Date(2027, 6, 1))).toEqual({ month: "July", now: true });
-  expect([onlyIn("Plum paint", new Date(2027, 7, 1))!.now, onlyIn("Red paint")]).toEqual([false, null]);
-  for (const [name, r] of RECIPES) if (onlyIn(name)) expect(r.trade).toBe("Apothecary");
+it("a ship's recipe", () => {
+  const junk = RECIPES.get("Junk")!;
+  expect(junk).toMatchObject({ trade: "Shipyard", makes: 1, hours: { basic: 300, skilled: 175, expert: 70 } });
+  expect(new Map(junk.materials)).toEqual(new Map([["Iron", 200], ["Sail cloth", 200], ["Wood", 400]]));
 });
 
 it("reading the staff page: labor is only set for the pirate whose page is open, and who left loses the job", () => {
@@ -216,6 +232,19 @@ describe("hours of labor, shared between jobs", () => {
     expect(over(both)).toBeUndefined(); // paid best there, but the other shoppe takes the rest
     expect(over([...many(4), mate("basic", { id: "x", jobs: [{ shoppe: low.id }, { shoppe: "elsewhere" }] })])).toBeUndefined();
     expect(dueNow([low], many(6), NOW, [low, high]).map((d) => d.text)).toEqual(["48 hours of labor a day more than it can use"]);
+  });
+  it("the labor bar: an hour's labor by level, of the most a shoppe can use", () => {
+    const crew = (n: number, level: "basic" | "skilled" | "expert", jobs = [{ shoppe: low.id }]) => Array.from({ length: n }, (_, i) => mate(level, { id: `${level}${i}`, pirate: `${level}${i}`, jobs }));
+    const use = (staff: Helper[], s = low) => useOf(s, staff, [low, high], NOW);
+    expect(use([])).toBeNull();
+    expect(use([...crew(2, "basic"), ...crew(1, "expert")])).toEqual({ by: { basic: 2, skilled: 0, expert: 1 }, has: 3, perhaps: 0, most: 4, over: 0, unset: 0 });
+    expect(use(crew(6, "basic"))).toMatchObject({ has: 6, most: 4, over: 2 });
+    expect(use(crew(5, "expert", [{ shoppe: low.id }, { shoppe: high.id }]))).toMatchObject({ has: 0, perhaps: 5, over: 0 }); // the other one pays more
+    // The same pay at both: what doesn't fit here is used there, and isn't too much
+    const twin = shoppe("Twin", "Weavery", { wages: low.wages }), both = crew(12, "basic", [{ shoppe: low.id }, { shoppe: twin.id }]);
+    expect(useOf(low, both, [low, twin], NOW)).toMatchObject({ has: 4, most: 4, over: 0 });
+    expect(use([mate("basic", { badge: null, jobs: [{ shoppe: low.id }] })])).toMatchObject({ has: 0, unset: 1 });
+    expect(useOf({ ...low, ocean: "cerulean" }, crew(2, "basic"), [low], NOW)).toBeNull(); // an account's pirates share their hours there
   });
   it("72 with a deluxe badge, none once it dusted or labor stopped, and no guess without one", () => {
     expect(day(high, mate("expert", { deluxe: true })).sure).toBe(72);

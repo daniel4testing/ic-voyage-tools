@@ -1,7 +1,7 @@
 // What each shoppe makes, how many one order gives, what goes in, and the hours of basic, skilled and expert labor.
-// From YPPedia, the game's wiki (yppedia.puzzlepirates.com), under CC BY 2.5. Read on Dec 23, 2026. Names are written as
+// From YPPedia, the game's wiki (yppedia.puzzlepirates.com), under CC BY 2.5. Read on Dec 23, 2026 (the ships on Dec 25). Names are written as
 // the game writes them on the dock.
-// Swords, mugs, clothes, furniture and ships aren't here: their materials change with the colours picked.
+// What is only made to order (weapons, clothes, furniture and the like) is in biz-order-data.ts.
 import type { Trade } from "./biz-types";
 
 type Row = [item: string, makes: number, materials: Record<string, number>, basic: number, skilled: number, expert: number];
@@ -46,11 +46,9 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
     ["White enamel", 7, { "Iron": 4, "Yarrow": 6 }, 2, 0, 0],
     ["Yellow enamel", 7, { "Iron": 4, "Weld": 6 }, 2, 0, 0],
     ["Aqua paint", 12, { "Hemp oil": 12, "Cowslip": 1, "Tellurium": 1 }, 2, 1, 0],
-    ["Banana paint", 12, { "Hemp oil": 12, "Weld": 2, "Tellurium": 1 }, 1, 1, 1],
     ["Black paint", 12, { "Hemp oil": 12, "Kraken's blood": 1 }, 0, 1, 2],
     ["Blue paint", 12, { "Hemp oil": 12, "Elderberries": 1 }, 2, 1, 0],
     ["Brown paint", 12, { "Hemp oil": 12, "Old man's beard": 1 }, 3, 0, 0],
-    ["Chocolate paint", 12, { "Hemp oil": 12, "Old man's beard": 1, "Thorianite": 1 }, 1, 1, 1],
     ["Gold paint", 12, { "Hemp oil": 12, "Gold nuggets": 10 }, 0, 1, 2],
     ["Green paint", 12, { "Hemp oil": 12, "Nettle": 1 }, 2, 1, 0],
     ["Grey paint", 12, { "Hemp oil": 12, "Iris root": 1, "Tellurium": 1 }, 2, 1, 0],
@@ -65,14 +63,11 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
     ["Navy paint", 12, { "Hemp oil": 12, "Indigo": 1 }, 2, 1, 0],
     ["Orange paint", 12, { "Hemp oil": 12, "Butterfly weed": 1 }, 2, 1, 0],
     ["Peach paint", 12, { "Hemp oil": 12, "Butterfly weed": 1, "Tellurium": 1 }, 2, 1, 0],
-    ["Periwinkle paint", 12, { "Hemp oil": 12, "Elderberries": 1, "Lobelia": 1 }, 1, 1, 1],
     ["Persimmon paint", 12, { "Hemp oil": 12, "Butterfly weed": 1, "Madder": 1 }, 2, 1, 0],
     ["Pink paint", 12, { "Hemp oil": 12, "Broom flower": 1, "Serandite": 1 }, 2, 1, 0],
-    ["Plum paint", 12, { "Hemp oil": 12, "Pokeweed berries": 1, "Old man's beard": 1 }, 1, 1, 1],
     ["Purple paint", 12, { "Hemp oil": 12, "Pokeweed berries": 1 }, 2, 1, 0],
     ["Red paint", 12, { "Hemp oil": 12, "Madder": 1 }, 2, 1, 0],
     ["Rose paint", 12, { "Hemp oil": 12, "Broom flower": 1, "Madder": 1 }, 2, 1, 0],
-    ["Sea green paint", 12, { "Hemp oil": 12, "Cowslip": 1, "Nettle": 1 }, 1, 1, 1],
     ["Tan paint", 12, { "Hemp oil": 12, "Iris root": 1, "Old man's beard": 1 }, 3, 0, 0],
     ["Violet paint", 12, { "Hemp oil": 12, "Lobelia": 1 }, 2, 1, 0],
     ["White paint", 12, { "Hemp oil": 12, "Tellurium": 2 }, 1, 1, 1],
@@ -97,7 +92,7 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
     ["Magenta cloth", 10, { "Blue dye": 1, "Hemp": 10, "Red dye": 1, "Serandite": 1 }, 4, 3, 0],
     ["Maroon cloth", 10, { "Hemp": 10, "Leushite": 1, "Red dye": 1 }, 5, 5, 2],
     ["Mint cloth", 10, { "Green dye": 1, "Hemp": 10, "Tellurium": 2 }, 4, 5, 0],
-    ["Navy cloth", 10, { "Blue dye": 1, "Hemp": 10, "Papagoite": 1 }, 5, 5, 2],
+    ["Navy blue cloth", 10, { "Blue dye": 1, "Hemp": 10, "Papagoite": 1 }, 5, 5, 2],
     ["Orange cloth", 10, { "Hemp": 10, "Red dye": 1, "Yellow dye": 1 }, 4, 3, 0],
     ["Peach cloth", 10, { "Hemp": 10, "Red dye": 1, "Tellurium": 1, "Yellow dye": 1 }, 4, 3, 0],
     ["Persimmon cloth", 10, { "Hemp": 10, "Red dye": 2, "Yellow dye": 1 }, 4, 3, 0],
@@ -124,7 +119,7 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
     ["Fine magenta cloth", 10, { "Blue dye": 2, "Hemp": 15, "Red dye": 2, "Serandite": 2 }, 5, 5, 2],
     ["Fine maroon cloth", 10, { "Hemp": 15, "Leushite": 2, "Red dye": 2 }, 5, 5, 6],
     ["Fine mint cloth", 10, { "Green dye": 2, "Hemp": 15, "Tellurium": 4 }, 5, 7, 0],
-    ["Fine navy cloth", 10, { "Blue dye": 2, "Hemp": 15, "Papagoite": 2 }, 5, 5, 6],
+    ["Fine navy blue cloth", 10, { "Blue dye": 2, "Hemp": 15, "Papagoite": 2 }, 5, 5, 6],
     ["Fine orange cloth", 10, { "Hemp": 15, "Red dye": 2, "Yellow dye": 2 }, 5, 5, 0],
     ["Fine peach cloth", 10, { "Hemp": 15, "Red dye": 2, "Tellurium": 2, "Yellow dye": 2 }, 4, 3, 1],
     ["Fine persimmon cloth", 10, { "Hemp": 15, "Red dye": 3, "Yellow dye": 2 }, 4, 3, 1],
@@ -145,5 +140,20 @@ export const RECIPE_ROWS: Partial<Record<Trade, Row[]>> = {
   ],
   "Shipyard": [
     ["Lifeboats", 10, { "Iron": 30, "Wood": 85, "Grog": 15 }, 50, 5, 0],
+    ["Sloop", 1, { "Iron": 50, "Sail cloth": 75, "Wood": 66 }, 160, 60, 0],
+    ["Sloop Mark II", 1, { "Iron": 50, "Sail cloth": 75, "Wood": 66 }, 160, 60, 30],
+    ["Cutter", 1, { "Iron": 100, "Sail cloth": 150, "Wood": 150 }, 250, 100, 0],
+    ["Dhow", 1, { "Iron": 125, "Sail cloth": 150, "Wood": 150, "Lacquer": 3, "Tan cloth": 25 }, 200, 125, 50],
+    ["Fanchuan", 1, { "Iron": 150, "Sail cloth": 150, "Wood": 175 }, 200, 125, 50],
+    ["Longship", 1, { "Iron": 250, "Sail cloth": 175, "Wood": 350, "Tan cloth": 75 }, 250, 150, 50],
+    ["Baghlah", 1, { "Iron": 150, "Sail cloth": 200, "Wood": 350, "Lacquer": 6, "Tan cloth": 50 }, 300, 175, 50],
+    ["Merchant Brig", 1, { "Iron": 125, "Sail cloth": 200, "Wood": 400 }, 400, 150, 50],
+    ["Junk", 1, { "Iron": 200, "Sail cloth": 200, "Wood": 400 }, 300, 175, 70],
+    ["War Brig", 1, { "Iron": 150, "Sail cloth": 200, "Wood": 450 }, 400, 200, 90],
+    ["Merchant Galleon", 1, { "Iron": 225, "Sail cloth": 325, "Wood": 600 }, 650, 375, 125],
+    ["Xebec", 1, { "Iron": 210, "Sail cloth": 300, "Wood": 560, "Lacquer": 15, "Tan cloth": 180 }, 525, 350, 115],
+    ["War Galleon", 1, { "Iron": 210, "Sail cloth": 300, "Wood": 550, "Lacquer": 15, "Tan cloth": 180 }, 525, 350, 115],
+    ["War Frigate", 1, { "Iron": 250, "Sail cloth": 400, "Wood": 650 }, 700, 450, 175],
+    ["Grand Frigate", 1, { "Iron": 500, "Sail cloth": 600, "Wood": 1200 }, 1200, 850, 350],
   ],
 };

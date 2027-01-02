@@ -12,17 +12,22 @@ export interface World {
   blocklist?: { pirate: string; ocean: string; reason: string }[]; // seeds "My list" (on this PC)
   sharedLists?: FakeList[]; // the fake server's shared lists (joined: whether this person is in it)
   signedIn?: boolean;
+  usingFix?: number; // 2.0: the small fix in use
+  fixWaiting?: number; // and a newer one that was found
   slowReads?: number; // ms per log read, to land switches in the middle of reads
   label?: "main" | "enemy";
   clientLogs?: (string | { path: string; place?: string; modified?: number })[]; // game client logs in `files`
+  limited?: { on: string[]; recipes: unknown[] }; // 2.0: the limited editions the server says can be ordered now
+  duty?: Record<string, string>; // 2.0: the game's duty report files: "emerald:pengybr" → lines of JSON
   taxes?: Record<string, string>; // the Tax Rates page of each ocean
+  market?: Record<string, string>; // each ocean's market list
   pages?: Record<string, string>; // Yoweb pages: "emerald:Pirate" → HTML
   trophies?: Record<string, string>;
   blockades?: Record<string, string>; // 1.6.5: an ocean's blockade JSON: "emerald" → JSON text
 }
 
 export const PENGYBR = "Puzzle Pirates - Pengybr on the Emerald ocean";
-export const TANGE = "Puzzle Pirates - Tange on the Emerald ocean";
+export const TANGBARREL = "Puzzle Pirates - Tangbarrel on the Emerald ocean";
 
 /** Sets up the fake native side before the page loads. Calls are recorded in window.__calls. */
 export async function fakeNative(page: Page, world: World) {
@@ -31,6 +36,7 @@ export async function fakeNative(page: Page, world: World) {
       localStorage.clear();
       if (!w.showGuide) localStorage.setItem("ivt_guide_done", "1");
       if (!w.showNew) for (const k of ["ivt_new_20", "ivt_seen_history", "ivt_seen_page", "ivt_seen_business"]) localStorage.setItem(k, "1"); // 2.0's first-time cards
+      localStorage.setItem("ivt_year_note_2027", "1"); // a test that wants it sets it to ""
       if (!w.showTerms) localStorage.setItem("ivt_terms_version", "2"); // terms already accepted, unless a test wants the screen
       if (w.blocklist?.length && !w.settings?.ivt_mylist) {
         localStorage.setItem("ivt_mylist", JSON.stringify({ name: "My list", sharedId: null,
@@ -56,6 +62,9 @@ export async function fakeNative(page: Page, world: World) {
         g.__calls.push([cmd, a]);
         switch (cmd) {
           case "plugin:event|listen": (g.__listeners[a.event] ??= []).push(g[`_cb${a.handler}`]); return 1;
+          case "fix_info": return { using: w.usingFix ?? 0, waiting: null, notes: "" }; // 2.0: small fixes to the pages
+          case "fix_ready": g.__fixReady = (g.__fixReady ?? 0) + 1; return null;
+          case "fix_check": g.__fixChecks = (g.__fixChecks ?? 0) + 1; return { using: w.usingFix ?? 0, waiting: w.fixWaiting ?? null, notes: w.fixWaiting ? "The Ignore box is on every item." : "" };
           case "find_client_windows": return g.__windows;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends
@@ -88,6 +97,7 @@ export async function fakeNative(page: Page, world: World) {
               .filter((p) => /^[a-z]+(-(east|west))?_(cerulean|emerald|meridian|obsidian)_/i.test(p.split("\\").pop() ?? ""))
               .map((path) => ({ path, place: /\\Documents\\/i.test(path) ? "Documents" : "your user folder", modified_ms: Date.now(), size: g.__files[path].length }));
           case "find_chat_log": return Object.keys(g.__files).find((p) => p.toLowerCase().includes(`${a.pirate}_${a.ocean}`.toLowerCase())) ?? null;
+          case "read_duty_reports": return (w.duty ?? {})[`${a.ocean}:${a.pirate.toLowerCase()}`] ?? null; // 2.0
           case "read_log_tail": return g.__files[a.path] ?? "";
           case "read_log": {
             if (w.slowReads) await new Promise((r) => setTimeout(r, w.slowReads));
@@ -255,6 +265,15 @@ export async function fakeNative(page: Page, world: World) {
             if (!page) throw new Error("Yoweb answered 404");
             return page;
           }
+          case "fetch_market_list": {
+            const list = (w.market ?? {})[a.ocean];
+            if (!list) throw new Error("Yoweb answered 503");
+            return list;
+          }
+          case "fetch_limited": { // 2.0: the server's list of limited editions
+            if (!w.limited) throw new Error("The server answered 503");
+            return JSON.stringify(w.limited);
+          }
           case "fetch_trophy_page": { // 1.8; a folded group's page is "ocean:Pirate:3"
             const page = (w.trophies ?? {})[`${a.ocean}:${a.pirate}${a.group === null ? "" : `:${a.group}`}`];
             if (!page) throw new Error("Yoweb answered 503");
@@ -273,6 +292,10 @@ export async function fakeNative(page: Page, world: World) {
           case "start_login_listener": return 5123; // sign-in: the app's temporary local port
           case "watch_beside": return g.__beside ?? "none"; // 2.0: no game window to sit beside, unless a test says so
           case "watch_full": return null;
+          case "game_tip": g.__tip = a.place; return null; // 2.0: where Barney's pop-up is over the game
+          case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
+          case "ship_list_picture": return g.__ahoy?.picture() ?? new ArrayBuffer(0); // 1.9: the Ahoy panel (ship-list.spec.ts)
+          case "ship_list_scroll": return g.__ahoy?.scroll(a) ?? false;
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }
@@ -307,4 +330,10 @@ export async function tickGunner(page: Page, pirate: string) {
   if (await others.count() && !(await others.evaluate((d) => (d as HTMLDetailsElement).open))
     && await others.locator("label", { hasText: pirate }).count()) await others.locator("summary").click();
   await page.locator("#gunner-list label", { hasText: pirate }).click();
+}
+
+/** Picks a mode from the list in the top bar, as a player does. */
+export async function toMode(page: Page, mode: "pillage" | "smh" | "shoppes"): Promise<void> {
+  await page.click("#mode-btn");
+  await page.click(`#mode-${mode}`);
 }

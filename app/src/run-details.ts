@@ -54,6 +54,14 @@ export interface RunNotes {
   place: string | null;
   startedAt: number | null;
   lastAt: number | null;
+  /** Set to Pillaging after a hunt, booty not divided yet. The game does that by itself when the ship leaves, seconds
+   * before "Evading": it's only another voyage once there's a battle. */
+  pillageSet?: boolean;
+  /** On a pillage: its battles or "now Pillaging" were seen, and you haven't left it. The game writes some of the hunts'
+   * lines there too (wolf boxes, lavish lockers, treasure hauled aboard, the mercenaries' share). */
+  pillaging?: boolean;
+  /** When the ship left the hunt. The last segment's lines can still come a few minutes later. */
+  leftAt?: number;
   segments: number;
   segmentAt: number | null;
   treasure: number;
@@ -98,6 +106,8 @@ export function pastTime(time: string, now: number): number {
 /** A segment writes up to three lines (treasure, the mercenaries' share, restocking) within moments of each other. */
 const SAME_SEGMENT_MS = 3 * 60_000;
 const SAME_CITADEL_MS = 60_000;
+/** Longer than a segment is left to run, shorter than sailing out and hauling again. */
+const LAST_SEGMENT_MS = 12 * 60_000;
 /** After the division, these mean another voyage has begun. */
 const NEXT_VOYAGE = new Set<LogEvent["kind"]>(["pillageStart", "huntStart", "voyageChange", "battleStart", "melee", "greedy", "treasure", "segmentEnd", "boxesAboard", "goingAboard", "jobAccepted", "ferry", "session"]);
 const HUNT_LINE = new Set<LogEvent["kind"]>(["treasure", "segmentEnd", "boxesAboard"]);
@@ -151,12 +161,14 @@ export class RunBook {
     const n = this.notes;
     const onHunt = n.voyage === "hunt" || n.segments > 0;
     const next = n.divided ? NEXT_VOYAGE.has(e.kind)
-      : (n.runs.atlantis && HUNT_LINE.has(e.kind))
-      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || e.kind === "pillageStart" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
-      || (e.kind === "huntStart" && n.voyage === "pillage");
+      : (n.runs.atlantis && HUNT_LINE.has(e.kind) && !(n.leftAt !== undefined && Math.abs(at - n.leftAt) < LAST_SEGMENT_MS))
+      || (onHunt && (e.kind === "ferry" || e.kind === "jobAccepted" || (e.kind === "goingAboard" && !!n.vessel && e.vessel !== n.vessel)))
+      || (!!n.pillageSet && (e.kind === "battleStart" || e.kind === "melee" || e.kind === "huntStart"))
+      || (e.kind === "huntStart" && (n.voyage === "pillage" || !!n.runs.pillage));
     if (next) {
       if (!n.divided && n.segments && !n.runs.atlantis) this.atlantis(0, 0, n.lastAt ?? at); // left before the division
       this.notes = this.next();
+      if (n.pillageSet && e.kind !== "huntStart") this.notes.voyage = "pillage";
       changed = true;
     }
     return this.take(e, after, at) || changed;
@@ -166,17 +178,38 @@ export class RunBook {
     const n = this.notes;
     const battle = () => { const b = pillage.battles.at(-1); return b ? (n.battles[b.id] ??= {}) : null; };
     switch (e.kind) {
-      case "goingAboard": n.vessel = e.vessel; break;
-      case "pillageStart": n.voyage = "pillage"; break;
-      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; break;
-      case "battleStart": { const b = battle(); if (b) b.ship = e.shipType; break; }
+      case "goingAboard": if (e.vessel !== n.vessel) delete n.pillaging; n.vessel = e.vessel; break;
+      case "ferry": case "jobAccepted":
+        if (!n.pillaging) return false;
+        delete n.pillaging;
+        break;
+      case "pillageStart":
+        if (n.voyage === "hunt" || n.segments) { n.pillageSet = true; n.leftAt = at; } else { n.voyage = "pillage"; n.pillaging = true; }
+        break;
+      case "voyageChange":
+        if (n.voyage !== "hunt" && !n.segments) return false;
+        delete n.pillageSet;
+        n.leftAt ??= at;
+        break;
+      case "huntStart": n.voyage = "hunt"; n.place = e.place ?? n.place; n.startedAt ??= at; delete n.leftAt; delete n.pillaging; break;
+      case "battleStart": {
+        const b = battle();
+        if (b) b.ship = e.shipType;
+        // Treasure hauled aboard before the first battle, on a voyage nothing else says is a hunt: a pillage's
+        if (n.voyage !== "hunt" && !n.hunt) Object.assign(n, { pillaging: true, segments: 0, segmentAt: null, treasure: 0 });
+        break;
+      }
       case "initialCut": { const b = battle(); if (b && e.amount !== undefined) b.cut = e.amount; break; }
-      case "treasure": n.treasure += e.amount; this.segment(at); break;
+      case "treasure": if (n.pillaging) return false; n.treasure += e.amount; this.segment(at); break;
       case "segmentEnd":
+        if (n.pillaging && !e.took) return false;
+        delete n.pillaging;
         this.segment(at);
         if (e.took) { n.hunt ??= "atlantis"; add(n.mercenaries, e.took); }
         break;
       case "boxesAboard":
+        if (n.pillaging && !e.boxes) return false;
+        delete n.pillaging;
         n.hunt ??= e.boxes ? "atlantis" : "other";
         if (e.boxes) {
           add(n.citadel, e.boxes);
@@ -192,7 +225,7 @@ export class RunBook {
       case "divisionCut": n.share = (n.share ?? 0) + e.amount; break;
       case "chestsOpened": n.chests = { opened: e.opened, items: e.items, poe: e.poe, aside: e.aside }; break;
       case "chestPoe":
-        if (e.from === "atlantean") n.hunt ??= "atlantis"; else if (e.from !== "kraken") n.hunt ??= "other";
+        if (e.from === "atlantean") n.hunt ??= "atlantis"; else if (e.from !== "kraken" && !n.pillaging) n.hunt ??= "other";
         n.chestPoe += e.amount;
         break;
       default: return false;
@@ -223,7 +256,7 @@ export class RunBook {
     };
   }
 
-  /** A pillage is over: the booty was divided, it was ended by hand, or the next one began (`gone`: by then you may be on another ship). */
+  /** A pillage is over (only call it once for each: the division of a later hunt isn't this pillage's): the booty was divided, it was ended by hand, or the next one began (`gone`: by then you may be on another ship). */
   pillage(p: Pillage, paid: number, endedAt: number, divided: boolean, gone = false) {
     if (!p.battles.length) return;
     const base = this.base(pastTime(p.startedAt ?? p.battles[0].startedAt, endedAt), endedAt, divided);
@@ -292,6 +325,8 @@ export class RunBook {
   private wanted(kind: RunKind): boolean {
     const n = this.notes;
     if (!n.runs[kind]) return false;
+    // A brigand on the way to a hunt, and nothing won: part of the hunt
+    if (kind === "pillage" && n.voyage === "hunt" && !n.runs.pillage!.battles.some((b) => b.result === "won")) return false;
     if (kind === "pillage") return !n.hunt && !n.segments && !n.runs.kraken;
     return kind === "kraken" || n.hunt === "atlantis";
   }
@@ -303,7 +338,7 @@ export class RunBook {
       const run = n.runs[kind];
       if (run && this.wanted(kind)) {
         Object.assign(run, { runBy: n.runBy, divided: run.divided || n.divided, share: n.share, chests: n.chests, chestPoe: n.chestPoe });
-        if (run.kind === "atlantis") Object.assign(run, { place: n.place, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
+        if (run.kind === "atlantis") Object.assign(run, { place: n.place, segments: Math.max(run.segments, n.segments), treasure: n.treasure, citadel: { ...n.citadel }, citadels: n.citadels ?? 0, mercenaries: { ...n.mercenaries } });
         const now = JSON.stringify(run);
         if (this.last[kind] === now && n.written.includes(kind)) continue;
         this.last[kind] = now;

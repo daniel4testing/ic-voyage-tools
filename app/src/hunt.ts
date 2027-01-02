@@ -147,6 +147,16 @@ export const mmss = (ms: number) => {
 
 // ---------- Gunner pay rules ----------
 
+/**
+ * For your Discord profile: the segment, whether it's on the break after it (the duty report and Pete included), and
+ * when this part ends, on the clock moved on to now. Null when that moment has passed: Pete is still checking.
+ */
+export function huntPart(c: HuntClock, now: number): { segment: number; onBreak: boolean; endsAt: number | null } {
+  const { clock } = tick(c, now);
+  const end = clock.breakEndAt ?? clock.segEndAt;
+  return { segment: clock.segment, onBreak: clock.breakEndAt !== null || clock.peteSince !== null, endsAt: end > now ? end : null };
+}
+
 /** Per segment: each ticked gunner is paid at every break. Fixed: one amount each when the hunt ends. */
 export type GunnerPayMode = "segment" | "fixed";
 export const GUNNER_DEFAULTS = { segment: 5_000, fixed: 50_000, minSegments: 1 };
@@ -203,7 +213,7 @@ export function huntPaid(log: PaidLog[], bonus?: { amount: number; results: { pi
   return { rows, total: rows.reduce((s, r) => s + r.total, 0), segments: log.length };
 }
 
-/** The report for vessel chat: "Gunner pay so far (6 segments): Nornirishh 30,000, …, total 65,000 PoE". */
+/** The report for vessel chat: "Gunner pay so far (6 segments): Norbilge 30,000, …, total 65,000 PoE". */
 export function huntReportLines(paid: ReturnType<typeof huntPaid>, over: boolean, max = 120): string[] {
   const seg = `${paid.segments} ${paid.segments === 1 ? "segment" : "segments"}`;
   const label = `Gunner pay ${over ? "this hunt" : "so far"} (${seg})`;

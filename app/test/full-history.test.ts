@@ -8,10 +8,10 @@ import { editLabel, gameNumbers, mergeEdit, shown, type RunEdit, type ShownPilla
 import type { AtlantisRun, PillageRun, RunRecord } from "../src/run-details";
 
 const NOW = new Date(2026, 11, 23, 23, 0, 0).getTime(), DAY = 86_400_000, WHO = "pengybr@emerald";
-const base = { v: 1 as const, who: WHO, startedAt: NOW - 7_200_000, endedAt: NOW - 3_600_000, minutes: 60, vessel: "Hot Carp", ship: "sloop", runBy: "Pengybr", divided: true, aboard: ["Blindbob", "Jackley"], jobbers: ["Jackley"], share: 500, chests: null, chestPoe: 0 };
+const base = { v: 1 as const, who: WHO, startedAt: NOW - 7_200_000, endedAt: NOW - 3_600_000, minutes: 60, vessel: "Hot Carp", ship: "sloop", runBy: "Pengybr", divided: true, aboard: ["Blinkbarrel", "Jackabilge"], jobbers: ["Jackabilge"], share: 500, chests: null, chestPoe: 0 };
 const pillage = (id: string, over: Partial<PillageRun> = {}): PillageRun => ({ ...base, id, kind: "pillage", paid: 0, battles: [
-  { at: "20:08:00", enemy: "Grim Eel", ship: "Xebec", result: "won", plunder: 12_000, cut: 600, greedies: { Blindbob: 2 } },
-  { at: "20:20:00", enemy: "Shy Tarpon", ship: "Dhow", result: "won", plunder: 20_000, cut: 1000, greedies: { Blindbob: 1, Jackley: 1 } },
+  { at: "20:08:00", enemy: "Grim Eel", ship: "Xebec", result: "won", plunder: 12_000, cut: 600, greedies: { Blinkbarrel: 2 } },
+  { at: "20:20:00", enemy: "Shy Tarpon", ship: "Dhow", result: "won", plunder: 20_000, cut: 1000, greedies: { Blinkbarrel: 1, Jackabilge: 1 } },
   { at: "20:30:00", enemy: "Dire Dorado", ship: null, result: "lost", plunder: null, cut: null, greedies: {} },
 ], ...over }) as PillageRun;
 const all: HistoryFilter = { kind: "pillage", whose: "mine", days: null, route: null, ship: null, rows: 25 };
@@ -63,7 +63,7 @@ describe("the totals", () => {
   it("give the main window this week and who sailed with you", () => {
     const s = summary(shownRuns, NOW);
     expect(s.week).toMatchObject({ pillages: 1, battles: 3, won: 2, kb: 1, kbOf: 2 });
-    expect(s.mates.Blindbob).toEqual([4, 12]);
+    expect(s.mates.Blinkbarrel).toEqual([4, 12]);
     expect(s.runs.find((r) => r.id === "jobbed")!.hidden).toBe(true);
     expect(s.runs.find((r) => r.id === "mine")).toMatchObject({ own: 2100, hidden: false, about: "Osprey, Sloop" });
   });
@@ -84,7 +84,7 @@ describe("past runs from an old chat log", () => {
 [00:10:00] You intercepted the Dhow 'Shy Tarpon'!
 [00:20:00] The victors plundered 10,000 pieces of eight and 4 units of goods from the defeated vessel.
 [00:20:00] Ye received 500 pieces of eight as your initial cut of the booty!
-[00:30:00] Tange is dividing the booty.
+[00:30:00] Tangbarrel is dividing the booty.
 [00:30:10] You received 900 pieces of eight as your cut of the booty!
 [00:30:20] The booty has been divided!
 [00:40:00] This vessel is now Pillaging, Average Brigands.
@@ -95,7 +95,7 @@ describe("past runs from an old chat log", () => {
   it("come back with their day, past midnight too, and whose they were; one never divided doesn't", () => {
     const [run, ...rest] = found() as PillageRun[];
     expect(rest).toEqual([]);
-    expect(run).toMatchObject({ kind: "pillage", runBy: "Tange", vessel: "Hot Carp", share: 900 });
+    expect(run).toMatchObject({ kind: "pillage", runBy: "Tangbarrel", vessel: "Hot Carp", share: 900 });
     expect(new Date(run.endedAt).getDate()).toBe(21);
     expect(run.battles.map((b) => [b.enemy, b.cut])).toEqual([["Grim Eel", 659], ["Shy Tarpon", 500]]);
     expect(run.minutes).toBeGreaterThan(45);
@@ -105,6 +105,14 @@ describe("past runs from an old chat log", () => {
     const [run] = found();
     expect(found([run])).toEqual([]);
     expect(found([{ ...run, id: "saved-live", endedAt: run.endedAt + 60_000 }])).toEqual([]);
+  });
+  it("put right one saved with a later hunt's day and runner, under the same id", () => {
+    const [run] = found() as PillageRun[], bad = { ...run, id: "old:wrong", endedAt: run.endedAt + 2 * DAY, minutes: null, runBy: "Pengybr", paid: 5000 };
+    const o = new OldLog(WHO, {}); o.read(LOG);
+    const fixed = o.corrections([bad]);
+    expect(fixed).toEqual([{ ...run, id: "old:wrong", paid: 5000 }]);
+    expect(o.runs(fixed)).toEqual([]);
+    expect(o.corrections(fixed)).toEqual([]);
   });
 });
 

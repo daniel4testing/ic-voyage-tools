@@ -185,7 +185,7 @@ export function setupExtras(host: ExtrasHost) {
   new BroadcastChannel(HISTORY_CHANNEL).onmessage = () => refresh();
 
   for (const b of document.querySelectorAll<HTMLElement>("[data-full-history]")) b.addEventListener("click", () => {
-    localStorage.setItem(HISTORY_KIND, b.dataset.fullHistory!);
+    if (b.dataset.fullHistory) localStorage.setItem(HISTORY_KIND, b.dataset.fullHistory); // without one: all of them
     localStorage.setItem(HISTORY_WHO, host.who());
     historyChanged(); // already open, perhaps for another pirate
     void host.openWindow().catch((e) => host.error("history window", String(e)));
@@ -208,9 +208,9 @@ export function setupExtras(host: ExtrasHost) {
         ({ offset, size } = part);
         say(`Reading your chat log: ${Math.floor((100 * offset) / size)}%`);
       }
-      const n = (await w.ask({ ask: "old-done" })).added ?? 0;
-      say(n ? `Added ${n} past ${n === 1 ? "run" : "runs"}. See them in the full history.` : "No past runs found that aren't already here.");
-      if (n) historyChanged();
+      const { added: n = 0, corrected: c = 0 } = await w.ask({ ask: "old-done" });
+      say(n || c ? `${[n ? `Added ${n} past ${n === 1 ? "run" : "runs"}.` : "", c ? `Corrected ${c} that had the wrong day.` : ""].filter(Boolean).join(" ")} See them in the full history.` : "No past runs found that aren't already here.");
+      if (n || c) historyChanged();
       refresh(0);
     } catch (e) { say("Your chat log couldn't be read."); host.error("past runs", String(e)); }
     finally { w.end(); btn.disabled = false; }

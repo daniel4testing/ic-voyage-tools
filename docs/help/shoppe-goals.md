@@ -30,4 +30,6 @@ Barnacle can only count what it has seen. [Paste the inventory](shoppe-stock.md#
 
 If you [share a shoppe](shoppe-sharing.md), its managers see the goals that are only for that shoppe, and can change them. A goal with several shoppes in it stays on your computer.
 
+The [Highlights tab](shoppes.md#highlights) in the main window shows how close your goals are, without opening this one.
+
 Back to [shoppes and stalls](shoppes.md).

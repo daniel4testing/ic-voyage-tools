@@ -1,12 +1,15 @@
 // Barnacle for Business: the ledger. What came into the coffers, what went out, and what's really profit, from the Building
 // Records you copy out of the game. One page for all your shoppes, and the same as a tab inside each one.
-import { talk, thing } from "./biz-art";
-import { card, cardWith, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
+import { goods as picture, talk, thing } from "./biz-art";
+import { card, cardWith, check, field, form, head, hint, kpi, line, link, main, pick, poe, price, row, small, two } from "./biz-look";
 import { SAYINGS } from "./biz-sayings";
-import { choices, choose, costs, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger, usual } from "./biz-state";
+import { choices, choose, ledgerOf, open, reloadLedgers, render, say, shoppeById, shoppes, state, storeLedger } from "./biz-state";
+import { bookOf, connected, network, setConnected, type Book } from "./biz-known";
 import { recordEdit, recordForm } from "./biz-hand";
 import { applyRecords } from "./biz-apply";
-import { coffersNow, entries, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, weeksOf, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
+import { coffersNow, entries, foreign, joinSpans, profitOf, shared, shoppeIn, strangers, sum, together, twoRents, weeksOf, without, type Choice, type Entry, type Known, type Ledger, type Line, type Sum } from "./biz-ledger";
+import { materials } from "./biz-share";
+import { namesOf } from "./biz-names";
 import { WAYS, makersOf } from "./biz-tree";
 import type { Shoppe } from "./biz-types";
 import { clock, day, headRow, num, quiet, short, shortDay, table, td } from "./history-look";
@@ -20,57 +23,31 @@ export const ledgerLinks = { paste: () => {}, go: (_id: string, _tab: "ledger" |
 
 // ---------- Adding what was pasted ----------
 
-let waiting: Line[] | null = null; // pasted, and it isn't clear which shoppe it's from
-/** Puts pasted records where they belong: the shoppe they name or already have lines in, or else the one that's open. */
-export async function takeRecords(lines: Line[], inside: Shoppe | null = null): Promise<Shoppe | null> {
+let waiting: Line[] | null = null, doubt = ""; // pasted, and it isn't clear which shoppe it's from; the one they don't fit in
+/** Puts records where they belong: the shoppe they name, the one you copied them in (`copied`: seen in the game), one that
+ *  has some of them already, or else the one that's open. When they don't fit there, it asks. */
+export async function takeRecords(lines: Line[], inside: Shoppe | null = null, copied = false): Promise<{ shoppe: Shoppe; added: number } | null> {
   await reloadLedgers(true);
-  const all = shoppes(), had = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n)[0], named = shoppeIn(lines)?.toLowerCase();
-  const home = (named && all.find((s) => s.name.toLowerCase() === named)) || (had && had.n >= 3 ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
-  const to = home ?? here ?? (all.length === 1 ? all[0] : null);
+  const all = shoppes(), [had, next] = all.map((s) => ({ s, n: shared(ledgerOf(s.id), lines) })).sort((a, b) => b.n - a.n), called = shoppeIn(lines), named = called?.toLowerCase();
+  const home = (named && (all.find((s) => s.name.toLowerCase() === named) ?? all.find((s) => namesOf(s, all).some((n) => n.toLowerCase() === named)))) || (!copied && had && had.n >= 3 && had.n > (next?.n ?? 0) ? had.s : null), here = inside ?? shoppeById(state.page === "shoppes" ? state.shoppe : state.page === "ledger" ? show.shoppe || null : null);
+  const fits = here && !copied && all.length > 1 && foreign(ledgerOf(here.id), lines) ? null : here, to = home ?? fits ?? (all.length === 1 ? all[0] : null);
   if (!to) {
     if (!all.length) { say("Add your shoppe first, then paste again."); return null; }
-    waiting = lines; state.page = "ledger"; state.shoppe = null; open("ledger:where");
+    waiting = lines; doubt = here && !fits ? here.name : ""; state.page = "ledger"; state.shoppe = null; open("ledger:where");
     return null;
   }
-  await put(lines, to, home !== null && here !== null && home.id !== here.id);
-  return to;
+  return { shoppe: to, added: await put(lines, to, home !== null && here !== null && home.id !== here.id, called && !all.some((s) => namesOf(s, all).some((n) => n.toLowerCase() === named)) ? called : "") };
 }
-async function put(lines: Line[], s: Shoppe, moved = false) {
+async function put(lines: Line[], s: Shoppe, moved = false, unknown = ""): Promise<number> {
   const old = ledgerOf(s.id), change = applyRecords(lines, old, s);
   await storeLedger(change.ledger, change.shoppe);
-  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue }) : undefined);
+  say(`${s.name}: ${change.said}.${moved ? ` They're from ${s.name}, so they went there.` : ""}${unknown ? ` They call it ${unknown}. If that's its new name, change it in Settings.` : ""}`, change.added ? () => void storeLedger(old, { ...(shoppeById(s.id) ?? s), recordsAt: s.recordsAt, rent: s.rent, rentDue: s.rentDue, coffers: s.coffers, coffersAt: s.coffersAt }) : undefined);
+  return change.added;
 }
 function whereCard(): HTMLElement {
   const which = pick("Shoppe", shoppes().map((s): [string, string] => [s.id, s.name]), ""), lines = waiting ?? [];
-  return card("Which shoppe are these from?", form([el("p", { textContent: `The ${num(lines.length)} records you pasted don't say. Barnacle keeps each shoppe's records apart.` }), field("Shoppe", which)],
+  return card("Which shoppe are these from?", form([el("p", { textContent: `The ${num(lines.length)} records you pasted don't say.${doubt ? ` They don't look like ${doubt}'s: it has other records from the same days.` : ""} Barnacle keeps each shoppe's records apart.` }), field("Shoppe", which)],
     () => { const s = shoppeById(which.value); if (!s) return "Pick a shoppe."; state.form = null; waiting = null; void put(lines, s); return null; }, () => { waiting = null; open(null); }, "Add them"));
-}
-
-// ---------- Costs ----------
-
-/** What's known about costs apart from the records themselves: recipes at this shoppe's prices, your usual ways and its offers. */
-function knownFor(s: Shoppe): Known {
-  const made = new Map<string, ReturnType<Known["make"]>>(), lists = new Map<string, ReturnType<typeof costs>>();
-  const list = (x: Shoppe) => { let l = lists.get(x.id); if (!l) lists.set(x.id, (l = costs(x))); return l; };
-  return {
-    make: (item) => {
-      if (!made.has(item)) {
-        const makers = makersOf(item, shoppes()), at = [s, ...makers.filter((m) => m.id !== s.id)].map((m) => list(m).find((c) => c.recipe.item === item && !c.missing.length)).find((c) => !!c);
-        made.set(item, at ? { each: at.each, materials: at.materials } : null);
-      }
-      return made.get(item)!;
-    },
-    usual: (item) => { const u = usual(item), each = u ? u.price ?? (u.way === "plunder" ? 0 : null) : null; return u && each !== null && u.way !== "make" ? { how: u.way === "dock" ? "bought" : WAYS[u.way].toLowerCase(), each } : null; },
-    offer: (item) => s.stock.find((l) => l.item === item)?.buy ?? null,
-  };
-}
-interface Book { s: Shoppe; ledger: Ledger; all: Entry[]; known: Known }
-const read = new WeakMap<Ledger, { key: string; all: Entry[] }>();
-function bookOf(s: Shoppe): Book {
-  const ledger = ledgerOf(s.id), key = JSON.stringify([s.name, s.owner, s.managers, s.role === "owner" ? state.me : "", choices()]);
-  let was = read.get(ledger);
-  if (was?.key !== key) read.set(ledger, (was = { key, all: entries(ledger.lines, s.name, [s.owner, ...s.managers, state.me].filter(Boolean), choices()) }));
-  return { s, ledger, all: was.all, known: knownFor(s) };
 }
 
 // ---------- The page ----------
@@ -90,7 +67,7 @@ export function ledgerPage(): Node[] {
   const top = head("Ledger", "What came in, what went out, and what you earned", ...(shoppes().length > 1 ? [picker("Shoppe", [["", "Every shoppe"], ...shoppes().map((s): [string, string] => [s.id, s.name])], "shoppe")] : []), ...(kinds.length > 1 ? [picker("Type", [["", "Every type"], ...kinds.map((k): [string, string] => [k, k])], "trade")] : []), picker("Time", PERIODS, "period"), paste);
   if (!kept.length) return [top, howTo(show.shoppe || show.trade ? "Nothing here yet" : "Paste your Building Records")];
   const none = books.length - kept.length;
-  return [top, ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.all.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
+  return [top, ...mixedCard(kept), ...summary(kept, books.length > 1), ...(none ? [hint(`${none} ${none === 1 ? "shoppe has" : "shoppes have"} no records yet, so ${none === 1 ? "it isn't" : "they aren't"} counted: ${books.filter((b) => !b.all.length).map((b) => b.s.name).slice(0, 5).join(", ")}${none > 5 ? " and more" : ""}.`)] : [])];
 }
 /** The Ledger tab inside a shoppe. */
 export function ledgerTab(s: Shoppe): Node[] {
@@ -102,7 +79,7 @@ export function ledgerTab(s: Shoppe): Node[] {
   const top = head("Ledger", last ? `Up to ${day(last.at)}, ${clock(last.at)}` : "", ...(last ? [time] : []), main("Paste records", () => ledgerLinks.paste(), "paste-records"));
   const add = small("Add one by hand", () => open("record:new"), "record:new"), adding = state.form === "record:new" ? [recordForm(s)] : [];
   if (!last) return [top, ...adding, ...(b.ledger.lines.length ? [linesCard(b, add)] : [howTo("Paste your Building Records"), row(add)])];
-  return [top, ...adding, ...summary([b], false), linesCard(b, add)];
+  return [top, ...adding, ...twiceCards(b), ...summary([b], false), linesCard(b, add)];
 }
 function loading(): HTMLElement | null {
   if (state.ledgers) return null;
@@ -110,7 +87,7 @@ function loading(): HTMLElement | null {
   return hint("Opening the ledger…");
 }
 const howTo = (title: string) => el("section", { className: "hp empty" }, talk("coin", SAYINGS.ledgerNone), el("h2", { textContent: title }),
-  el("ol", { className: "ph-steps" }, el("li", { textContent: "In the game, stand in your shoppe and click Building Records." }), el("li", { textContent: "Leave the filters off. To go further back, click Download older entries a few times." }), el("li", { textContent: "Select the lines with the mouse, as many as you want, and press Ctrl+C." }), el("li", { textContent: "Come back here and press Ctrl+V." })),
+  el("ol", { className: "ph-steps" }, el("li", { textContent: "In the game, stand in your shoppe and click Building Records." }), el("li", { textContent: "Leave the filters off. To go further back, click Download older entries until there are no more." }), el("li", { textContent: "Select a bit of the list with the mouse, then press Ctrl+A and Ctrl+C." }), el("li", { textContent: "Come back here and press Ctrl+V." })),
   hint("Do it again every week or so. Lines you already pasted aren't counted twice, so copy more than you need."));
 
 /** From when to when the picked time goes. */
@@ -123,13 +100,13 @@ const sign = (v: number) => (Math.round(v) < 0 ? "−" : "") + poe(Math.abs(v));
 function summary(books: Book[], list: boolean): Node[] {
   const now = Date.now(), { from, to } = range(books, now), each = books.map((b) => ({ b, s: sum(b.all, from, to, b.known) })), all = together(each.map((x) => x.s));
   const said = all.totalIn + all.totalOut === 0 ? SAYINGS.ledgerQuiet : all.profit > 0 ? SAYINGS.ledgerUp : SAYINGS.ledgerDown;
-  const one = books.length === 1 ? books[0] : null, coffers = one ? coffersNow(one.ledger, one.s.coffers, one.s.coffersAt) : null;
+  const one = books.length === 1 ? books[0] : null, last = one?.ledger.spans[one.ledger.spans.length - 1]?.[1], coffers = !one ? null : coffersNow(one.ledger, one.s.coffers, one.s.coffersAt) ?? (last !== undefined && (one.s.coffersAt ?? 0) >= last ? one.s.coffers : null);
   const some = all.unknown.length > 0;
   const out: Node[] = [
     talk(said.mood, said.words, quiet(`${day(from)} to ${day(Math.max(...books.map((b) => b.all[b.all.length - 1]?.at ?? now)))}`)),
     el("div", { className: "hk ledger" },
       kpi(sign(all.profit), some ? "profit, so far as Barnacle knows" : "profit", all.profit < 0 ? "bad" : "", "coin"),
-      kpi(poe(all.totalIn), "came in", "", "bell"), kpi(poe(all.totalOut), "went out", "", "hourglass"),
+      kpi(poe(all.totalIn), `came in${one && all.forOthers >= 1 ? `, ${poe(all.forOthers)} of it for goods of your other shoppes` : ""}`, "", "bell"), kpi(poe(all.totalOut), "went out", "", "hourglass"),
       kpi(sign(all.grew), `more in the coffers${all.moved ? `, with ${poe(Math.abs(all.moved))} you ${all.moved > 0 ? "put in" : "took out"}` : ""}${coffers !== null ? `. About ${poe(coffers)} there now` : ""}`.replace("more in", all.grew < 0 ? "change in" : "more in"), all.grew < 0 ? "bad" : "", "chest")),
     ...gaps(books, from),
   ];
@@ -141,15 +118,36 @@ function summary(books: Book[], list: boolean): Node[] {
   const money = (title: string, rows: Sum["in"], total: number, none: string) => card(title, ...(rows.length ? [...rows.map((r) => line(two(r.label, r.sub), poe(r.poe))), el("div", { className: "bz-line total" }, el("div", {}, "Total"), el("div", { className: "bz-right" }, poe(total)))] : [hint(none)]));
   out.push(el("div", { className: "two" }, money("Where it came from", all.in, all.totalIn, "Nothing came in."), money("Where it went", all.out, all.totalOut, "Nothing went out.")));
   if (all.taken.length) out.push(card("Taken out for yourselves", ...all.taken.map((t) => line(thing(t.item, `${num(t.qty)} ${t.item}`), t.each === null ? quiet("Cost not known") : `cost you ${poe(t.each * t.qty)}`)), hint("Goods that went to a ship or another hold. They're not a sale and not a loss, so they don't change the profit.")));
+  const between = movedCard(books, from, to);
+  if (between) out.push(between);
   return out;
 }
 const won = (v: number) => td(sign(v), `num ${Math.round(v) < 0 ? "lost" : "won"}`);
+
+/** What went from one of your shoppes to another, and the switch for whose sale it is. Null: nothing did. */
+function movedCard(books: Book[], from: number, to: number): HTMLElement | null {
+  const net = network(), one = books.length === 1 ? books[0].s.id : null, ids = new Set(books.map((b) => b.s.id)), here = (x: { from: string; at: number }, end: string) => (ids.has(x.from) || ids.has(end)) && x.at >= from && x.at < to;
+  const name = (id: string) => shoppeById(id)?.name ?? "", way = (from: string, to: string) => (one === from ? `to ${name(to)}` : one === to ? `from ${name(from)}` : `from ${name(from)} to ${name(to)}`);
+  if (![...net.trips].some((t) => ids.has(t.from) || ids.has(t.to))) return null;
+  const add = <T extends { item: string; qty: number }>(list: T[], key: (x: T) => string, join: (a: T, b: T) => void) => { const m = new Map<string, T>(); for (const x of list) { const had = m.get(key(x)); if (had) join(had, x); else m.set(key(x), { ...x }); } return [...m.values()]; };
+  const trips = add(net.trips.filter((t) => here(t, t.to)), (t) => `${t.item}|${t.from}|${t.to}`, (a, b) => { a.qty += b.qty; if (!a.ship.split(", ").includes(b.ship)) a.ship += `, ${b.ship}`; });
+  const sold = add(net.credits.filter((c) => here(c, c.by)), (c) => `${c.item}|${c.from}|${c.by}`, (a, b) => { a.qty += b.qty; a.got += b.got; });
+  const on = check("Count a sale for the shoppe that sent the goods", connected());
+  on.input.dataset.k = "ledger:moves";
+  on.input.addEventListener("change", () => { setConnected(on.input.checked); render(); });
+  const goods = (item: string, qty: number, sub: string) => el("span", { className: "thing" }, picture(item), two(`${num(qty)} ${item}`, sub));
+  return card("Moved between your shoppes",
+    ...trips.map((t) => line(goods(t.item, t.qty, `${way(t.from, t.to)}, on ${t.ship}`), quiet("moved"))),
+    ...sold.map((c) => line(goods(c.item, c.qty, `sold by ${one === c.by ? "this shoppe" : name(c.by)} for ${one === c.from ? "this shoppe" : name(c.from)}`), el("span", {}, "got ", el("b", { textContent: poe(c.got) })))),
+    ...(trips.length || sold.length ? [] : [hint("Nothing in this time.")]), on.box,
+    hint(connected() ? "The profit goes to the shoppe the goods came from. The PoE stays in the coffers of the one that sold them. All your shoppes together count it once." : "Each sale counts for the shoppe that sold it, wherever the goods came from."));
+}
 
 /** What was sold, and what's left of it after its cost. */
 function earned(all: Sum, one: Book | null): HTMLElement {
   if (!all.products.length && !all.orders.length) return card("What earned the most", hint("No sales or finished orders in this time."));
   const rows = [
-    ...all.products.map((p) => ({ item: p.item, what: "Sold on the dock", qty: p.qty, got: p.got, cost: p.cost ? p.cost.each : null, how: p.cost?.how ?? "", left: p.cost ? profitOf(p) : null })),
+    ...all.products.map((p) => ({ item: p.item, what: p.at ? `Sold at ${p.at}` : "Sold on the dock", qty: p.qty, got: p.got, cost: p.cost ? p.cost.each : null, how: p.cost?.how ?? "", left: p.cost ? profitOf(p) : null })),
     ...all.orders.map((o) => ({ item: o.item, what: "Orders", qty: o.qty, got: o.got, cost: o.cost === null ? null : o.cost / o.qty, how: "materials", left: o.cost === null ? null : o.got - o.cost })),
   ].sort((a, b) => (b.left ?? -Infinity) - (a.left ?? -Infinity));
   // So the column adds up to the profit at the top
@@ -198,6 +196,28 @@ function strangerCard(books: Book[]): HTMLElement | null {
   if (!list.length) return null;
   return card("What are these?", hint("Barnacle doesn't know these lines yet, so it's guessing. Pick what they are, once for each kind. PoE you put in the coffers or took out yourself isn't earned or spent."),
     ...list.slice(0, 6).map((x) => { const as = pick(`What is: ${x.like}`, CHOICES, x.as), ok = small("That's it", () => choose(x.kind, as.value as Choice), `line:${x.kind}`); return line(two(x.like, `${num(x.n)} ${x.n === 1 ? "line" : "lines"}, ${sign(x.poe)}`), row(as, ok)); }));
+}
+
+/** The shoppes of any type whose records look mixed with another one's, with the way to where they're put right. */
+function mixedCard(books: Book[]): HTMLElement[] {
+  const bad = books.flatMap((b) => {
+    const twin = shoppes().find((o) => o.id !== b.s.id && shared(ledgerOf(o.id), b.ledger.lines) >= 3), rents = twin ? null : twoRents(b.ledger.lines);
+    return twin ? [{ b, why: `Some are in ${twin.name}'s ledger too` }] : rents ? [{ b, why: `Two rents within a week, on ${day(rents[0])} and ${day(rents[1])}` }] : [];
+  });
+  return bad.length ? [card("Records that look mixed", ...bad.map(({ b, why }) => line(two(b.s.name, why), small("Open", () => ledgerLinks.go(b.s.id, "ledger"), `mixed:${b.s.id}`))))] : [];
+}
+/** Records that another shoppe has too, word for word: they're one shoppe's, and you say whose. */
+function twiceCards(b: Book): HTMLElement[] {
+  const rents = twoRents(b.ledger.lines), twins = twinCards(b);
+  return twins.length || !rents ? twins : [card("Another shoppe's records may be in here", el("p", { textContent: `The rent was taken on ${day(rents[0])} and on ${day(rents[1])}, and a shoppe pays it once a week. Copy the Building Records of your other shoppe in the game: then Barnacle can tell which are whose, and you can take them out here.` }))];
+}
+function twinCards(b: Book): HTMLElement[] {
+  return shoppes().filter((o) => o.id !== b.s.id).map((o) => ({ o, l: ledgerOf(o.id), n: shared(ledgerOf(o.id), b.ledger.lines) })).filter((x) => x.n >= 3).map(({ o, l, n }) => {
+    const take = (from: Shoppe, old: Ledger, other: Ledger, owner: string) => { const now = without(old, other); void storeLedger(now, { ...from, recordsAt: now.lines.at(-1)?.at ?? null }).then(() => say(`${num(old.lines.length - now.lines.length)} records taken out of ${from.name}. ${owner} still has them. Check what's in ${from.name}'s coffers: copy its inventory again.`, () => void storeLedger(old, { ...(shoppeById(from.id) ?? from), recordsAt: from.recordsAt }))); };
+    return cardWith(`Also in ${o.name}`, el("span"), el("p", { textContent: `${num(n)} of these records are in ${o.name}'s ledger too, so they count twice. The game writes each one for one shoppe. Whose are they?` }),
+      row(small(`${o.name}'s: take them out here`, () => take(b.s, b.ledger, l, o.name), `twice-out:${o.id}`), small(`${b.s.name}'s: take them out there`, () => take(o, l, b.ledger, b.s.name), `twice-there:${o.id}`)),
+      hint("If you aren't sure, compare with the Building Records in the game."));
+  });
 }
 
 /** The records themselves, the newest first. */

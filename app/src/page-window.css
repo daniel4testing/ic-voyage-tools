@@ -26,3 +26,4 @@
 @media (max-width: 900px) { .pw { grid-template-columns: minmax(0, 1fr); } }
 
 .page-window .shops { display: block; } /* .shops is also the grid of shoppes in Barnacle for Business */
+.duty .stations { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 6px 0 12px; }

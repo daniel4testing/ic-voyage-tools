@@ -1,5 +1,5 @@
 // Turns chat log lines into the events the app cares about.
-// Lines look like: "[15:17:04] Sicksf has come aboard."
+// Lines look like: "[15:17:04] Sickbilge has come aboard."
 import type { Boxes } from "./run-details";
 
 export type ChestKind = "atlantean" | "kraken" | "cursed" | "haunted" | "lavish";
@@ -22,6 +22,7 @@ export type LogEvent =
   | { kind: "bootyDivided"; time: string }
   | { kind: "voyageChange"; voyage: string; time: string }
   | { kind: "paid"; pirate: string; amount: number; time: string }
+  | { kind: "received"; pirate: string; amount: number; time: string } // somebody paid you (sink runs, 1.9)
   | { kind: "payFailed"; reason: string; time: string }
   | { kind: "unknownCommand"; text: string; time: string } // a typed command the game didn't understand (e.g. two typed into one line)
   | { kind: "goingAboard"; vessel: string; time: string }
@@ -109,7 +110,7 @@ const rules: Rule[] = [
   // no "Ye received" line).
   [/^The mercenaries have taken (.+) as their share last round\.$/, (m, time) => { const took = atlantisBoxes(m[1]); return { kind: "segmentEnd", time, ...(took ? { took } : {}) }; }],
   [/^Yer mercenaries contributed [\d,]+ PoE towards restocking\.$/, (_m, time) => ({ kind: "segmentEnd", time })],
-  // "Gravee abandoned a Gunning station." Logged for everyone aboard, including pirates who were
+  // "Gravykeel abandoned a Gunning station." Logged for everyone aboard, including pirates who were
   // aboard before you (who never get a "has come aboard" line).
   [new RegExp(`^${NAME} abandoned a ([A-Za-z ]+) station\\.$`), (m, time) => ({ kind: "stationLeft", pirate: m[1], station: m[2], time })],
   [new RegExp(`^${NAME} tells ye, "(.*)"$`), (m, time) => ({ kind: "tell", pirate: m[1], text: m[2], time })],
@@ -132,6 +133,7 @@ const rules: Rule[] = [
   [/^The booty has been divided!$/, (_m, time) => ({ kind: "bootyDivided", time })],
 
   [new RegExp(`^Success: ([\\d,]+) pieces of eight sent to ${NAME}\\.$`), (m, time) => ({ kind: "paid", amount: Number(m[1].replace(/,/g, "")), pirate: m[2], time })],
+  [new RegExp(`^Ye have received ([\\d,]+) pieces of eight from ${NAME}\\.$`), (m, time) => ({ kind: "received", amount: number(m[1]), pirate: m[2], time })],
   [/^Unable to pay: (.+)$/, (m, time) => ({ kind: "payFailed", reason: m[1], time })],
   [/^Unknown command '(.{1,200})'\.$/, (m, time) => ({ kind: "unknownCommand", text: m[1], time })],
   [/^Going aboard the (.+)\.\.\.$/, (m, time) => ({ kind: "goingAboard", vessel: m[1], time })],

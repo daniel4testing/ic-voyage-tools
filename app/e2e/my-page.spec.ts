@@ -138,3 +138,42 @@ test("the main window hears only the phrase, from the right pirate, and only whi
   await expect.poll(heard).toEqual([{ said: PHRASE, who: WHO, at: "21:14:09" }]);
   expect(await page.evaluate(() => localStorage.getItem("ivt_page_phrase"))).toBeNull();
 });
+
+const DUTY = Array.from({ length: 40 }, (_, i) => JSON.stringify({ timestamp: Date.now() - i * 40_000_000, source: "atlantis", stations: { gunnery: { performance: 4 + (i % 9 ? 0 : 1), cannons_loaded: 30 + (i % 20) }, sail: { performance: 4, maneuver_tokens: [2, 4, 6, 7, 0, 0, 0] } } })).join("\n");
+const dutyCard = (page: Page) => page.locator(".duty");
+
+test("duty stats: the file is read only when it's ticked, and a station left out isn't sent", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await fakeNative(page, { settings: { ivt_page_window: WHO }, signedIn: true, duty: { "emerald:pengybr": DUTY } });
+  await page.setViewportSize({ width: 1180, height: 860 });
+  await page.goto("/mypage.html");
+  await page.evaluate(seedRuns, { count: 30, who: WHO });
+  await page.reload();
+  await claim(page);
+  const reads = () => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "read_duty_reports").length);
+  expect(await reads()).toBe(0);
+  await expect(page.locator(".order")).toContainText("On duty");
+  await dutyCard(page).getByLabel("Read my duty reports").check();
+  await expect(dutyCard(page)).toContainText("Found Pengybr's duty reports.");
+  await expect(page.locator(".order").getByRole("checkbox", { name: "On duty" })).toBeChecked();
+  const preview = page.locator(".preview");
+  await expect(preview).toContainText("Cannons, week by week");
+  await expect(preview).toContainText("760"); // tokens
+  await dutyCard(page).getByLabel("Gunnery").uncheck();
+  await expect(preview).not.toContainText("cannons loaded");
+  await page.getByRole("switch").check();
+  await expect.poll(async () => (await saved(page)).content?.duty?.stations.map((s: any) => s.id)).toEqual(["sail"]);
+  expect((await saved(page)).content.duty.cannons).toBeUndefined();
+  await page.locator(".order").getByRole("checkbox", { name: "On duty" }).uncheck();
+  await expect(dutyCard(page).getByLabel("Read my duty reports")).not.toBeChecked();
+  await expect.poll(async () => (await saved(page)).content?.duty).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test("duty stats: without a file, it says what to switch on in the game", async ({ page }) => {
+  await open(page);
+  await claim(page);
+  await dutyCard(page).getByLabel("Read my duty reports").check();
+  await expect(dutyCard(page)).toContainText("open Options, then General");
+});

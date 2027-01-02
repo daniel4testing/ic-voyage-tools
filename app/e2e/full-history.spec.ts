@@ -139,6 +139,51 @@ test("Atlantis shows totals and takes the booty; Kraken shows who brought what",
   await expect(page.locator("#list .det")).toContainText("Who brought what");
 });
 
+test("Edit takes each chest type of an Atlantis run, saved before or not, and adds no label", async ({ page }) => {
+  await history(page, 14);
+  await button(page, "Atlantis").click();
+  for (const i of [0, 1, 2]) { // some of these have a booty already, some don't
+    await page.locator("#list .tw").nth(i).click();
+    await button(page, "Edit this run").click();
+    const opened = await page.getByLabel("Chests opened").inputValue();
+    await page.getByLabel("Sunken boxes").fill("many");
+    await button(page, "Save changes").click();
+    await expect(page.getByRole("alert")).toHaveText("Use numbers only here.");
+    await page.getByLabel("Sunken boxes").fill(`4,32${i}`);
+    await page.getByLabel("Ancient lockers").fill("210");
+    await page.getByLabel("Antediluvian chests").fill("98");
+    if (!i) await page.locator(".editing").screenshot({ path: "test-results/edit-atlantis.png" });
+    await button(page, "Save changes").click();
+    await expect(page.locator("#list .det")).toContainText(`4,32${i}`);
+    await expect(page.locator("#list .det")).toContainText("210");
+    await expect(page.locator("#list .pill", { hasText: "edited" })).toHaveCount(0);
+    await button(page, "Edit this run").click();
+    await expect(page.getByLabel("Chests opened")).toHaveValue(opened);
+    await expect(page.getByLabel("Antediluvian chests")).toHaveValue("98");
+    await button(page, "Cancel").click();
+    await page.locator("#list .tw").nth(i).click();
+  }
+});
+
+test("the booty can still be added after the ship leaves the hunt", async ({ page }) => {
+  await fakeNative(page, { ...world, settings: { ...world.settings, ivt_mode: "smh" } });
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  await page.click('.tabs [data-tab="hunt"]');
+  await append(page, CHAT, "[21:20:00] The mercenaries have taken 2 Sunken box as their share last round.\n");
+  await expect(page.locator("#booty-card")).toBeVisible();
+  await append(page, CHAT, "[21:30:00] This vessel is now Pillaging, Average to Hard Brigands and Barbarians.\n");
+  await expect(page.locator("#mode-banner")).toBeVisible();
+  await append(page, CHAT, "[21:30:05] This vessel is now Evading.\n");
+  await expect(page.locator("#mode-banner")).toBeHidden();
+  await page.locator("#booty-card summary").click();
+  await page.fill("#booty-sunken", "1,234");
+  await page.locator("#booty-form").getByRole("button", { name: "Save to this hunt" }).click();
+  await append(page, CHAT, "[21:40:00] Pengybr is dividing the booty.\n[21:40:05] The booty has been divided!\n");
+  await expect.poll(async () => (await edits(page))[0]?.booty?.sunken).toBe(1234);
+  await expect(page.locator("#booty-sunken")).toHaveValue("1,234");
+});
+
 test("something saved while you type waits until you're done", async ({ page, context }) => {
   await history(page, 3);
   await page.locator("#list .tw").first().click();
@@ -314,8 +359,8 @@ test("the history moves to another PC in a file, and loading it twice adds nothi
   expect((await edits(other)).length).toBe(saved.edits.length);
   await load(JSON.stringify(saved));
   await expect(other.locator("#file-status")).toHaveText(`Nothing new in that file. ${saved.runs.length} already here.`);
-  await load(JSON.stringify({ ...saved, who: "tange@emerald" }));
-  await expect(other.locator("#file-status")).toContainText("the history of tange on emerald");
+  await load(JSON.stringify({ ...saved, who: "tangbarrel@emerald" }));
+  await expect(other.locator("#file-status")).toContainText("the history of tangbarrel on emerald");
   await load("hello");
   await expect(other.locator("#file-status")).toHaveText("That isn't a history file from Barnacle.");
   await other.context().close();

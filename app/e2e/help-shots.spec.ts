@@ -4,10 +4,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seedRuns } from "./history-seed";
-import { TAXES } from "./business-seed";
+import { MARKET, TAXES } from "./business-seed";
+import { SUPPLY_MARKET } from "./supply-seed";
 import { drawGame } from "./business-seed";
-import { seedGoals, seedSharing, seedShoppes } from "./shoppe-world";
-import { PENGYBR, append, fakeNative, type World, tickGunner } from "./fake-native";
+import { seedGoals, seedMoves, seedSharing, seedShoppes, seedSupply } from "./shoppe-world";
+import { PENGYBR, append, fakeNative, type World, tickGunner, toMode } from "./fake-native";
 
 const OUT = process.env.HELP_SHOTS;
 test.skip(!OUT, "only when making help pictures");
@@ -28,12 +29,36 @@ async function open(page: Page, world: World, height = 640) {
 const tab = (page: Page, name: string) => page.click(`.tabs [data-tab="${name}"]`);
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
 
+// ---- sink runs (1.9) ----
+test("sink-run", async ({ page }) => {
+  await open(page, { ...base, settings: { ...linked, ivt_mode: "smh" } }, 860);
+  await tab(page, "hunt");
+  await page.click("#hk-sink");
+  await page.fill("#sr-sinks", "10");
+  await page.click("#sr-go");
+  const all = [...crew, "Coralline", "Oldgregor", "Saltywren"], now = () => new Date().toTimeString().slice(0, 8);
+  const sent = (who: string, n: number) => `[${now()}] Ye have received ${n.toLocaleString("en-US")} pieces of eight from ${who}.\n`;
+  const board = () => all.map((p) => `[${now()}] ${p} has come aboard.\n`).join("");
+  await append(page, CHAT, board() + sent("Seaspray", 150000) + sent("Marrowind", 150000) + sent("Brinehart", 45000) + sent("Quillfin", 15000) + sent("Tidewell", 20000) + sent("Coralline", 150000) + sent("Oldgregor", 30000) + sent("Saltywren", 15000));
+  await page.waitForTimeout(1500);
+  const at = now();
+  await append(page, CHAT, `[${at}] The ship has been sunk!\n` + all.map((p) => `[${at}] ${p} has left the vessel.\n`).join(""));
+  await page.waitForTimeout(1500);
+  await append(page, CHAT, `[${now()}] Going aboard the Grumpy Halibut...\n` + board());
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#sr-owe")).toHaveText("3 owe");
+  await shot(page, "sink-run");
+});
+
 // ---- setup ----
 test("guide-welcome", async ({ page }) => {
   await open(page, { ...base, settings: {}, showGuide: true });
   await expect(page.locator("#guide-title")).toHaveText("Welcome aboard");
   await page.waitForTimeout(400);
   await shot(page, "guide-welcome");
+  await page.click("#guide-next");
+  await expect(page.locator("#guide-title")).toHaveText("What Barnacle reads");
+  await shot(page, "guide-reads");
 });
 
 // 1.8: the first five minutes
@@ -51,11 +76,13 @@ const guided = (files: Record<string, string>): World => ({ windows: [], files, 
 test("guide-is-this-you", async ({ page }) => {
   await open(page, guided({ [CHAT]: PLAYED, "C:\\Users\\me\\Seaspray_meridian_log": "[21:00:00] Ahoy\n" }));
   await page.click("#guide-next");
+  await page.click("#guide-next");
   await expect(page.locator("#guide-title")).toHaveText("Is this you?");
   await shot(page, "guide-is-this-you");
 });
 test("guide-last-pillage, guide-discord", async ({ page }) => {
   await open(page, { ...guided({ [CHAT]: PLAYED }), windows: [PENGYBR] });
+  await page.click("#guide-next");
   await page.click("#guide-next");
   await expect(page.locator(".first-look")).toBeVisible();
   await shot(page, "guide-last-pillage");
@@ -110,8 +137,8 @@ test("chat-log-refused", async ({ page }) => {
 
 // ---- warnings and crew ----
 test("warning", async ({ page }) => {
-  await open(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbeard", ocean: "Emerald", reason: "Left mid-pillage twice and spammed vessel chat." }] });
-  await append(page, CHAT, "[21:31:09] Saltbeard has come aboard.\n");
+  await open(page, { ...base, signedIn: true, blocklist: [{ pirate: "Saltbilge", ocean: "Emerald", reason: "Left mid-pillage twice and spammed vessel chat." }] });
+  await append(page, CHAT, "[21:31:09] Saltbilge has come aboard.\n");
   await page.waitForTimeout(1500);
   await tab(page, "warnings");
   await page.waitForTimeout(400);
@@ -209,7 +236,7 @@ async function hunt(page: Page) {
   await fakeNative(page, { ...base, settings: { ...linked, ivt_mode: "smh" } });
   await page.goto("/");
   await page.clock.runFor(1500);
-  await append(page, CHAT, "[21:02:00] Blindbob has come aboard.\n[21:02:05] Gingervitus has come aboard.\n[21:02:09] Jackley has come aboard.\n");
+  await append(page, CHAT, "[21:02:00] Blinkbarrel has come aboard.\n[21:02:05] Gingerbilge has come aboard.\n[21:02:09] Jackabilge has come aboard.\n");
   await page.clock.runFor(1500);
   await tab(page, "hunt");
 }
@@ -224,7 +251,7 @@ test("hunt-pay", async ({ page }) => {
   await hunt(page);
   await page.fill("#sync-time", "0:20");
   await page.click("#sync-go");
-  for (const p of ["Blindbob", "Jackley"]) await tickGunner(page, p);
+  for (const p of ["Blinkbarrel", "Jackabilge"]) await tickGunner(page, p);
   await page.clock.runFor(21_000);
   await expect(page.locator("#paycard-title")).toHaveText("Segment 1 ended");
   await page.clock.runFor(30_000);
@@ -261,7 +288,7 @@ async function wide(page: Page, path: string, settings: Record<string, string>, 
   await page.goto(path);
 }
 async function shoppes(page: Page, more: World = {}) {
-  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, ...more });
+  await wide(page, "/business.html", { ivt_business_window: "pengybr@emerald", ivt_coffee: JSON.stringify({ firstRun: 1, nextAt: 9e15, shown: 0, off: false }) }, { taxes: { emerald: TAXES }, market: { emerald: MARKET }, ...more });
   await page.evaluate(seedShoppes);
   await page.reload();
   await expect(page.locator(".shop")).toHaveCount(3);
@@ -275,7 +302,7 @@ async function until(page: Page, name: string, last: string, most = 760) {
   await shot(page, name);
 }
 test("shoppes", async ({ page }) => { await shoppes(page); await until(page, "shoppes", ".shops", 655); });
-for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
+for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "restock"], ["shoppe-prices", "prices"], ["shoppe-costs", "costs"], ["shoppe-staff", "staff"]]) test(name, async ({ page }) => {
   await shoppes(page);
   await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
   await page.click(`[data-k="tab:${tab}"]`);
@@ -284,10 +311,29 @@ for (const [name, tab] of [["shoppe-orders", "orders"], ["shoppe-restock", "rest
   await page.waitForTimeout(300);
   await shot(page, name);
 });
+test("shoppe-health", async ({ page }) => {
+  await shoppes(page);
+  await page.locator(".shop", { hasText: "Stubborn Anvil" }).getByRole("button", { name: "Open" }).click();
+  await page.locator(".hl").waitFor();
+  await page.waitForTimeout(500);
+  await page.locator(".health").screenshot({ path: `${OUT}/shoppe-health.png` });
+});
 test("shoppe-ledger", async ({ page }) => {
   await shoppes(page);
   await page.click(".bz-nav [data-page=ledger]");
   await until(page, "shoppe-ledger", ".weeks", 900);
+});
+test("shoppe-moved", async ({ page }) => {
+  await shoppes(page);
+  await page.evaluate(seedMoves);
+  await page.reload();
+  await page.locator(".shop", { hasText: "Kelp and Colour" }).getByRole("button", { name: "Open" }).click();
+  await page.click('[data-k="tab:ledger"]');
+  await page.locator('[data-k="ledger:moves"]').waitFor();
+  const card = page.locator(".hp", { has: page.locator("h2", { hasText: "Moved between your shoppes" }) });
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await card.screenshot({ path: `${OUT}/shoppe-moved.png` });
 });
 test("shoppe-setup", async ({ page }) => {
   test.slow();
@@ -297,7 +343,7 @@ test("shoppe-setup", async ({ page }) => {
   await page.setViewportSize({ width: 340, height: 690 });
   const at = { shoppe: "The Loose Thread", trade: "Weavery", owner: "Pengybr", managers: [], tax: ["Weekly tax:", "4,000", "Due in 3 days."] };
   await drawGame(page, { ...at, staff: { names: ["Gullwing", "Kettledrum", "Seaspray"], open: "Seaspray", wages: ["12", "18", "30"], can: [true, true, false], throughput: 12 } });
-  await page.locator(".beside-staff").waitFor({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Names and pay" }).waitFor({ timeout: 40_000 });
   await page.waitForTimeout(500);
   await shot(page, "shoppe-setup");
 });
@@ -306,7 +352,19 @@ test("shoppe-goals", async ({ page }) => {
   await page.evaluate(seedGoals);
   await page.reload();
   await page.click(".bz-nav [data-page=goals]");
-  await until(page, "shoppe-goals", ".goals", 655);
+  await until(page, "shoppe-goals", ".goals", 735);
+});
+test("shoppe-highlights", async ({ page }) => {
+  await open(page, base, 700);
+  await toMode(page, "shoppes");
+  await page.evaluate(seedShoppes);
+  await page.evaluate(seedGoals);
+  await page.reload();
+  await page.waitForTimeout(800);
+  await tab(page, "highlights");
+  await page.locator(".high-list li").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-highlights");
 });
 test("shoppe-recipes", async ({ page }) => {
   await shoppes(page);
@@ -330,6 +388,13 @@ test("shoppe-phone", async ({ page }) => {
   await page.getByRole("button", { name: "Link a phone" }).click();
   await until(page, "shoppe-phone", ".hw .two", 800);
 });
+test("music-bar", async ({ page }) => {
+  await open(page, base, 480);
+  await tab(page, "pillage");
+  await page.evaluate(() => (window as any).__deliver("music", { title: "Leave Her, Johnny", artist: "The Bilge Rats", playing: true, pos: 95, len: 230, toggle: true, next: true, previous: true }));
+  await page.waitForTimeout(700);
+  await shot(page, "music-bar");
+});
 test("full-history", async ({ page }) => {
   await wide(page, "/history.html", { ivt_history_window: "pengybr@emerald" });
   await page.evaluate(seedRuns, { count: 40, who: "pengybr@emerald" });
@@ -346,4 +411,30 @@ test("my-page", async ({ page }) => {
   await page.getByRole("button", { name: "Set up my page" }).click();
   await expect(page.locator(".preview")).toContainText("Last 30 days");
   await until(page, "my-page", ".pw", 900);
+});
+
+// The Supply run (2.0): its own two shoppes and prices
+test("the supply run", async ({ page }) => {
+  await fakeNative(page, { market: { emerald: SUPPLY_MARKET }, settings: { ivt_business_window: "pengybr@emerald", ivt_seen_business: "1" } });
+  await page.setViewportSize({ width: 1180, height: 1240 });
+  await page.goto("/business.html");
+  await page.evaluate(seedShoppes); await page.evaluate(seedSupply);
+  await page.evaluate(() => localStorage.setItem("ivt_supply", JSON.stringify({ emerald: { home: "Scrimshaw Island", bids: { "Nettle|Bowditch Island": { price: 105, at: Date.now() } }, homes: { "Scrimshaw Island": { make: { s1: { "Blue dye": 50 }, s2: { "Blue cloth": 200 } } } } } })));
+  await page.reload();
+  await page.click('[data-page="supply"]');
+  await page.locator(".plan tbody tr").first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply");
+  await page.click('[data-k="supply:make:s2"]');
+  await page.getByLabel("How many of each").fill("20");
+  await page.getByRole("checkbox", { name: "All: cloth", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Black cloth", exact: true }).uncheck();
+  await page.waitForTimeout(300);
+  await page.locator(".pk-form").screenshot({ path: `${OUT}/shoppe-supply-many.png` });
+  await page.click('[data-k="supply:get"]'); await page.click('[data-k="supply:Nettle"]');
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply-bid");
+  await page.click('[data-k="supply:trip"]');
+  await page.waitForTimeout(400);
+  await shot(page, "shoppe-supply-trip");
 });

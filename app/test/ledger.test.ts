@@ -1,7 +1,8 @@
 // Barnacle for Business: the ledger, from the game's Building Records. Every name and number here is made up.
+import { RECIPES } from "../src/biz-tree";
 import { describe, expect, it } from "vitest";
 import { applyRecords } from "../src/biz-apply";
-import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line } from "../src/biz-ledger";
+import { addLines, coffersNow, costOf, entries, guessOf, kindOf, parseRecords, withoutScraps, shoppeIn, sum, strangers, together, weeksOf, type Known, type Ledger, type Line, foreign, without, shared, twoRents } from "../src/biz-ledger";
 import { dayStart, newShoppe } from "../src/biz-types";
 import { copied, ownOrder, type Record } from "../e2e/ledger-seed";
 
@@ -127,6 +128,20 @@ describe("adding up", () => {
     // With no beginning in the records, an owner's order counts as the shoppe's
     expect(sum(all(book([[at(20), 1100, "Work completed on Testmate's order for 5 units of Grog."]])), ...EVER, known()).in[0].label).toBe("Back from your own orders");
   });
+  it("one of a thing is written with \"a\" or \"an\", and it's the same thing", () => {
+    const make = (item: string) => ({ "Skintone elixir": { each: 900, materials: 800 }, "Anvil": { each: 50, materials: 40 } })[item] ?? null;
+    const l = book([[at(22), 70, "Sold 1 units of Anvil to A at B."], [at(21), 30, "Work completed on Testmate's order for an Anvil."], [at(20), 1000, "Work completed on Buyerbee's order for a Skintone elixir."],
+      [at(19), -60, "Testmate placed a shoppe order at Test Still for an Anvil."], [at(19), 0, "Testmate placed an order for an Anvil."], [at(18), 0, "Buyerbee placed an order for a Skintone elixir."], [at(17), -90, "Testmate placed a shoppe order at Other Forge for a Hammer."]]);
+    const s = sum(all(l), ...EVER, known({ make }));
+    expect(s.orders).toEqual([{ item: "Skintone elixir", qty: 1, got: 1000, cost: 800 }]);
+    expect(s.products).toEqual([{ item: "Anvil", qty: 1, got: 70, cost: { each: 50, how: "made" } }]);
+    expect([s.unknown, s.profit]).toEqual([[], 200 + 20]);
+    expect(all(l).find((e) => e.kind === "bought")).toMatchObject({ item: "Hammer", qty: 1 });
+    adds(s);
+  });
+  it("nothing made to order has a name that starts with that word", () => {
+    expect([...RECIPES.keys()].filter((k) => /^an? /i.test(k))).toEqual([]);
+  });
   it("an order placed at another shoppe is a purchase", () => {
     const s = sum(all(book([[at(20), -500, "Testmate placed a shoppe order at Other Forge for 10 units of Iron."]])), ...EVER, known());
     expect(s.out).toEqual([{ label: "Goods and materials", poe: 500, sub: "1 purchase" }]);
@@ -192,10 +207,47 @@ describe("the shoppe", () => {
     expect(coffersNow(l, 10_000, at(17))).toBeNull();
     expect(coffersNow(l, 10_000, at(23))).toBeNull();
   });
+  it("pasting records brings the coffers up to date too, so the rent isn't called short when sales covered it", () => {
+    const read = { coffers: 10_000, coffersAt: at(20, 12, 54) + 30_000 }, c = applyRecords(parseRecords(copied(WEEK))!, empty, { ...s, ...read });
+    expect(c.shoppe).toMatchObject({ coffers: 10_000 + 4000 - 900 - 5000, coffersAt: c.ledger.spans[0][1] });
+    expect(applyRecords(parseRecords(copied(WEEK))!, c.ledger, c.shoppe).shoppe.coffers).toBe(c.shoppe.coffers); // the same lines again don't count twice
+    expect(applyRecords(parseRecords(copied(WEEK))!, empty, { ...s, coffers: 7, coffersAt: at(23) }).shoppe.coffers).toBe(7);
+  });
   it("weeks start on Monday", () => {
     const w = weeksOf(at(24), 4); // a Thursday
     expect(w).toHaveLength(5);
     expect(w[3]).toBe(new Date(2026, 11, 21).getTime());
     expect(w.every((t) => new Date(t).getDay() === 1)).toBe(true);
+  });
+});
+
+describe("two shoppes of the same type", () => {
+  const weeks: Record[] = [1, 8, 15, 22].map((d) => [at(d, 3), -7250, "Weekly tax collected."]);
+  const sold = (item: string, days: number[], hour: number): Record[] => days.map((d) => [at(d, hour), 500, `Sold 5 units of ${item} to Buyerbee at Test Harbor.`]);
+  const one = book([...weeks, ...sold("Red cloth", [2, 9, 16, 21], 10)]), two = book([...weeks, ...sold("Blue cloth", [3, 10, 17, 20], 11)]);
+  it("the same rent on the same day doesn't make the records the other one's", () => {
+    expect(shared(one, two.lines)).toBe(0);
+    expect(shared(one, one.lines)).toBe(4);
+  });
+  it("records from days a shoppe already has, and none of them known: not that one's", () => {
+    expect([foreign(one, two.lines), foreign(one, one.lines), foreign(two, one.lines)]).toEqual([true, false, true]);
+    expect(foreign({ id: "", lines: [], spans: [] }, two.lines)).toBe(false);
+  });
+  it("mixed ones are taken apart, and each keeps its own rent", () => {
+    const mixed = book([...weeks, ...sold("Red cloth", [2, 9, 16, 21], 10), ...sold("Blue cloth", [3, 10, 17, 20], 11)]);
+    const clean = without(mixed, two);
+    expect(clean.lines.map((l) => l.text).sort()).toEqual(one.lines.map((l) => l.text).sort());
+    expect(clean.spans).toEqual([[at(1, 3), at(22, 3)]]);
+    // The other one's rent, on other days: it goes with the rest
+    const late: Record[] = [2, 9, 16].map((d) => [at(d, 5), -3000, "Weekly tax collected."]), other = book([...late, ...sold("Blue cloth", [3, 10, 17], 11)]);
+    expect(without(book([...weeks, ...late, ...sold("Blue cloth", [3, 10, 17], 11)]), other).lines).toHaveLength(4);
+  });
+  it("two rents within a week give away that two shoppes are in one", () => {
+    expect(twoRents(one.lines)).toBeNull();
+    expect(twoRents(book([...weeks, [at(18), -3000, "Weekly tax collected."]]).lines)).toEqual([at(18), at(22, 3)]);
+  });
+  it("the shoppe most of its own orders name", () => {
+    const own = (d: number, where: string): Record[] => [[at(d), -90, `Testmate placed a shoppe order at ${where} for 5 units of Shirt.`], [at(d), 0, "Testmate placed an order for 5 units of Shirt."]];
+    expect(shoppeIn(book([...own(3, "Other Loom"), ...own(4, "Test Loom"), ...own(5, "Test Loom")]).lines)).toBe("Test Loom");
   });
 });
