@@ -478,15 +478,15 @@ async function fillCrew() {
       progress: (read, total, byHand) => fillSays(byHand ? `${read} of ${total} read. Scroll down the list in the game: Barnacle reads along.` : `Reading the list: ${read} of ${total}…`),
     }, ship, me, [...new Set([...Object.keys(crew.members), ...namesSeen.keys()])]);
     if (!got.ok) return fillSays(got.why, !run.stop);
-    const before = aboardNow(crew).length;
-    crew = addEarly(crew, got.names.filter((n) => n !== me), new Date().toTimeString().slice(0, 8));
+    const before = new Set(aboardNow(crew).map((m) => m.pirate)), missing = got.total - got.names.length;
+    crew = addEarly(crew, got.names.filter((n) => n !== me), new Date().toTimeString().slice(0, 8), missing <= 0);
     for (const n of got.names) sawName(n);
     save(keyed("ivt_crew"), crew);
     renderCrew();
     renderHunt(); // "Others aboard"
     sink.render();
-    const added = aboardNow(crew).length - before, ocean = currentOcean(), listed = ocean ? got.names.filter((n) => blocklist.find(ocean, n)).length : 0, missing = got.total - got.names.length;
-    fillSays(`${added ? `${added} ${added === 1 ? "pirate" : "pirates"} added.` : "Nobody was missing."}${missing > 0 ? ` ${missing} of the ${got.total} couldn't be read: click again to retry.` : ` The game counts ${got.total} aboard, you included.`}${listed ? ` ${listed} ${listed === 1 ? "is" : "are"} on the blocklist.` : ""}`, missing > 0);
+    const added = aboardNow(crew).filter((m) => !before.has(m.pirate)).length, ocean = currentOcean(), listed = ocean ? got.names.filter((n) => blocklist.find(ocean, n)).length : 0;
+    fillSays(`${added ? `${added} ${added === 1 ? "pirate" : "pirates"} added. ` : missing > 0 ? "" : "Nobody was missing. "}${missing > 0 ? `${missing} of the ${got.total} couldn't be read: click again to retry.` : `The game counts ${got.total} aboard, you included.`}${listed ? ` ${listed} ${listed === 1 ? "is" : "are"} on the blocklist.` : ""}`, missing > 0);
   } catch (e) {
     fillSays(`That didn't work: ${e instanceof Error ? e.message : String(e)}`, true);
   } finally {
