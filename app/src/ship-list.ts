@@ -365,16 +365,18 @@ export class ListReader {
     if (!rows.length) return;
     const shown = (r: { l: Line }, n: string) => (r.l.text !== n && inside(r.l.text) !== r.l.text.trim() ? `(${n})` : n);
     const sizes = rows.map((r) => (16 * r.wide) / this.drawn.wide(shown(r, r.name), 16)).sort((a, b) => a - b), size = Math.round(sizes[sizes.length >> 1] * 4) / 4;
+    const vs = (n: string) => n.split("v").length;
     const fits = rows.map((r) => {
       const fit = this.drawn.fit(r.at, size, r.left, r.wide, r.base), cost = (n: string) => fit(shown(r, n));
-      /** The best one that can be reached a letter at a time. It has to be clearly better: some letters differ by a dot. */
+      /** The best one that can be reached a letter at a time. An i and an l differ by little (130 to 600), but always
+       *  the right way. A y and a v, with the underline through the tail, can go either way by 100: the reader knows best. */
       const better = (name: string, ways: (n: string) => string[], rounds: number) => {
         let least = cost(name);
         for (let round = 0; round < rounds; round++) {
-          let next = name, low = least * 0.985;
-          for (const o of ways(name)) { const c = cost(o); if (c < low) { low = c; next = o; } }
+          let next = name, low = least - 50 / r.wide;
+          for (const o of ways(name)) { const c = cost(o) + (vs(o) === vs(name) ? 0 : 300 / r.wide); if (c < low) { low = c; next = o; } }
           if (next === name) break;
-          name = next; least = low;
+          name = next; least = cost(name);
         }
         return { name, least };
       };
