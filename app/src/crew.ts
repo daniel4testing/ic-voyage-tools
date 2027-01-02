@@ -83,10 +83,12 @@ export function crewFromLines(lines: string[]): Crew {
   return crew;
 }
 
-/** The names on the game's own list (/vwho), added to ours. What the log said about a pirate stays as it was. */
-export function addEarly(crew: Crew, names: string[], time: string): Crew {
+/** The names on the game's own list (/vwho), added to ours. What the log said about a pirate stays as it was. `whole`: every
+ *  name was read, so one from an earlier list that isn't on it has left, or was read wrong. */
+export function addEarly(crew: Crew, names: string[], time: string, whole = false): Crew {
   const have = new Set(aboardNow(crew).map((m) => m.pirate.toLowerCase()));
-  const members = { ...crew.members };
+  const members = { ...crew.members }, on = new Set(names.map((n) => n.toLowerCase()));
+  if (whole) for (const m of Object.values(members)) if (m.early && m.status === "aboard" && !on.has(m.pirate.toLowerCase())) delete members[m.pirate];
   for (const pirate of names) {
     if (have.has(pirate.toLowerCase())) continue;
     members[pirate] = { pirate, role: crew.jobbers.includes(pirate) ? "jobber" : "crew", status: "aboard", since: time, changedAt: time, early: true };
