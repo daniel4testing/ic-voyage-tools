@@ -64,6 +64,8 @@ export async function fakeNative(page: Page, world: World) {
           case "fix_info": return { using: w.usingFix ?? 0, waiting: null, notes: "" }; // 2.0: small fixes to the pages
           case "fix_ready": g.__fixReady = (g.__fixReady ?? 0) + 1; return null;
           case "fix_check": g.__fixChecks = (g.__fixChecks ?? 0) + 1; return { using: w.usingFix ?? 0, waiting: w.fixWaiting ?? null, notes: w.fixWaiting ? "The Ignore box is on every item." : "" };
+          // 1.9: the way to a phone. e2e/live.spec.ts plays the server; other tests have none
+          case "live_open": case "live_send": case "live_close": return g.__live ? g.__live(cmd, a) : null;
           case "find_client_windows": return g.__windows;
           case "game_command": {
             // Typing takes time, like the real thing (key by key): record when each starts and ends
@@ -306,6 +308,8 @@ export async function fakeNative(page: Page, world: World) {
           case "watch_full": return null;
           case "game_tip": g.__tip = a.place; return null; // 2.0: where Barney's pop-up is over the game
           case "game_copy": { const c = g.__copy ?? { mark: 0, text: null }; return { mark: c.mark, text: a.after !== null && c.mark > a.after ? c.text : null }; } // 2.0: what the game last copied
+          case "ship_list_picture": return g.__ahoy?.picture() ?? new ArrayBuffer(0); // 1.9: the Ahoy panel (ship-list.spec.ts)
+          case "ship_list_scroll": return g.__ahoy?.scroll(a) ?? false;
           case "game_picture": return g.__picture ?? new ArrayBuffer(0); // 2.0: drawGame() in business-seed.ts puts one here
           default: return null;
         }

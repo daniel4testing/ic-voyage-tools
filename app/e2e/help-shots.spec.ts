@@ -29,6 +29,27 @@ async function open(page: Page, world: World, height = 640) {
 const tab = (page: Page, name: string) => page.click(`.tabs [data-tab="${name}"]`);
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
 
+// ---- sink runs (1.9) ----
+test("sink-run", async ({ page }) => {
+  await open(page, { ...base, settings: { ...linked, ivt_mode: "smh" } }, 860);
+  await tab(page, "hunt");
+  await page.click("#hk-sink");
+  await page.fill("#sr-sinks", "10");
+  await page.click("#sr-go");
+  const all = [...crew, "Coralline", "Oldgregor", "Saltywren"], now = () => new Date().toTimeString().slice(0, 8);
+  const sent = (who: string, n: number) => `[${now()}] Ye have received ${n.toLocaleString("en-US")} pieces of eight from ${who}.\n`;
+  const board = () => all.map((p) => `[${now()}] ${p} has come aboard.\n`).join("");
+  await append(page, CHAT, board() + sent("Seaspray", 150000) + sent("Marrowind", 150000) + sent("Brinehart", 45000) + sent("Quillfin", 15000) + sent("Tidewell", 20000) + sent("Coralline", 150000) + sent("Oldgregor", 30000) + sent("Saltywren", 15000));
+  await page.waitForTimeout(1500);
+  const at = now();
+  await append(page, CHAT, `[${at}] The ship has been sunk!\n` + all.map((p) => `[${at}] ${p} has left the vessel.\n`).join(""));
+  await page.waitForTimeout(1500);
+  await append(page, CHAT, `[${now()}] Going aboard the Grumpy Halibut...\n` + board());
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#sr-owe")).toHaveText("3 owe");
+  await shot(page, "sink-run");
+});
+
 // ---- setup ----
 test("guide-welcome", async ({ page }) => {
   await open(page, { ...base, settings: {}, showGuide: true });

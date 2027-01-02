@@ -55,6 +55,7 @@ test("sections move with the keys and by dragging, and web addresses stay out of
   await claim(page);
   const names = () => page.locator(".order li").allTextContents();
   await page.getByLabel("Move Proudest moments").press("ArrowUp");
+  await page.getByLabel("Move Proudest moments").press("ArrowUp");
   expect((await names())[0]).toContain("Proudest moments");
   const grip = (await page.getByLabel("Move Latest pillages").boundingBox())!, top = (await page.locator(".order li").first().boundingBox())!;
   await page.mouse.move(grip.x + 8, grip.y + 8);

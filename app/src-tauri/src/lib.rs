@@ -2,6 +2,7 @@ mod discord;
 mod dutyfile;
 mod fix;
 mod listfile;
+mod live;
 mod logpath;
 
 use serde::Serialize;
@@ -611,6 +612,10 @@ enum GameCommand {
     Mute { pirate: String },
     Pay { pirate: String, amount: u64 },
     Vessel { text: String },
+    /// From 1.9: who's aboard a ship. The game answers in its Ahoy panel, which `ship_list_picture` then reads.
+    Vwho { ship: String },
+    /// From 1.9: the player's own words from their phone or tablet, or a line they saved, in vessel chat.
+    Say { text: String },
     /// The end-of-pillage thank-you: always THANKS_LINE, never text from the window.
     Thanks,
     /// The Barnacle Bugle's line (1.8), after the booty is divided: the captain's message, then always the issue's own
@@ -648,7 +653,9 @@ impl GameCommand {
             GameCommand::Pay { pirate, amount } if is_pirate_name(pirate) && (1..=50_000_000).contains(amount) => {
                 Ok(format!("/pay {pirate} {amount}"))
             }
+            GameCommand::Vwho { ship } if is_ship_name(ship) => Ok(format!("/vwho {ship}")),
             GameCommand::Vessel { text } if is_safe_message(text) => Ok(format!("/vessel {text}")),
+            GameCommand::Say { text } if is_said_text(text) => Ok(format!("/vessel {text}")),
             GameCommand::Thanks => Ok(THANKS_LINE.into()),
             GameCommand::Bugle { channel, text, code } if is_bugle_text(text) && is_bugle_code(code) => {
                 let channel = match channel {
@@ -664,11 +671,23 @@ impl GameCommand {
     }
 }
 
+/// A ship's name as the game's log gives it: letters, digits and a few signs, starting with a letter or digit.
+fn is_ship_name(name: &str) -> bool {
+    (1..=40).contains(&name.len())
+        && name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || " '-.".contains(c))
+}
+
 /// Short messages of plain characters only (the damage report, greedy counts, kraken warnings and so on).
 fn is_safe_message(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 120
         && text.chars().all(|c| c.is_ascii_alphanumeric() || " :,.-()/%!".contains(c))
+}
+
+/// What a player says in their own words: any plain character, but no slash first, which would make it another command.
+fn is_said_text(text: &str) -> bool {
+    (1..=120).contains(&text.len()) && !text.starts_with(['/', ' ']) && text.chars().all(|c| c.is_ascii_graphic() || c == ' ')
 }
 
 /// Types a chat command and Enter into the Puzzle Pirates client.
@@ -682,7 +701,72 @@ fn game_command(window: tauri::WebviewWindow, command: GameCommand, bring_to_fro
     let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     // One message at a time: each sets the player's own text aside and gives it back
     let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
-    win::type_into_client(own, &command.to_chat()?, bring_to_front, pirate.as_deref())
+    let asked = matches!(command, GameCommand::Vwho { .. });
+    win::type_into_client(own, &command.to_chat()?, bring_to_front, pirate.as_deref())?;
+    if asked {
+        *SHIP_ASKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    }
+    Ok(())
+}
+
+/// When /vwho was last typed for the player. Only for a short while after it can the main window see the game or scroll it.
+static SHIP_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
+const SHIP_LIST_FOR: Duration = Duration::from_secs(120);
+fn reading_ship_list(window: &tauri::WebviewWindow) -> bool {
+    window.label() == "main"
+        && SHIP_ASKED.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < SHIP_LIST_FOR)
+        && win::idle_seconds() <= 120
+}
+
+/// A picture of the game's window, to read who's aboard after **Fill crew list** typed /vwho (1.9). Only for the main
+/// window, only in the two minutes after that, and only of this pirate's game while it's the window in front: otherwise
+/// the answer is empty. Like `game_picture`, it goes straight to the window's memory and nothing is written to disk.
+#[tauri::command(async)]
+fn ship_list_picture(window: tauri::WebviewWindow, pirate: Option<String>) -> Result<tauri::ipc::Response, String> {
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    let picture = if reading_ship_list(&window) && win::in_front_for(pirate.as_deref()) { win::front_picture()? } else { None };
+    Ok(tauri::ipc::Response::new(picture.unwrap_or_default()))
+}
+
+/// Scrolls that same list, as the game's rules allow while you're not in a puzzle: with the wheel, or with one click on the
+/// empty part of its scroll bar. `x` and `y` are in the picture. Before a click, the place is looked at again and has to
+/// have the scroll bar's own colours, so it can't land on anything else. The pointer goes back to where it was.
+#[tauri::command(async)]
+fn ship_list_scroll(window: tauri::WebviewWindow, pirate: Option<String>, x: i32, y: i32, up: bool, bar: bool) -> Result<bool, String> {
+    let pirate = pirate.filter(|p| is_pirate_name(p));
+    let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
+    if !reading_ship_list(&window) || !win::in_front_for(pirate.as_deref()) {
+        return Ok(false);
+    }
+    let Some(picture) = win::front_picture()? else { return Ok(false) };
+    if !(if bar { on_scroll_bar(&picture, x, y) } else { in_right_panel(&picture, x, y) }) {
+        return Ok(false);
+    }
+    win::scroll_front(x, y, up, bar)
+}
+
+/// One pixel of a picture from `front_picture`.
+fn pixel(picture: &[u8], x: i32, y: i32) -> Option<[i32; 3]> {
+    let size = |at: usize| Some(u32::from_le_bytes(picture.get(at..at + 4)?.try_into().ok()?) as i32);
+    let (w, h) = (size(0)?, size(4)?);
+    if !(0..w).contains(&x) || !(0..h).contains(&y) {
+        return None;
+    }
+    let at = 8 + (y as usize * w as usize + x as usize) * 4;
+    picture.get(at..at + 3).map(|p| [p[0] as i32, p[1] as i32, p[2] as i32])
+}
+fn near(pixel: Option<[i32; 3]>, colour: [i32; 3]) -> bool {
+    pixel.is_some_and(|p| (0..3).map(|i| (p[i] - colour[i]).abs()).sum::<i32>() <= 18)
+}
+/// The empty part of the game's scroll bar: its own colour, with the bar's dark edge just left of it.
+fn on_scroll_bar(picture: &[u8], x: i32, y: i32) -> bool {
+    in_right_panel(picture, x, y)
+        && (-2..=2).all(|d| near(pixel(picture, x, y + d), [0x7d, 0x90, 0x94]) && near(pixel(picture, x - 1, y + d), [0x47, 0x5a, 0x5e]))
+}
+/// The game's panel on the right, where /vwho's answer is.
+fn in_right_panel(picture: &[u8], x: i32, y: i32) -> bool {
+    let width = picture.get(..4).and_then(|b| b.try_into().ok()).map_or(0, u32::from_le_bytes) as i32;
+    x > width - 420 && x > width / 2 && pixel(picture, x, y).is_some()
 }
 
 /// Held while a message is being typed into the game.
@@ -1254,6 +1338,63 @@ mod win {
         }
     }
 
+    /// This pirate's game (any game, when no pirate is known) is the window in front.
+    pub fn in_front_for(pirate: Option<&str>) -> bool {
+        unsafe {
+            let front = GetForegroundWindow();
+            match pirate {
+                Some(_) => client_for(pirate) == Some(front),
+                None => title_of(front).is_some_and(|t| t.starts_with(PREFIX)),
+            }
+        }
+    }
+
+    /// One turn of the wheel, or one click, at a place in the game's window, which has to be in front. The pointer goes
+    /// back unless the player moved it meanwhile. False: not now, a mouse button is held or something lies over the game.
+    pub fn scroll_front(x: i32, y: i32, up: bool, click: bool) -> Result<bool, String> {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_WHEEL,
+            MOUSEINPUT, MOUSE_EVENT_FLAGS, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+        };
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetCursorPos, SetCursorPos, WindowFromPoint, GA_ROOT};
+        unsafe {
+            let game = GetForegroundWindow();
+            if !title_of(game).is_some_and(|t| t.starts_with(PREFIX))
+                || [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(|k| GetAsyncKeyState(k.0 as i32) < 0)
+            {
+                return Ok(false);
+            }
+            let mut r = RECT::default();
+            GetWindowRect(game, &mut r).map_err(|e| e.to_string())?;
+            let (mut before, to) = (POINT::default(), POINT { x: r.left + x, y: r.top + y });
+            GetCursorPos(&mut before).map_err(|e| e.to_string())?;
+            if GetAncestor(WindowFromPoint(to), GA_ROOT) != game {
+                return Ok(false);
+            }
+            SetCursorPos(to.x, to.y).map_err(|e| e.to_string())?;
+            sleep(Duration::from_millis(30));
+            let mouse = |flags: MOUSE_EVENT_FLAGS, data: i32| INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+            };
+            let moves = if click {
+                vec![mouse(MOUSEEVENTF_LEFTDOWN, 0), mouse(MOUSEEVENTF_LEFTUP, 0)]
+            } else {
+                vec![mouse(MOUSEEVENTF_WHEEL, if up { 120 } else { -120 })]
+            };
+            // Moved in that moment: nothing is clicked anywhere else
+            let mut now = POINT::default();
+            let there = GetCursorPos(&mut now).is_ok() && now == to && GetForegroundWindow() == game;
+            let sent = there && SendInput(&moves, std::mem::size_of::<INPUT>() as i32) as usize == moves.len();
+            sleep(Duration::from_millis(60));
+            if GetCursorPos(&mut now).is_ok() && now == to {
+                let _ = SetCursorPos(before.x, before.y);
+            }
+            Ok(sent)
+        }
+    }
+
     /// The game's window as a picture, if the player is using it: width, height, then red, green, blue and alpha.
     /// PrintWindow draws that one window, so nothing lying over it (or beside it) can end up in the picture.
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
@@ -1640,6 +1781,12 @@ mod win {
     pub fn front_picture() -> Result<Option<Vec<u8>>, String> {
         Ok(None)
     }
+    pub fn in_front_for(_pirate: Option<&str>) -> bool {
+        false
+    }
+    pub fn scroll_front(_x: i32, _y: i32, _up: bool, _click: bool) -> Result<bool, String> {
+        Ok(false)
+    }
     pub fn front_copy(_after: Option<u32>) -> Result<(u32, Option<String>), String> {
         Ok((0, None))
     }
@@ -1751,6 +1898,7 @@ pub fn run() {
         }))
         .manage(SharedDamage::default())
         .manage(DiscordSender::default())
+        .manage(live::Live::default())
         .manage(DockFollows::default())
         .manage(WatchPlace::default())
         .manage(fixes)
@@ -1783,9 +1931,14 @@ pub fn run() {
             find_client_windows,
             start_login_listener,
             idle_seconds,
+            live::live_open,
+            live::live_send,
+            live::live_close,
             client_in_front,
             front_client,
             game_command,
+            ship_list_picture,
+            ship_list_scroll,
             dock_to_client,
             undock,
             watch_beside,
@@ -1828,6 +1981,47 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_ships_name_goes_with_vwho() {
+        use super::GameCommand;
+        let ask = |ship: &str| GameCommand::Vwho { ship: ship.into() }.to_chat();
+        assert_eq!(ask("Imperial Barnacle").unwrap(), "/vwho Imperial Barnacle");
+        assert!(ask("Davy's Half-Moon").is_ok());
+        for bad in ["", " Sloop", "/pay Someone 5", "Sloop\n/pay Someone 5", "Caf\u{e9}", &"x".repeat(41)] {
+            assert!(ask(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_click_only_lands_on_the_scroll_bar() {
+        let (w, h) = (1000i32, 100i32);
+        let mut p = vec![0u8; 8 + (w * h * 4) as usize];
+        p[..4].copy_from_slice(&(w as u32).to_le_bytes());
+        p[4..8].copy_from_slice(&(h as u32).to_le_bytes());
+        for y in 20..60 {
+            for (x, c) in [(989, [0x47, 0x5a, 0x5e]), (990, [0x7d, 0x90, 0x94])] {
+                let at = 8 + ((y * w + x) * 4) as usize;
+                p[at..at + 3].copy_from_slice(&c);
+            }
+        }
+        assert!(super::on_scroll_bar(&p, 990, 40));
+        for (x, y) in [(990, 10), (990, 59), (980, 40), (991, 40), (-1, 40), (990, 500)] {
+            assert!(!super::on_scroll_bar(&p, x, y), "{x} {y}");
+        }
+        assert!(super::in_right_panel(&p, 800, 40) && !super::in_right_panel(&p, 400, 40));
+        assert!(!super::on_scroll_bar(&[], 0, 0));
+    }
+
+    #[test]
+    fn said_lines_stay_in_vessel_chat() {
+        use super::GameCommand;
+        let say = |text: &str| GameCommand::Say { text: text.into() }.to_chat();
+        assert_eq!(say("Don't board yet, 50% dmg?").unwrap(), "/vessel Don't board yet, 50% dmg?");
+        for bad in ["", "/pay Someone 1000", " /shout hi", "two\nlines", "caf\u{e9}", &"x".repeat(121)] {
+            assert!(say(bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn bugle_lines_always_end_with_an_issue_of_ours() {
         use super::{BugleChannel, GameCommand};

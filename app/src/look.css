@@ -1070,3 +1070,53 @@ input.kr-count::-webkit-inner-spin-button { display: none; }
 .soon-remind { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); } .soon-remind > p { margin: 0 0 .6rem; }
 .soon-remind .talk { gap: 14px; margin-bottom: .7rem; } .soon-remind .bz-face { width: 62px; height: 49px; } .soon-remind .bubble { padding: 7px 11px; } .soon-remind .bubble p { font-size: .92rem; }
 .soon-remind .btn-row { margin-top: .7rem; } .soon-remind .btn-row .primary { width: auto; } .soon-remind .bad { color: var(--alarm); }
+
+/* Phone or tablet (1.9), in Settings */
+.live-list { list-style: none; margin: 0.3rem 0; padding: 0; }
+.live-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.35rem 0; border-top: 1px solid var(--rule); }
+.live-list li:first-child { border-top: 0; }
+.live-list li > span { min-width: 0; overflow-wrap: anywhere; } .live-list li > span small { display: block; } .live-list li > small { flex: none; margin: 0; }
+.live-qr { width: 208px; max-width: 100%; margin: 0.4rem auto; background: #fff; border-radius: 10px; } .live-qr svg { display: block; width: 100%; fill: #000; }
+.live-text { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+#live-quick { width: 100%; box-sizing: border-box; resize: vertical; margin-top: 0.25rem; font: inherit; color: var(--parchment); background: var(--deck-2); border: 1px solid var(--steel); border-radius: 8px; padding: 0.4rem 0.5rem; }
+
+/* 1.9: Barney's card for a new badge */
+.badge-card { margin-bottom: 0.8rem; } .badge-card h1 { font-size: 1.15rem; margin: 0; }
+.badge-card #badge-text { flex: 1; min-width: 0; margin: 0; } .badge-card #badge-medal { flex: none; width: 62px; height: 63px; }
+@media (max-width: 330px) { .badge-card .coffee-face { display: none; } }
+
+/* ---- 1.9: Barney's waiting game (waiting.ts), and the little boat that leads to it ---- */
+.wait-over { position: fixed; inset: 3.25rem 0 0; z-index: 45; background: #0f2129; }
+.wait-over .wait-foot { display: flex; justify-content: space-between; gap: 0.6rem; padding: 7px 10px; background: var(--deck); border-top: 2px solid var(--brass); }
+.wait-game .wait-foot button { margin: 0; padding: 0 0.9rem; background: #24495a; color: var(--parchment); box-shadow: none; font-size: 0.95rem; }
+.wait-boat { position: fixed; left: 0; bottom: 0; z-index: 30; display: flex; align-items: flex-end; margin: 0; padding: 4px 6px 0; border: 0; background: none; box-shadow: none; cursor: pointer; animation: wb-sail 32s linear both; }
+.wait-boat:hover, .wait-boat:focus-visible { animation-play-state: paused; }
+.wb-sign { position: relative; margin: 0 13px 12px 0; padding: 3px 9px 4px; background: #ffe9b8; color: #2a2208; border: 2px solid #2a2208; border-radius: 4px; font: 700 0.85rem/1.3 Tahoma, Verdana, sans-serif; white-space: nowrap; }
+.wb-sign::after { content: ""; position: absolute; left: 100%; top: 50%; width: 16px; border-top: 2px solid #c98a4b; }
+.wait-boat:hover .wb-sign { background: var(--yellow); }
+.wb-ship { position: relative; display: block; width: 66px; height: 56px; animation: wb-bob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.wb-ship svg { position: absolute; }
+.wb-ship .wb-hull { inset: 0; width: 100%; height: 100%; }
+.wb-ship .barney { left: 14px; top: 9px; width: 42px; height: 29px; }
+.wait-boat.still { left: auto; right: 0; animation: none; }
+.wait-boat.still .wb-ship { animation: none; }
+@keyframes wb-sail { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes wb-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(2px) rotate(3deg); } }
+
+/* ---- 1.9: sink runs, the other half of the Atlantis tab (sinktab.ts) ---- */
+.hunt-kind { margin-bottom: 0.6rem; }
+.sink-view .panel > p { margin: 0.4rem 0; }
+.sr-first { display: flex; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.6rem; } .sr-first .bn { width: 72px; height: 58px; flex: none; }
+.sr-first p { margin: 0; } .sr-first ol { margin: 0.4rem 0 0; padding-left: 1.2rem; } .sr-first li { margin: 0.15rem 0; }
+.sr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; } .sr-two label { font-size: 0.88rem; color: var(--salt); }
+.sr-two input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.2rem; }
+.sink-view .check { margin: 0.6rem 0; } .sink-view .panel .row { flex-wrap: wrap; gap: 0.5rem; }
+.sr-list li { gap: 0.6rem; } .sr-who { min-width: 0; overflow-wrap: anywhere; } .sr-who small { display: block; color: var(--salt); font-size: 0.8rem; }
+.sr-right { flex: none; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sr-right .owe { color: #f4a492; } .sr-right .ok { color: var(--good); } .sr-right .off { color: var(--salt); font-weight: 400; }
+.sr-ask { border-top: 4px solid var(--sun); } .sr-for { display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 1 1 100%; } .sr-for select { flex: 1; min-width: 0; }
+.sr-say { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem; }
+.sr-add { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.4rem; margin-top: 0.4rem; } .sr-add input { min-width: 0; width: 100%; box-sizing: border-box; } .sr-add button { margin: 0; }
+.sr-totals { margin: 0.6rem 0; } .sr-totals div { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.12rem 0; } .sr-totals dt { color: var(--salt); } .sr-totals dd { margin: 0; font-weight: 700; }
+.sr-past { margin-top: 0.8rem; } .sr-past summary { cursor: pointer; color: #a9c9e6; }
+#sr-over h1 { position: relative; }

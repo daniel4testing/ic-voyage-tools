@@ -16,7 +16,7 @@ Short guides for pillages and sea monster hunts with Barnacle. No technical know
 - [Warnings and the blocklist](warnings.md): who's warned about, planking, adding pirates
 - [Pillages and greedy pay](pillage.md): live greedy counts, pay rules, the top basher bonus, paying
 - [The damage counter](damage.md)
-- [Sea monster hunts (SMH mode)](smh.md): the segment timer, gunner pay and the Kraken Hunt
+- [Sea monster hunts (SMH mode)](smh.md): the segment timer, gunner pay, sink runs and the Kraken Hunt
 - [The Crew tab](crew.md): who's aboard, and jobbers' skills
 - [The Crew League](crew-league.md): which crews won the most battles this week, on our site
 - [The Blockade League](blockade-league.md): which flags took and kept the most islands, on our site
